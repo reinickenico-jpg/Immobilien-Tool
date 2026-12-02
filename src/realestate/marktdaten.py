@@ -236,14 +236,29 @@ def _passt(k: str, t: dict) -> bool:
     }[k]
 
 
-def genesis_wert(token: str, tabelle: str, regionalschluessel: str, quelle: str = "regionalstatistik") -> dict:
-    """Ruft eine GENESIS-Tabelle für eine Region als Flatfile-CSV ab (Token = kostenloses Nutzerkonto)."""
+def genesis_zugang(
+    token: str | None = None, nutzer: str | None = None, passwort: str | None = None
+) -> tuple[str, str] | None:
+    """Zugang laut GENESIS-Anleitung: entweder persönlicher Token (als Nutzername, Passwort leer)
+    oder Nutzername/E-Mail plus Passwort des kostenlosen Kontos."""
+    if token:
+        return token, ""
+    if nutzer and passwort:
+        return nutzer, passwort
+    return None
+
+
+def genesis_wert(
+    zugang: tuple[str, str] | str, tabelle: str, regionalschluessel: str, quelle: str = "regionalstatistik"
+) -> dict:
+    """Ruft eine GENESIS-Tabelle für eine Region als Flatfile-CSV ab (kostenloses Nutzerkonto)."""
     import requests
 
+    nutzer, passwort = (zugang, "") if isinstance(zugang, str) else zugang
     url = f"{GENESIS[quelle]}/data/tablefile"
     r = requests.post(
         url,
-        headers={"User-Agent": USER_AGENT, "username": token, "password": ""},
+        headers={"User-Agent": USER_AGENT, "username": nutzer, "password": passwort},
         data={
             "name": tabelle,
             "area": "all",
@@ -350,7 +365,7 @@ def live_abgleich(
     lon: float | None = None,
     storage=None,
     erzwingen: bool = False,  # noqa: ANN001
-    genesis_token: str | None = None,
+    genesis_token: str | tuple[str, str] | None = None,  # Token oder (Nutzer, Passwort)
 ) -> Abgleich:
     """Führt alle Abrufe aus (oder liefert den Cache, wenn jünger als ``max_alter_tage``)."""
     key = cache_key(adresse, plz, ort, lat, lon)
