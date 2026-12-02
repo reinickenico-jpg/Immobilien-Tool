@@ -10,6 +10,15 @@ unbekannt / widersprüchlich) geführt.
 
 ## Schnellstart
 
+### Windows-Programm (ohne Python)
+
+Unter **Releases** das neueste `Immobilien-Tool-<Version>-windows.zip` herunterladen, entpacken und
+`Immobilien-Tool.exe` doppelklicken (siehe `START_HIER.txt`). Daten liegen unter
+`C:\Users\<Name>\Immobilien-Tool\daten` und bleiben bei Updates erhalten. Das ZIP baut der Workflow „Release“
+automatisch beim Veröffentlichen eines Releases (inkl. Selbst- und Starttest).
+
+### Aus dem Quellcode
+
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -100,6 +109,17 @@ data/local/                  Lokale Datenbank (git-ignoriert, enthält persönli
 
 Grundsätze: Raten intern als Dezimalzahlen, Geld als double, Rundung erst bei Anzeige; fehlende Werte sind
 `None`, nie stillschweigend 0; Webseiteninhalt ist untrusted data; keine externen Aktionen (kein Versand, keine Angebote).
+
+## Windows-Paket bauen
+
+```bash
+pip install -r requirements-build.txt
+pyinstaller --noconfirm packaging/immobilien_tool.spec
+dist/Immobilien-Tool/Immobilien-Tool.exe --selbsttest
+```
+
+Bauplan und Startprogramm (`packaging/`) sind aus QT-Tool übernommen. Neue Laufzeitdateien im Bauplan ergänzen;
+`tests/test_pfade.py` prüft die wichtigsten.
 
 ## Versionierung & Entwicklung
 

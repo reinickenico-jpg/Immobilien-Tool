@@ -1,0 +1,99 @@
+# Baut die Windows-Version (Immobilien-Tool.exe, ohne Python-Installation nutzbar), testet den Start und stellt sie bereit:
+#  - beim Veröffentlichen eines Releases auf GitHub (Tag vX.Y.Z)  -> ZIP wird an das Release angehängt
+#  - manuell über „Actions → Release → Run workflow“ mit Tag      -> ZIP an ein bestehendes Release anhängen
+#  - bei Pull Requests, die den Bau betreffen                       -> ZIP unter „Artifacts“ des Laufs (zum Ausprobieren)
+# Übernommen aus QT-Tool (.github/workflows/release.yml) und angepasst. Bricht ab, wenn Tag und VERSION nicht passen.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag eines bestehenden Releases, z. B. v0.2.0 (leer = nur bauen)"
+        required: false
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/release.yml"
+      - "requirements*.txt"
+      - "app.py"
+      - "src/realestate/pfade.py"
+
+permissions:
+  contents: write  # nur für das Anhängen an das Release
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+      - name: Tag passt zu VERSION
+        if: env.TAG != ''
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION).Trim()
+          if ($env:TAG -ne "v$version") {
+            throw "Tag $env:TAG passt nicht zur Datei VERSION ($version). Erst den Release-PR mergen, der VERSION erhöht, dann das Release mit passendem Tag anlegen."
+          }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Abhängigkeiten installieren
+        run: pip install -r requirements-build.txt
+      - name: Programm bauen
+        run: pyinstaller --noconfirm packaging/immobilien_tool.spec
+      - name: Selbsttest (alle Module und Funktionen enthalten)
+        shell: pwsh
+        run: |
+          & "dist\Immobilien-Tool\Immobilien-Tool.exe" --selbsttest
+          if ($LASTEXITCODE -ne 0) { throw "Selbsttest fehlgeschlagen – im Programm fehlen Module." }
+      - name: Starttest (App muss antworten und die Seite ausliefern)
+        shell: pwsh
+        run: |
+          $env:USERPROFILE = "$env:RUNNER_TEMP\testnutzer"
+          New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
+          $p = Start-Process -FilePath "dist\Immobilien-Tool\Immobilien-Tool.exe" -PassThru
+          $ok = $false
+          foreach ($i in 1..60) {
+            Start-Sleep -Seconds 2
+            try { if ((Invoke-WebRequest -UseBasicParsing http://localhost:8501/_stcore/health).Content -eq "ok") { $ok = $true; break } } catch {}
+          }
+          $seite = $null
+          if ($ok) { $seite = Invoke-WebRequest -UseBasicParsing http://localhost:8501/ }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "Das Programm hat nach 120 Sekunden nicht geantwortet." }
+          if ($seite.StatusCode -ne 200) { throw "Startseite nicht erreichbar." }
+          if (-not (Test-Path "$env:USERPROFILE\Immobilien-Tool\daten")) { throw "Datenordner wurde nicht im Benutzerordner angelegt." }
+          Write-Host "Starttest bestanden."
+      - name: ZIP erstellen
+        id: zip
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION).Trim()
+          $name = "Immobilien-Tool-$version-windows.zip"
+          Copy-Item START_HIER.txt "dist\Immobilien-Tool\"
+          Compress-Archive -Path "dist\Immobilien-Tool" -DestinationPath $name
+          "name=$name" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Immobilien-Tool-windows
+          path: ${{ steps.zip.outputs.name }}
+          retention-days: 30
+      - name: ZIP an das Release anhängen
+        if: env.TAG != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" "${{ steps.zip.outputs.name }}" --clobber
