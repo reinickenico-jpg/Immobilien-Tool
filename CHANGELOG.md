@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.3.0] – 2026-12-02
+
 ### Neu
 - **Windows-Programm ohne Python:** Workflow „Release“ baut beim Veröffentlichen eines Releases
   `Immobilien-Tool-<Version>-windows.zip` (PyInstaller, wie QT-Tool), prüft es mit Selbst- und Starttest und hängt
@@ -14,6 +16,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ### Geändert
 - Daten (Datenbank, Dokumente) im Windows-Programm unter `<Benutzerordner>/Immobilien-Tool/daten`, damit sie
   Updates überstehen; beim Start aus dem Quellcode weiter `data/local`. Mit `IMMO_DATEN` frei wählbar.
+
+### Behoben
+- Workflow „Release“ meldet verständlich, wenn ein älterer Tag (vor 0.3.0) noch keinen Bauplan enthält.
 
 ## [0.2.0] – 2026-12-02
 

@@ -37,6 +37,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+      - name: Bauplan im Tag vorhanden
+        if: env.TAG != ''
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "packaging\immobilien_tool.spec")) {
+            throw "Der Tag $env:TAG enthält noch keinen Bauplan für das Windows-Programm (erst ab Version 0.3.0). Für ältere Versionen kann kein ZIP gebaut werden."
+          }
       - name: Tag passt zu VERSION
         if: env.TAG != ''
         shell: pwsh
