@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+# lokale Daten und persönliche Parameter – nie committen
+data/local/
+*.sqlite
+*.sqlite3
+*.db
+.env
+.streamlit/secrets.toml
+exports/
