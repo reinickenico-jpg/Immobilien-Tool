@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from .config import grest_table
-from .models import Assumptions, Property, RentType, UnitType
+from .models import Assumptions, Financing, Property, RentType, UnitType
 
 EPS = 1e-9
 
@@ -149,6 +149,38 @@ class AmortizationMonth:
 def annuity_payment(principal: float, rate: float, tilgung: float) -> float:
     """Monatsrate nach Anfangstilgungsmodell: L * (i + t) / 12."""
     return principal * (rate + tilgung) / 12.0
+
+
+TILGUNGSMODI = {
+    "prozent": "Anfangstilgung in % p.a.",
+    "rate": "Wunschrate € je Monat",
+    "laufzeit": "schuldenfrei in n Jahren",
+}
+
+
+def effektive_anfangstilgung(principal: float | None, fin: Financing) -> tuple[float, str | None]:
+    """Anfangstilgung (Dezimal) je nach gewähltem Tilgungsmodus; zweiter Wert = Warnung.
+
+    - prozent: wie eingegeben
+    - rate: t = 12 * Rate / L - i  (Rate muss den Zins übersteigen)
+    - laufzeit: Annuität, die das Darlehen bei gleichem Zins in n Jahren vollständig tilgt
+    """
+    i = fin.sollzins
+    if fin.tilgungsmodus == "rate":
+        if not principal or fin.wunschrate is None:
+            return fin.anfangstilgung, "Wunschrate fehlt – Anfangstilgung in % verwendet."
+        t = 12 * fin.wunschrate / principal - i
+        if t <= 0:
+            return 0.0, "Wunschrate deckt nicht einmal die Zinsen – keine Tilgung (Rate erhöhen)."
+        return t, None
+    if fin.tilgungsmodus == "laufzeit":
+        n = max(int(fin.volltilgung_jahre), 1) * 12
+        if not principal:
+            return fin.anfangstilgung, None
+        m = i / 12
+        rate = principal / n if m == 0 else principal * m / (1 - (1 + m) ** -n)
+        return 12 * rate / principal - i, None
+    return fin.anfangstilgung, None
 
 
 def amortization_schedule(
@@ -439,6 +471,7 @@ class FinanceResult:
     rate: float | None  # A gesamt
     rate_d1: float | None
     rate_d2: float
+    anfangstilgung: float
     zinsen_jahr1: float | None
     tilgung_jahr1: float | None
     restschuld_zinsbindung: float | None
@@ -485,7 +518,10 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
             L = 0.0
     eigenkapital = fin.eigenkapital + (0.0 if prop.renovierung_finanziert else reno)
 
-    rate_d1 = annuity_payment(L, fin.sollzins, fin.anfangstilgung) if L is not None else None
+    tilgung, tilg_warn = effektive_anfangstilgung(L, fin)
+    if tilg_warn:
+        warn.append(tilg_warn)
+    rate_d1 = annuity_payment(L, fin.sollzins, tilgung) if L is not None else None
     rate_d2 = (
         annuity_payment(fin.darlehen2_betrag, fin.darlehen2_zins, fin.darlehen2_tilgung)
         if fin.darlehen2_betrag
@@ -500,7 +536,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         sched = amortization_schedule(
             L,
             fin.sollzins,
-            fin.anfangstilgung,
+            tilgung,
             12 * 60,
             fin.zinsbindung_jahre * 12,
             fin.anschlusszins,
@@ -550,6 +586,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         rate=A,
         rate_d1=rate_d1,
         rate_d2=rate_d2,
+        anfangstilgung=tilgung,
         zinsen_jahr1=zinsen1,
         tilgung_jahr1=tilg1,
         restschuld_zinsbindung=rest_zb,

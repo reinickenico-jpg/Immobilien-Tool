@@ -279,3 +279,36 @@ def test_parking_not_counted_as_flat(ass):
     assert r.miete.R == 540 and r.miete.R_stellplatz == 40
     assert r.betrieb.M == 35
     assert p.wohnflaeche == 50
+
+
+# --- Tilgung frei wählbar ----------------------------------------------------
+def test_repayment_mode_rate(bockau, ass):
+    ass.financing.tilgungsmodus = "rate"
+    ass.financing.wunschrate = 600.0
+    r = analyze(bockau, ass)
+    assert r.rate == pytest.approx(600.0)
+    assert r.anfangstilgung == pytest.approx(12 * 600 / 87745.30 - 0.0575)
+
+
+def test_repayment_mode_rate_below_interest(bockau, ass):
+    ass.financing.tilgungsmodus = "rate"
+    ass.financing.wunschrate = 100.0
+    r = analyze(bockau, ass)
+    assert r.anfangstilgung == 0
+    assert any("Zinsen" in w for w in r.warnungen)
+
+
+def test_repayment_mode_term(bockau, ass):
+    ass.financing.tilgungsmodus = "laufzeit"
+    ass.financing.volltilgung_jahre = 25
+    ass.financing.zinsbindung_jahre = 25
+    r = analyze(bockau, ass)
+    assert r.volltilgung_monat == pytest.approx(300, abs=1)
+
+
+def test_repayment_mode_term_zero_interest(bockau, ass):
+    ass.financing.tilgungsmodus = "laufzeit"
+    ass.financing.sollzins = 0.0
+    ass.financing.volltilgung_jahre = 20
+    r = analyze(bockau, ass)
+    assert r.rate == pytest.approx(87745.30 / 240)

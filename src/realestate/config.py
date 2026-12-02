@@ -53,7 +53,9 @@ def default_assumptions() -> Assumptions:
     return Assumptions(
         financing=Financing(
             sollzins=fin["sollzins"],
+            tilgungsmodus=fin.get("tilgungsmodus", "prozent"),
             anfangstilgung=fin["anfangstilgung"],
+            volltilgung_jahre=fin.get("volltilgung_jahre", 30),
             zinsbindung_jahre=fin["zinsbindung_jahre"],
             anschlusszins=fin["anschlusszins"],
             eigenkapital=fin["eigenkapital"],

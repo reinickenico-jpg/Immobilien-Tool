@@ -161,7 +161,12 @@ class Property(BaseModel):
 
 class Financing(BaseModel):
     sollzins: float = 0.0575
+    # Tilgung frei wählbar: "prozent" (Anfangstilgung p.a.), "rate" (Wunschrate €/Monat) oder
+    # "laufzeit" (Volltilgung in n Jahren bei gleichbleibendem Zins)
+    tilgungsmodus: str = "prozent"
     anfangstilgung: float = 0.015
+    wunschrate: float | None = None
+    volltilgung_jahre: int = 30
     zinsbindung_jahre: int = 10
     anschlusszins: float = 0.07
     anschluss_rate_beibehalten: bool = True  # sonst neue Anfangstilgung
@@ -193,7 +198,7 @@ class TaxProfile(BaseModel):
     """Persönliches Steuerprofil – wird nur lokal gespeichert."""
 
     veranlagung: str = "einzeln"  # "einzeln" | "zusammen"
-    jahresbrutto: float | None = 68000.0
+    jahresbrutto: float | None = 68666.0
     zve_override: float | None = None
     kirchensteuerpflichtig: bool = True
     kirchensteuer_satz: float = 0.08

@@ -59,7 +59,7 @@ def project(
     s1 = amortization_schedule(
         fin.darlehen,
         f.sollzins,
-        f.anfangstilgung,
+        fin.anfangstilgung,
         months,
         f.zinsbindung_jahre * 12,
         f.anschlusszins,
