@@ -25,10 +25,12 @@ from realestate import (  # noqa: E402
     broker,
     charts,
     checklists,
+    dokumente,
     household,
     ki,
     marktdaten,
     prozess,
+    risiken,
 )
 from realestate import atlas as atlas_mod  # noqa: E402
 from realestate.config import (  # noqa: E402
@@ -313,6 +315,224 @@ def lokalisieren(p: Property, anzeigen: bool = False) -> None:
         st.success(f"Gefunden: {g.anzeige or g.name}")
 
 
+def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) -> dokumente.DokumentAuswertung:
+    """Speichert die Datei lokal, wertet sie aus und hängt die Funde an das Objekt."""
+    ziel = ROOT / "data" / "local" / "dokumente" / str(pid)
+    ziel.mkdir(parents=True, exist_ok=True)
+    sicher = Path(name).name
+    (ziel / sicher).write_bytes(daten)
+    try:
+        aw = dokumente.auswerten(sicher, daten)
+    except dokumente.DokumentFehler as exc:
+        aw = dokumente.DokumentAuswertung(sicher, "Sonstiges", 0, hinweise=[str(exc)])
+    db.add_document(pid, sicher, str(ziel / sicher), typ or aw.typ, None)
+    alle = db.kv_get(f"dokfunde:{pid}", []) or []
+    alle = [f for f in alle if f.get("datei") != sicher]
+    alle += [dict(f.__dict__, datei=sicher, typ=aw.typ) for f in aw.funde]
+    db.kv_set(f"dokfunde:{pid}", alle)
+    kz = db.kv_get(f"dokkennzahlen:{pid}", {}) or {}
+    kz.update({k: v for k, v in aw.kennzahlen.items()})
+    db.kv_set(f"dokkennzahlen:{pid}", kz)
+    return aw
+
+
+def dateien_und_links_tab() -> None:
+    st.caption(
+        "Mehrere Dateien auf einmal: Exposés, WEG-Protokolle, Wirtschaftspläne, Jahresabrechnungen, Mietverträge, "
+        "Makler-Mails (PDF, DOCX, TXT, HTML, EML). Exposés werden als Objekt angelegt; alle anderen Unterlagen werden "
+        "dem aktuellen Objekt zugeordnet und automatisch auf Risiken geprüft – lokal und kostenlos."
+    )
+    st.markdown("**1. Links zu Angeboten** (einer pro Zeile)")
+    links = st.text_area(
+        "Links",
+        height=110,
+        label_visibility="collapsed",
+        placeholder="https://www.immobilienscout24.de/expose/…\nhttps://www.kleinanzeigen.de/s-anzeige/…",
+    )
+    if st.button("Alle Links abrufen", disabled=not links.strip()):
+        ergebnisse = []
+        for url in [u.strip() for u in links.splitlines() if u.strip().startswith("http")]:
+            with st.spinner(f"Rufe {url[:60]} …"):
+                ex = fetch_url(url)
+            dup = db.find_duplicate(ex.property.listing_id)
+            if ex.erfolgreich:
+                pid = db.save_property(ex.property, dup)
+                a = run(ex.property, ss.ass, mit_prognose=False)
+                db.save_analysis(pid, ex.property, ss.ass, a.to_dict(), "Import Link")
+                status = "aktualisiert" if dup else "neu angelegt"
+            else:
+                status = "nicht lesbar – " + (ex.hinweise[0] if ex.hinweise else "Text einfügen")
+            ergebnisse.append({"Link": url, "Ergebnis": status, "Kaufpreis": eur(ex.property.kaufpreis, 0)})
+        st.dataframe(pd.DataFrame(ergebnisse), hide_index=True, width="stretch")
+        st.caption("Gesperrte Seiten (häufig bei großen Portalen): Exposé als PDF speichern und unten hochladen.")
+
+    st.markdown("**2. Dateien hochladen**")
+    files = st.file_uploader(
+        "Dateien",
+        type=["pdf", "docx", "txt", "md", "html", "htm", "eml"],
+        accept_multiple_files=True,
+        label_visibility="collapsed",
+        key="bulk_files",
+    )
+    ziel = "aktuelles Objekt" if ss.prop else "neues Objekt"
+    st.caption(f"Unterlagen werden zugeordnet: **{ziel}**" + (f" ({ss.prop.name})" if ss.prop else ""))
+    if files and st.button("Dateien auswerten", type="primary"):
+        zeilen = []
+        neue_links: list[str] = []
+        for f in files:
+            daten = f.getvalue()
+            try:
+                text = dokumente.text_aus_datei(f.name, daten)
+            except dokumente.DokumentFehler as exc:
+                zeilen.append({"Datei": f.name, "Typ": "–", "Ergebnis": str(exc)})
+                continue
+            typ = dokumente.dokumenttyp(text, f.name)
+            if typ == "Exposé":
+                ex = extract_from_text(text, quelle=f.name)
+                if ex.erfolgreich:
+                    ex.property.name = Path(f.name).stem[:80]
+                    set_current(ex.property, db.find_duplicate(ex.property.listing_id))
+                    autosave("Import Datei")
+            if not ss.prop:
+                set_current(Property(name=Path(f.name).stem[:80], abrufdatum=date.today()), None)
+            pid = ss.pid or save_current()
+            aw = dokument_ablegen(pid, f.name, daten, typ)
+            neue_links += [u for u in aw.links if u not in neue_links]
+            krit = sum(1 for x in aw.funde if x.schwere >= 3)
+            zeilen.append(
+                {
+                    "Datei": f.name,
+                    "Typ": typ,
+                    "Ergebnis": f"{len(aw.funde)} Funde, davon {krit} kritisch"
+                    + ("; " + "; ".join(aw.hinweise) if aw.hinweise else ""),
+                }
+            )
+        st.dataframe(pd.DataFrame(zeilen), hide_index=True, width="stretch")
+        if neue_links:
+            st.info("In den Dokumenten gefundene Angebots-Links (oben einfügen zum Abrufen):\n" + "\n".join(neue_links))
+        st.success("Fertig – Ergebnisse unter „🧮 Analyse → Stärken & Risiken“.")
+
+
+def ki_kostenlos_tab() -> None:
+    st.markdown(
+        "**Kostenlos über dein Claude-Abo – ohne API-Kosten.** So geht’s:\n"
+        "1. Unten auswählen, was ausgelesen werden soll, und den Auftragstext kopieren (Symbol oben rechts im Kasten).\n"
+        "2. Auf **claude.ai** einen neuen Chat öffnen, den Text einfügen und Exposé/Unterlagen (PDF, Fotos, Screenshots) anhängen.\n"
+        "3. Claudes Antwort komplett kopieren und unten einfügen → **Übernehmen**."
+    )
+    art = st.radio(
+        "Was soll ausgelesen werden?",
+        ["Exposé → Objektdaten", "Unterlagen → Risiken (WEG, Wirtschaftsplan …)"],
+        horizontal=True,
+    )
+    if art.startswith("Exposé"):
+        st.code(ki.prompt_expose(), language=None)
+    else:
+        st.code(ki.prompt_dokumente(), language=None)
+    antwort = st.text_area("Antwort von claude.ai hier einfügen", height=200, key="ki_antwort")
+    if st.button("Übernehmen", type="primary", disabled=not antwort.strip()):
+        try:
+            if art.startswith("Exposé"):
+                data = ki.antwort_einlesen(antwort, ki.KiExpose)
+                prop, hinweise = ki.ki_zu_property(data, "claude.ai (Abo)")
+                for h in hinweise:
+                    st.warning(h)
+                set_current(prop, None)
+                autosave("Import claude.ai")
+                st.success(f"{len(prop.units)} Einheit(en) übernommen – bitte unten prüfen.")
+            else:
+                if not ss.prop:
+                    st.error("Bitte zuerst ein Objekt laden oder anlegen.")
+                    return
+                d = ki.antwort_einlesen(antwort, ki.KiDokumente)
+                pid = ss.pid or save_current()
+                alle = [f for f in (db.kv_get(f"dokfunde:{pid}", []) or []) if f.get("datei") != "claude.ai"]
+                alle += [
+                    {
+                        "kategorie": f.kategorie,
+                        "schwere": f.schwere,
+                        "erklaerung": f.beschreibung,
+                        "auszug": f.zitat or "",
+                        "betrag": f.betrag_eur,
+                        "datei": "claude.ai",
+                        "typ": "KI",
+                    }
+                    for f in d.funde
+                ]
+                db.kv_set(f"dokfunde:{pid}", alle)
+                if d.ruecklage_stand_eur is not None and ss.prop.weg_ruecklage_bestand is None:
+                    st.info(
+                        f"Rücklagenstand laut Unterlagen (gesamte WEG): {eur(d.ruecklage_stand_eur, 0)} – anteilig im Formular eintragen."
+                    )
+                st.success(f"{len(d.funde)} Funde übernommen. Fazit: {d.fazit}")
+        except ki.KiFehler as exc:
+            st.error(str(exc))
+    with st.expander("Optional: automatisch mit eigenem API-Schlüssel (kostenpflichtig)"):
+        st.caption("Nur falls du doch einen Anthropic-API-Zugang nutzen willst (Einstellungen → KI).")
+        dateien = st.file_uploader(
+            "PDF oder Bilder", type=["pdf", "png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key="ki_files"
+        )
+        if st.button("Mit API auslesen", disabled=not dateien or not ki.verfuegbar(ss.get("api_key"))):
+            try:
+                with st.spinner("Claude liest das Exposé …"):
+                    prop, hinweise = ki.extract_expose(
+                        dateien=[(f.name, f.getvalue()) for f in dateien], api_key=ss.get("api_key")
+                    )
+                for h in hinweise:
+                    st.warning(h)
+                set_current(prop, None)
+                autosave("Import KI-API")
+            except ki.KiFehler as exc:
+                st.error(str(exc))
+
+
+def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
+    abg = None
+    if prop.adresse or prop.ort or prop.lat is not None:
+        roh = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
+        abg = json.loads(roh) if roh else None
+    besicht = None
+    if ss.pid and db.kv_get(f"besichtigung:{ss.pid}"):
+        besicht = prozess.besichtigung_auswertung(
+            prozess.Besichtigung.model_validate(db.kv_get(f"besichtigung:{ss.pid}"))
+        )
+    funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
+    rech = (recherche_laden(prop) or {}).get("daten")
+    pts = risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech)
+    z = risiken.zusammenfassung(pts)
+    c = st.columns(4)
+    c[0].metric("✅ Stärken", z[risiken.GUT])
+    c[1].metric("⚠️ Risiken", z[risiken.SCHLECHT])
+    c[2].metric("➖ neutral", z[risiken.NEUTRAL])
+    c[3].metric("❔ offen/unbekannt", z[risiken.UNBEKANNT])
+    nur = st.multiselect(
+        "Anzeigen",
+        ["gut", "schlecht", "neutral", "unbekannt"],
+        default=["gut", "schlecht", "unbekannt"],
+        format_func=lambda b: f"{risiken.SYMBOL[b]} {b}",
+    )
+    for kat in risiken.KATEGORIEN:
+        eintraege = [x for x in pts if x.kategorie == kat and x.bewertung in nur]
+        if not eintraege:
+            continue
+        schlecht = sum(1 for x in eintraege if x.bewertung == risiken.SCHLECHT)
+        with st.expander(
+            f"{kat} – {len(eintraege)} Punkte" + (f", {schlecht} Risiko/Risiken" if schlecht else ""),
+            expanded=schlecht > 0,
+        ):
+            for x in sorted(eintraege, key=lambda e: ["schlecht", "unbekannt", "neutral", "gut"].index(e.bewertung)):
+                st.markdown(
+                    f"{risiken.SYMBOL[x.bewertung]} {x.text}  \n<small>Quelle: {x.quelle}</small>",
+                    unsafe_allow_html=True,
+                )
+    if not funde:
+        st.caption(
+            "Tipp: WEG-Protokolle, Wirtschaftsplan und Abrechnungen unter „Objekt erfassen → Dateien & Links“ hochladen – "
+            "sie werden automatisch auf Sonderumlagen, Sanierungen, Rechtsstreit, Rückstände usw. geprüft."
+        )
+    st.caption("Faustwerte (Lebensdauer, Rücklage, Hausgeld) in config/defaults.json → risiko. Keine Begutachtung.")
+
+
 def opt_bool_select(label: str, value, key: str):
     return JA_NEIN[st.selectbox(label, list(JA_NEIN), index=list(JA_NEIN).index(JA_NEIN_REV[value]), key=key)]
 
@@ -323,11 +543,12 @@ def page_capture() -> None:
         "Eine Inserats-URL genügt als Start. Ist die Seite gesperrt, Exposé-Text einfügen – es werden keine "
         "Zugangssperren umgangen und keine Daten erfunden. Alle Werte bleiben editierbar."
     )
-    t_url, t_text, t_ki, t_ex, t_saved, t_new = st.tabs(
+    t_url, t_files, t_text, t_ki, t_ex, t_saved, t_new = st.tabs(
         [
             "🔗 URL",
+            "📂 Dateien & Links",
             "📋 Text/PDF einfügen",
-            "🤖 KI-Auslese",
+            "🤖 KI über claude.ai (kostenlos)",
             "📚 Historische Beispiele",
             "💾 Gespeicherte Objekte",
             "✏️ Leer anlegen",
@@ -378,41 +599,10 @@ def page_capture() -> None:
             set_current(ex.property, db.find_duplicate(ex.property.listing_id))
             if ex.erfolgreich:
                 autosave("Import Text")
+    with t_files:
+        dateien_und_links_tab()
     with t_ki:
-        st.caption(
-            "Claude liest Exposé-Text, PDFs (auch gescannt) und Screenshots aus – inklusive Einzelmieten, "
-            "Hausgeldaufteilung und Belegen. Benötigt einen eigenen Anthropic-API-Schlüssel (Einstellungen → KI). "
-            "Übertragen werden nur die Exposé-Unterlagen, nie dein Steuerprofil. Ergebnisse immer prüfen."
-        )
-        if not ki.verfuegbar(ss.get("api_key")):
-            st.info("Kein API-Schlüssel hinterlegt – unter „⚙️ Einstellungen → KI“ eintragen.")
-        dateien = st.file_uploader(
-            "PDF oder Bilder", type=["pdf", "png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key="ki_files"
-        )
-        ki_text = st.text_area("Optional: Exposé-Text", height=150, key="ki_text")
-        ki_quelle = st.text_input("Quelle (URL/Bezeichnung)", value="Exposé (KI-Auslese)", key="ki_quelle")
-        if st.button(
-            "Mit KI auslesen", type="primary", disabled=not (dateien or ki_text) or not ki.verfuegbar(ss.get("api_key"))
-        ):
-            try:
-                with st.spinner("Claude liest das Exposé …"):
-                    prop, hinweise = ki.extract_expose(
-                        text=ki_text or None,
-                        dateien=[(f.name, f.getvalue()) for f in (dateien or [])],
-                        quelle=ki_quelle,
-                        api_key=ss.get("api_key"),
-                    )
-                if ki_quelle.startswith("http"):
-                    prop.url, prop.listing_id = ki_quelle, listing_id_from_url(ki_quelle)
-                for h in hinweise:
-                    st.warning(h)
-                st.success(
-                    f"{len(prop.units)} Einheit(en) und {len(prop.evidence)} belegte Felder erkannt – bitte prüfen."
-                )
-                set_current(prop, db.find_duplicate(prop.listing_id))
-                autosave("Import KI")
-            except ki.KiFehler as exc:
-                st.error(str(exc))
+        ki_kostenlos_tab()
     with t_ex:
         exs = load_examples()
         st.caption(
@@ -798,6 +988,7 @@ def page_analysis() -> None:
     tabs = st.tabs(
         [
             "Übersicht",
+            "Stärken & Risiken",
             "Cashflow",
             "Finanzierung",
             "Steuern",
@@ -846,6 +1037,8 @@ def page_analysis() -> None:
                 for w in sorted(set(f.warnungen + t.warnungen + A.projection.get("warnungen", []))):
                     st.markdown(f"- {w}")
     with tabs[1]:
+        staerken_risiken_tab(prop, A)
+    with tabs[2]:
         if f.miete.R is not None and f.rate is not None and b.F is not None:
             st.plotly_chart(
                 charts.cashflow_waterfall(
@@ -881,7 +1074,7 @@ def page_analysis() -> None:
             f"Hausgeld gesamt: {eur(b.hausgeld_gesamt)} / Monat · Status Hausgeldaufteilung: {b.hausgeld_status}. "
             "W ist in H enthalten und wird nicht doppelt abgezogen."
         )
-    with tabs[2]:
+    with tabs[3]:
         k = f.kosten
         c1, c2 = st.columns(2)
         with c1:
@@ -955,7 +1148,7 @@ def page_analysis() -> None:
                     hide_index=True,
                     width="stretch",
                 )
-    with tabs[3]:
+    with tabs[4]:
         c1, c2 = st.columns(2)
         with c1:
             st.dataframe(
@@ -1027,7 +1220,7 @@ def page_analysis() -> None:
                 )
         for w in t.warnungen:
             st.caption("ℹ️ " + w)
-    with tabs[4]:
+    with tabs[5]:
         rows = A.projection.get("zeilen", [])
         if not rows:
             st.warning("; ".join(A.projection.get("warnungen", [])))
@@ -1111,7 +1304,7 @@ def page_analysis() -> None:
                 hide_index=True,
             )
             st.caption("Annahmen (Miet-, Kosten-, Wertsteigerung, Anschlusszins) sind Szenarien, keine Prognose.")
-    with tabs[5]:
+    with tabs[6]:
         c1, c2 = st.columns(2)
         zs = interest_stress(prop, ass)
         c1.plotly_chart(
@@ -1178,7 +1371,7 @@ def page_analysis() -> None:
             f"Einmaliger Liquiditätsbedarf: **{eur(si['einmalig_liquiditaet'])}** · Rate: **{eur(si['monatsrate_finanziert'])}**/Monat · "
             f"CF vor Steuern danach: **{eur(si['cf_vor_mit_finanzierung'])}** · {si['hinweis']}"
         )
-    with tabs[6]:
+    with tabs[7]:
         st.dataframe(
             pd.DataFrame(
                 [
@@ -1202,11 +1395,11 @@ def page_analysis() -> None:
         c[2].metric("Obergrenze", eur(s["obergrenze"], 0))
         c[3].metric("Break-even-Miete / Monat", eur(f.break_even_miete))
         st.caption(s["hinweis"] + " Break-even numerisch gelöst (inkl. Mindestprovision/festen Kosten).")
-    with tabs[7]:
-        location_tab(prop)
     with tabs[8]:
-        rent_tab(prop)
+        location_tab(prop)
     with tabs[9]:
+        rent_tab(prop)
+    with tabs[10]:
         st.markdown(f"### {A.bewertung.fazit}")
         rows = []
         for kk, vv in A.bewertung.kriterien.items():
@@ -1226,7 +1419,7 @@ def page_analysis() -> None:
         st.caption(
             "Qualitative Bewertung – keine statistisch validierte Prognose. Gute Lage kompensiert keinen negativen Cashflow."
         )
-    with tabs[10]:
+    with tabs[11]:
         vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
         md = markdown_report(A, vergleich)
         c = st.columns(4)
@@ -1296,7 +1489,11 @@ def abgleich_holen(prop: Property, erzwingen: bool = False) -> marktdaten.Abglei
             prop.lon,
             storage=db,
             erzwingen=erzwingen,
-            genesis_token=ss.get("genesis_token") or os.environ.get("GENESIS_TOKEN"),
+            genesis_token=marktdaten.genesis_zugang(
+                ss.get("genesis_token") or os.environ.get("GENESIS_TOKEN"),
+                ss.get("genesis_nutzer") or os.environ.get("GENESIS_USER"),
+                ss.get("genesis_passwort") or os.environ.get("GENESIS_PASSWORD"),
+            ),
         )
     memo[key] = (time.time(), a)
     return a
@@ -1410,9 +1607,28 @@ def live_panel(prop: Property) -> None:
             st.dataframe(pd.DataFrame(d["quellen"]), hide_index=True, width="stretch")
         with st.expander("Vollständiger Recherchebericht"):
             st.markdown(r.get("bericht", ""))
+    with st.expander("Recherche kostenlos über claude.ai (dein Abo)", expanded=not r):
+        st.caption("Auftragstext kopieren → auf claude.ai einfügen (Websuche an) → Antwort hier einfügen → Übernehmen.")
+        st.code(ki.prompt_standort(prop.ort or "", prop.bundesland, prop.plz, prop.adresse), language=None)
+        ant = st.text_area("Antwort von claude.ai", height=150, key="rech_antwort")
+        if st.button("Recherche übernehmen", disabled=not ant.strip()):
+            try:
+                d = ki.antwort_einlesen(ant, ki.KiStandort)
+                db.kv_set(
+                    recherche_key(prop),
+                    {
+                        "abgerufen": date.today().isoformat(),
+                        "daten": d.model_dump(),
+                        "bericht": d.zusammenfassung,
+                        "hinweise": ["über claude.ai (Abo)"],
+                    },
+                )
+                st.rerun()
+            except ki.KiFehler as exc:
+                st.error(str(exc))
     kann = ki.verfuegbar(ss.get("api_key"))
-    if st.button(
-        "KI-Recherche starten" if not r else "KI-Recherche aktualisieren",
+    if kann and st.button(
+        "KI-Recherche per API (kostenpflichtig)" if not r else "KI-Recherche per API aktualisieren (kostenpflichtig)",
         disabled=not kann or not prop.ort,
         help=None if kann else "API-Schlüssel unter Einstellungen → KI eintragen",
     ):
@@ -1440,8 +1656,8 @@ def live_panel(prop: Property) -> None:
         except ki.KiFehler as exc:
             st.error(str(exc))
     st.caption(
-        "Angebotsmieten sind keine Vertragsmieten; Werte mit Quelle prüfen. Kosten über deinen API-Schlüssel: "
-        "grob 0,30–1 € je Recherche (Websuche und gelesene Seiten); die Ergebnisse werden gespeichert."
+        "Angebotsmieten sind keine Vertragsmieten; Werte mit Quelle prüfen. Ergebnisse werden gespeichert und "
+        "nach 30 Tagen als veraltet markiert."
     )
     st.divider()
 
@@ -1988,10 +2204,11 @@ def page_settings() -> None:
         pd.DataFrame([{"Bundesland": k, "Satz": pct(v, 1)} for k, v in grest_table().items()]), hide_index=True
     )
     st.caption("Anpassen in config/defaults.json. Dort auch Zielwerte, Ampel-Schwellen und Standardannahmen.")
-    st.subheader("KI (Anthropic Claude) – optional")
+    st.subheader("KI")
     st.caption(
-        "Für KI-Auslese von Exposés und Standort-Recherche. Am sichersten als Umgebungsvariable "
-        "ANTHROPIC_API_KEY setzen. Hier eingegeben gilt der Schlüssel nur für diese Sitzung und wird nicht gespeichert."
+        "Kostenlos: Auslese und Recherche über dein Claude-Abo auf claude.ai (Auftragstext kopieren, Antwort einfügen). "
+        "Nur falls gewünscht: automatischer Weg mit eigenem Anthropic-API-Schlüssel (kostenpflichtig, getrennt vom Abo). "
+        "Hier eingegeben gilt der Schlüssel nur für diese Sitzung."
     )
     key = st.text_input("API-Schlüssel (nur Sitzung)", value=ss.get("api_key", ""), type="password")
     ss.api_key = key or None
@@ -2001,8 +2218,16 @@ def page_settings() -> None:
         "Standortdaten automatisch abrufen und nach Ablauf erneuern", value=db.kv_get("auto_abgleich", True)
     )
     db.kv_set("auto_abgleich", auto)
+    st.caption(
+        "Regionalstatistik (regionalstatistik.de, kostenloses Konto): Nutzername + Passwort ODER persönlicher "
+        "Token. Gilt nur für diese Sitzung; dauerhaft über Umgebungsvariablen GENESIS_USER/GENESIS_PASSWORD "
+        "bzw. GENESIS_TOKEN."
+    )
+    g1, g2 = st.columns(2)
+    ss.genesis_nutzer = g1.text_input("Nutzername / E-Mail", value=ss.get("genesis_nutzer") or "") or None
+    ss.genesis_passwort = g2.text_input("Passwort", value=ss.get("genesis_passwort") or "", type="password") or None
     tok = st.text_input(
-        "GENESIS-Token (Regionalstatistik/Destatis/Zensus, kostenloses Konto; nur Sitzung)",
+        "oder persönlicher Token (aus „Webservice-Schnittstelle (API)“ nach Anmeldung)",
         value=ss.get("genesis_token", ""),
         type="password",
         help="Alternativ Umgebungsvariable GENESIS_TOKEN. Tabellen in config/defaults.json → marktdaten.genesis_tabellen.",
@@ -2306,14 +2531,10 @@ def page_process() -> None:
                 "Checklistenpunkt (wird abgehakt)", ["–"] + list(items), format_func=lambda k: items.get(k, "keiner")
             )
             if up and st.button("Speichern", key="doc_save"):
-                ziel = ROOT / "data" / "local" / "dokumente" / str(ss.pid)
-                ziel.mkdir(parents=True, exist_ok=True)
-                name = Path(up.name).name
-                (ziel / name).write_bytes(up.getvalue())
-                db.add_document(ss.pid, name, str(ziel / name), up.type, None if zuordnung == "–" else zuordnung)
+                aw = dokument_ablegen(ss.pid, up.name, up.getvalue())
                 if zuordnung != "–":
                     db.set_check(ss.pid, zuordnung, True)
-                st.success("Gespeichert.")
+                st.success(f"Gespeichert ({aw.typ}, {len(aw.funde)} Funde – siehe Analyse → Stärken & Risiken).")
             docs = db.documents(ss.pid)
             if docs:
                 st.dataframe(

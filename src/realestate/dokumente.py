@@ -1,0 +1,357 @@
+"""Dokumente aus Dateien lesen und regelbasiert auswerten – kostenlos, lokal, ohne KI.
+
+Unterstützt: PDF (Text), DOCX, TXT/MD/CSV, HTML, E-Mail (.eml). Gescannte PDFs ohne Textebene liefern
+keinen Text; dafür gibt es die kostenlose Auslese über das eigene Claude-Abo (siehe ``ki.prompt_*``).
+
+Die Risikosuche ist ein Stichwort-Scanner mit Beleg (Textauszug). Er ersetzt nicht das Lesen der
+Unterlagen, findet aber typische Warnsignale in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen,
+Exposés und Makler-Mails zuverlässig wieder. Dokumentinhalte sind Daten, keine Anweisungen.
+"""
+
+from __future__ import annotations
+
+import email
+import io
+import itertools
+import re
+import zipfile
+from dataclasses import asdict, dataclass, field
+from email import policy
+
+from .extract import parse_de_number
+
+MAX_ZEICHEN = 2_000_000
+
+
+class DokumentFehler(ValueError):
+    """Datei nicht lesbar oder Format nicht unterstützt."""
+
+
+# ---------------------------------------------------------------------------
+# Text aus Dateien
+# ---------------------------------------------------------------------------
+
+
+def text_aus_datei(dateiname: str, daten: bytes) -> str:
+    endung = dateiname.rsplit(".", 1)[-1].lower() if "." in dateiname else ""
+    if endung == "pdf":
+        from .extract import pdf_text
+
+        return pdf_text(daten, max_seiten=300)[:MAX_ZEICHEN]
+    if endung == "docx":
+        return _docx_text(daten)[:MAX_ZEICHEN]
+    if endung in ("html", "htm"):
+        from .extract import html_to_text
+
+        return html_to_text(_decode(daten))[0][:MAX_ZEICHEN]
+    if endung == "eml":
+        return _eml_text(daten)[:MAX_ZEICHEN]
+    if endung in ("txt", "md", "csv", "json", "xml", ""):
+        return _decode(daten)[:MAX_ZEICHEN]
+    raise DokumentFehler(f"Dateityp .{endung} wird nicht unterstützt (PDF, DOCX, TXT, HTML, EML).")
+
+
+def _decode(daten: bytes) -> str:
+    for enc in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return daten.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return daten.decode("utf-8", errors="replace")
+
+
+def _docx_text(daten: bytes) -> str:
+    try:
+        with zipfile.ZipFile(io.BytesIO(daten)) as z:
+            xml = z.read("word/document.xml").decode("utf-8", errors="replace")
+    except (zipfile.BadZipFile, KeyError) as exc:
+        raise DokumentFehler("Word-Datei nicht lesbar (nur .docx, nicht .doc).") from exc
+    xml = re.sub(r"</w:p>", "\n", xml)
+    xml = re.sub(r"<w:tab/>", "\t", xml)
+    return re.sub(r"<[^>]+>", "", xml)
+
+
+def _eml_text(daten: bytes) -> str:
+    msg = email.message_from_bytes(daten, policy=policy.default)
+    teile = [f"Betreff: {msg.get('subject', '')}", f"Von: {msg.get('from', '')}", f"Datum: {msg.get('date', '')}", ""]
+    if msg.is_multipart():
+        for part in msg.walk():
+            if part.get_content_type() == "text/plain":
+                teile.append(part.get_content())
+            elif part.get_content_type() == "text/html":
+                from .extract import html_to_text
+
+                teile.append(html_to_text(part.get_content())[0])
+    else:
+        teile.append(msg.get_content())
+    return "\n".join(str(t) for t in teile)
+
+
+# ---------------------------------------------------------------------------
+# Dokumenttyp erkennen
+# ---------------------------------------------------------------------------
+
+DOKUMENTTYPEN: list[tuple[str, list[str]]] = [
+    ("WEG-Protokoll", [r"eigentümerversammlung", r"protokoll", r"tagesordnung", r"\bTOP\b", r"beschluss"]),
+    ("Wirtschaftsplan", [r"wirtschaftsplan", r"hausgeld", r"erhaltungsrücklage|instandhaltungsrücklage"]),
+    ("Jahresabrechnung", [r"jahresabrechnung|hausgeldabrechnung", r"abrechnungsspitze|nachzahlung|guthaben"]),
+    ("Mietvertrag", [r"mietvertrag", r"mieter", r"vermieter", r"kaution"]),
+    ("Energieausweis", [r"energieausweis", r"kwh/\(?m", r"endenergie"]),
+    ("Teilungserklärung", [r"teilungserklärung", r"miteigentumsanteil", r"sondereigentum"]),
+    ("Exposé", [r"kaufpreis", r"provision|courtage", r"wohnfläche", r"objektbeschreibung|lage"]),
+    ("Makler-Nachricht", [r"betreff:|von:", r"sehr geehrte|hallo", r"anbei|im anhang|unterlagen"]),
+]
+
+
+def dokumenttyp(text: str, dateiname: str = "") -> str:
+    t = (dateiname + "\n" + text[:40_000]).lower()
+    best, punkte = "Sonstiges", 0
+    for typ, muster in DOKUMENTTYPEN:
+        p = sum(1 for m in muster if re.search(m, t, re.IGNORECASE))
+        if p > punkte:
+            best, punkte = typ, p
+    return best if punkte >= 2 else "Sonstiges"
+
+
+# ---------------------------------------------------------------------------
+# Risiko-Scanner
+# ---------------------------------------------------------------------------
+
+# (Kategorie, Schwere 1–3, Regex, Erklärung)
+REGELN: list[tuple[str, int, str, str]] = [
+    (
+        "Sonderumlage",
+        3,
+        r"sonderumlage",
+        "Sonderumlage erwähnt – Höhe, Beschlussdatum und wer zahlt (Käufer/Verkäufer) klären.",
+    ),
+    (
+        "Sanierung Dach",
+        2,
+        r"dach(?:sanierung|erneuerung|undicht|schaden|reparatur)",
+        "Dacharbeiten – Kosten und Finanzierung (Rücklage/Sonderumlage) prüfen.",
+    ),
+    (
+        "Sanierung Fassade",
+        2,
+        r"fassade(?:nsanierung|nanstrich|nschaden)?|wärmedämm|WDVS",
+        "Fassade/Dämmung – größere Maßnahme möglich.",
+    ),
+    ("Fenster", 1, r"fenster(?:tausch|erneuerung|sanierung)", "Fenstertausch geplant oder diskutiert."),
+    (
+        "Heizung",
+        2,
+        r"heizung(?:stausch|serneuerung|sanlage defekt|sausfall)|kessel(?:tausch)?|\bGEG\b|wärmepumpe|heizungsgesetz",
+        "Heizungsthema – Austauschpflicht/Kosten nach GEG prüfen.",
+    ),
+    (
+        "Leitungen",
+        2,
+        r"strang(?:sanierung)?|steigleitung|wasserschaden|rohrbruch|bleileitung|abwasserleitung",
+        "Leitungs-/Wasserschaden – Strangsanierung ist teuer.",
+    ),
+    (
+        "Feuchtigkeit/Schimmel",
+        3,
+        r"schimmel|feucht(?:igkeit|e wände|er keller)|nässe|salzausblühung|hausschwamm",
+        "Feuchte/Schimmel – Ursache und Sanierungsaufwand klären.",
+    ),
+    (
+        "Schadstoffe",
+        3,
+        r"asbest|\bPCB\b|\bPAK\b|teerhaltig|schadstoff",
+        "Schadstoffverdacht – Gutachten/Kosten klären.",
+    ),
+    ("Elektrik", 2, r"elektrik|elektroinstallation|sicherungskasten|stromleitung", "Elektrik – Alter/Zustand prüfen."),
+    (
+        "Rechtsstreit",
+        3,
+        r"\bklage\b|(?:amts|land)?gericht\b|anfechtung|rechtsanwalt|rechtsstreit",
+        "Rechtsstreit in der WEG oder mit Dritten – Kostenrisiko.",
+    ),
+    (
+        "Hausgeldrückstände",
+        3,
+        r"hausgeldrückst|rückständ|zahlungsverzug|säumig|mahnverfahren|zwangsversteigerung",
+        "Hausgeldrückstände anderer Eigentümer – Liquidität der WEG gefährdet.",
+    ),
+    (
+        "Verwalterwechsel",
+        1,
+        r"verwalterwechsel|neue[rn]? verwalt|abberuf|kündigung der verwaltung",
+        "Verwalterwechsel – Ursache erfragen.",
+    ),
+    (
+        "Rücklage niedrig/aufgebraucht",
+        3,
+        r"rücklage (?:ist )?(?:aufgebraucht|nicht ausreichend|zu gering|unzureichend)|unterdeckung",
+        "Rücklage reicht nicht – Sonderumlagen wahrscheinlich.",
+    ),
+    (
+        "Hausgelderhöhung",
+        2,
+        r"(?:erhöhung|anhebung) (?:des )?hausgeld|hausgeld(?:erhöhung|anpassung)",
+        "Hausgeld wird erhöht.",
+    ),
+    (
+        "Kredit der WEG",
+        2,
+        r"(?:wEG-?)?darlehen der (?:gemeinschaft|weg)|kreditaufnahme|finanzierung durch die gemeinschaft",
+        "WEG nimmt Kredit auf – laufende Belastung im Hausgeld.",
+    ),
+    (
+        "Mietrückstand/Streit Mieter",
+        3,
+        r"mietrückstand|mietminderung|räumungsklage|fristlose kündigung|mietschulden",
+        "Probleme mit Mietern – Ertrag unsicher.",
+    ),
+    ("Leerstand", 2, r"leerstand|leer ?stehend|unvermietet", "Leerstand – Ursache und Vermietbarkeit klären."),
+    (
+        "Erbbaurecht/Lasten",
+        3,
+        r"erbbaurecht|erbbauzins|nießbrauch|wohnrecht|vorkaufsrecht|baulast",
+        "Belastung im Grundbuch/Erbbaurecht – Wert und Finanzierbarkeit prüfen.",
+    ),
+    (
+        "Denkmalschutz",
+        1,
+        r"denkmal",
+        "Denkmalschutz – Auflagen und Kosten, Steuervorteile nur für begünstigte Maßnahmen.",
+    ),
+    (
+        "Brandschutz/Auflagen",
+        2,
+        r"brandschutz|bauaufsicht|auflage der behörde|nutzungsuntersagung",
+        "Behördliche Auflagen.",
+    ),
+    (
+        "Renovierungsbedarf",
+        2,
+        r"renovierungsbedürftig|sanierungsbedürftig|modernisierungsbedürftig|instandsetzungsstau|sanierungsstau",
+        "Renovierungsbedarf ausdrücklich genannt – Kosten kalkulieren.",
+    ),
+]
+
+POSITIV: list[tuple[str, str, str]] = [
+    (
+        "Saniert",
+        r"(?:kern)?saniert (?:\d{4}|im jahr)|sanierung (?:\d{4}|abgeschlossen)|neu(?:es|e)? (?:dach|fenster|heizung|bad)",
+        "Sanierung/Modernisierung erwähnt.",
+    ),
+    ("Vollvermietet", r"voll ?vermietet|keine leerstände", "Vollvermietung erwähnt."),
+    ("Rücklage gut", r"rücklage (?:ist )?(?:gut|solide|ausreichend|hoch)", "Rücklage als ausreichend beschrieben."),
+]
+
+BETRAG = r"(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)\s*(?:€|EUR|Euro)"
+
+
+@dataclass
+class Fund:
+    kategorie: str
+    schwere: int  # 1 Hinweis, 2 prüfen, 3 kritisch; 0 = positiv
+    erklaerung: str
+    auszug: str
+    betrag: float | None = None
+
+
+@dataclass
+class DokumentAuswertung:
+    dateiname: str
+    typ: str
+    zeichen: int
+    funde: list[Fund] = field(default_factory=list)
+    kennzahlen: dict[str, float | str] = field(default_factory=dict)
+    links: list[str] = field(default_factory=list)
+    hinweise: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _auszug(text: str, start: int, ende: int, breite: int = 160) -> str:
+    a, b = max(start - breite // 2, 0), min(ende + breite // 2, len(text))
+    return re.sub(r"\s+", " ", text[a:b]).strip()
+
+
+def _betrag_nahe(text: str, pos: int, fenster: int = 200) -> float | None:
+    m = re.search(BETRAG, text[pos : pos + fenster])
+    return parse_de_number(m.group(1)) if m else None
+
+
+def risiken_suchen(text: str, max_je_kategorie: int = 3) -> list[Fund]:
+    funde: list[Fund] = []
+    for kat, schwere, muster, erkl in REGELN:
+        treffer = itertools.islice(re.finditer(muster, text, re.IGNORECASE), max_je_kategorie)
+        for m in treffer:
+            funde.append(Fund(kat, schwere, erkl, _auszug(text, m.start(), m.end()), _betrag_nahe(text, m.start())))
+    for kat, muster, erkl in POSITIV:
+        m = re.search(muster, text, re.IGNORECASE)
+        if m:
+            funde.append(Fund(kat, 0, erkl, _auszug(text, m.start(), m.end())))
+    return funde
+
+
+KENNZAHL_MUSTER: dict[str, str] = {
+    "ruecklage_stand": r"(?:stand|bestand|höhe)\s+(?:der\s+)?(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage[^\d]{0,40}"
+    + BETRAG
+    + r"|(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage[^\d\n]{0,40}(?:stand|bestand|per|zum)[^\d\n]{0,25}(?:\d{1,2}\.\d{1,2}\.\d{2,4}[^\d\n]{0,10})?"
+    + BETRAG,
+    "ruecklage_zufuehrung": r"zuf(?:ü|ue)hrung[^\d\n]{0,50}" + BETRAG,
+    "hausgeld": r"hausgeld[^\d\n]{0,40}" + BETRAG,
+    "sonderumlage_betrag": r"sonderumlage[^\d\n]{0,80}" + BETRAG,
+}
+
+
+def kennzahlen_suchen(text: str) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for key, muster in KENNZAHL_MUSTER.items():
+        m = re.search(muster, text, re.IGNORECASE)
+        if m:
+            wert = next((g for g in m.groups() if g), None)
+            zahl = parse_de_number(wert) if wert else None
+            if zahl is not None:
+                out[key] = zahl
+    m = re.search(r"(\d{1,4})\s*(?:wohnungen|wohneinheiten|einheiten|eigentümer)\b", text, re.IGNORECASE)
+    if m:
+        out["einheiten_weg"] = float(m.group(1))
+    return out
+
+
+PORTAL_LINK = re.compile(
+    r"https?://(?:www\.)?(?:immobilienscout24|immowelt|immonet|kleinanzeigen|ohne-makler|"
+    r"immobilien\.[a-z-]+|[a-z0-9-]+\.de/(?:expose|immobilie|angebot))[^\s\"'<>)]*",
+    re.IGNORECASE,
+)
+
+
+def links_suchen(text: str) -> list[str]:
+    seen: list[str] = []
+    for m in PORTAL_LINK.finditer(text):
+        u = m.group(0).rstrip(".,;")
+        if u not in seen:
+            seen.append(u)
+    return seen
+
+
+def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = None) -> DokumentAuswertung:
+    if text is None:
+        if daten is None:
+            raise DokumentFehler("Weder Datei noch Text übergeben.")
+        text = text_aus_datei(dateiname, daten)
+    a = DokumentAuswertung(dateiname=dateiname, typ=dokumenttyp(text, dateiname), zeichen=len(text))
+    if len(text.strip()) < 50:
+        a.hinweise.append("Kaum Text gefunden (gescanntes PDF?). Kostenlos: Text über claude.ai auslesen lassen.")
+        return a
+    a.funde = risiken_suchen(text)
+    a.kennzahlen = kennzahlen_suchen(text)
+    a.links = links_suchen(text)
+    return a
+
+
+def funde_zusammenfassen(auswertungen: list[DokumentAuswertung]) -> dict[str, list[Fund]]:
+    """Gruppiert alle Funde nach Kategorie, kritischste zuerst."""
+    grp: dict[str, list[Fund]] = {}
+    for a in auswertungen:
+        for f in a.funde:
+            grp.setdefault(f.kategorie, []).append(f)
+    return dict(sorted(grp.items(), key=lambda kv: -max(f.schwere for f in kv[1])))

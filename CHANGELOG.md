@@ -6,6 +6,20 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Dateien & Links:** mehrere Dateien (PDF, DOCX, TXT, HTML, EML) und Angebots-Links auf einmal laden;
+  Dokumenttyp wird erkannt, Exposés werden als Objekt angelegt, Unterlagen dem Objekt zugeordnet.
+- **Risikosuche in Dokumenten** (lokal, kostenlos): Sonderumlagen mit Betrag, Sanierungen, Feuchte, Schadstoffe,
+  Rechtsstreit, Hausgeldrückstände u. a. mit Textauszug; Rücklagenstand und Angebots-Links werden erkannt.
+- **Stärken & Risiken:** neuer Analyse-Reiter mit Gut/Schlecht-Übersicht je Kategorie, inkl. Bauteil-Lebensdauer
+  nach Baujahr, Rücklagen- und Hausgeld-Faustwerten (konfigurierbar), Ort, Mieten und Dokumentfunden.
+- **KI kostenlos über claude.ai:** Auftragstexte für Exposé-Auslese, Dokumentprüfung und Standortrecherche;
+  die eingefügte Antwort wird gegen das Schema geprüft und übernommen – ohne API-Kosten.
+- **Regionalstatistik** auch mit Nutzername und Passwort statt Token.
+
+### Geändert
+- API-gestützte KI ist nur noch eine optionale, ausdrücklich kostenpflichtige Variante.
+
 ## [0.1.0] – 2026-12-02
 
 ### Neu

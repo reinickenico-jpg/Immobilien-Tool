@@ -27,8 +27,9 @@ Bedienung „für Dummies“: [HILFE.md](HILFE.md) (auch in der App unter „❓
 Optional für KI-Funktionen und amtliche Statistik (nie ins Repository schreiben):
 
 ```bash
-export ANTHROPIC_API_KEY="sk-ant-..."   # KI-Auslese von Exposés, KI-Standortrecherche
-export GENESIS_TOKEN="..."              # kostenloses Konto bei regionalstatistik.de / destatis.de
+export ANTHROPIC_API_KEY="sk-ant-..."   # nur für die optionale, kostenpflichtige API-Variante
+export GENESIS_USER="..."               # kostenloses Konto bei regionalstatistik.de
+export GENESIS_PASSWORD="..."           # (alternativ GENESIS_TOKEN)
 ```
 
 Prüfungen (wie im GitHub-Check „Tests“):
@@ -57,7 +58,9 @@ python -m pytest
 | Bank | Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
 | Live-Abgleich | Automatisch: Gemeinde/Bundesland/AGS (OSM Nominatim), Einwohner-Zeitreihe (Wikidata), Umfeld (OSM Overpass); Cache mit automatischer Erneuerung nach 30 Tagen; optional GENESIS mit Token |
-| KI (optional) | Claude liest Exposé-Text, PDF, Scans und Screenshots inkl. Einzelmieten mit Beleg; Standortrecherche per Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitsmarkt) mit Quellen |
+| Dokumente & Risiken | Mehrere Dateien/Links auf einmal; lokale Risikosuche in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen, Exposés und Makler-Mails; Reiter „Stärken & Risiken“ mit Bauteil-Lebensdauer, Rücklagen-, Hausgeld-, Lage- und Mietbewertung |
+| KI kostenlos | Auftragstexte für claude.ai (eigenes Abo): Exposé-Auslese, Dokumentprüfung, Standortrecherche; Antwort einfügen → geprüft übernommen |
+| KI per API (optional, kostenpflichtig) | Claude liest Exposé-Text, PDF, Scans und Screenshots inkl. Einzelmieten mit Beleg; Standortrecherche per Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitsmarkt) mit Quellen |
 | Prozess | Phasen von Suche bis Bestand, automatische Aufgaben mit Fristen, Suchprofil-Schnellcheck, Besichtigungsprotokoll, Bankangebote-Vergleich, Dokumentablage, Kaufpreisangebot, Fristen im Bestand |
 | Vergleich | Alle Objekte nebeneinander mit denselben aktuellen Annahmen; jedes erfasste Angebot wird automatisch gespeichert |
 | Tilgung | frei wählbar: Anfangstilgung %, Wunschrate €/Monat oder schuldenfrei in n Jahren |
@@ -85,6 +88,8 @@ src/realestate/
   marktdaten.py              Live-Abgleich öffentlicher Datenquellen mit Cache
   ki.py                      optionale KI-Auslese und Standortrecherche (Anthropic)
   prozess.py                 Phasen, Aufgaben, Schnellcheck, Besichtigung, Bankangebote, Fristen
+  dokumente.py               Text aus Dateien, Dokumenttyp, Risikosuche mit Beleg
+  risiken.py                 Stärken-&-Risiken-Übersicht
   report.py / charts.py      Export, Diagramme
   pipeline.py                Bündelt eine komplette Analyse (eine Quelle für UI, Report, Speicherung)
   checklists.py / broker.py / household.py / atlas.py

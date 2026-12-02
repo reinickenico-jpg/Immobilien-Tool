@@ -15,11 +15,12 @@ Anlageberatung.
 
 ## In 5 Schritten zur Entscheidung
 
-1. **➕ Objekt erfassen** – Inserats-URL einfügen, Exposé-Text/PDF einfügen oder per **🤖 KI-Auslese** PDF,
-   Scan oder Screenshot auslesen lassen. Große Portale sperren automatische Abrufe oft – dann den Text kopieren.
+1. **➕ Objekt erfassen** – Inserats-URL einfügen, unter **📂 Dateien & Links** mehrere Links und Dateien auf einmal
+   laden (Exposé, WEG-Protokolle, Wirtschaftsplan, Abrechnungen, Makler-Mails) oder über **🤖 KI über claude.ai
+   (kostenlos)** auslesen lassen. Große Portale sperren automatische Abrufe oft – dann das Exposé als PDF hochladen.
    Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
    (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
-2. **🧮 Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter Reiter für Cashflow, Finanzierung, Steuern,
+2. **🧮 Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter Reiter für **Stärken & Risiken**, Cashflow, Finanzierung, Steuern,
    Entwicklung über Jahre, Stresstests, Zielpreise, Lage, Mietvergleich, Bewertung und Export. Links in der
    Seitenleiste verstellst du alle Annahmen live (Kaufpreis, Zins, **Tilgung**, Kosten, Steuer, Prognose).
 3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
@@ -35,8 +36,8 @@ Anlageberatung.
 | Seite | Wofür |
 |---|---|
 | 📊 Dashboard | Alle gespeicherten Objekte mit Ampel, Karte und Phase |
-| ➕ Objekt erfassen | URL, Text/PDF, KI-Auslese, Beispiele, gespeicherte Objekte, Formular |
-| 🧮 Analyse | Alle Berechnungen, Diagramme, Live-Regler, Export |
+| ➕ Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
+| 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Diagramme, Live-Regler, Export |
 | 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
@@ -114,19 +115,57 @@ In der Seitenleiste unter *Finanzierung → Tilgung festlegen über*:
 
 **Ampel:** 🟢 Ziel erreicht · 🟡 knapp · 🟠 Prüfbereich · 🔴 verfehlt · ⚪ Daten fehlen.
 
+## Dateien, Links und Risiken
+
+- **📂 Dateien & Links** (unter *Objekt erfassen*): beliebig viele Dateien (PDF, Word .docx, TXT, HTML, E-Mail .eml)
+  und Angebots-Links auf einmal. Exposés werden als Objekt angelegt; WEG-Protokolle, Wirtschaftspläne,
+  Abrechnungen und Makler-Mails werden dem aktuellen Objekt zugeordnet und **automatisch und kostenlos** nach
+  Warnsignalen durchsucht: Sonderumlagen (mit Betrag), Dach/Fassade/Fenster/Heizung/Leitungen, Feuchte/Schimmel,
+  Schadstoffe, Rechtsstreit, Hausgeldrückstände, Verwalterwechsel, Hausgelderhöhung, WEG-Kredit, Leerstand,
+  Mieterprobleme, Grundbuchlasten – jeweils mit dem Textauszug als Beleg. Der Rücklagenstand wird erkannt.
+- **Stärken & Risiken** (Reiter in der Analyse): verständliche Liste ✅ gut / ⚠️ schlecht / ➖ neutral / ❔ offen
+  zu Objekt & Zustand (inkl. Alter und typischer Lebensdauer von Dach, Fassade, Fenstern, Heizung, Leitungen,
+  Elektrik, Bädern), Energie, Rücklagen & WEG, Hausgeld, Mieten, Ort, Rendite, Recht und den Dokumentfunden.
+  Die Faustwerte (z. B. Rücklage unter 7 € je m² und Jahr = schwach) stehen in `config/defaults.json`.
+- Gescannte PDFs ohne Text: über **KI über claude.ai** auslesen lassen.
+
+## KI kostenlos über dein Claude-Abo
+
+Das Tool schreibt einen fertigen Auftragstext. Du kopierst ihn auf **claude.ai** in einen neuen Chat, hängst
+Exposé oder Unterlagen an und kopierst Claudes Antwort zurück ins Tool → **Übernehmen**. Das läuft über dein
+normales Abo, **ohne Zusatzkosten**. Es gibt drei Aufträge:
+- *Objekt erfassen → KI über claude.ai*: **Exposé → Objektdaten** (inkl. Einzelmieten) und
+  **Unterlagen → Risiken** (WEG-Protokolle, Wirtschaftsplan …).
+- *Analyse → Lage → Recherche kostenlos über claude.ai*: Mietspiegel, Angebotsmieten, Leerstand, Arbeitsmarkt
+  mit Quellen (auf claude.ai die Websuche eingeschaltet lassen).
+
+Die Antwort wird gegen dasselbe Format geprüft; passt sie nicht, zeigt das Tool, welches Feld fehlt.
+
+## Amtliche Statistik (Regionaldatenbank) – optional, kostenlos
+
+1. **https://www.regionalstatistik.de/genesis/online** öffnen → oben **„Anmeldung“** → **„Registrierung“** →
+   Formular ausfüllen → E-Mail bestätigen.
+2. Im Tool unter **⚙️ Einstellungen → Live-Abgleich** einfach **Nutzername und Passwort** eintragen. Das genügt
+   laut offizieller Anleitung der Statistikämter.
+3. Alternativ der persönliche Token: Er steht nach der Anmeldung auf regionalstatistik.de im Fenster
+   „Webservice-Schnittstelle (API)“.
+
+`statistikportal.de` ist nur die gemeinsame Startseite der Statistikämter – das Konto brauchst du auf
+regionalstatistik.de.
+
 ## Live-Abgleich und KI
 
 - **Automatisch und kostenlos:** Gemeinde, Bundesland und Gemeindeschlüssel (OpenStreetMap), Einwohner-Zeitreihe
   (Wikidata), Umfeld im Umkreis (OpenStreetMap). Die Daten werden gespeichert und nach 30 Tagen automatisch
   erneuert; „Jetzt aktualisieren“ holt sie sofort neu.
-- **Mit API-Schlüssel (kostenpflichtig):** KI-Auslese von Exposés und KI-Standortrecherche per
+- **Optional mit API-Schlüssel (kostenpflichtig, nicht nötig):** automatische KI-Auslese von Exposés und KI-Standortrecherche per
   Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitslosigkeit) – immer mit Quelle. Den Schlüssel
   bekommst du unter console.anthropic.com; am besten als Umgebungsvariable `ANTHROPIC_API_KEY` setzen.
   Die API wird getrennt vom Claude-Abo nach Verbrauch abgerechnet (Guthaben vorab aufladen, Ausgabenlimit
   einstellbar). Grobe Richtwerte: **Exposé-Auslese ca. 0,05–0,30 €** (je nach Seitenzahl, Scans teurer),
   **Standortrecherche ca. 0,30–1 €** (mehrere Websuchen plus gelesene Seiten). Ergebnisse werden gespeichert,
   eine Recherche je Standort reicht in der Regel für Monate.
-- **Statistikämter (GENESIS):** mit kostenlosem Konto und Token (Einstellungen) zusätzlich amtliche Tabellen.
+- **Statistikämter (GENESIS):** mit kostenlosem Konto (Nutzername/Passwort oder Token) zusätzlich amtliche Tabellen.
 - Mietportale (ImmoScout24 usw.) werden **nicht** automatisch ausgelesen – sie sperren das und verbieten es meist.
 - Übertragen werden nur Ort/Adresse bzw. Exposé-Unterlagen – nie dein Steuerprofil.
 

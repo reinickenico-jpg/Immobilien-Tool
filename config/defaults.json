@@ -100,5 +100,87 @@
     "max_alter_tage": 30,
     "_hinweis_genesis": "Tabellen nur mit eigenem GENESIS-Token; Format: name -> {tabelle, quelle}. Codes vor Nutzung im GENESIS-Katalog prüfen.",
     "genesis_tabellen": {}
+  },
+  "risiko": {
+    "_hinweis": "Faustwerte aus der Praxis, keine Norm. Editierbar.",
+    "komponenten_zyklus_jahre": {
+      "Dach": [
+        40,
+        50
+      ],
+      "Fassade/Dämmung": [
+        30,
+        40
+      ],
+      "Fenster": [
+        25,
+        35
+      ],
+      "Heizung": [
+        20,
+        25
+      ],
+      "Wasser-/Abwasserleitungen": [
+        40,
+        50
+      ],
+      "Elektrik": [
+        35,
+        45
+      ],
+      "Bäder": [
+        25,
+        30
+      ]
+    },
+    "komponenten_stichworte": {
+      "Dach": [
+        "dach"
+      ],
+      "Fassade/Dämmung": [
+        "fassade",
+        "dämm",
+        "wdvs"
+      ],
+      "Fenster": [
+        "fenster"
+      ],
+      "Heizung": [
+        "heizung",
+        "kessel",
+        "therme",
+        "wärmepumpe",
+        "fernwärme"
+      ],
+      "Wasser-/Abwasserleitungen": [
+        "leitung",
+        "strang",
+        "rohr"
+      ],
+      "Elektrik": [
+        "elektr",
+        "strom"
+      ],
+      "Bäder": [
+        "bad",
+        "sanitär"
+      ]
+    },
+    "ruecklage_zufuehrung_qm_jahr": {
+      "schwach": 7.0,
+      "gut": 12.0
+    },
+    "ruecklage_bestand_qm": {
+      "schwach": 20.0,
+      "gut": 50.0
+    },
+    "hausgeld_gesamt_qm_monat": {
+      "niedrig": 2.0,
+      "hoch": 4.5
+    },
+    "bevoelkerung_trend_5j": {
+      "schwach": -0.02,
+      "gut": 0.01
+    }
   }
 }
