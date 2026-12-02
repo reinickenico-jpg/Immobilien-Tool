@@ -63,6 +63,30 @@ CREATE TABLE IF NOT EXISTS geocache (
     query TEXT PRIMARY KEY,
     lat REAL, lon REAL, display TEXT, created TEXT
 );
+CREATE TABLE IF NOT EXISTS marktdaten (
+    key TEXT PRIMARY KEY,
+    data_json TEXT NOT NULL,
+    abgerufen TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS aufgaben (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    property_id INTEGER,
+    titel TEXT NOT NULL,
+    faellig TEXT,
+    erledigt INTEGER NOT NULL DEFAULT 0,
+    phase TEXT,
+    quelle TEXT,
+    created TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS dokumente (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    property_id INTEGER NOT NULL,
+    dateiname TEXT NOT NULL,
+    pfad TEXT NOT NULL,
+    typ TEXT,
+    checklisten_id TEXT,
+    hochgeladen TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS kv (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -234,6 +258,70 @@ class Storage:
                 "INSERT OR REPLACE INTO geocache VALUES (?,?,?,?,?)",
                 (query, lat, lon, display, datetime.now().isoformat()),
             )
+
+    # --- Marktdaten-Cache --------------------------------------------------
+    def marktdaten_get(self, key: str) -> str | None:
+        r = self._conn.execute("SELECT data_json FROM marktdaten WHERE key=?", (key,)).fetchone()
+        return r["data_json"] if r else None
+
+    def marktdaten_put(self, key: str, data_json: str) -> None:
+        with self.tx() as c:
+            c.execute(
+                "INSERT OR REPLACE INTO marktdaten VALUES (?,?,?)",
+                (key, data_json, datetime.now().isoformat(timespec="seconds")),
+            )
+
+    # --- Aufgaben/Fristen ----------------------------------------------------
+    def add_task(
+        self,
+        property_id: int | None,
+        titel: str,
+        faellig: str | None,
+        phase: str | None = None,
+        quelle: str = "manuell",
+    ) -> int:
+        with self.tx() as c:
+            dup = c.execute(
+                "SELECT id FROM aufgaben WHERE property_id IS ? AND titel=? AND erledigt=0", (property_id, titel)
+            ).fetchone()
+            if dup:
+                return int(dup["id"])
+            cur = c.execute(
+                "INSERT INTO aufgaben (property_id, titel, faellig, phase, quelle, created) VALUES (?,?,?,?,?,?)",
+                (property_id, titel, faellig, phase, quelle, datetime.now().isoformat(timespec="seconds")),
+            )
+            return int(cur.lastrowid)
+
+    def tasks(self, property_id: int | None = None, offen: bool | None = None) -> list[dict]:
+        q = "SELECT a.*, p.name FROM aufgaben a LEFT JOIN properties p ON p.id = a.property_id WHERE 1=1"
+        args: list = []
+        if property_id is not None:
+            q += " AND a.property_id = ?"
+            args.append(property_id)
+        if offen is not None:
+            q += " AND a.erledigt = ?"
+            args.append(0 if offen else 1)
+        q += " ORDER BY a.erledigt, COALESCE(a.faellig, '9999'), a.id"
+        return [dict(r) for r in self._conn.execute(q, args).fetchall()]
+
+    def set_task_done(self, task_id: int, done: bool) -> None:
+        with self.tx() as c:
+            c.execute("UPDATE aufgaben SET erledigt=? WHERE id=?", (int(done), task_id))
+
+    # --- Dokumente -----------------------------------------------------------
+    def add_document(
+        self, property_id: int, dateiname: str, pfad: str, typ: str | None, checklisten_id: str | None
+    ) -> int:
+        with self.tx() as c:
+            cur = c.execute(
+                "INSERT INTO dokumente (property_id, dateiname, pfad, typ, checklisten_id, hochgeladen) VALUES (?,?,?,?,?,?)",
+                (property_id, dateiname, pfad, typ, checklisten_id, datetime.now().isoformat(timespec="seconds")),
+            )
+            return int(cur.lastrowid)
+
+    def documents(self, property_id: int) -> list[dict]:
+        rows = self._conn.execute("SELECT * FROM dokumente WHERE property_id=? ORDER BY id DESC", (property_id,))
+        return [dict(r) for r in rows.fetchall()]
 
     def kv_get(self, key: str, default: Any = None) -> Any:
         r = self._conn.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
