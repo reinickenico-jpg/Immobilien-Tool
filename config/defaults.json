@@ -1,0 +1,68 @@
+{
+  "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
+  "model_version": "1.0.0",
+  "grunderwerbsteuer": {
+    "Baden-Württemberg": 0.05,
+    "Bayern": 0.035,
+    "Berlin": 0.06,
+    "Brandenburg": 0.065,
+    "Bremen": 0.055,
+    "Hamburg": 0.055,
+    "Hessen": 0.06,
+    "Mecklenburg-Vorpommern": 0.06,
+    "Niedersachsen": 0.05,
+    "Nordrhein-Westfalen": 0.065,
+    "Rheinland-Pfalz": 0.05,
+    "Saarland": 0.065,
+    "Sachsen": 0.055,
+    "Sachsen-Anhalt": 0.05,
+    "Schleswig-Holstein": 0.065,
+    "Thüringen": 0.05
+  },
+  "erwerb": {
+    "notar_grundbuch_quote": 0.02
+  },
+  "finanzierung": {
+    "sollzins": 0.0575,
+    "anfangstilgung": 0.015,
+    "zinsbindung_jahre": 10,
+    "anschlusszins": 0.07,
+    "eigenkapital": 0.0
+  },
+  "betrieb": {
+    "mietausfall_quote": 0.03,
+    "private_ruecklage_quote_kaufpreis": 0.01,
+    "verwaltung_je_we_monat": 35.0,
+    "hausgeld_nu_default_je_we_monat": 60.0,
+    "hausgeld_default_anteil_weg_ruecklage": 0.5
+  },
+  "steuer": {
+    "grenzsteuersatz_vereinfacht": 0.385,
+    "szenarien": [0.25, 0.30, 0.35, 0.385],
+    "gebaeudeanteil": 0.80,
+    "veranlagung": "einzeln",
+    "jahresbrutto": 68000,
+    "kirchensteuer_satz": 0.08,
+    "kirchensteuerpflichtig": true,
+    "gesetzlich_versichert": true,
+    "tarifjahr": 2026
+  },
+  "ziele": {
+    "bruttorendite_min": 0.09,
+    "bruttorendite_bevorzugt": 0.10,
+    "bruttorendite_pruefbereich_unten": 0.07,
+    "dscr_min": 1.20
+  },
+  "prognose": {
+    "jahre": 30,
+    "mietsteigerung_pa": 0.015,
+    "kostensteigerung_pa": 0.02,
+    "wertsteigerung_pa": 0.01
+  },
+  "ampel": {
+    "bruttorendite": {"gruen": 0.10, "gelb": 0.09, "rot": 0.07},
+    "nettorendite_nach_ruecklagen": {"gruen": 0.05, "gelb": 0.04, "rot": 0.03},
+    "dscr_vor": {"gruen": 1.20, "gelb": 1.10, "rot": 1.00},
+    "cf_nach_steuern_monat": {"gruen": 0.0, "gelb": -50.0, "rot": -150.0}
+  }
+}

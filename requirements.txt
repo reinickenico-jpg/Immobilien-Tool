@@ -1,0 +1,9 @@
+# Laufzeit-Abhängigkeiten (Mindestversionen)
+pydantic>=2.6        # Datenmodell mit Validierung
+streamlit>=1.40      # Oberfläche
+plotly>=5.24         # Diagramme und Karten (Scattermap)
+pandas>=2.1          # Tabellen in der Oberfläche
+requests>=2.31       # Inserats-Abruf und öffentliche Datenquellen
+beautifulsoup4>=4.12 # HTML-Auswertung von Inseraten
+anthropic>=0.75      # optionale KI-Auslese von Exposés (nur mit eigenem API-Schlüssel)
+pypdf>=4.0           # Text aus Exposé-PDFs ohne KI

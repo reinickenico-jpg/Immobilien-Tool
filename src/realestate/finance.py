@@ -1,0 +1,694 @@
+"""Deterministischer Rechenkern: Erwerbskosten, Finanzierung, Cashflow, Kennzahlen.
+
+Alle Raten als Dezimalzahlen (0.0575 = 5,75 %). Geldbeträge werden intern als
+``float`` (IEEE-754 double, ~15 signifikante Stellen) gerechnet und erst bei der
+Anzeige gerundet. Fehlende Pflichtwerte führen zu ``None``-Ergebnissen plus
+Warnung – niemals zu stillen Nullen.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+
+from .config import grest_table
+from .models import Assumptions, Property, RentType, UnitType
+
+EPS = 1e-9
+
+
+# ---------------------------------------------------------------------------
+# Hilfsfunktionen
+# ---------------------------------------------------------------------------
+
+
+def safe_div(a: float | None, b: float | None) -> float | None:
+    """Division mit Nullnenner-/None-Schutz."""
+    if a is None or b is None or abs(b) < EPS:
+        return None
+    return a / b
+
+
+# ---------------------------------------------------------------------------
+# Erwerbskosten
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class AcquisitionCosts:
+    kaufpreis: float | None
+    grest_quote: float | None
+    grest: float | None
+    notar_grundbuch: float | None
+    provision: float | None
+    provision_status: str  # "provisionsfrei" | "fest" | "quote" | "mindestbetrag" | "szenario" | "unbekannt"
+    weitere: float
+    gesamt: float | None  # K
+    nebenkosten: float | None  # K - P
+    proportional: bool  # True, wenn alle Nebenkosten proportional zu P
+    warnungen: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def provision_amount(prop: Property, price: float, scenario_quote: float | None = None) -> tuple[float | None, str]:
+    if prop.provisionsfrei:
+        return 0.0, "provisionsfrei"
+    if prop.provision_fest is not None:
+        return float(prop.provision_fest), "fest"
+    quote = prop.provision_quote
+    status = "quote"
+    if quote is None:
+        if scenario_quote is None:
+            return None, "unbekannt"
+        quote, status = scenario_quote, "szenario"
+    betrag = price * quote
+    if prop.provision_mindestbetrag is not None and betrag < prop.provision_mindestbetrag:
+        return float(prop.provision_mindestbetrag), "mindestbetrag"
+    return betrag, status
+
+
+def acquisition_costs(prop: Property, ass: Assumptions, price: float | None = None) -> AcquisitionCosts:
+    P = prop.kaufpreis if price is None else price
+    op = ass.operating
+    warn: list[str] = []
+    if P is None:
+        return AcquisitionCosts(
+            None,
+            None,
+            None,
+            None,
+            None,
+            "unbekannt",
+            prop.weitere_erwerbskosten,
+            None,
+            None,
+            False,
+            ["Kaufpreis fehlt – keine Berechnung möglich."],
+        )
+
+    grest_quote = op.grest_quote_override
+    if grest_quote is None:
+        if prop.bundesland and prop.bundesland in grest_table():
+            grest_quote = grest_table()[prop.bundesland]
+        else:
+            warn.append(
+                "Bundesland unbekannt – Grunderwerbsteuer nicht bestimmbar. Bitte Bundesland oder Satz angeben."
+            )
+    grest_basis = P - (prop.inventar_kaufpreis or 0.0)
+    grest = grest_basis * grest_quote if grest_quote is not None else None
+    notar = P * op.notar_grundbuch_quote
+
+    prov, prov_status = provision_amount(prop, P, op.provision_quote_szenario)
+    if prov_status == "unbekannt":
+        warn.append("Provision unbekannt – nicht als 0 behandelt. Bitte Provision erfassen oder ein Szenario wählen.")
+    elif prov_status == "szenario":
+        warn.append(f"Provision ist ein Szenario ({op.provision_quote_szenario:.2%}), nicht belegt.")
+
+    weitere = float(prop.weitere_erwerbskosten or 0.0)
+    gesamt = None
+    if grest is not None and prov is not None:
+        gesamt = P + grest + notar + prov + weitere
+    proportional = (
+        prov_status in ("quote", "szenario", "provisionsfrei") and weitere == 0 and not prop.inventar_kaufpreis
+    )
+    return AcquisitionCosts(
+        kaufpreis=P,
+        grest_quote=grest_quote,
+        grest=grest,
+        notar_grundbuch=notar,
+        provision=prov,
+        provision_status=prov_status,
+        weitere=weitere,
+        gesamt=gesamt,
+        nebenkosten=(gesamt - P) if gesamt is not None else None,
+        proportional=proportional,
+        warnungen=warn,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tilgungsplan
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class AmortizationMonth:
+    monat: int
+    restschuld_beginn: float
+    zins: float
+    tilgung: float
+    sondertilgung: float
+    rate: float
+    restschuld_ende: float
+    zinssatz: float
+
+
+def annuity_payment(principal: float, rate: float, tilgung: float) -> float:
+    """Monatsrate nach Anfangstilgungsmodell: L * (i + t) / 12."""
+    return principal * (rate + tilgung) / 12.0
+
+
+def amortization_schedule(
+    principal: float,
+    rate: float,
+    tilgung: float,
+    months: int,
+    zinsbindung_monate: int | None = None,
+    anschlusszins: float | None = None,
+    anschluss_rate_beibehalten: bool = True,
+    anschluss_tilgung: float = 0.02,
+    sondertilgung_pa: float = 0.0,
+) -> list[AmortizationMonth]:
+    """Monatlicher Tilgungsplan.
+
+    Zins = Restschuld zu Monatsbeginn * i/12; Tilgung = min(Restschuld, Rate - Zins).
+    Schlussrate wird begrenzt. Funktioniert auch bei i = 0 (keine Division).
+    Nach Ablauf der Zinsbindung wird mit ``anschlusszins`` weitergerechnet:
+    entweder mit gleicher Rate oder mit neuer Rate aus Restschuld*(i_neu+t_neu)/12.
+    Sondertilgung wird jeweils im 12. Monat eines Jahres geleistet.
+    """
+    rows: list[AmortizationMonth] = []
+    rest = float(principal)
+    payment = annuity_payment(principal, rate, tilgung)
+    current_rate = rate
+    for m in range(1, months + 1):
+        if rest <= EPS:
+            rows.append(AmortizationMonth(m, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, current_rate))
+            continue
+        if zinsbindung_monate and anschlusszins is not None and m == zinsbindung_monate + 1:
+            current_rate = anschlusszins
+            if not anschluss_rate_beibehalten:
+                payment = annuity_payment(rest, anschlusszins, anschluss_tilgung)
+        zins = rest * current_rate / 12.0
+        tilg = min(rest, max(payment - zins, 0.0))
+        rate_eff = zins + tilg
+        start = rest
+        rest -= tilg
+        sonder = 0.0
+        if sondertilgung_pa > 0 and m % 12 == 0 and rest > EPS:
+            sonder = min(rest, sondertilgung_pa)
+            rest -= sonder
+        rows.append(AmortizationMonth(m, start, zins, tilg, sonder, rate_eff, rest, current_rate))
+    return rows
+
+
+def yearly_summary(rows: list[AmortizationMonth]) -> list[dict]:
+    out = []
+    for y in range(0, (len(rows) + 11) // 12):
+        chunk = rows[y * 12 : (y + 1) * 12]
+        if not chunk:
+            break
+        out.append(
+            {
+                "jahr": y + 1,
+                "restschuld_beginn": chunk[0].restschuld_beginn,
+                "zinsen": sum(r.zins for r in chunk),
+                "tilgung": sum(r.tilgung for r in chunk),
+                "sondertilgung": sum(r.sondertilgung for r in chunk),
+                "rate_summe": sum(r.rate for r in chunk) + sum(r.sondertilgung for r in chunk),
+                "restschuld_ende": chunk[-1].restschuld_ende,
+                "zinssatz": chunk[-1].zinssatz,
+            }
+        )
+    return out
+
+
+def payoff_month(rows: list[AmortizationMonth]) -> int | None:
+    for r in rows:
+        if r.restschuld_ende <= EPS:
+            return r.monat
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Mieten und laufende Kosten
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class RentSummary:
+    R: float | None  # monatliche IST-Nettokaltmiete (vermietete Einheiten)
+    R_wohnen: float
+    R_stellplatz: float
+    R_gewerbe: float
+    soll_gesamt: float | None
+    anzahl_einheiten: int
+    anzahl_wohnungen: int
+    vermietete_wohnungen: int
+    leere_wohnungen: int
+    unbekannter_status: int
+    vermietungsquote: float | None
+    status: str  # "belegt" | "angenommen" | "unbekannt"
+    warnungen: list[str] = field(default_factory=list)
+
+
+def rent_summary(prop: Property, ass: Assumptions) -> RentSummary:
+    warn: list[str] = []
+    total = 0.0
+    parts = {UnitType.WOHNUNG: 0.0, UnitType.STELLPLATZ: 0.0}
+    gewerbe = 0.0
+    missing = False
+    assumed = False
+    soll_total = 0.0
+    soll_missing = False
+    vermietet = leer = unbekannt = 0
+    for u in prop.units:
+        if u.typ == UnitType.WOHNUNG:
+            if u.vermietet is True:
+                vermietet += 1
+            elif u.vermietet is False:
+                leer += 1
+            else:
+                unbekannt += 1
+        if u.soll_miete is not None:
+            soll_total += u.soll_miete
+        elif u.typ == UnitType.WOHNUNG:
+            soll_missing = True
+        if u.vermietet is False:
+            continue
+        if u.vermietet is None:
+            warn.append(f"{u.bezeichnung}: Vermietungsstand unbekannt – nicht als Ertrag gezählt.")
+            continue
+        if u.ist_miete is None:
+            warn.append(f"{u.bezeichnung}: vermietet, aber IST-Miete fehlt.")
+            missing = True
+            continue
+        kalt = u.ist_kaltmiete
+        if u.mietart == RentType.WARM and kalt is None:
+            warn.append(
+                f"{u.bezeichnung}: Warmmiete ohne Nebenkostenangabe – Kaltmiete nicht ableitbar, nicht gezählt."
+            )
+            missing = True
+            continue
+        if u.mietart == RentType.UNKLAR:
+            if not ass.operating.unklare_miete_als_kalt:
+                warn.append(f"{u.bezeichnung}: Mietart unklar – laut Einstellung nicht gezählt.")
+                missing = True
+                continue
+            warn.append(f"{u.bezeichnung}: Mietart unklar – ANNAHME Nettokaltmiete. Bitte bestätigen lassen.")
+            assumed = True
+        assert kalt is not None
+        total += kalt
+        if u.typ in parts:
+            parts[u.typ] += kalt
+        else:
+            gewerbe += kalt
+    n_w = prop.anzahl_wohnungen
+    if not prop.units:
+        warn.append("Keine Einheiten erfasst – Miete unbekannt. Nur klar bezeichnete Szenarien verwenden.")
+    R: float | None = total if prop.units and (total > 0 or vermietet + leer > 0) else None
+    if missing and total == 0:
+        R = None
+    status = "unbekannt" if R is None else ("angenommen" if assumed or missing else "belegt")
+    if prop.angegebene_miete_gesamt is not None and R is not None and abs(prop.angegebene_miete_gesamt - R) > 1.0:
+        warn.append(
+            f"Summe Einzelmieten ({R:,.2f} €) weicht von Inseratsangabe ({prop.angegebene_miete_gesamt:,.2f} €) ab."
+        )
+    return RentSummary(
+        R=R,
+        R_wohnen=parts[UnitType.WOHNUNG],
+        R_stellplatz=parts[UnitType.STELLPLATZ],
+        R_gewerbe=gewerbe,
+        soll_gesamt=None if soll_missing and soll_total == 0 else soll_total,
+        anzahl_einheiten=len(prop.units),
+        anzahl_wohnungen=n_w,
+        vermietete_wohnungen=vermietet,
+        leere_wohnungen=leer,
+        unbekannter_status=unbekannt,
+        vermietungsquote=safe_div(vermietet, n_w) if n_w else None,
+        status=status,
+        warnungen=warn,
+    )
+
+
+@dataclass
+class OperatingCosts:
+    H: float  # nicht umlagefähig inkl. WEG-Zuführung (Monat)
+    W: float  # WEG-Zuführung (Monat; ggf. illustrativ)
+    W_bekannt: bool
+    M: float  # zusätzliche Mietverwaltung
+    U: float  # nicht erstattete Leerstandskosten
+    F: float | None  # private Rücklage
+    S: float  # sonstige nicht umlagefähige Kosten
+    hausgeld_gesamt: float | None
+    hausgeld_status: str
+    warnungen: list[str] = field(default_factory=list)
+
+    @property
+    def laufende_eigentuemerkosten(self) -> float:
+        """H - W: steuerlich grundsätzlich abziehbarer laufender Teil."""
+        return self.H - self.W
+
+
+def operating_costs(prop: Property, ass: Assumptions, price: float | None = None) -> OperatingCosts:
+    op = ass.operating
+    warn: list[str] = []
+    H = W = U = 0.0
+    hg_total = 0.0
+    hg_total_known = True
+    w_known_all = True
+    default_used = False
+    for u in prop.units:
+        if u.hausgeld_gesamt is not None:
+            hg_total += u.hausgeld_gesamt
+        else:
+            hg_total_known = False
+        if u.hausgeld_nicht_umlagefaehig is not None:
+            H += u.hausgeld_nicht_umlagefaehig
+            if u.weg_zufuehrung is not None:
+                if u.weg_zufuehrung > u.hausgeld_nicht_umlagefaehig + EPS:
+                    warn.append(
+                        f"{u.bezeichnung}: WEG-Zuführung größer als nicht umlagefähiges Hausgeld – Eingabe prüfen "
+                        "(H muss die Zuführung enthalten)."
+                    )
+                W += u.weg_zufuehrung
+            else:
+                w_known_all = False
+                W += u.hausgeld_nicht_umlagefaehig * op.hausgeld_default_anteil_ruecklage
+        elif u.typ == UnitType.WOHNUNG:
+            default_used = True
+            if u.weg_zufuehrung is not None:
+                # Bekannte Zuführung hat Vorrang; Default-Hausgeld enthält die Rücklage bereits (keine Doppelzählung)
+                H += max(op.hausgeld_default_je_we, u.weg_zufuehrung)
+                W += u.weg_zufuehrung
+            else:
+                w_known_all = False
+                H += op.hausgeld_default_je_we
+                W += op.hausgeld_default_je_we * op.hausgeld_default_anteil_ruecklage
+        # Leerstandskosten
+        if u.vermietet is False:
+            if u.leerstand_zusatzkosten is not None:
+                U += u.leerstand_zusatzkosten
+            elif u.hausgeld_gesamt is not None and u.hausgeld_nicht_umlagefaehig is not None:
+                U += u.hausgeld_gesamt - u.hausgeld_nicht_umlagefaehig
+                warn.append(
+                    f"{u.bezeichnung}: Leerstand – umlagefähiger Hausgeldanteil "
+                    f"({u.hausgeld_gesamt - u.hausgeld_nicht_umlagefaehig:,.2f} €) als nicht erstattete Kosten angesetzt."
+                )
+            else:
+                warn.append(
+                    f"{u.bezeichnung}: Leerstand – nicht erstattete Betriebskosten unbekannt (U unvollständig). "
+                    "Bitte ergänzen."
+                )
+    if default_used:
+        warn.append(
+            f"Hausgeldaufteilung fehlt teilweise – vorläufig {op.hausgeld_default_je_we:,.0f} € je WE nicht "
+            f"umlagefähig inkl. WEG-Rücklage angesetzt (Annahme)."
+        )
+    if not w_known_all:
+        warn.append(
+            f"WEG-Zuführung teilweise unbekannt – für Steuer illustrativ {op.hausgeld_default_anteil_ruecklage:.0%} "
+            "des nicht umlagefähigen Hausgelds als Rücklage angenommen."
+        )
+    M = 0.0 if op.verwaltung_im_hausgeld_enthalten else prop.anzahl_wohnungen * op.verwaltung_je_we
+    P = prop.kaufpreis if price is None else price
+    F = P * op.private_ruecklage_quote / 12.0 if P is not None else None
+    status = "belegt" if not default_used else ("angenommen" if H > 0 else "unbekannt")
+    return OperatingCosts(
+        H=H,
+        W=W,
+        W_bekannt=w_known_all,
+        M=M,
+        U=U,
+        F=F,
+        S=op.sonstige_kosten_monat,
+        hausgeld_gesamt=hg_total if hg_total_known and prop.units else None,
+        hausgeld_status=status,
+        warnungen=warn,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Gesamtanalyse
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class FinanceResult:
+    kosten: AcquisitionCosts
+    miete: RentSummary
+    betrieb: OperatingCosts
+    renovierung: float
+    darlehen: float | None  # L (Hauptdarlehen)
+    darlehen2: float
+    finanzierungsquote: float | None
+    eigenkapital: float
+    rate: float | None  # A gesamt
+    rate_d1: float | None
+    rate_d2: float
+    zinsen_jahr1: float | None
+    tilgung_jahr1: float | None
+    restschuld_zinsbindung: float | None
+    volltilgung_monat: int | None
+    effektive_miete: float | None
+    noi_monat: float | None
+    operativer_ueberschuss_nach_ruecklagen: float | None
+    cf_vor_steuern_monat: float | None
+    bruttorendite: float | None
+    bruttorendite_erwerbskosten: float | None
+    kaufpreisfaktor: float | None
+    nettorendite_vor_ruecklagen: float | None
+    nettorendite_nach_ruecklagen: float | None
+    dscr_vor: float | None
+    dscr_nach: float | None
+    debt_yield: float | None
+    coc: float | None  # None bei 0 € Eigenkapital (nicht definiert)
+    coc_nenner: float
+    break_even_miete: float | None
+    preis_je_qm: float | None
+    miete_je_qm: float | None
+    warnungen: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        return d
+
+
+def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> FinanceResult:
+    fin = ass.financing
+    kosten = acquisition_costs(prop, ass, price)
+    miete = rent_summary(prop, ass)
+    betrieb = operating_costs(prop, ass, price)
+    warn = list(kosten.warnungen) + list(miete.warnungen) + list(betrieb.warnungen)
+    P = kosten.kaufpreis
+    K = kosten.gesamt
+    reno = float(prop.renovierung_sofort or 0.0)
+
+    L: float | None = None
+    if K is not None:
+        L = K - fin.eigenkapital + (reno if prop.renovierung_finanziert else 0.0)
+        if L < 0:
+            warn.append("Eigenkapital übersteigt den Finanzierungsbedarf – Darlehen auf 0 gesetzt.")
+            L = 0.0
+    eigenkapital = fin.eigenkapital + (0.0 if prop.renovierung_finanziert else reno)
+
+    rate_d1 = annuity_payment(L, fin.sollzins, fin.anfangstilgung) if L is not None else None
+    rate_d2 = (
+        annuity_payment(fin.darlehen2_betrag, fin.darlehen2_zins, fin.darlehen2_tilgung)
+        if fin.darlehen2_betrag
+        else 0.0
+    )
+    A = (rate_d1 + rate_d2) if rate_d1 is not None else None
+
+    zinsen1 = tilg1 = rest_zb = None
+    volltilgung = None
+    if L is not None:
+        months = max(fin.zinsbindung_jahre * 12, 12)
+        sched = amortization_schedule(
+            L,
+            fin.sollzins,
+            fin.anfangstilgung,
+            12 * 60,
+            fin.zinsbindung_jahre * 12,
+            fin.anschlusszins,
+            fin.anschluss_rate_beibehalten,
+            fin.anschluss_tilgung,
+            fin.sondertilgung_pa,
+        )
+        zinsen1 = sum(r.zins for r in sched[:12])
+        tilg1 = sum(r.tilgung + r.sondertilgung for r in sched[:12])
+        rest_zb = sched[months - 1].restschuld_ende
+        volltilgung = payoff_month(sched)
+        if fin.darlehen2_betrag:
+            s2 = amortization_schedule(fin.darlehen2_betrag, fin.darlehen2_zins, fin.darlehen2_tilgung, months)
+            zinsen1 += sum(r.zins for r in s2[:12])
+            tilg1 += sum(r.tilgung for r in s2[:12])
+            rest_zb += s2[-1].restschuld_ende
+
+    R = miete.R
+    v = ass.operating.mietausfall_quote
+    H, W, M, U, F, S = betrieb.H, betrieb.W, betrieb.M, betrieb.U, betrieb.F, betrieb.S
+    eff = R * (1 - v) if R is not None else None
+    noi = (eff - (H - W) - M - U - S) if eff is not None else None
+    op_nach = (noi - W - F) if noi is not None and F is not None else None
+    cf_vor = (eff - H - M - U - S - F - A) if eff is not None and F is not None and A is not None else None
+
+    brutto = safe_div(R * 12 if R is not None else None, P)
+    if R is not None and R <= EPS:
+        warn.append("IST-Miete ist 0 – Renditekennzahlen nicht aussagekräftig.")
+    coc_nenner = eigenkapital + fin.liquiditaetsreserve
+    coc = None
+    if cf_vor is not None and coc_nenner > EPS:
+        coc = cf_vor * 12 / coc_nenner
+    be_miete = None
+    if F is not None and A is not None and (1 - v) > EPS:
+        be_miete = (H + M + U + S + F + A) / (1 - v)
+    wfl = prop.wohnflaeche
+
+    return FinanceResult(
+        kosten=kosten,
+        miete=miete,
+        betrieb=betrieb,
+        renovierung=reno,
+        darlehen=L,
+        darlehen2=fin.darlehen2_betrag,
+        finanzierungsquote=safe_div(L, P),
+        eigenkapital=eigenkapital,
+        rate=A,
+        rate_d1=rate_d1,
+        rate_d2=rate_d2,
+        zinsen_jahr1=zinsen1,
+        tilgung_jahr1=tilg1,
+        restschuld_zinsbindung=rest_zb,
+        volltilgung_monat=volltilgung,
+        effektive_miete=eff,
+        noi_monat=noi,
+        operativer_ueberschuss_nach_ruecklagen=op_nach,
+        cf_vor_steuern_monat=cf_vor,
+        bruttorendite=brutto if R and R > EPS else None,
+        bruttorendite_erwerbskosten=safe_div(R * 12, K) if R else None,
+        kaufpreisfaktor=safe_div(P, R * 12) if R else None,
+        nettorendite_vor_ruecklagen=safe_div(noi * 12, K) if noi is not None else None,
+        nettorendite_nach_ruecklagen=safe_div(op_nach * 12, K) if op_nach is not None else None,
+        dscr_vor=safe_div(noi, A),
+        dscr_nach=safe_div(op_nach, A),
+        debt_yield=safe_div(noi * 12, L) if noi is not None else None,
+        coc=coc,
+        coc_nenner=coc_nenner,
+        break_even_miete=be_miete,
+        preis_je_qm=safe_div(P, wfl),
+        miete_je_qm=safe_div(R, wfl) if R is not None else None,
+        warnungen=warn,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Zielpreise und Break-even
+# ---------------------------------------------------------------------------
+
+
+def target_price(R: float | None, y: float) -> float | None:
+    """Kaufpreis, bei dem die IST-Bruttorendite genau y beträgt."""
+    if R is None or y <= 0:
+        return None
+    return R * 12 / y
+
+
+def break_even_price_closed(
+    R: float,
+    v: float,
+    H: float,
+    M: float,
+    U: float,
+    c: float,
+    i: float,
+    t: float,
+    ruecklage_quote: float = 0.01,
+    S: float = 0.0,
+) -> float | None:
+    """Geschlossene Formel – gilt nur bei rein proportionalen Nebenkosten und ohne Eigenkapital."""
+    nenner = (1 + c) * (i + t) + ruecklage_quote
+    if abs(nenner) < EPS:
+        return None
+    return 12 * (R * (1 - v) - H - M - U - S) / nenner
+
+
+def solve_monotone(
+    fn: Callable[[float], float | None], lo: float, hi: float, tol: float = 0.005, max_iter: int = 200
+) -> float | None:
+    """Bisektion für eine im Argument fallende Funktion fn(x) = 0."""
+    flo, fhi = fn(lo), fn(hi)
+    if flo is None or fhi is None:
+        return None
+    if flo < 0:
+        return None  # schon bei lo negativ -> kein positiver Preis
+    expand = 0
+    while fhi > 0 and expand < 30:
+        hi *= 2
+        fhi = fn(hi)
+        if fhi is None:
+            return None
+        expand += 1
+    if fhi > 0:
+        return None
+    for _ in range(max_iter):
+        mid = (lo + hi) / 2
+        fm = fn(mid)
+        if fm is None:
+            return None
+        if abs(fm) < 1e-7 or (hi - lo) < tol:
+            return mid
+        if fm > 0:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def break_even_price(prop: Property, ass: Assumptions) -> float | None:
+    """Kaufpreis, bei dem CF vor Steuern = 0 (numerisch, inkl. Mindestprovision/festen Kosten).
+
+    ``None`` bedeutet: kein tragfähiger positiver Preis (bzw. Daten fehlen).
+    """
+
+    def cf(p: float) -> float | None:
+        return analyze(prop, ass, price=p).cf_vor_steuern_monat
+
+    start = prop.kaufpreis or 100_000.0
+    return solve_monotone(cf, 0.0, max(start, 1.0) * 2)
+
+
+def price_table(
+    prop: Property, ass: Assumptions, yields: tuple[float, ...] = (0.07, 0.08, 0.09, 0.10, 0.11, 0.12)
+) -> list[dict]:
+    res = analyze(prop, ass)
+    R = res.miete.R
+    rows = []
+    for y in yields:
+        tp = target_price(R, y)
+        row = {"bruttorendite": y, "zielpreis": tp, "abschlag_eur": None, "abschlag_pct": None, "cf_vor": None}
+        if tp is not None and prop.kaufpreis:
+            row["abschlag_eur"] = prop.kaufpreis - tp
+            row["abschlag_pct"] = (prop.kaufpreis - tp) / prop.kaufpreis
+            row["cf_vor"] = analyze(prop, ass, price=tp).cf_vor_steuern_monat
+        rows.append(row)
+    return rows
+
+
+def strategic_prices(prop: Property, ass: Assumptions, bevorzugt: float = 0.10, minimum: float = 0.09) -> dict:
+    """Strategische Verhandlungspreise – KEINE Marktwertschätzung.
+
+    Erstangebot: niedrigerer Wert aus 11-%-Preis und Break-even-Preis (mind. 11 %),
+    Ziel: Preis bei bevorzugter Rendite, Obergrenze: min(Mindestrendite-Preis, Break-even-Preis).
+    """
+    R = analyze(prop, ass).miete.R
+    be = break_even_price(prop, ass)
+    p_min = target_price(R, minimum)
+    p_bev = target_price(R, bevorzugt)
+    p_11 = target_price(R, bevorzugt + 0.01)
+    cands = [x for x in (p_min, be) if x is not None]
+    obergrenze = min(cands) if cands else None
+    ziel = min(p_bev, obergrenze) if p_bev is not None and obergrenze is not None else p_bev
+    erst = min(p_11, ziel) if p_11 is not None and ziel is not None else p_11
+    if erst is not None:
+        erst = math.floor(erst / 500) * 500  # verhandlungsüblich abrunden
+    return {
+        "erstangebot": erst,
+        "ziel": ziel,
+        "obergrenze": obergrenze,
+        "break_even_preis": be,
+        "hinweis": "Strategische Preise aus Renditezielen und Cashflow – keine Marktwertschätzung.",
+    }
