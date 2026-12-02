@@ -92,12 +92,13 @@ st.markdown(
     [data-testid="stSidebar"] {border-right: 1px solid rgba(128,128,128,.22);}
     [data-testid="stMetric"] {
         border: 1px solid rgba(128,128,128,.24);
-        border-radius: 12px; padding: 1rem 1.15rem;
+        border-radius: 4px; padding: .8rem 1rem;
     }
     [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
-    .stButton button, .stDownloadButton button {border-radius: 8px; min-height: 2.5rem;}
-    [data-testid="stDataFrame"] {border-radius: 8px;}
-    h1, h2, h3 {letter-spacing: -.025em;}
+    .stButton button, .stDownloadButton button {border-radius: 4px; min-height: 2.5rem;}
+    [data-testid="stDataFrame"] {border-radius: 4px;}
+    h1, h2, h3 {letter-spacing: -.015em;}
+    [data-testid="stMetricLabel"] {font-weight: 500;}
     @media (max-width: 640px) {
         .block-container {padding: 1.25rem 1rem 3rem;}
     }
@@ -214,7 +215,7 @@ with st.sidebar:
     st.markdown("## Immobilien")
     st.caption("INVESTMENT WORKSPACE")
     st.caption(f"App {__version__} · Modell {model_version()}")
-    seite = st.radio("Navigation", SEITEN, label_visibility="collapsed", key="nav")
+    seite = st.radio("Navigation", SEITEN, label_visibility="collapsed", key="nav", format_func=lambda label: label.split(" ", 1)[-1])
     veraltet = marktdaten.parameter_veraltet()
     if veraltet:
         st.warning("Rechts-/Steuerparameter prüfen: " + ", ".join(veraltet))
@@ -1936,7 +1937,7 @@ def page_dashboard() -> None:
                 fresh.pop("fazit", None)
                 i.update(fresh)
                 i["vergleichbar"] = True
-            except Exception:
+            except Exception:  # noqa: BLE001 – einzelne fehlerhafte Analyse ausschließen
                 i["vergleichbar"] = False
         failed = sum(not i["vergleichbar"] for i in items)
         if failed:
