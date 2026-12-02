@@ -6,8 +6,6 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
-## [0.1.0] – 2026-12-02
-
 ### Neu
 - **Dateien & Links:** mehrere Dateien (PDF, DOCX, TXT, HTML, EML) und Angebots-Links auf einmal laden;
   Dokumenttyp wird erkannt, Exposés werden als Objekt angelegt, Unterlagen dem Objekt zugeordnet.
@@ -21,6 +19,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ### Geändert
 - API-gestützte KI ist nur noch eine optionale, ausdrücklich kostenpflichtige Variante.
+
+## [0.1.0] – 2026-12-02
 
 ### Neu
 - **Rechenkern:** Erwerbskosten (Grunderwerbsteuer je Bundesland, Notar/Grundbuch, Provision inkl. Mindestbetrag),
