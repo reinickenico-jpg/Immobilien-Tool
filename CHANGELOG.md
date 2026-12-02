@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.3.0] – 2026-12-02
+
 ### Neu
 - **Windows-Programm ohne Python:** Workflow „Release“ baut beim Veröffentlichen eines Releases
   `Immobilien-Tool-<Version>-windows.zip` (PyInstaller, wie QT-Tool), prüft es mit Selbst- und Starttest und hängt
