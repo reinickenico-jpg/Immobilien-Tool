@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from .pfade import programmordner
 
-_VERSION_FILE = Path(__file__).resolve().parents[2] / "VERSION"
+_VERSION_FILE = programmordner() / "VERSION"
 
 
 def _read_version() -> str:
