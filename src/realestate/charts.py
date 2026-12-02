@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import plotly.graph_objects as go
 
-SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+SERIES = ["#2563A6", "#64748B", "#183B65", "#B77932", "#8298B2", "#46566C", "#7667A8", "#B94C52"]
 STATUS = {"gut": "#0aac23", "warnung": "#fbb315", "ernst": "#f18a59", "kritisch": "#dc3c3d"}
 NEUTRAL = "#9c9c9c"
 SEQ_BLUE = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
