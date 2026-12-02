@@ -15,6 +15,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - Daten (Datenbank, Dokumente) im Windows-Programm unter `<Benutzerordner>/Immobilien-Tool/daten`, damit sie
   Updates überstehen; beim Start aus dem Quellcode weiter `data/local`. Mit `IMMO_DATEN` frei wählbar.
 
+### Behoben
+- Workflow „Release“ meldet verständlich, wenn ein älterer Tag (vor 0.3.0) noch keinen Bauplan enthält.
+
 ## [0.2.0] – 2026-12-02
 
 ### Neu
