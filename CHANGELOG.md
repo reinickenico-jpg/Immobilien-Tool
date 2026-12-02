@@ -6,6 +6,15 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Windows-Programm ohne Python:** Workflow „Release“ baut beim Veröffentlichen eines Releases
+  `Immobilien-Tool-<Version>-windows.zip` (PyInstaller, wie QT-Tool), prüft es mit Selbst- und Starttest und hängt
+  es an das Release; `START_HIER.txt` erklärt den Start, `start_app.bat` startet aus dem Quellcode.
+
+### Geändert
+- Daten (Datenbank, Dokumente) im Windows-Programm unter `<Benutzerordner>/Immobilien-Tool/daten`, damit sie
+  Updates überstehen; beim Start aus dem Quellcode weiter `data/local`. Mit `IMMO_DATEN` frei wählbar.
+
 ## [0.2.0] – 2026-12-02
 
 ### Neu

@@ -1,0 +1,15 @@
+Immobilien-Tool – so startest du es
+====================================
+
+1. Diesen Ordner an einen festen Platz kopieren (z. B. Dokumente\Immobilien-Tool).
+2. Doppelklick auf "Immobilien-Tool.exe".
+   - Beim ersten Start kann Windows SmartScreen warnen ("Unbekannter Herausgeber"):
+     "Weitere Informationen" -> "Trotzdem ausführen".
+   - Ein schwarzes Fenster öffnet sich, danach der Browser mit dem Tool.
+3. Das schwarze Fenster offen lassen, solange du das Tool benutzt. Zum Beenden schließen.
+
+Deine Daten (Objekte, Analysen, Dokumente) liegen unter:
+    C:\Users\<dein Name>\Immobilien-Tool\daten
+Sie bleiben bei einem Update erhalten. Für ein Update einfach den neuen Ordner verwenden.
+
+Bedienung: im Tool links "Hilfe". Keine Steuer-, Rechts- oder Anlageberatung.

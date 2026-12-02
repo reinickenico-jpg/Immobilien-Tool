@@ -10,8 +10,14 @@ Anlageberatung.
 
 ## Starten
 
-1. Einmalig: `pip install -r requirements.txt`
-2. Jedes Mal: `streamlit run app.py` – der Browser öffnet `http://localhost:8501`.
+**Einfachste Variante (Windows, ohne Python):** Auf GitHub unter **Releases** die Datei
+`Immobilien-Tool-<Version>-windows.zip` herunterladen, entpacken, **`Immobilien-Tool.exe`** doppelklicken.
+Beim ersten Start warnt Windows evtl. („Unbekannter Herausgeber“) → „Weitere Informationen“ → „Trotzdem ausführen“.
+Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen unter
+`C:\Users\<dein Name>\Immobilien-Tool\daten` und bleiben bei Updates erhalten.
+
+**Aus dem Quellcode:** einmalig `pip install -r requirements.txt`, dann `streamlit run app.py` (oder unter Windows
+`start_app.bat` doppelklicken) – der Browser öffnet `http://localhost:8501`.
 
 ## In 5 Schritten zur Entscheidung
 
@@ -182,4 +188,5 @@ Mietrecht, Checklisten); Anpassungen kommen als Pull Request.
 - **„Mietart unklar“?** Das Exposé sagt nicht eindeutig, ob kalt oder warm. Beim Makler nachfragen; bis dahin
   rechnet das Tool mit einer Warnung so, als wäre es kalt (abschaltbar).
 - **Warum fehlt die Karte?** Ohne Internet oder ohne Koordinaten. Unter *Objekt erfassen* „Adresse auflösen“.
-- **Wo sind meine Daten?** `data/local/` – nie ins Repository hochladen.
+- **Wo sind meine Daten?** Windows-Programm: `C:\Users\<Name>\Immobilien-Tool\daten`; aus dem Quellcode:
+  `data/local/`. Nie ins Repository hochladen.

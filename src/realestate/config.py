@@ -8,8 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from .models import Assumptions, Financing, OperatingAssumptions, Projection, TaxProfile
+from .pfade import programmordner
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = programmordner()
 DEFAULTS_PATH = ROOT / "config" / "defaults.json"
 
 BUNDESLAENDER = [

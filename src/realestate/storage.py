@@ -12,10 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .config import ROOT, model_version
+from .config import model_version
 from .models import Assumptions, Property
+from .pfade import daten_ordner
 
-DEFAULT_DB = ROOT / "data" / "local" / "immo.sqlite"
+DEFAULT_DB: Path | None = None  # None = <Datenordner>/immo.sqlite (siehe pfade.daten_ordner)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS properties (
@@ -96,7 +97,7 @@ CREATE TABLE IF NOT EXISTS kv (
 
 class Storage:
     def __init__(self, path: Path | str | None = None):
-        self.path = Path(path) if path else DEFAULT_DB
+        self.path = Path(path) if path else (DEFAULT_DB or daten_ordner() / "immo.sqlite")
         if str(self.path) != ":memory:":
             self.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.path), check_same_thread=False)

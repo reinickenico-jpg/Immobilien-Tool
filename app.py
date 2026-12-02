@@ -56,6 +56,7 @@ from realestate.models import (  # noqa: E402
     Unit,
     UnitType,
 )
+from realestate.pfade import daten_ordner  # noqa: E402
 from realestate.pipeline import run  # noqa: E402
 from realestate.rentcompare import (  # noqa: E402
     Comparable,
@@ -317,7 +318,7 @@ def lokalisieren(p: Property, anzeigen: bool = False) -> None:
 
 def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) -> dokumente.DokumentAuswertung:
     """Speichert die Datei lokal, wertet sie aus und hängt die Funde an das Objekt."""
-    ziel = ROOT / "data" / "local" / "dokumente" / str(pid)
+    ziel = daten_ordner() / "dokumente" / str(pid)
     ziel.mkdir(parents=True, exist_ok=True)
     sicher = Path(name).name
     (ziel / sicher).write_bytes(daten)

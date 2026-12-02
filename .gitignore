@@ -13,3 +13,7 @@ data/local/
 .env
 .streamlit/secrets.toml
 exports/
+
+# PyInstaller-Bau
+dist/
+build/
