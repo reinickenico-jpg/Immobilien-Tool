@@ -119,7 +119,7 @@ def _explicit_cold_rents(text: str) -> list[tuple[float, str]]:
     pattern = rf"\b(?P<label>{label})\s*(?P<period>{period})?\s*[:=]?\s*{NUM}\s*(?:€|EUR|Euro)\s*(?P<suffix>{period})?"
     result = []
     for m in re.finditer(pattern, text, re.IGNORECASE):
-        context = text[max(0, m.start() - 45):m.start()]
+        context = text[max(0, m.start() - 45) : m.start()]
         if re.search(r"(?:Soll|potenziell|möglich|erzielbar|geplant|Markt|Ziel)[\s-]*$", context, re.I):
             continue
         amount = parse_de_number(m.group(3))
@@ -237,7 +237,9 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
             )
         )
     if n > 1 and miete is not None:
-        hinweise.append("Gesamtmiete gleichmäßig auf Einheiten verteilt (Platzhalter) – Einzelmieten erfassen.")
+        hinweise.append("Gesamtmiete nicht eindeutig zugeordnet – Einzelmieten erfassen.")
+        for unit in units:
+            unit.ist_miete = None
     if miete is not None:
         prop.angegebene_miete_gesamt = miete
         if not (cold and len(cold_values) == 1 and n == 1):
