@@ -1,0 +1,146 @@
+# Hilfe – Eigentum kaufen
+
+Das Tool prüft Wohnimmobilien (vor allem Wohnungspakete) als Kapitalanlage: Es rechnet Rendite, Cashflow,
+Finanzierung und Steuern, gleicht den Standort mit öffentlichen Daten ab und führt dich mit Aufgaben und
+Checklisten vom ersten Exposé bis nach dem Kauf. **Ziel ist eine belastbare Kaufentscheidung – nicht die
+Bestätigung eines Kaufwunsches.**
+
+Alle Daten bleiben **auf deinem Rechner** (lokale Datenbank `data/local/immo.sqlite`). Keine Steuer-, Rechts- oder
+Anlageberatung.
+
+## Starten
+
+1. Einmalig: `pip install -r requirements.txt`
+2. Jedes Mal: `streamlit run app.py` – der Browser öffnet `http://localhost:8501`.
+
+## In 5 Schritten zur Entscheidung
+
+1. **➕ Objekt erfassen** – Inserats-URL einfügen, Exposé-Text/PDF einfügen oder per **🤖 KI-Auslese** PDF,
+   Scan oder Screenshot auslesen lassen. Große Portale sperren automatische Abrufe oft – dann den Text kopieren.
+   Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
+   (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
+2. **🧮 Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter Reiter für Cashflow, Finanzierung, Steuern,
+   Entwicklung über Jahre, Stresstests, Zielpreise, Lage, Mietvergleich, Bewertung und Export. Links in der
+   Seitenleiste verstellst du alle Annahmen live (Kaufpreis, Zins, **Tilgung**, Kosten, Steuer, Prognose).
+3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
+   Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
+   Leerstand und Arbeitsmarkt mit Quellen. „Vorschläge übernehmen“ setzt Punkte im Lage-Score.
+4. **🔁 Prozess & Aufgaben** – Phase setzen (z. B. „Besichtigung“); passende Aufgaben mit Fristen entstehen
+   automatisch. Dort auch Suchprofil/Schnellcheck, Besichtigungsprotokoll, Bankangebote, Dokumente,
+   Kaufpreisangebot und Fristen im Bestand.
+5. **⚖️ Vergleich** – mehrere Angebote nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
+
+## Die Seiten
+
+| Seite | Wofür |
+|---|---|
+| 📊 Dashboard | Alle gespeicherten Objekte mit Ampel, Karte und Phase |
+| ➕ Objekt erfassen | URL, Text/PDF, KI-Auslese, Beispiele, gespeicherte Objekte, Formular |
+| 🧮 Analyse | Alle Berechnungen, Diagramme, Live-Regler, Export |
+| 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
+| ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
+| ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
+| 🔁 Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Besichtigung, Bankangebote, Dokumente, Angebot, Fristen |
+| ⚖️ Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
+| 🏦 Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank |
+| ⚙️ Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand |
+| ❓ Hilfe | Diese Anleitung |
+
+## Standardannahmen (alle änderbar)
+
+| Annahme | Standard |
+|---|---|
+| Sollzins | 5,75 % |
+| Anfangstilgung | 1,5 % |
+| Zinsbindung | 10 Jahre |
+| Anschlusszins (Stress) | 7 % |
+| Mietausfallreserve | 3 % der IST-Kaltmiete |
+| Private Instandhaltungsrücklage | 1 % des Kaufpreises pro Jahr |
+| Mietverwaltung | 35 € je Wohnung und Monat |
+| Hausgeld nicht umlagefähig, falls unbekannt | 60 € je Wohnung und Monat (inkl. WEG-Rücklage) |
+| Notar und Grundbuch | 2 % des Kaufpreises |
+| Gebäudeanteil für AfA | 80 % |
+| Grenzsteuersatz (vereinfacht) | 38,5 % |
+| Jahresbrutto im Steuerprofil | 68.666 € (Einstellungen) |
+| Zielrendite brutto | mindestens 9 %, bevorzugt 10 % |
+| DSCR | mindestens 1,20 |
+
+**Finanzierung:** Standardmäßig werden Kaufpreis **plus alle tatsächlichen Nebenkosten** finanziert
+(„110-%-Finanzierung“, aber ohne 110-%-Grenze und ohne pauschale 10 %). Ob deine Bank das macht, ist eine
+eigene Frage.
+
+### Tilgung frei wählen
+
+In der Seitenleiste unter *Finanzierung → Tilgung festlegen über*:
+- **Anfangstilgung in % p.a.** – klassisch, z. B. 1,5 %.
+- **Wunschrate € je Monat** – das Tool rechnet die Tilgung aus der Rate zurück. Deckt die Rate nicht einmal die
+  Zinsen, warnt es.
+- **schuldenfrei in n Jahren** – Annuität, die bei gleichem Zins in n Jahren vollständig tilgt. Nach der
+  Zinsbindung gilt der Anschlusszins (wahlweise gleiche Rate oder neue Tilgung).
+
+## Grunderwerbsteuer (Modellstand, vor Nutzung amtlich prüfen)
+
+| Bundesland | Satz |
+|---|---:|
+| Baden-Württemberg | 5 % |
+| Bayern | 3,5 % |
+| Berlin | 6 % |
+| Brandenburg | 6,5 % |
+| Bremen | 5,5 % |
+| Hamburg | 5,5 % |
+| Hessen | 6 % |
+| Mecklenburg-Vorpommern | 6 % |
+| Niedersachsen | 5 % |
+| Nordrhein-Westfalen | 6,5 % |
+| Rheinland-Pfalz | 5 % |
+| Saarland | 6,5 % |
+| Sachsen | 5,5 % |
+| Sachsen-Anhalt | 5 % |
+| Schleswig-Holstein | 6,5 % |
+| Thüringen | 5 % |
+
+## Was bedeuten die Kennzahlen?
+
+| Kennzahl | Bedeutung |
+|---|---|
+| Bruttorendite | IST-Kaltmiete × 12 ÷ Kaufpreis |
+| Faktor | Kaufpreis ÷ Jahreskaltmiete |
+| CF vor Steuern | Miete nach Mietausfall − Hausgeld − Verwaltung − Leerstandskosten − private Rücklage − Bankrate |
+| CF nach Steuern | CF vor Steuern + Steuerwirkung (Erstattung kommt jährlich, nicht monatlich garantiert) |
+| NOI | Miete nach Mietausfall − laufende nicht umlagefähige Kosten (ohne Rücklagen, ohne Bank) |
+| DSCR | NOI ÷ Bankrate – unter 1 deckt die Miete die Rate nicht |
+| Break-even-Preis | Kaufpreis, bei dem der CF vor Steuern genau 0 ist |
+| Cash-on-Cash | nur mit Eigenkapital definiert; bei 0 € Eigenkapital „nicht definiert“ |
+
+**Ampel:** 🟢 Ziel erreicht · 🟡 knapp · 🟠 Prüfbereich · 🔴 verfehlt · ⚪ Daten fehlen.
+
+## Live-Abgleich und KI
+
+- **Automatisch und kostenlos:** Gemeinde, Bundesland und Gemeindeschlüssel (OpenStreetMap), Einwohner-Zeitreihe
+  (Wikidata), Umfeld im Umkreis (OpenStreetMap). Die Daten werden gespeichert und nach 30 Tagen automatisch
+  erneuert; „Jetzt aktualisieren“ holt sie sofort neu.
+- **Mit API-Schlüssel (kostenpflichtig):** KI-Auslese von Exposés und KI-Standortrecherche per
+  Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitslosigkeit) – immer mit Quelle. Den Schlüssel
+  bekommst du unter console.anthropic.com; am besten als Umgebungsvariable `ANTHROPIC_API_KEY` setzen.
+  Die API wird getrennt vom Claude-Abo nach Verbrauch abgerechnet (Guthaben vorab aufladen, Ausgabenlimit
+  einstellbar). Grobe Richtwerte: **Exposé-Auslese ca. 0,05–0,30 €** (je nach Seitenzahl, Scans teurer),
+  **Standortrecherche ca. 0,30–1 €** (mehrere Websuchen plus gelesene Seiten). Ergebnisse werden gespeichert,
+  eine Recherche je Standort reicht in der Regel für Monate.
+- **Statistikämter (GENESIS):** mit kostenlosem Konto und Token (Einstellungen) zusätzlich amtliche Tabellen.
+- Mietportale (ImmoScout24 usw.) werden **nicht** automatisch ausgelesen – sie sperren das und verbieten es meist.
+- Übertragen werden nur Ort/Adresse bzw. Exposé-Unterlagen – nie dein Steuerprofil.
+
+## Aktualität
+
+Rechts- und Steuerparameter haben ein Stand-Datum (Einstellungen). Ist es älter als 180 Tage, erscheint links
+eine Warnung. Das Repository wird regelmäßig automatisch auf Änderungen geprüft (Grunderwerbsteuer, Tarif,
+Mietrecht, Checklisten); Anpassungen kommen als Pull Request.
+
+## Häufige Fragen
+
+- **„Provision unbekannt – keine Erwerbskosten?“** Absichtlich: Unbekanntes wird nicht als 0 gerechnet. Provision
+  eintragen oder in der Seitenleiste ein Provisions-Szenario aktivieren.
+- **„Mietart unklar“?** Das Exposé sagt nicht eindeutig, ob kalt oder warm. Beim Makler nachfragen; bis dahin
+  rechnet das Tool mit einer Warnung so, als wäre es kalt (abschaltbar).
+- **Warum fehlt die Karte?** Ohne Internet oder ohne Koordinaten. Unter *Objekt erfassen* „Adresse auflösen“.
+- **Wo sind meine Daten?** `data/local/` – nie ins Repository hochladen.

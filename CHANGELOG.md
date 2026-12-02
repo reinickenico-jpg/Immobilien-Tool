@@ -1,0 +1,38 @@
+# Changelog
+
+Alle wichtigen Änderungen am Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
+Versionierung nach [Semantic Versioning](https://semver.org/lang/de/) (Regeln für `0.x` siehe `CLAUDE.md`).
+Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`config/defaults.json`).
+
+## [Unveröffentlicht]
+
+### Neu
+- **Rechenkern:** Erwerbskosten (Grunderwerbsteuer je Bundesland, Notar/Grundbuch, Provision inkl. Mindestbetrag),
+  Vollfinanzierung von Kaufpreis plus tatsächlichen Nebenkosten ohne 110-%-Deckel, monatlicher Tilgungsplan mit
+  Zinsbindung, Anschlusszins, Sondertilgung und zweitem Darlehen.
+- **Kennzahlen:** Cashflow vor/nach Steuern, NOI, DSCR, Debt Yield, Cash-on-Cash (nicht definiert bei 0 €
+  Eigenkapital), Brutto-/Nettorendite, Faktor, Break-even-Miete, numerischer Break-even-Preis, Zielpreise 7–12 %,
+  strategische Angebotspreise.
+- **Steuern:** Einkommensteuertarif 2025/2026, Soli, Kirchensteuer, zvE-Schätzung, AfA nach Baujahr,
+  15-%-Grenze, vereinfachte und progressive Steuerwirkung, Steuersatz-Szenarien.
+- **Prognose** über bis zu 50 Jahre, **Stresstests** (Zins, Hausgeld, Leerstand je Einheit, Mietänderung,
+  Sonderumlage, Kaufpreis × Zins), **Lage-Score**, **Gesamtbewertung**, Risikohinweise, Plausibilitätsprüfung.
+- **Mietvergleich** mit Mieterhöhungsspielraum nach § 558 BGB und Modernisierungsumlage.
+- **Extraktion** aus Inserats-URL oder Exposé-Text mit Beleg je Feld, Dublettenerkennung per Inserats-ID.
+- **Tilgung frei wählbar:** Anfangstilgung in %, Wunschrate €/Monat oder schuldenfrei in n Jahren.
+- **Live-Abgleich** öffentlicher Daten (OpenStreetMap, Wikidata, optional GENESIS) mit Cache und automatischer
+  Erneuerung nach 30 Tagen; Vorschläge für den Lage-Score; Bundesland/PLZ/Koordinaten automatisch aus der Adresse.
+- **KI-Funktionen (optional, eigener API-Schlüssel):** Exposé-Auslese aus Text, PDF und Bildern inkl.
+  Einzelmieten mit Beleg; Standortrecherche per Websuche mit Quellen; Vorbelegung der Vergleichsmiete.
+- **Prozess & Aufgaben:** Phasen von Suche bis Bestand, automatische Aufgaben mit Fristen, Suchprofil mit
+  Schnellcheck, Besichtigungsprotokoll, Vergleich von Bankangeboten, Dokumentablage, Kaufpreisangebot,
+  Fristen im Bestand; neue Checkliste „Suche & Strategie“.
+- **Vergleich:** alle Objekte nebeneinander auf gleicher Rechenbasis; jedes erfasste Angebot wird automatisch
+  gespeichert. PDF-Text wird auch ohne KI gelesen.
+- **Aktualität:** Stand-Datum je Rechts-/Steuerparameter mit Warnung nach 180 Tagen.
+- **Doku:** HILFE.md „für Dummies“ (in der App), Test prüft Übereinstimmung von Hilfe und Code.
+- **Oberfläche:** Dashboard, Objekterfassung, Analyse mit Live-Reglern, Rendite-Preisatlas mit Karte, Checklisten,
+  Makleranfrage, Bankgespräch, Einstellungen; Export als Markdown, JSON und CSV; versionierte Analysen in SQLite.
+
+### Geändert
+- Steuerprofil-Standard: Jahresbrutto 68.666 € (in Einstellungen und Analyse änderbar). Modell-Version 1.1.0.

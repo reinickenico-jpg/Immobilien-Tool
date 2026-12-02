@@ -1,0 +1,2458 @@
+"""Eigentum kaufen – Streamlit-Oberfläche.
+
+Start:  streamlit run app.py
+Alle Zahlen stammen aus den deterministischen Funktionen in src/realestate (eine Rechenquelle
+für Tabellen, Diagramme, Regler und Export).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+
+from realestate import (  # noqa: E402
+    __version__,  # noqa: E402
+    broker,
+    charts,
+    checklists,
+    household,
+    ki,
+    marktdaten,
+    prozess,
+)
+from realestate import atlas as atlas_mod  # noqa: E402
+from realestate.config import (  # noqa: E402
+    BUNDESLAENDER,
+    ROOT,
+    default_assumptions,
+    grest_table,
+    load_defaults,
+    model_version,
+    ziele,
+)
+from realestate.extract import extract_from_text, fetch_url, listing_id_from_url, pdf_text  # noqa: E402
+from realestate.finance import TILGUNGSMODI  # noqa: E402
+from realestate.formatting import eur, num, pct, qm  # noqa: E402
+from realestate.models import (  # noqa: E402
+    Assumptions,
+    LeaseType,
+    Property,
+    RentType,
+    SourceEvidence,
+    Status,
+    TaxProfile,
+    Unit,
+    UnitType,
+)
+from realestate.pipeline import run  # noqa: E402
+from realestate.rentcompare import (  # noqa: E402
+    Comparable,
+    comparable_stats,
+    modernization_increase,
+    rent_increase_potential,
+)
+from realestate.report import bank_summary, csv_projection, json_export, markdown_report  # noqa: E402
+from realestate.scoring import AMPEL_EMOJI, LAGE_KRITERIEN, ampel  # noqa: E402
+from realestate.storage import Storage  # noqa: E402
+from realestate.stress import (  # noqa: E402
+    hausgeld_stress,
+    interest_stress,
+    price_interest_grid,
+    rent_change_stress,
+    special_levy_impact,
+    vacancy_stress,
+)
+from realestate.tax import gesamtsteuer, grenzsteuersatz, zve_schaetzung  # noqa: E402
+
+st.set_page_config(page_title="Eigentum kaufen – Immobilienanalyse", page_icon="🏠", layout="wide")
+
+
+# ---------------------------------------------------------------------------
+# Zustand
+# ---------------------------------------------------------------------------
+
+
+@st.cache_resource
+def get_storage() -> Storage:
+    return Storage()
+
+
+db = get_storage()
+
+
+def load_profile() -> TaxProfile:
+    raw = db.kv_get("steuerprofil")
+    return TaxProfile.model_validate(raw) if raw else default_assumptions().tax
+
+
+def init_state() -> None:
+    ss = st.session_state
+    if "prop" not in ss:
+        ss.prop = None
+        ss.pid = None
+        ass = default_assumptions()
+        ass.tax = load_profile()
+        ss.ass = ass
+        ss.lage = {}
+        ss.lage_text = {}
+        ss.bewertung_manuell = {}
+
+
+init_state()
+ss = st.session_state
+
+EXAMPLES_PATH = ROOT / "data" / "examples.json"
+
+
+def load_examples() -> list[Property]:
+    if not EXAMPLES_PATH.exists():
+        return []
+    return [Property.model_validate(x) for x in json.loads(EXAMPLES_PATH.read_text(encoding="utf-8"))]
+
+
+def set_current(prop: Property, pid: int | None = None) -> None:
+    ss.prop = prop
+    ss.pid = pid
+    lage = db.kv_get(f"lage:{pid}") if pid else None
+    ss.lage = (lage or {}).get("punkte", {})
+    ss.lage_text = (lage or {}).get("text", {})
+    ss.bewertung_manuell = (lage or {}).get("manuell", {})
+
+
+def save_current() -> int:
+    pid = db.save_property(ss.prop, ss.pid)
+    ss.pid = pid
+    db.kv_set(f"lage:{pid}", {"punkte": ss.lage, "text": ss.lage_text, "manuell": ss.bewertung_manuell})
+    return pid
+
+
+def autosave(label: str = "Autosave") -> int | None:
+    """Speichert Objekt und eine Analyseversion automatisch – so ist jedes neue Angebot vergleichbar."""
+    if not ss.prop or not db.kv_get("autosave", True):
+        return None
+    pid = save_current()
+    try:
+        a = run(ss.prop, ss.ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, mit_prognose=False)
+        db.save_analysis(pid, ss.prop, ss.ass, a.to_dict(), label)
+    except Exception as exc:  # noqa: BLE001 – Speichern darf die Erfassung nicht abbrechen
+        st.warning(f"Analyse konnte nicht automatisch gespeichert werden: {exc}")
+    return pid
+
+
+def none_if_nan(v):
+    if v is None:
+        return None
+    if isinstance(v, float) and math.isnan(v):
+        return None
+    if v is pd.NaT:
+        return None
+    return v
+
+
+def badge(value, key: str, fmt) -> str:
+    return f"{AMPEL_EMOJI[ampel(value, key)]} {fmt(value)}"
+
+
+# ---------------------------------------------------------------------------
+# Seitenleiste
+# ---------------------------------------------------------------------------
+
+SEITEN = [
+    "📊 Dashboard",
+    "➕ Objekt erfassen",
+    "🧮 Analyse",
+    "🗺️ Rendite-Preisatlas",
+    "✅ Checklisten",
+    "✉️ Makleranfrage",
+    "🔁 Prozess & Aufgaben",
+    "⚖️ Vergleich",
+    "🏦 Bankgespräch",
+    "⚙️ Einstellungen",
+    "❓ Hilfe",
+]
+with st.sidebar:
+    st.markdown("## 🏠 Eigentum kaufen")
+    st.caption(f"App {__version__} · Modell {model_version()}")
+    seite = st.radio("Navigation", SEITEN, label_visibility="collapsed", key="nav")
+    veraltet = marktdaten.parameter_veraltet()
+    if veraltet:
+        st.warning("Rechts-/Steuerparameter prüfen: " + ", ".join(veraltet))
+    offene = [t for t in db.tasks(offen=True) if t["faellig"] and t["faellig"] <= date.today().isoformat()]
+    if offene:
+        st.error(f"⏰ {len(offene)} fällige Aufgabe(n) – siehe „Prozess & Aufgaben“")
+    st.divider()
+    if ss.prop:
+        st.markdown(f"**Aktuelles Objekt:** {ss.prop.name}")
+        st.caption(f"gespeichert (ID {ss.pid})" if ss.pid else "noch nicht gespeichert")
+        if st.button("💾 Objekt speichern", width="stretch"):
+            save_current()
+            st.success("Gespeichert.")
+    else:
+        st.info("Noch kein Objekt geladen – unter „Objekt erfassen“ starten.")
+
+
+# ---------------------------------------------------------------------------
+# Objekt erfassen
+# ---------------------------------------------------------------------------
+
+UNIT_COLS = [
+    "bezeichnung",
+    "typ",
+    "wohnflaeche",
+    "nutzflaeche",
+    "zimmer",
+    "vermietet",
+    "ist_miete",
+    "mietart",
+    "nebenkosten_vorauszahlung",
+    "soll_miete",
+    "mietbeginn",
+    "letzte_erhoehung",
+    "vertragsart",
+    "hausgeld_gesamt",
+    "hausgeld_nicht_umlagefaehig",
+    "weg_zufuehrung",
+    "leerstand_zusatzkosten",
+    "mea",
+    "notiz",
+]
+JA_NEIN = {"ja": True, "nein": False, "unbekannt": None}
+JA_NEIN_REV = {True: "ja", False: "nein", None: "unbekannt"}
+
+
+def units_to_df(units: list[Unit]) -> pd.DataFrame:
+    rows = []
+    for u in units:
+        d = u.model_dump()
+        d["typ"] = u.typ.value
+        d["mietart"] = u.mietart.value
+        d["vertragsart"] = u.vertragsart.value
+        d["vermietet"] = JA_NEIN_REV[u.vermietet]
+        rows.append({c: d.get(c) for c in UNIT_COLS})
+    df = pd.DataFrame(rows, columns=UNIT_COLS)
+    for c in ("mietbeginn", "letzte_erhoehung"):
+        df[c] = pd.to_datetime(df[c], errors="coerce").dt.date
+    return df
+
+
+def df_to_units(df: pd.DataFrame) -> list[Unit]:
+    units = []
+    for i, row in df.iterrows():
+        d = {c: none_if_nan(row.get(c)) for c in UNIT_COLS}
+        if not d.get("bezeichnung"):
+            d["bezeichnung"] = f"Einheit {i + 1}"
+        d["typ"] = UnitType(d["typ"]) if d.get("typ") else UnitType.WOHNUNG
+        d["mietart"] = RentType(d["mietart"]) if d.get("mietart") else RentType.UNKLAR
+        d["vertragsart"] = LeaseType(d["vertragsart"]) if d.get("vertragsart") else LeaseType.UNBEKANNT
+        d["vermietet"] = JA_NEIN.get(d.get("vermietet") or "unbekannt")
+        for c in ("mietbeginn", "letzte_erhoehung"):
+            v = d.get(c)
+            if isinstance(v, pd.Timestamp):
+                d[c] = v.date()
+        units.append(Unit(**d))
+    return units
+
+
+UNIT_COLUMN_CONFIG = {
+    "bezeichnung": st.column_config.TextColumn("Einheit", required=True),
+    "typ": st.column_config.SelectboxColumn("Typ", options=[t.value for t in UnitType], required=True),
+    "wohnflaeche": st.column_config.NumberColumn("Wohnfl. m²", format="%.2f"),
+    "nutzflaeche": st.column_config.NumberColumn("Nutzfl. m²", format="%.2f"),
+    "zimmer": st.column_config.NumberColumn("Zi.", format="%.1f"),
+    "vermietet": st.column_config.SelectboxColumn("vermietet", options=list(JA_NEIN)),
+    "ist_miete": st.column_config.NumberColumn("IST-Miete €/M", format="%.2f"),
+    "mietart": st.column_config.SelectboxColumn("Mietart", options=[r.value for r in RentType]),
+    "nebenkosten_vorauszahlung": st.column_config.NumberColumn("NK-Vorausz. €", format="%.2f"),
+    "soll_miete": st.column_config.NumberColumn("SOLL-Miete €", format="%.2f"),
+    "mietbeginn": st.column_config.DateColumn("Mietbeginn", format="DD.MM.YYYY"),
+    "letzte_erhoehung": st.column_config.DateColumn("Letzte Erhöhung", format="DD.MM.YYYY"),
+    "vertragsart": st.column_config.SelectboxColumn("Vertrag", options=[v.value for v in LeaseType]),
+    "hausgeld_gesamt": st.column_config.NumberColumn("Hausgeld ges. €", format="%.2f"),
+    "hausgeld_nicht_umlagefaehig": st.column_config.NumberColumn("HG nicht umlagef. inkl. Rückl. €", format="%.2f"),
+    "weg_zufuehrung": st.column_config.NumberColumn("WEG-Zuführung €", format="%.2f"),
+    "leerstand_zusatzkosten": st.column_config.NumberColumn("Leerstandskosten €", format="%.2f"),
+    "mea": st.column_config.NumberColumn("MEA", format="%.2f"),
+    "notiz": st.column_config.TextColumn("Notiz"),
+}
+
+
+def lokalisieren(p: Property, anzeigen: bool = False) -> None:
+    """Adresse über OpenStreetMap auflösen; ergänzt nur leere Felder (Bundesland, PLZ, Koordinaten)."""
+    try:
+        g = marktdaten.adresse_aufloesen(p.adresse, p.plz, p.ort)
+    except Exception as exc:  # noqa: BLE001 – Netzfehler nur melden
+        st.warning(f"Adresse nicht auflösbar: {exc}")
+        return
+    if not g:
+        if anzeigen:
+            st.warning("Adresse nicht gefunden – Koordinaten ggf. manuell eintragen.")
+        return
+    p.lat, p.lon = g.lat, g.lon
+    if not p.bundesland and g.bundesland:
+        p.bundesland = g.bundesland
+        p.evidence["bundesland"] = SourceEvidence(
+            feld="bundesland",
+            wert=g.bundesland,
+            status=Status.RECHERCHIERT,
+            quelle="OpenStreetMap Nominatim",
+            abrufdatum=date.today(),
+        )
+    if not p.plz and g.plz:
+        p.plz = g.plz
+    if anzeigen:
+        st.success(f"Gefunden: {g.anzeige or g.name}")
+
+
+def opt_bool_select(label: str, value, key: str):
+    return JA_NEIN[st.selectbox(label, list(JA_NEIN), index=list(JA_NEIN).index(JA_NEIN_REV[value]), key=key)]
+
+
+def page_capture() -> None:
+    st.title("➕ Objekt erfassen")
+    st.caption(
+        "Eine Inserats-URL genügt als Start. Ist die Seite gesperrt, Exposé-Text einfügen – es werden keine "
+        "Zugangssperren umgangen und keine Daten erfunden. Alle Werte bleiben editierbar."
+    )
+    t_url, t_text, t_ki, t_ex, t_saved, t_new = st.tabs(
+        [
+            "🔗 URL",
+            "📋 Text/PDF einfügen",
+            "🤖 KI-Auslese",
+            "📚 Historische Beispiele",
+            "💾 Gespeicherte Objekte",
+            "✏️ Leer anlegen",
+        ]
+    )
+    with t_url:
+        url = st.text_input("Inserats-URL", placeholder="https://www.immobilienscout24.de/expose/…")
+        if st.button("Inserat abrufen", type="primary", disabled=not url):
+            dup = db.find_duplicate(listing_id_from_url(url))
+            if dup:
+                st.warning(
+                    f"Dieses Inserat ist bereits gespeichert (ID {dup}). Es wird aktualisiert, nicht dupliziert."
+                )
+            with st.spinner("Rufe Seite ab …"):
+                ex = fetch_url(url)
+            for h in ex.hinweise:
+                st.warning(h)
+            if ex.erfolgreich:
+                st.success(f"{len(ex.evidence)} Felder mit Beleg extrahiert – bitte unten prüfen und ergänzen.")
+            set_current(ex.property, dup)
+            if ex.erfolgreich:
+                autosave("Import URL")
+    with t_text:
+        pdf = st.file_uploader("Exposé-PDF (Text wird lokal gelesen, ohne KI)", type=["pdf"], key="pdf_plain")
+        vorlage = ""
+        if pdf is not None:
+            try:
+                vorlage = pdf_text(pdf.getvalue())
+                if not vorlage.strip():
+                    st.warning("Kein Text im PDF (gescannt?) – bitte KI-Auslese verwenden.")
+            except Exception as exc:  # noqa: BLE001 – defekte PDFs verständlich melden
+                st.error(f"PDF nicht lesbar: {exc}")
+        txt = st.text_area(
+            "Exposé-/Inseratstext",
+            value=vorlage,
+            height=220,
+            help="Text aus Inserat oder PDF kopieren. Wird nur lokal geparst.",
+        )
+        quelle = st.text_input("Quelle (URL oder Bezeichnung)", value="Exposé (Text eingefügt)")
+        if st.button("Text auswerten", disabled=not txt):
+            ex = extract_from_text(txt, quelle=quelle)
+            if quelle.startswith("http"):
+                ex.property.url = quelle
+                ex.property.listing_id = listing_id_from_url(quelle)
+            for h in ex.hinweise:
+                st.warning(h)
+            st.success(f"{len(ex.evidence)} Felder erkannt.")
+            set_current(ex.property, db.find_duplicate(ex.property.listing_id))
+            if ex.erfolgreich:
+                autosave("Import Text")
+    with t_ki:
+        st.caption(
+            "Claude liest Exposé-Text, PDFs (auch gescannt) und Screenshots aus – inklusive Einzelmieten, "
+            "Hausgeldaufteilung und Belegen. Benötigt einen eigenen Anthropic-API-Schlüssel (Einstellungen → KI). "
+            "Übertragen werden nur die Exposé-Unterlagen, nie dein Steuerprofil. Ergebnisse immer prüfen."
+        )
+        if not ki.verfuegbar(ss.get("api_key")):
+            st.info("Kein API-Schlüssel hinterlegt – unter „⚙️ Einstellungen → KI“ eintragen.")
+        dateien = st.file_uploader(
+            "PDF oder Bilder", type=["pdf", "png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key="ki_files"
+        )
+        ki_text = st.text_area("Optional: Exposé-Text", height=150, key="ki_text")
+        ki_quelle = st.text_input("Quelle (URL/Bezeichnung)", value="Exposé (KI-Auslese)", key="ki_quelle")
+        if st.button(
+            "Mit KI auslesen", type="primary", disabled=not (dateien or ki_text) or not ki.verfuegbar(ss.get("api_key"))
+        ):
+            try:
+                with st.spinner("Claude liest das Exposé …"):
+                    prop, hinweise = ki.extract_expose(
+                        text=ki_text or None,
+                        dateien=[(f.name, f.getvalue()) for f in (dateien or [])],
+                        quelle=ki_quelle,
+                        api_key=ss.get("api_key"),
+                    )
+                if ki_quelle.startswith("http"):
+                    prop.url, prop.listing_id = ki_quelle, listing_id_from_url(ki_quelle)
+                for h in hinweise:
+                    st.warning(h)
+                st.success(
+                    f"{len(prop.units)} Einheit(en) und {len(prop.evidence)} belegte Felder erkannt – bitte prüfen."
+                )
+                set_current(prop, db.find_duplicate(prop.listing_id))
+                autosave("Import KI")
+            except ki.KiFehler as exc:
+                st.error(str(exc))
+    with t_ex:
+        exs = load_examples()
+        st.caption(
+            "Historische Vergleichsdaten – NICHT erneut verifiziert, nur als Startdaten. Gesamtmieten sind "
+            "gleichmäßig auf Einheiten verteilt (Platzhalter)."
+        )
+        names = [e.name for e in exs]
+        sel = st.selectbox("Beispiel", names)
+        c1, c2 = st.columns(2)
+        if c1.button("Beispiel laden"):
+            set_current(next(e for e in exs if e.name == sel).model_copy(deep=True), None)
+        if c2.button("Alle Beispiele in Datenbank übernehmen"):
+            ass = ss.ass
+            for e in exs:
+                e.listing_id = f"beispiel:{e.name}"
+                pid = db.save_property(e)
+                a = run(e, ass, mit_prognose=False)
+                db.save_analysis(pid, e, ass, a.to_dict(), label="Import historisch")
+            st.success(f"{len(exs)} Beispiele gespeichert und analysiert.")
+    with t_saved:
+        rows = db.list_properties()
+        if not rows:
+            st.info("Noch keine Objekte gespeichert.")
+        else:
+            opts = {f"{r['name']} (ID {r['id']}, {r['status']})": r["id"] for r in rows}
+            pick = st.selectbox("Objekt", list(opts))
+            c1, c2 = st.columns(2)
+            if c1.button("Laden"):
+                set_current(db.load_property(opts[pick]), opts[pick])
+            if c2.button("Löschen", type="secondary"):
+                db.delete_property(opts[pick])
+                if ss.pid == opts[pick]:
+                    ss.prop, ss.pid = None, None
+                st.rerun()
+    with t_new:
+        n = st.number_input("Anzahl Wohnungen", 1, 50, 2)
+        if st.button("Leeres Objekt anlegen"):
+            set_current(
+                Property(
+                    name="Neues Objekt",
+                    abrufdatum=date.today(),
+                    units=[Unit(bezeichnung=f"WE {i + 1}") for i in range(int(n))],
+                ),
+                None,
+            )
+
+    if ss.prop:
+        st.divider()
+        property_form()
+
+
+def property_form() -> None:
+    p: Property = ss.prop
+    st.subheader(f"Objektdaten: {p.name}")
+    if p.evidence:
+        with st.expander(f"🔎 Quellen & Belege ({len(p.evidence)} Felder)"):
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Feld": e.feld,
+                            "Wert": e.wert,
+                            "Status": e.status.value,
+                            "Quelle": e.quelle,
+                            "Abruf": e.abrufdatum,
+                            "Auszug": e.auszug,
+                        }
+                        for e in p.evidence.values()
+                    ]
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+    with st.form("objekt"):
+        c1, c2, c3, c4 = st.columns(4)
+        name = c1.text_input("Bezeichnung", p.name)
+        url = c2.text_input("Inserats-URL", p.url or "")
+        adresse = c3.text_input("Adresse (Straße Nr.)", p.adresse or "")
+        plz = c4.text_input("PLZ", p.plz or "")
+        c1, c2, c3, c4 = st.columns(4)
+        ort = c1.text_input("Ort / Stadtteil", p.ort or "")
+        bl_opts = ["unbekannt"] + BUNDESLAENDER
+        bl = c2.selectbox("Bundesland", bl_opts, index=bl_opts.index(p.bundesland) if p.bundesland in bl_opts else 0)
+        kaufpreis = c3.number_input("Kaufpreis €", min_value=0.0, value=p.kaufpreis, step=1000.0, format="%.2f")
+        baujahr = c4.number_input("Baujahr", min_value=1500, max_value=2035, value=p.baujahr, step=1)
+
+        st.markdown("**Provision & Erwerb**")
+        c1, c2, c3, c4, c5 = st.columns(5)
+        frei = c1.checkbox("provisionsfrei", p.provisionsfrei)
+        prov = c2.number_input(
+            "Provision % inkl. USt",
+            min_value=0.0,
+            max_value=20.0,
+            value=p.provision_quote * 100 if p.provision_quote is not None else None,
+            step=0.01,
+            format="%.2f",
+        )
+        prov_min = c3.number_input("Mindestprovision €", min_value=0.0, value=p.provision_mindestbetrag, format="%.2f")
+        prov_fix = c4.number_input("Provision fest €", min_value=0.0, value=p.provision_fest, format="%.2f")
+        weitere = c5.number_input(
+            "Weitere Erwerbskosten €", min_value=0.0, value=float(p.weitere_erwerbskosten), format="%.2f"
+        )
+        c1, c2, c3, c4 = st.columns(4)
+        inventar = c1.number_input(
+            "davon Inventar € (ohne GrESt)", min_value=0.0, value=p.inventar_kaufpreis, format="%.2f"
+        )
+        reno = c2.number_input(
+            "Renovierung sofort € (gesondert)", min_value=0.0, value=float(p.renovierung_sofort), format="%.2f"
+        )
+        reno_fin = c3.checkbox("Renovierung mitfinanzieren", p.renovierung_finanziert)
+        einheiten = c4.number_input("Rechtliche Einheiten", min_value=0, value=p.rechtliche_einheiten, step=1)
+
+        st.markdown("**Gebäude & Energie**")
+        c1, c2, c3, c4, c5 = st.columns(5)
+        heizung = c1.text_input("Heizung", p.heizung or "")
+        ek_opts = ["unbekannt", "A+", "A", "B", "C", "D", "E", "F", "G", "H"]
+        ek = c2.selectbox(
+            "Energieklasse", ek_opts, index=ek_opts.index(p.energieklasse) if p.energieklasse in ek_opts else 0
+        )
+        kennwert = c3.number_input("Kennwert kWh/(m²a)", min_value=0.0, value=p.energiekennwert, format="%.1f")
+        stellpl = c4.number_input("Stellplätze", min_value=0, value=p.stellplaetze, step=1)
+        sanierung = c5.text_input("Sanierungen", p.sanierung or "")
+        c1, c2, c3, c4, c5 = st.columns(5)
+        with c1:
+            erbbau = opt_bool_select("Erbbaurecht", p.erbbaurecht, "erbbau")
+        with c2:
+            denkmal = opt_bool_select("Denkmal", p.denkmal, "denkmal")
+        ruecklage = c3.number_input(
+            "WEG-Rücklage Bestand (anteilig) €", min_value=0.0, value=p.weg_ruecklage_bestand, format="%.2f"
+        )
+        wfl_ang = c4.number_input(
+            "Wohnfläche lt. Inserat m²", min_value=0.0, value=p.angegebene_wohnflaeche_gesamt, format="%.2f"
+        )
+        miete_ang = c5.number_input(
+            "Miete lt. Inserat €/Monat", min_value=0.0, value=p.angegebene_miete_gesamt, format="%.2f"
+        )
+        c1, c2 = st.columns(2)
+        maengel = c1.text_area("Bekannte Mängel (eine Zeile je Mangel)", "\n".join(p.maengel), height=90)
+        beschr = c2.text_area("Notizen / Beschreibung", p.beschreibung or "", height=90)
+        c1, c2 = st.columns(2)
+        lat = c1.number_input("Breitengrad (lat)", value=p.lat, format="%.6f")
+        lon = c2.number_input("Längengrad (lon)", value=p.lon, format="%.6f")
+
+        st.markdown(
+            "**Einheiten** – IST-Miete nur laut Vertrag; SOLL-Miete ist nie gesicherter Ertrag. "
+            "Nicht umlagefähiges Hausgeld *inkl.* WEG-Zuführung eintragen."
+        )
+        df = st.data_editor(
+            units_to_df(p.units),
+            column_config=UNIT_COLUMN_CONFIG,
+            num_rows="dynamic",
+            width="stretch",
+            hide_index=True,
+            key=f"units_{id(p)}",
+        )
+        submitted = st.form_submit_button("✅ Übernehmen", type="primary")
+    if submitted:
+        try:
+            new = p.model_copy(deep=True)
+            new.name, new.url, new.adresse, new.plz, new.ort = (
+                name,
+                url or None,
+                adresse or None,
+                plz or None,
+                ort or None,
+            )
+            new.listing_id = new.listing_id or (listing_id_from_url(url) if url else None)
+            new.bundesland = None if bl == "unbekannt" else bl
+            new.kaufpreis, new.baujahr = kaufpreis, int(baujahr) if baujahr else None
+            new.provisionsfrei = frei
+            new.provision_quote = prov / 100 if prov is not None else None
+            new.provision_mindestbetrag, new.provision_fest = prov_min or None, prov_fix
+            new.weitere_erwerbskosten, new.inventar_kaufpreis = weitere, inventar or None
+            new.renovierung_sofort, new.renovierung_finanziert = reno, reno_fin
+            new.rechtliche_einheiten = int(einheiten) if einheiten is not None else None
+            new.heizung, new.energieklasse, new.energiekennwert = (
+                heizung or None,
+                None if ek == "unbekannt" else ek,
+                kennwert,
+            )
+            new.stellplaetze, new.sanierung = stellpl, sanierung or None
+            new.erbbaurecht, new.denkmal, new.weg_ruecklage_bestand = erbbau, denkmal, ruecklage
+            new.angegebene_wohnflaeche_gesamt, new.angegebene_miete_gesamt = wfl_ang, miete_ang
+            new.maengel = [m.strip() for m in maengel.splitlines() if m.strip()]
+            new.beschreibung = beschr or None
+            new.lat, new.lon = lat, lon
+            new.units = df_to_units(df)
+            ss.prop = Property.model_validate(new.model_dump())
+            if (ss.prop.adresse or ss.prop.ort) and ss.prop.lat is None:
+                lokalisieren(ss.prop)
+            pid = autosave("Erfassung")
+            st.success("Übernommen" + (f" und gespeichert (ID {pid})" if pid else "") + ". Weiter unter „🧮 Analyse“.")
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"Eingabe ungültig: {exc}")
+    c1, c2 = st.columns([1, 3])
+    if c1.button("📍 Adresse auflösen (Koordinaten, Bundesland, PLZ)"):
+        lokalisieren(p, anzeigen=True)
+    c2.caption("Es wird nur die Objektadresse an OpenStreetMap Nominatim übertragen; Ergebnisse werden lokal gecacht.")
+
+
+# ---------------------------------------------------------------------------
+# Analyse
+# ---------------------------------------------------------------------------
+
+
+def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Assumptions, float]:
+    """Interaktive Regler – erzeugen Arbeitskopien, die Originale bleiben unverändert."""
+    p = prop.model_copy(deep=True)
+    a = ass.model_copy(deep=True)
+    with st.sidebar:
+        st.markdown("### 🎛️ Annahmen (live)")
+        if p.kaufpreis:
+            p.kaufpreis = st.slider(
+                "Kaufpreis €",
+                min_value=float(round(prop.kaufpreis * 0.5, -3)),
+                max_value=float(round(prop.kaufpreis * 1.2, -3) + 1000),
+                value=float(prop.kaufpreis),
+                step=500.0,
+                format="%.0f",
+            )
+        miet_delta = (
+            st.slider(
+                "Mietänderung (Szenario) %", -30, 30, 0, 1, help="Skaliert alle IST-Mieten – nur Szenario, nicht IST."
+            )
+            / 100
+        )
+        if miet_delta:
+            for u in p.units:
+                if u.ist_miete is not None:
+                    u.ist_miete *= 1 + miet_delta
+                    if u.nebenkosten_vorauszahlung is not None:
+                        u.nebenkosten_vorauszahlung *= 1 + miet_delta
+        f = a.financing
+        with st.expander("Finanzierung", expanded=True):
+            f.sollzins = st.slider("Sollzins %", 0.0, 10.0, f.sollzins * 100, 0.05) / 100
+            modi = list(TILGUNGSMODI)
+            f.tilgungsmodus = st.radio(
+                "Tilgung festlegen über",
+                modi,
+                index=modi.index(f.tilgungsmodus) if f.tilgungsmodus in modi else 0,
+                format_func=lambda m: TILGUNGSMODI[m],
+            )
+            if f.tilgungsmodus == "prozent":
+                f.anfangstilgung = st.slider("Anfangstilgung %", 0.0, 10.0, f.anfangstilgung * 100, 0.1) / 100
+            elif f.tilgungsmodus == "rate":
+                f.wunschrate = st.number_input(
+                    "Wunschrate Hauptdarlehen €/Monat", 0.0, value=float(f.wunschrate or 0.0), step=25.0
+                )
+            else:
+                f.volltilgung_jahre = st.slider("schuldenfrei nach Jahren", 5, 50, int(f.volltilgung_jahre))
+                st.caption("Gilt bei gleichbleibendem Zins; nach der Zinsbindung greift der Anschlusszins.")
+            f.zinsbindung_jahre = st.slider("Zinsbindung Jahre", 1, 30, f.zinsbindung_jahre)
+            f.anschlusszins = st.slider("Anschlusszins (Stress) %", 0.0, 12.0, f.anschlusszins * 100, 0.25) / 100
+            f.anschluss_rate_beibehalten = st.checkbox(
+                "Rate nach Zinsbindung beibehalten", f.anschluss_rate_beibehalten
+            )
+            if not f.anschluss_rate_beibehalten:
+                f.anschluss_tilgung = st.slider("Anschlusstilgung %", 0.0, 8.0, f.anschluss_tilgung * 100, 0.25) / 100
+            f.eigenkapital = st.number_input("Erwerbseigenkapital €", 0.0, value=f.eigenkapital, step=1000.0)
+            f.liquiditaetsreserve = st.number_input(
+                "Liquiditätsreserve € (separat)", 0.0, value=f.liquiditaetsreserve, step=1000.0
+            )
+            f.sondertilgung_pa = st.number_input("Sondertilgung p.a. €", 0.0, value=f.sondertilgung_pa, step=500.0)
+            st.caption("Zweites Darlehen (z. B. KfW/Renovierung)")
+            f.darlehen2_betrag = st.number_input("Betrag €", 0.0, value=f.darlehen2_betrag, step=1000.0)
+            if f.darlehen2_betrag:
+                f.darlehen2_zins = st.slider("Zins D2 %", 0.0, 10.0, f.darlehen2_zins * 100, 0.05) / 100
+                f.darlehen2_tilgung = st.slider("Tilgung D2 %", 0.0, 10.0, f.darlehen2_tilgung * 100, 0.1) / 100
+        o = a.operating
+        with st.expander("Kosten & Rücklagen"):
+            if not p.provisionsfrei and p.provision_quote is None and p.provision_fest is None:
+                use = st.checkbox(
+                    "Provisions-Szenario verwenden (Provision unbekannt)", value=o.provision_quote_szenario is not None
+                )
+                o.provision_quote_szenario = (
+                    st.slider("Szenario-Provision %", 0.0, 8.0, 3.57, 0.01) / 100 if use else None
+                )
+            o.mietausfall_quote = st.slider("Mietausfallreserve %", 0.0, 15.0, o.mietausfall_quote * 100, 0.5) / 100
+            o.private_ruecklage_quote = (
+                st.slider("Private Rücklage % KP p.a.", 0.0, 3.0, o.private_ruecklage_quote * 100, 0.1) / 100
+            )
+            o.verwaltung_je_we = st.slider("Mietverwaltung €/WE/Monat", 0.0, 80.0, o.verwaltung_je_we, 1.0)
+            o.verwaltung_im_hausgeld_enthalten = st.checkbox(
+                "Mietverwaltung schon im Hausgeld enthalten", o.verwaltung_im_hausgeld_enthalten
+            )
+            o.hausgeld_default_je_we = st.slider(
+                "Default Hausgeld n.u. €/WE (falls unbekannt)", 0.0, 200.0, o.hausgeld_default_je_we, 5.0
+            )
+            o.notar_grundbuch_quote = st.slider("Notar/Grundbuch %", 0.5, 3.0, o.notar_grundbuch_quote * 100, 0.1) / 100
+            o.sonstige_kosten_monat = st.number_input(
+                "Sonstige nicht umlagef. Kosten €/Monat (Versicherung, Rechtsschutz …)",
+                0.0,
+                value=o.sonstige_kosten_monat,
+                step=5.0,
+            )
+            o.unklare_miete_als_kalt = st.checkbox(
+                "Unklare Mietart als kalt annehmen (mit Warnung)", o.unklare_miete_als_kalt
+            )
+        t = a.tax
+        with st.expander("Steuer"):
+            brutto = st.number_input(
+                "Jahresbrutto € (persönlich, nur lokal)", 0.0, value=float(a.tax.jahresbrutto or 0.0), step=500.0
+            )
+            a.tax.jahresbrutto = brutto or None
+            a.tax.kirchensteuerpflichtig = st.checkbox("Kirchensteuer", a.tax.kirchensteuerpflichtig)
+            zve = zve_schaetzung(a.tax)
+            if zve is not None:
+                st.caption(f"zvE ca. {eur(zve, 0)} · Grenzsteuersatz ca. {pct(grenzsteuersatz(zve, a.tax), 1)}")
+            t.methode = st.radio(
+                "Methode", ["vereinfacht", "progressiv"], index=0 if t.methode == "vereinfacht" else 1, horizontal=True
+            )
+            t.grenzsteuersatz_vereinfacht = (
+                st.slider("Grenzsteuersatz vereinfacht %", 0.0, 50.0, t.grenzsteuersatz_vereinfacht * 100, 0.5) / 100
+            )
+            t.gebaeudeanteil = st.slider("Gebäudeanteil %", 40.0, 95.0, t.gebaeudeanteil * 100, 1.0) / 100
+        pr = a.projection
+        with st.expander("Prognose"):
+            pr.jahre = st.slider("Betrachtungsjahre", 5, 50, pr.jahre)
+            pr.mietsteigerung_modus = st.radio(
+                "Mietsteigerung",
+                ["jaehrlich", "stufen"],
+                horizontal=True,
+                format_func=lambda x: "jährlich" if x == "jaehrlich" else "in Stufen",
+                index=0 if pr.mietsteigerung_modus == "jaehrlich" else 1,
+            )
+            if pr.mietsteigerung_modus == "jaehrlich":
+                pr.mietsteigerung_pa = (
+                    st.slider("Mietsteigerung p.a. %", -2.0, 5.0, pr.mietsteigerung_pa * 100, 0.1) / 100
+                )
+            else:
+                pr.stufen_intervall_jahre = st.slider("alle n Jahre", 1, 10, pr.stufen_intervall_jahre)
+                pr.stufen_erhoehung = st.slider("Erhöhung je Stufe %", 0.0, 20.0, pr.stufen_erhoehung * 100, 0.5) / 100
+            pr.kostensteigerung_pa = (
+                st.slider("Kostensteigerung p.a. %", 0.0, 6.0, pr.kostensteigerung_pa * 100, 0.1) / 100
+            )
+            pr.wertsteigerung_pa = st.slider("Wertsteigerung p.a. %", -3.0, 6.0, pr.wertsteigerung_pa * 100, 0.1) / 100
+        if st.button("Annahmen als Standard für diese Sitzung übernehmen"):
+            ss.ass = a
+    return p, a, miet_delta
+
+
+def kpi(col, label: str, value: str, help_: str | None = None) -> None:
+    col.metric(label, value, help=help_)
+
+
+def page_analysis() -> None:
+    if not ss.prop:
+        st.info("Bitte zuerst ein Objekt erfassen oder laden.")
+        return
+    prop, ass, miet_delta = assumption_controls(ss.prop, ss.ass)
+    A = run(prop, ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell)
+    f, t, b = A.fin, A.tax, A.fin.betrieb
+    st.title(f"🧮 {prop.name}")
+    if miet_delta or (ss.prop.kaufpreis and prop.kaufpreis != ss.prop.kaufpreis):
+        st.info("Szenario aktiv (Regler): Kaufpreis/Miete weichen von den erfassten Daten ab.")
+    st.markdown(f"#### {A.bewertung.fazit}")
+
+    c = st.columns(6)
+    kpi(c[0], "Kaufpreis", eur(f.kosten.kaufpreis, 0))
+    c[1].metric(
+        "IST-Bruttorendite", badge(f.bruttorendite, "bruttorendite", pct), help="IST-Kaltmiete × 12 / Kaufpreis"
+    )
+    kpi(c[2], "IST-Kaltmiete / Monat", eur(f.miete.R), f"Status: {f.miete.status}")
+    c[3].metric("CF vor Steuern / M", eur(f.cf_vor_steuern_monat, 0), help=eur(f.cf_vor_steuern_monat))
+    c[4].metric(
+        "CF nach Steuern / M",
+        badge(t.cf_nach_steuern_monat, "cf_nach_steuern_monat", lambda v: eur(v, 0)),
+        help=f"{eur(t.cf_nach_steuern_monat)} – vereinfachte Steuerrechnung",
+    )
+    c[5].metric("DSCR vor Rücklagen", badge(f.dscr_vor, "dscr_vor", num), help="modelliert, keine Bankzusage")
+    c = st.columns(6)
+    kpi(c[0], "Erwerbskosten K", eur(f.kosten.gesamt, 0))
+    kpi(c[1], "Darlehen L", eur(f.darlehen, 0), f"Finanzierungsquote {pct(f.finanzierungsquote)}")
+    kpi(c[2], "Rate / Monat", eur(f.rate))
+    kpi(c[3], "Faktor", num(f.kaufpreisfaktor, 1))
+    kpi(
+        c[4],
+        "Break-even-Preis",
+        eur(A.strategie["break_even_preis"], 0) if A.strategie["break_even_preis"] else "kein positiver",
+    )
+    kpi(c[5], "Wohnfläche", qm(prop.wohnflaeche))
+
+    tabs = st.tabs(
+        [
+            "Übersicht",
+            "Cashflow",
+            "Finanzierung",
+            "Steuern",
+            "Entwicklung über Jahre",
+            "Stresstests",
+            "Zielpreise",
+            "Lage",
+            "Mietvergleich",
+            "Bewertung & Fazit",
+            "Export",
+        ]
+    )
+    with tabs[0]:
+        c1, c2 = st.columns(2)
+        with c1:
+            st.markdown("**Risiken & Hinweise**")
+            for r in A.risiken or ["Keine automatisch erkannten Risiken – manuelle Prüfung bleibt nötig."]:
+                st.markdown(f"- ⚠️ {r}")
+            if A.befunde:
+                st.markdown("**Plausibilitätsprüfung**")
+                for x in A.befunde:
+                    icon = {"fehler": "❌", "warnung": "⚠️", "info": "ℹ️"}[x["schwere"]]
+                    st.markdown(f"- {icon} **{x['feld']}**: {x['text']}")
+        with c2:
+            st.markdown("**Einheiten**")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Einheit": u.bezeichnung,
+                            "Typ": u.typ.value,
+                            "m²": u.wohnflaeche,
+                            "vermietet": JA_NEIN_REV[u.vermietet],
+                            "IST": u.ist_miete,
+                            "Art": u.mietart.value,
+                            "€/m²": (u.ist_kaltmiete / u.wohnflaeche) if u.ist_kaltmiete and u.wohnflaeche else None,
+                            "SOLL": u.soll_miete,
+                        }
+                        for u in prop.units
+                    ]
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+            with st.expander("Annahmen & Warnungen"):
+                for w in sorted(set(f.warnungen + t.warnungen + A.projection.get("warnungen", []))):
+                    st.markdown(f"- {w}")
+    with tabs[1]:
+        if f.miete.R is not None and f.rate is not None and b.F is not None:
+            st.plotly_chart(
+                charts.cashflow_waterfall(
+                    f.miete.R, f.miete.R - f.effektive_miete, b.H - b.W, b.W, b.M, b.U, b.S, b.F, f.rate
+                ),
+                width="stretch",
+            )
+        rows = [
+            ("IST-Kaltmiete R", f.miete.R),
+            ("Mietausfallreserve", -(f.miete.R - f.effektive_miete) if f.effektive_miete is not None else None),
+            ("Effektive Miete", f.effektive_miete),
+            ("Nicht umlagef. Hausgeld ohne Rücklage (H−W)", -(b.H - b.W)),
+            ("WEG-Zuführung W" + ("" if b.W_bekannt else " (teilw. illustrativ)"), -b.W),
+            ("Mietverwaltung M", -b.M),
+            ("Leerstandskosten U", -b.U),
+            ("Sonstige Kosten", -b.S),
+            ("Private Rücklage F", -b.F if b.F is not None else None),
+            ("Rate A", -f.rate if f.rate is not None else None),
+            ("CF vor Steuern", f.cf_vor_steuern_monat),
+            ("Steuerwirkung (Ø Monat)", t.steuerwirkung_jahr / 12 if t.steuerwirkung_jahr is not None else None),
+            ("CF nach Steuern", t.cf_nach_steuern_monat),
+            ("NOI", f.noi_monat),
+            ("Operativer Überschuss nach Rücklagen", f.operativer_ueberschuss_nach_ruecklagen),
+        ]
+        st.dataframe(
+            pd.DataFrame(
+                [{"Position": k, "Monat": eur(v), "Jahr": eur(v * 12 if v is not None else None)} for k, v in rows]
+            ),
+            width="stretch",
+            hide_index=True,
+        )
+        st.caption(
+            f"Hausgeld gesamt: {eur(b.hausgeld_gesamt)} / Monat · Status Hausgeldaufteilung: {b.hausgeld_status}. "
+            "W ist in H enthalten und wird nicht doppelt abgezogen."
+        )
+    with tabs[2]:
+        k = f.kosten
+        c1, c2 = st.columns(2)
+        with c1:
+            st.markdown("**Erwerbskosten**")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {"Position": "Kaufpreis", "Betrag": eur(k.kaufpreis)},
+                        {"Position": f"Grunderwerbsteuer ({pct(k.grest_quote)})", "Betrag": eur(k.grest)},
+                        {"Position": "Notar/Grundbuch (Schätzung)", "Betrag": eur(k.notar_grundbuch)},
+                        {"Position": f"Provision ({k.provision_status})", "Betrag": eur(k.provision)},
+                        {"Position": "Weitere Erwerbskosten", "Betrag": eur(k.weitere)},
+                        {"Position": "Gesamte Erwerbskosten K", "Betrag": eur(k.gesamt)},
+                        {"Position": "Renovierung (gesonderter Bedarf)", "Betrag": eur(f.renovierung)},
+                        {"Position": "Darlehen L (Hauptdarlehen)", "Betrag": eur(f.darlehen)},
+                        {"Position": "Finanzierungsquote L/P", "Betrag": pct(f.finanzierungsquote)},
+                        {"Position": "Erwerbseigenkapital", "Betrag": eur(f.eigenkapital)},
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+            st.caption(
+                "Finanzierung von Kaufpreis plus tatsächlichen Nebenkosten – keine 110-%-Obergrenze, keine pauschalen 10 %."
+            )
+        with c2:
+            st.markdown("**Darlehen**")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {"Kennzahl": "Monatsrate gesamt", "Wert": eur(f.rate)},
+                        {"Kennzahl": "Zinsen Jahr 1 (tatsächlich)", "Wert": eur(f.zinsen_jahr1)},
+                        {"Kennzahl": "Tilgung Jahr 1", "Wert": eur(f.tilgung_jahr1)},
+                        {
+                            "Kennzahl": f"Restschuld nach {ass.financing.zinsbindung_jahre} J.",
+                            "Wert": eur(f.restschuld_zinsbindung),
+                        },
+                        {
+                            "Kennzahl": "Volltilgung nach",
+                            "Wert": f"{f.volltilgung_monat / 12:.1f} Jahren".replace(".", ",")
+                            if f.volltilgung_monat
+                            else "> 60 Jahre / nie",
+                        },
+                        {
+                            "Kennzahl": "Max. Anschlusszins für CF vor St. = 0",
+                            "Wert": pct(A.projection.get("kennzahlen", {}).get("max_anschlusszins_cf0")),
+                        },
+                        {"Kennzahl": "Debt Yield", "Wert": pct(f.debt_yield)},
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+        rows = A.projection.get("zeilen", [])
+        if rows:
+            st.plotly_chart(charts.amortization_chart(rows), width="stretch")
+            with st.expander("Tilgungsplan (jährlich)"):
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Jahr": r["kalenderjahr"],
+                                "Zinssatz": pct(r["zinssatz"]),
+                                "Zinsen": eur(r["zinsen"]),
+                                "Tilgung": eur(r["tilgung"]),
+                                "Restschuld": eur(r["restschuld"]),
+                            }
+                            for r in rows
+                        ]
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+    with tabs[3]:
+        c1, c2 = st.columns(2)
+        with c1:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {"Position": "Mieteinnahmen (ohne pauschalen Mietausfall)", "Jahr 1": eur(t.mieteinnahmen)},
+                        {"Position": "− Zinsen (tatsächlich)", "Jahr 1": eur(t.zinsen)},
+                        {
+                            "Position": f"− AfA {pct(t.afa_satz, 1)} auf {eur(t.afa_basis, 0)}",
+                            "Jahr 1": eur(t.afa_jahr),
+                        },
+                        {"Position": "− laufende Eigentümerkosten (H−W)", "Jahr 1": eur(t.laufende_kosten)},
+                        {"Position": "− Verwaltung", "Jahr 1": eur(t.verwaltung)},
+                        {"Position": "− Leerstandskosten", "Jahr 1": eur(t.leerstandskosten)},
+                        {"Position": "− sonstige Kosten", "Jahr 1": eur(t.sonstige)},
+                        {"Position": "− Erhaltungsaufwand sofort", "Jahr 1": eur(t.erhaltungsaufwand_sofort)},
+                        {"Position": "= Steuerergebnis V+V", "Jahr 1": eur(t.steuerergebnis)},
+                        {"Position": f"Steuerwirkung ({t.methode})", "Jahr 1": eur(t.steuerwirkung_jahr)},
+                        {"Position": "CF nach Steuern / Monat", "Jahr 1": eur(t.cf_nach_steuern_monat)},
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+            st.caption(
+                t.afa_hinweis
+                + ". Tilgung, WEG-Zuführung, private Rücklage und Mietausfallreserve sind nicht sofort abziehbar."
+            )
+        with c2:
+            st.markdown("**Steuersatz-Szenarien**")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Steuersatz": pct(s["steuersatz"], 1),
+                            "Steuerwirkung p.a.": eur(s["steuerwirkung_jahr"]),
+                            "CF nach Steuern/Monat": eur(s["cf_nach_monat"]),
+                        }
+                        for s in t.szenarien
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+            if t.progressiv:
+                pr = t.progressiv
+                st.markdown("**Progressive Vergleichsrechnung** (mit/ohne Vermietung)")
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "": "zvE",
+                                "ohne Vermietung": eur(pr["zve_ohne"], 0),
+                                "mit Vermietung": eur(pr["zve_mit"], 0),
+                            },
+                            {
+                                "": "ESt + Soli + KiSt",
+                                "ohne Vermietung": eur(pr["steuer_ohne"]),
+                                "mit Vermietung": eur(pr["steuer_mit"]),
+                            },
+                        ]
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+                st.caption(
+                    f"Entlastung: {eur(pr['entlastung'])} · Grenzsteuersatz ca. {pct(pr['grenzsteuersatz'], 1)} · "
+                    f"zvE geschätzt aus Profil (Einstellungen)."
+                )
+        for w in t.warnungen:
+            st.caption("ℹ️ " + w)
+    with tabs[4]:
+        rows = A.projection.get("zeilen", [])
+        if not rows:
+            st.warning("; ".join(A.projection.get("warnungen", [])))
+        else:
+            kz = A.projection["kennzahlen"]
+            c = st.columns(4)
+            c[0].metric(f"Nettovermögen nach {len(rows)} J.", eur(kz["nettovermoegen_ende"], 0))
+            c[1].metric("Kumulierter CF nach Steuern", eur(kz["kum_cf_nach_ende"], 0))
+            c[2].metric("Volltilgung im Jahr", str(kz["volltilgung_jahr"] or f"nach > {len(rows)} J."))
+            c[3].metric(
+                "Eigenkapitalrendite (IRR)",
+                pct(kz["eigenkapitalrendite_irr"]) if kz["eigenkapitalrendite_irr"] is not None else "n. def.",
+                help=kz["irr_hinweis"] or "inkl. Verkauf zum Prognosewert am Ende, ohne Verkaufskosten/Steuer",
+            )
+            c1, c2 = st.columns(2)
+            c1.plotly_chart(charts.projection_wealth(rows), width="stretch")
+            c2.plotly_chart(charts.projection_cashflow(rows), width="stretch")
+            c1.plotly_chart(charts.projection_cumulative(rows), width="stretch")
+            c2.plotly_chart(charts.projection_rent(rows), width="stretch")
+            df = pd.DataFrame(rows)
+            show = df[
+                [
+                    "kalenderjahr",
+                    "miete_monat",
+                    "noi",
+                    "zinssatz",
+                    "zinsen",
+                    "tilgung",
+                    "restschuld",
+                    "cf_vor_monat",
+                    "steuerergebnis",
+                    "cf_nach_monat",
+                    "wert",
+                    "nettovermoegen",
+                    "dscr",
+                    "ltv",
+                ]
+            ].copy()
+            show.columns = [
+                "Jahr",
+                "Miete/M",
+                "NOI p.a.",
+                "Zins",
+                "Zinsen",
+                "Tilgung",
+                "Restschuld",
+                "CF vor/M",
+                "Steuerergebnis",
+                "CF nach/M",
+                "Wert",
+                "Nettovermögen",
+                "DSCR",
+                "LTV",
+            ]
+            st.dataframe(
+                show.style.format(
+                    {
+                        c: "{:,.0f}"
+                        for c in [
+                            "NOI p.a.",
+                            "Zinsen",
+                            "Tilgung",
+                            "Restschuld",
+                            "Steuerergebnis",
+                            "Wert",
+                            "Nettovermögen",
+                        ]
+                    }
+                    | {
+                        "Miete/M": "{:,.2f}",
+                        "CF vor/M": "{:,.2f}",
+                        "CF nach/M": "{:,.2f}",
+                        "Zins": "{:.2%}",
+                        "DSCR": "{:.2f}",
+                        "LTV": "{:.0%}",
+                    },
+                    decimal=",",
+                    thousands=".",
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+            st.caption("Annahmen (Miet-, Kosten-, Wertsteigerung, Anschlusszins) sind Szenarien, keine Prognose.")
+    with tabs[5]:
+        c1, c2 = st.columns(2)
+        zs = interest_stress(prop, ass)
+        c1.plotly_chart(
+            charts.line_xy(
+                [r["sollzins"] for r in zs],
+                {"CF vor Steuern": [r["cf_vor"] for r in zs], "CF nach Steuern": [r["cf_nach"] for r in zs]},
+                "Zinsstress 2–8 %",
+                "Sollzins",
+                "€ / Monat",
+                x_pct=True,
+            ),
+            width="stretch",
+        )
+        hs = hausgeld_stress(prop, ass)
+        c2.plotly_chart(
+            charts.line_xy(
+                [r["hausgeld_je_we"] for r in hs],
+                {"CF vor Steuern": [r["cf_vor"] for r in hs], "CF nach Steuern": [r["cf_nach"] for r in hs]},
+                "Hausgeld n.u. je WE",
+                "€ je WE und Monat",
+                "€ / Monat",
+            ),
+            width="stretch",
+        )
+        rs = rent_change_stress(prop, ass)
+        c1.plotly_chart(
+            charts.line_xy(
+                [r["mietaenderung"] for r in rs],
+                {"CF vor Steuern": [r["cf_vor"] for r in rs], "CF nach Steuern": [r["cf_nach"] for r in rs]},
+                "Mietänderung",
+                "Änderung IST-Miete",
+                "€ / Monat",
+                x_pct=True,
+            ),
+            width="stretch",
+        )
+        g = price_interest_grid(prop, ass)
+        if g["preise"]:
+            c2.plotly_chart(charts.heatmap_grid(g["preise"], g["zinsen"], g["cf"]), width="stretch")
+        st.markdown("**Leerstand einzelner Einheiten**")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Szenario": r["szenario"],
+                        "CF vor": eur(r["cf_vor"]),
+                        "CF nach": eur(r["cf_nach"]),
+                        "DSCR": num(r["dscr_vor"]),
+                        "Hinweis": r.get("hinweis", ""),
+                    }
+                    for r in vacancy_stress(prop, ass)
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        st.markdown("**Sonderumlage**")
+        c1, c2, c3 = st.columns(3)
+        betrag = c1.number_input("Anteil des Objekts €", 0.0, value=10000.0, step=1000.0)
+        jahre = c2.number_input("finanziert über Jahre (0 = aus Liquidität)", 0, 30, 10)
+        hyp = c3.checkbox("hypothetisch (kein Beschluss)", True)
+        si = special_levy_impact(prop, ass, betrag, int(jahre), hyp)
+        st.write(
+            f"Einmaliger Liquiditätsbedarf: **{eur(si['einmalig_liquiditaet'])}** · Rate: **{eur(si['monatsrate_finanziert'])}**/Monat · "
+            f"CF vor Steuern danach: **{eur(si['cf_vor_mit_finanzierung'])}** · {si['hinweis']}"
+        )
+    with tabs[6]:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Bruttorendite": pct(r["bruttorendite"], 0),
+                        "Zielpreis": eur(r["zielpreis"], 0),
+                        "Abschlag €": eur(r["abschlag_eur"], 0),
+                        "Abschlag %": pct(r["abschlag_pct"], 1),
+                        "CF vor Steuern bei Zielpreis": eur(r["cf_vor"]),
+                    }
+                    for r in A.preise
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        s = A.strategie
+        c = st.columns(4)
+        c[0].metric("Strategisches Erstangebot", eur(s["erstangebot"], 0))
+        c[1].metric("Zielpreis", eur(s["ziel"], 0))
+        c[2].metric("Obergrenze", eur(s["obergrenze"], 0))
+        c[3].metric("Break-even-Miete / Monat", eur(f.break_even_miete))
+        st.caption(s["hinweis"] + " Break-even numerisch gelöst (inkl. Mindestprovision/festen Kosten).")
+    with tabs[7]:
+        location_tab(prop)
+    with tabs[8]:
+        rent_tab(prop)
+    with tabs[9]:
+        st.markdown(f"### {A.bewertung.fazit}")
+        rows = []
+        for kk, vv in A.bewertung.kriterien.items():
+            rows.append({"Kriterium": kk, "Punkte (1–5)": vv, "Begründung": A.bewertung.begruendung.get(kk, "")})
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        st.metric("Durchschnitt (gleich gewichtet)", num(A.bewertung.durchschnitt, 1))
+        with st.expander("Manuelle Bewertung (überschreibt Automatik)"):
+            for kk in A.bewertung.kriterien:
+                v = st.select_slider(
+                    kk,
+                    options=[0, 1, 2, 3, 4, 5],
+                    value=int(ss.bewertung_manuell.get(kk, 0)),
+                    format_func=lambda x: "automatisch" if x == 0 else str(x),
+                    key=f"man_{kk}",
+                )
+                ss.bewertung_manuell[kk] = v
+        st.caption(
+            "Qualitative Bewertung – keine statistisch validierte Prognose. Gute Lage kompensiert keinen negativen Cashflow."
+        )
+    with tabs[10]:
+        vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
+        md = markdown_report(A, vergleich)
+        c = st.columns(4)
+        c[0].download_button("⬇️ Report (Markdown)", md, file_name=f"{prop.name}.md")
+        c[1].download_button("⬇️ JSON", json_export(A), file_name=f"{prop.name}.json")
+        c[2].download_button("⬇️ Prognose (CSV)", csv_projection(A), file_name=f"{prop.name}_prognose.csv")
+        label = c[3].text_input("Versions-Label", value=f"Analyse {date.today():%d.%m.%Y}")
+        if st.button("💾 Analyse versioniert speichern", type="primary"):
+            pid = save_current()
+            db.save_analysis(pid, prop, ass, A.to_dict(), label)
+            st.success("Analyse gespeichert (inkl. Modell- und App-Version).")
+        if ss.pid:
+            hist = db.list_analyses(ss.pid)
+            if hist:
+                st.markdown("**Versionen dieses Objekts**")
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Datum": h["created"],
+                                "Label": h["label"],
+                                "Modell": h["model_version"],
+                                "App": h["app_version"],
+                                "Brutto": pct(json.loads(h["results_json"])["zusammenfassung"]["bruttorendite"]),
+                                "CF vor": eur(json.loads(h["results_json"])["zusammenfassung"]["cf_vor_monat"]),
+                            }
+                            for h in hist
+                        ]
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+        with st.expander("Report-Vorschau"):
+            st.markdown(md)
+
+
+RECHERCHE_LINKS = [
+    ("Mietspiegel / Vergleichsmiete der Gemeinde", "https://www.google.com/search?q=Mietspiegel+{ort}"),
+    ("Wegweiser Kommune (Bertelsmann: Demografie, Wirtschaft)", "https://www.wegweiser-kommune.de/"),
+    ("Zensus 2022 Atlas (Leerstand, Mieten, Bevölkerung)", "https://atlas.zensus2022.de/"),
+    ("Regionalstatistik (Destatis/Länder)", "https://www.regionalstatistik.de/"),
+    ("Bundesagentur für Arbeit – Arbeitsmarkt vor Ort", "https://statistik.arbeitsagentur.de/"),
+    ("BORIS – Bodenrichtwerte", "https://www.bodenrichtwerte-boris.de/"),
+    ("Breitbandatlas", "https://gigabitgrundbuch.bund.de/"),
+    ("OpenStreetMap (Umgebung)", "https://www.openstreetmap.org/search?query={ort}"),
+]
+
+
+ABGLEICH_PAUSE_S = 600
+
+
+def abgleich_holen(prop: Property, erzwingen: bool = False) -> marktdaten.Abgleich | None:
+    """Live-Abgleich (öffentliche Daten); nutzt den Cache und erneuert veraltete Daten automatisch."""
+    if not (prop.adresse or prop.ort or prop.lat is not None):
+        return None
+    # Pro Sitzung höchstens alle ABGLEICH_PAUSE_S neu anfragen (Fair Use der freien Dienste, auch bei Fehlern)
+    key = marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon)
+    memo = ss.setdefault("abgleich_memo", {})
+    if not erzwingen and key in memo and time.time() - memo[key][0] < ABGLEICH_PAUSE_S:
+        return memo[key][1]
+    with st.spinner("Live-Abgleich mit öffentlichen Datenquellen …"):
+        a = marktdaten.live_abgleich(
+            prop.adresse,
+            prop.plz,
+            prop.ort,
+            prop.lat,
+            prop.lon,
+            storage=db,
+            erzwingen=erzwingen,
+            genesis_token=ss.get("genesis_token") or os.environ.get("GENESIS_TOKEN"),
+        )
+    memo[key] = (time.time(), a)
+    return a
+
+
+def recherche_key(prop: Property) -> str:
+    return "recherche:" + marktdaten.cache_key(None, prop.plz, prop.ort, None, None)
+
+
+def recherche_laden(prop: Property) -> dict | None:
+    return db.kv_get(recherche_key(prop))
+
+
+def live_panel(prop: Property) -> None:
+    st.markdown("#### 🔄 Live-Abgleich Standort")
+    if not (prop.adresse or prop.ort or prop.lat is not None):
+        st.info("Ort oder Adresse erfassen, dann werden Standortdaten automatisch abgerufen.")
+        return
+    c1, c2 = st.columns([3, 1])
+    erzwingen = c2.button("Jetzt aktualisieren", key="live_refresh")
+    a = abgleich_holen(prop, erzwingen) if (db.kv_get("auto_abgleich", True) or erzwingen) else None
+    if a is None:
+        c1.caption("Automatischer Abgleich ist in den Einstellungen ausgeschaltet.")
+        return
+    g = a.gemeinde or {}
+    c1.caption(
+        f"Gemeinde: **{g.get('name') or '–'}** · AGS {g.get('ags') or '–'} · {g.get('bundesland') or '–'} · "
+        f"Stand {a.abgerufen[:16].replace('T', ' ')} (automatische Erneuerung nach "
+        f"{load_defaults().get('marktdaten', {}).get('max_alter_tage', 30)} Tagen) · Quellen: {', '.join(a.quellen) or '–'}"
+    )
+    for f in a.fehler:
+        st.warning(f)
+    if g.get("anzeige") and "ACHTUNG" in g.get("anzeige", ""):
+        st.warning(g["anzeige"])
+    k1, k2, k3 = st.columns(3)
+    if a.bevoelkerung:
+        k1.metric(
+            "Einwohner (letzter Stand)",
+            f"{a.bevoelkerung[-1][1]:,}".replace(",", "."),
+            help=f"Jahr {a.bevoelkerung[-1][0]}",
+        )
+    k2.metric("Entwicklung 5 Jahre", pct(a.trend_5j, 1))
+    k3.metric("Entwicklung 10 Jahre", pct(a.trend_10j, 1))
+    cc1, cc2 = st.columns(2)
+    if len(a.bevoelkerung) >= 2:
+        cc1.plotly_chart(
+            charts.line_xy(
+                [j for j, _ in a.bevoelkerung],
+                {"Einwohner": [v for _, v in a.bevoelkerung]},
+                "Einwohnerentwicklung (Wikidata)",
+                "Jahr",
+                "Einwohner",
+            ),
+            width="stretch",
+        )
+    if a.umfeld:
+        cc2.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Kategorie": v["bezeichnung"],
+                        "Radius": f"{v['radius_m']} m",
+                        "Anzahl": v["anzahl"],
+                        "nächste": f"{v['naechste_m']} m" if v["naechste_m"] is not None else "–",
+                    }
+                    for v in a.umfeld.values()
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    if a.vorschlag_lage:
+        st.markdown("**Vorschläge für den Lage-Score aus den Daten**")
+        for k, (pkt, txt) in a.vorschlag_lage.items():
+            mx = dict((kk, m) for kk, _, m in LAGE_KRITERIEN)[k]
+            st.markdown(f"- {dict((kk, lbl) for kk, lbl, _ in LAGE_KRITERIEN)[k]}: **{pkt}/{mx}** – {txt}")
+        if st.button("Vorschläge übernehmen", key="lage_vorschlag"):
+            for k, (pkt, txt) in a.vorschlag_lage.items():
+                ss.lage[k] = pkt
+                ss.lage_text[k] = txt
+                st.session_state[f"known_{k}"] = True
+                st.session_state[f"lage_{k}"] = pkt
+                st.session_state[f"lt_{k}"] = txt
+            st.rerun()
+
+    st.markdown("#### 🤖 KI-Standortrecherche (Mietspiegel, Angebotsmieten, Arbeitsmarkt)")
+    r = recherche_laden(prop)
+    if r:
+        alt = (date.today() - date.fromisoformat(r["abgerufen"])).days
+        st.caption(
+            f"Stand {date.fromisoformat(r['abgerufen']):%d.%m.%Y}"
+            + (" – **veraltet, bitte aktualisieren**" if alt > 30 else "")
+        )
+        d = r["daten"]
+        m = st.columns(4)
+        von, bis = d.get("vergleichsmiete_qm_von"), d.get("vergleichsmiete_qm_bis")
+        m[0].metric("Vergleichsmiete €/m²", f"{num(von)}–{num(bis)}" if von or bis else "–")
+        m[1].metric("Angebotsmiete Median €/m²", num(d.get("angebotsmiete_qm_median")))
+        m[2].metric(
+            "Leerstand",
+            pct(d["leerstandsquote_prozent"] / 100, 1) if d.get("leerstandsquote_prozent") is not None else "–",
+        )
+        m[3].metric(
+            "Arbeitslosenquote",
+            pct(d["arbeitslosenquote_prozent"] / 100, 1) if d.get("arbeitslosenquote_prozent") is not None else "–",
+        )
+        st.write(d.get("zusammenfassung", ""))
+        for risk in d.get("risiken", []):
+            st.markdown(f"- ⚠️ {risk}")
+        if d.get("quellen"):
+            st.dataframe(pd.DataFrame(d["quellen"]), hide_index=True, width="stretch")
+        with st.expander("Vollständiger Recherchebericht"):
+            st.markdown(r.get("bericht", ""))
+    kann = ki.verfuegbar(ss.get("api_key"))
+    if st.button(
+        "KI-Recherche starten" if not r else "KI-Recherche aktualisieren",
+        disabled=not kann or not prop.ort,
+        help=None if kann else "API-Schlüssel unter Einstellungen → KI eintragen",
+    ):
+        try:
+            with st.spinner("Claude recherchiert öffentliche Quellen (1–3 Minuten) …"):
+                res = ki.standort_recherche(
+                    prop.ort,
+                    prop.bundesland,
+                    prop.plz,
+                    prop.adresse,
+                    prop.wohnflaeche,
+                    prop.baujahr,
+                    api_key=ss.get("api_key"),
+                )
+            db.kv_set(
+                recherche_key(prop),
+                {
+                    "abgerufen": res.abgerufen.isoformat(),
+                    "daten": res.daten.model_dump(),
+                    "bericht": res.bericht,
+                    "hinweise": res.hinweise,
+                },
+            )
+            st.rerun()
+        except ki.KiFehler as exc:
+            st.error(str(exc))
+    st.caption(
+        "Angebotsmieten sind keine Vertragsmieten; Werte mit Quelle prüfen. Kosten über deinen API-Schlüssel: "
+        "grob 0,30–1 € je Recherche (Websuche und gelesene Seiten); die Ergebnisse werden gespeichert."
+    )
+    st.divider()
+
+
+def location_tab(prop: Property) -> None:
+    live_panel(prop)
+    c1, c2 = st.columns([3, 2])
+    with c1:
+        st.markdown("**Lage-Score (0–100)** – jede Teilwertung begründen; ohne Adresse nur vorläufig.")
+        for key, label, mx in LAGE_KRITERIEN:
+            cc1, cc2, cc3 = st.columns([2, 1, 3])
+            known = cc2.checkbox("bewertet", value=ss.lage.get(key) is not None, key=f"known_{key}")
+            if known:
+                ss.lage[key] = cc1.slider(
+                    f"{label} (max {mx})", 0, mx, int(ss.lage.get(key) or mx // 2), key=f"lage_{key}"
+                )
+            else:
+                cc1.markdown(f"{label} (max {mx}) – *fehlt*")
+                ss.lage[key] = None
+            ss.lage_text[key] = cc3.text_input(
+                "Begründung",
+                ss.lage_text.get(key, ""),
+                key=f"lt_{key}",
+                label_visibility="collapsed",
+                placeholder="Begründung / Quelle",
+            )
+    with c2:
+        anteile = [(ss.lage.get(k) / mx) if ss.lage.get(k) is not None else None for k, _, mx in LAGE_KRITERIEN]
+        st.plotly_chart(charts.radar_location([lbl for _, lbl, _ in LAGE_KRITERIEN], anteile), width="stretch")
+        total = sum(v for v in ss.lage.values() if v is not None)
+        st.metric(
+            "Lage-Score", f"{total} / 100" + (" (vorläufig)" if not prop.adresse or None in ss.lage.values() else "")
+        )
+        st.markdown("**Recherchequellen** (öffentlich, selbst prüfen):")
+        for lbl, url in RECHERCHE_LINKS:
+            st.markdown(f"- [{lbl}]({url.format(ort=(prop.ort or '').replace(' ', '+'))})")
+    if prop.lat is not None and prop.lon is not None:
+        st.plotly_chart(
+            charts.location_map([{"lat": prop.lat, "lon": prop.lon, "objekt": prop.name}], title="Objektlage"),
+            width="stretch",
+        )
+    else:
+        st.info(
+            "Keine Koordinaten – unter „Objekt erfassen“ geocodieren oder eintragen, dann erscheint hier die Karte."
+        )
+
+
+def rent_tab(prop: Property) -> None:
+    st.markdown("**Vergleichsmieten** – Angebotsmieten sind keine Vertragsmieten. Quelle und Datum je Eintrag angeben.")
+    comps = db.comparables(ss.pid) if ss.pid else ss.get("comps_tmp", [])
+    df = pd.DataFrame(
+        comps or [], columns=["quelle", "datum", "ort", "flaeche", "kaltmiete", "art", "zimmer", "baujahr", "notiz"]
+    )
+    df["datum"] = pd.to_datetime(df["datum"], errors="coerce").dt.date
+    ed = st.data_editor(
+        df,
+        num_rows="dynamic",
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "quelle": st.column_config.TextColumn("Quelle (URL/Name)", required=True),
+            "datum": st.column_config.DateColumn("Datum", format="DD.MM.YYYY"),
+            "flaeche": st.column_config.NumberColumn("m²", format="%.1f", required=True),
+            "kaltmiete": st.column_config.NumberColumn("Kaltmiete €", format="%.2f", required=True),
+            "art": st.column_config.SelectboxColumn("Art", options=["Angebot", "Mietspiegel", "Vertrag", "Gutachten"]),
+        },
+        key="comps_editor",
+    )
+    items = []
+    for _, r in ed.iterrows():
+        d = {k: none_if_nan(v) for k, v in r.items()}
+        if d.get("flaeche") and d.get("kaltmiete") and d.get("quelle"):
+            items.append(d)
+    if st.button("Vergleichsmieten speichern"):
+        if ss.pid:
+            db.replace_comparables(ss.pid, items)
+            st.success("Gespeichert.")
+        else:
+            ss.comps_tmp = items
+            st.info("Objekt ist noch nicht gespeichert – Vergleichsmieten nur in dieser Sitzung gehalten.")
+    comp_objs = [Comparable(**{k: v for k, v in it.items() if k in Comparable.model_fields}) for it in items]
+    stats = comparable_stats(comp_objs)
+    eigene = [
+        (u.ist_kaltmiete / u.wohnflaeche) for u in prop.wohnungen if u.ist_kaltmiete and u.wohnflaeche and u.vermietet
+    ]
+    eigen_qm = sum(eigene) / len(eigene) if eigene else None
+    rd = (recherche_laden(prop) or {}).get("daten", {})
+    refs = [
+        ("Eigene IST-Miete (Ø der vermieteten WE)", eigen_qm, "Mietverträge/Erfassung"),
+        ("Mietspiegel von", rd.get("vergleichsmiete_qm_von"), "KI-Recherche"),
+        ("Mietspiegel bis", rd.get("vergleichsmiete_qm_bis"), "KI-Recherche"),
+        ("Angebotsmiete Median", rd.get("angebotsmiete_qm_median"), "KI-Recherche (Angebote ≠ Verträge)"),
+        ("Zensus 2022 Ø Bestandsmiete", rd.get("bestandsmiete_qm_zensus"), "KI-Recherche/Zensus"),
+        ("Vergleichsmieten (eigene Liste) Median", stats["median"] if stats else None, "eigene Einträge"),
+    ]
+    if any(v for _, v, _ in refs[1:]):
+        st.markdown("**Abgleich €/m² (live aus Recherche und eigener Liste)**")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Referenz": n,
+                        "€/m²": num(v),
+                        "Abweichung eigene Miete": pct(eigen_qm / v - 1, 1) if v and eigen_qm else "–",
+                        "Quelle": q,
+                    }
+                    for n, v, q in refs
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    c1, c2 = st.columns(2)
+    with c1:
+        if stats:
+            st.dataframe(
+                pd.DataFrame([{"Kennzahl": k, "€/m²": num(v) if k != "anzahl" else str(v)} for k, v in stats.items()]),
+                hide_index=True,
+                width="stretch",
+            )
+        own = [
+            (u.bezeichnung, u.ist_kaltmiete / u.wohnflaeche)
+            for u in prop.units
+            if u.ist_kaltmiete and u.wohnflaeche and u.vermietet
+        ]
+        if stats and own:
+            import plotly.graph_objects as go
+
+            fig = go.Figure()
+            fig.add_trace(
+                go.Box(
+                    y=[c.qm_miete for c in comp_objs], name="Vergleich", marker_color=charts.SERIES[0], boxpoints="all"
+                )
+            )
+            fig.add_trace(
+                go.Scatter(
+                    x=["Vergleich"] * len(own),
+                    y=[v for _, v in own],
+                    text=[n for n, _ in own],
+                    mode="markers+text",
+                    name="eigene IST-Mieten",
+                    marker=dict(size=12, color=charts.SERIES[1], line=dict(color="white", width=2)),
+                    textposition="middle right",
+                )
+            )
+            fig.update_layout(
+                height=360, separators=",.", title="€/m²: Vergleich vs. eigene Einheiten", yaxis_title="€/m²"
+            )
+            st.plotly_chart(fig, width="stretch")
+    with c2:
+        st.markdown("**Mietsteigerungspotenzial (§ 558 BGB)** – theoretisch, keine garantierte Erhöhung")
+        rech = (recherche_laden(prop) or {}).get("daten", {})
+        rv, rb = rech.get("vergleichsmiete_qm_von"), rech.get("vergleichsmiete_qm_bis")
+        if rv or rb:
+            default_vgl = ((rv or rb) + (rb or rv)) / 2
+            st.caption(f"Vorbelegt aus KI-Recherche (Mietspiegel {num(rv)}–{num(rb)} €/m², Mitte) – bitte prüfen.")
+        else:
+            default_vgl = stats["median"] if stats else 0.0
+        vgl = st.number_input(
+            "Ortsübliche Vergleichsmiete €/m² (Mietspiegel)", 0.0, value=float(round(default_vgl, 2)), step=0.1
+        )
+        kapp = st.radio(
+            "Kappungsgrenze",
+            [0.20, 0.15],
+            format_func=lambda x: f"{int(x * 100)} %",
+            horizontal=True,
+            help="15 % in Gebieten mit Kappungsgrenzenverordnung",
+        )
+        res = [rent_increase_potential(u, vgl or None, kapp) for u in prop.wohnungen]
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Einheit": r.bezeichnung,
+                        "IST €/m²": num(r.ist_qm),
+                        "mögl. Miete": eur(r.moegliche_miete),
+                        "+ €/Monat": eur(r.erhoehung_monat),
+                        "frühestens": r.fruehestes_wirksamwerden.strftime("%d.%m.%Y")
+                        if r.fruehestes_wirksamwerden
+                        else "–",
+                        "Hinweis": r.hinweis,
+                    }
+                    for r in res
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        pot = sum(r.erhoehung_monat or 0 for r in res)
+        st.metric("Theoretisches Potenzial gesamt", eur(pot) + " / Monat")
+        with st.expander("Modernisierungsumlage (§ 559 BGB)"):
+            kosten = st.number_input(
+                "Modernisierungskosten (ohne Instandhaltungsanteil) €", 0.0, value=10000.0, step=1000.0
+            )
+            fl = st.number_input("Wohnfläche m²", 1.0, value=float(prop.wohnflaeche or 60.0))
+            istqm = st.number_input("aktuelle Miete €/m²", 0.0, value=6.5)
+            mi = modernization_increase(kosten, fl, istqm)
+            st.write(
+                f"Umlage max. **{eur(mi['umlage_monat'])}** / Monat (Kappung {num(mi['kappung_qm'], 0)} €/m² in 6 Jahren). {mi['hinweis']}"
+            )
+        st.caption(
+            "Mietpreisbremse (§ 556d BGB) bei Neuvermietung in ausgewiesenen Gebieten: max. 10 % über Vergleichsmiete. "
+            "Staffel-/Indexmiete: Erhöhung nur nach Vertrag."
+        )
+
+
+# ---------------------------------------------------------------------------
+# Dashboard
+# ---------------------------------------------------------------------------
+
+
+def page_dashboard() -> None:
+    st.title("📊 Dashboard")
+    latest = db.latest_analyses()
+    if not latest:
+        st.info(
+            "Noch keine gespeicherten Analysen. Objekt erfassen und unter Analyse → Export speichern, "
+            "oder unter „Objekt erfassen → Historische Beispiele“ alle Beispiele übernehmen."
+        )
+        return
+    items = []
+    for r in latest:
+        s = json.loads(r["results_json"])["zusammenfassung"]
+        p = Property.model_validate_json(r["property_json"])
+        s.update(
+            {
+                "id": r["property_id"],
+                "status": r["status"],
+                "lat": p.lat,
+                "lon": p.lon,
+                "ort": p.ort,
+                "datum": r["created"][:10],
+            }
+        )
+        items.append(s)
+    z = ziele()
+    c = st.columns(5)
+    c[0].metric("Objekte", len(items))
+    known = [i for i in items if i["bruttorendite"] is not None]
+    c[1].metric("Ø IST-Bruttorendite", pct(sum(i["bruttorendite"] for i in known) / len(known)) if known else "–")
+    c[2].metric(
+        f"≥ {pct(z['bruttorendite_min'], 0)} Rendite",
+        sum(1 for i in known if i["bruttorendite"] >= z["bruttorendite_min"]),
+    )
+    c[3].metric("CF nach Steuern ≥ 0", sum(1 for i in items if (i["cf_nach_monat"] or -1) >= 0))
+    c[4].metric("Volumen Kaufpreise", eur(sum(i["kaufpreis"] or 0 for i in items), 0))
+
+    f1, f2, f3 = st.columns(3)
+    bl = f1.multiselect("Bundesland", sorted({i["bundesland"] for i in items if i["bundesland"]}))
+    status = f2.multiselect("Status", sorted({i["status"] for i in items if i["status"]}))
+    nur_ist = f3.checkbox("nur belegte IST-Mieten", False)
+    sel = [
+        i
+        for i in items
+        if (not bl or i["bundesland"] in bl)
+        and (not status or i["status"] in status)
+        and (not nur_ist or i["miete_status"] == "belegt")
+    ]
+    df = pd.DataFrame(
+        [
+            {
+                "ID": i["id"],
+                "Objekt": i["name"],
+                "Ort": i["ort"],
+                "BL": i["bundesland"],
+                "Status": i["status"],
+                "Kaufpreis": eur(i["kaufpreis"], 0),
+                "IST-Miete": eur(i["ist_kaltmiete"]),
+                "Miete-Status": i["miete_status"],
+                "Brutto": badge(i["bruttorendite"], "bruttorendite", pct),
+                "Faktor": num(i["faktor"], 1),
+                "CF vor/M": eur(i["cf_vor_monat"]),
+                "CF nach/M": badge(i["cf_nach_monat"], "cf_nach_steuern_monat", eur),
+                "DSCR": badge(i["dscr_vor"], "dscr_vor", num),
+                "Break-even": eur(i["break_even_preis"], 0),
+                "Bewertung": num(i["bewertung"], 1),
+                "Stand": i["datum"],
+            }
+            for i in sel
+        ]
+    )
+    st.dataframe(df, hide_index=True, width="stretch")
+    c1, c2 = st.columns(2)
+    c1.plotly_chart(charts.portfolio_scatter(sel), width="stretch")
+    pts = []
+    for i in sel:
+        lat, lon = i["lat"], i["lon"]
+        if lat is None and i["ort"] in atlas_mod.ORT_KOORDINATEN:
+            lat, lon = atlas_mod.ORT_KOORDINATEN[i["ort"]]
+        pts.append({"lat": lat, "lon": lon, "objekt": i["name"], "bruttorendite": i["bruttorendite"], "typ": "Analyse"})
+    c2.plotly_chart(charts.location_map(pts, title="Objekte auf der Karte"), width="stretch")
+
+    st.markdown("**Status pflegen**")
+    c1, c2, c3 = st.columns([2, 2, 1])
+    opts = {f"{i['name']} (ID {i['id']})": i["id"] for i in items}
+    pick = c1.selectbox("Objekt", list(opts), key="dash_pick")
+    new_status = c2.selectbox("Phase", prozess.PHASEN)
+    if c3.button("Setzen"):
+        phase_setzen(opts[pick], new_status)
+        st.rerun()
+    if st.button("Ausgewähltes Objekt öffnen"):
+        set_current(db.load_property(opts[pick]), opts[pick])
+        st.info("Geladen – zur Seite „🧮 Analyse“ wechseln.")
+
+
+# ---------------------------------------------------------------------------
+# Rendite-Preisatlas
+# ---------------------------------------------------------------------------
+
+
+def page_atlas() -> None:
+    st.title("🗺️ Rendite-Preisatlas")
+    st.caption(
+        "Kaufpreis/m², Miete/m² und Bruttorendite je Standort. Datenbasis: eigene Analysen (Inseratsdaten), "
+        "historische Vergleichsobjekte und eigene Recherche/CSV-Import. Werte werden nicht erfunden – leere Felder bleiben leer."
+    )
+    t_map, t_data = st.tabs(["Karte & Ranking", "Standortdaten pflegen"])
+    manual = atlas_mod.enrich(db.atlas())
+    auto = []
+    for r in db.latest_analyses():
+        p = Property.model_validate_json(r["property_json"])
+        s = json.loads(r["results_json"])["zusammenfassung"]
+        lat, lon = p.lat, p.lon
+        if lat is None and p.ort in atlas_mod.ORT_KOORDINATEN:
+            lat, lon = atlas_mod.ORT_KOORDINATEN[p.ort]
+        typ = "Historisch (nicht verifiziert)" if (p.beschreibung or "").startswith("Historische") else "Eigene Analyse"
+        pt = atlas_mod.from_analysis(
+            p.name,
+            p.ort,
+            p.bundesland,
+            lat,
+            lon,
+            s["kaufpreis"],
+            s["ist_kaltmiete"],
+            p.wohnflaeche,
+            p.url or "Inserat",
+            r["created"][:10],
+            typ,
+        )
+        pt["bruttorendite"] = pt["bruttorendite_objekt"]
+        auto.append(pt)
+    with t_map:
+        quellen = st.multiselect(
+            "Datenquellen",
+            ["Eigene Analyse", "Historisch (nicht verifiziert)", "Recherche"],
+            default=["Eigene Analyse", "Historisch (nicht verifiziert)", "Recherche"],
+        )
+        pts = [p for p in auto if p["typ"] in quellen]
+        if "Recherche" in quellen:
+            pts += [{**m, "typ": m.get("typ") or "Recherche"} for m in manual]
+        c1, c2 = st.columns(2)
+        bl = c1.multiselect("Bundesland", sorted({p.get("bundesland") for p in pts if p.get("bundesland")}))
+        min_y = c2.slider("Mindest-Bruttorendite %", 0.0, 15.0, 0.0, 0.5) / 100
+        pts = [p for p in pts if (not bl or p.get("bundesland") in bl) and ((p.get("bruttorendite") or 0) >= min_y)]
+        st.plotly_chart(charts.location_map(pts, title="Bruttorendite nach Standort"), width="stretch")
+        rk = sorted([p for p in pts if p.get("bruttorendite") is not None], key=lambda p: -p["bruttorendite"])
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Standort/Objekt": p.get("objekt") or p.get("ort"),
+                        "Bundesland": p.get("bundesland"),
+                        "Kaufpreis €/m²": num(p.get("kaufpreis_qm"), 0),
+                        "Miete €/m²": num(p.get("miete_qm")),
+                        "Bruttorendite": badge(p["bruttorendite"], "bruttorendite", pct),
+                        "Faktor": num(1 / p["bruttorendite"], 1) if p["bruttorendite"] else "–",
+                        "Bevölkerung %": num(p.get("bevoelkerung_trend_pct"), 1),
+                        "Leerstand %": num(p.get("leerstand_pct"), 1),
+                        "Quelle": p.get("typ"),
+                        "Stand": p.get("stand"),
+                    }
+                    for p in rk
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    with t_data:
+        st.markdown(
+            "Eigene Standortrecherche (z. B. aus Mietspiegel, Gutachterausschuss, Statistikamt). Quelle und Stand angeben."
+        )
+        df = pd.DataFrame(db.atlas() or [], columns=atlas_mod.ATLAS_FIELDS)
+        ed = st.data_editor(df, num_rows="dynamic", width="stretch", hide_index=True, key="atlas_ed")
+        c1, c2, c3 = st.columns(3)
+        if c1.button("Speichern"):
+            rows = [{k: none_if_nan(v) for k, v in r.items()} for _, r in ed.iterrows() if r.get("ort")]
+            db.replace_atlas(rows)
+            st.success(f"{len(rows)} Standorte gespeichert.")
+        c2.download_button("⬇️ CSV-Vorlage/Export", atlas_mod.to_csv(db.atlas()), file_name="preisatlas.csv")
+        up = c3.file_uploader("CSV importieren (Semikolon)", type=["csv"])
+        if up and st.button("Import ausführen (ersetzt Daten)"):
+            rows = atlas_mod.from_csv(up.getvalue().decode("utf-8-sig"))
+            db.replace_atlas(rows)
+            st.success(f"{len(rows)} Zeilen importiert.")
+
+
+# ---------------------------------------------------------------------------
+# Checklisten, Makler, Bank, Einstellungen
+# ---------------------------------------------------------------------------
+
+
+def page_checklists() -> None:
+    st.title("✅ Checklisten")
+    if not ss.pid:
+        st.info(
+            "Checklisten werden je gespeichertem Objekt geführt. Bitte Objekt laden und speichern. "
+            "Unten kann die Liste trotzdem angesehen und exportiert werden."
+        )
+    done = db.checklist(ss.pid) if ss.pid else {}
+    prog = checklists.progress(done)
+    cols = st.columns(len(prog))
+    for col, (phase, (a, b)) in zip(cols, prog.items(), strict=True):
+        col.metric(phase.split("·")[1].strip(), f"{a}/{b}")
+        col.progress(a / b if b else 0)
+    only_high = st.checkbox("Nur wichtige Punkte anzeigen")
+    for phase, cats in checklists.CHECKLISTEN.items():
+        with st.expander(phase, expanded=False):
+            for cat, items in cats.items():
+                st.markdown(f"**{cat}**")
+                for iid, text, prio, tipp in items:
+                    if only_high and prio != "hoch":
+                        continue
+                    label = ("🔴 " if prio == "hoch" else "") + text
+                    val = st.checkbox(
+                        label, value=done.get(iid, False), key=f"chk_{iid}", help=tipp or None, disabled=not ss.pid
+                    )
+                    if ss.pid and val != done.get(iid, False):
+                        db.set_check(ss.pid, iid, val)
+    st.download_button(
+        "⬇️ Checkliste als Markdown",
+        checklists.to_markdown(done, f"Checkliste – {ss.prop.name if ss.prop else 'Objekt'}"),
+        file_name="checkliste.md",
+    )
+
+
+def page_broker() -> None:
+    st.title("✉️ Makleranfrage")
+    st.caption("Kopierfertiger Text – wird nicht automatisch versendet.")
+    objekt = st.text_input("Objekt / Inseratstitel", ss.prop.name if ss.prop else "")
+    keys = list(broker.MODULE)
+    default = [
+        "besichtigung",
+        "mieten",
+        "hausgeld",
+        "wirtschaftsplan",
+        "abrechnungen",
+        "protokolle",
+        "ruecklagen",
+        "energie",
+    ]
+    module = st.multiselect("Bausteine", keys, default=default, format_func=lambda k: broker.MODULE[k][0])
+    c1, c2 = st.columns(2)
+    ausf = c1.radio("Umfang", ["kurz", "ausführlich"], horizontal=True) == "ausführlich"
+    preis = None
+    if c2.checkbox("Kaufpreisverhandlung ansprechen") and ss.prop:
+        sp = run(ss.prop, ss.ass, mit_prognose=False).strategie
+        val = st.number_input("Preisvorschlag €", 0.0, value=float(sp["erstangebot"] or 0), step=500.0)
+        preis = eur(val, 0)
+    vorst = None
+    if st.checkbox("Persönliche Vorstellung hinzufügen (nur auf Wunsch)"):
+        vorst = st.text_area("Vorstellung", "")
+    st.code(broker.build_message(objekt, module, ausf, preis, vorst), language=None)
+
+
+def page_bank() -> None:
+    st.title("🏦 Bankgespräch")
+    st.caption("Haushaltsrechnung und Vermögensaufstellung werden nur lokal gespeichert.")
+    data = db.kv_get("bank", {"einnahmen": {}, "ausgaben": {}, "aktiva": {}, "passiva": {}})
+    c1, c2 = st.columns(2)
+    with c1:
+        st.subheader("Haushaltsrechnung (monatlich)")
+        st.markdown("**Einnahmen**")
+        for k in household.EINNAHMEN:
+            data["einnahmen"][k] = st.number_input(
+                k, 0.0, value=float(data["einnahmen"].get(k, 0.0)), step=50.0, key=f"e_{k}"
+            )
+        st.markdown("**Ausgaben**")
+        for k in household.AUSGABEN:
+            data["ausgaben"][k] = st.number_input(
+                k, 0.0, value=float(data["ausgaben"].get(k, 0.0)), step=25.0, key=f"a_{k}"
+            )
+    with c2:
+        st.subheader("Vermögensaufstellung")
+        st.markdown("**Vermögen**")
+        for k in household.AKTIVA:
+            data["aktiva"][k] = st.number_input(
+                k, 0.0, value=float(data["aktiva"].get(k, 0.0)), step=500.0, key=f"v_{k}"
+            )
+        st.markdown("**Verbindlichkeiten**")
+        for k in household.PASSIVA:
+            data["passiva"][k] = st.number_input(
+                k, 0.0, value=float(data["passiva"].get(k, 0.0)), step=500.0, key=f"p_{k}"
+            )
+        hs = household.summarize(data["einnahmen"], data["ausgaben"])
+        nw = household.net_worth(data["aktiva"], data["passiva"])
+        st.metric("Haushaltsüberschuss / Monat", eur(hs["ueberschuss_monat"]))
+        st.metric("Nettovermögen", eur(nw["nettovermoegen"], 0))
+    if st.button("Speichern", type="primary"):
+        db.kv_set("bank", data)
+        st.success("Gespeichert (lokal).")
+    if ss.prop:
+        A = run(ss.prop, ss.ass, mit_prognose=False)
+        md = bank_summary(A, hs, nw)
+        st.divider()
+        st.markdown(md)
+        st.download_button("⬇️ Investitionsübersicht (Markdown)", md, file_name=f"Bankuebersicht_{ss.prop.name}.md")
+
+
+def page_settings() -> None:
+    st.title("⚙️ Einstellungen")
+    st.subheader("Persönliches Steuerprofil (nur lokal)")
+    p = load_profile()
+    c1, c2, c3 = st.columns(3)
+    p.veranlagung = c1.selectbox("Veranlagung", ["einzeln", "zusammen"], index=0 if p.veranlagung == "einzeln" else 1)
+    p.jahresbrutto = c2.number_input("Jahresbrutto €", 0.0, value=float(p.jahresbrutto or 0), step=1000.0)
+    zve_ov = c3.number_input("zvE laut Steuerbescheid € (optional, hat Vorrang)", 0.0, value=p.zve_override, step=500.0)
+    p.zve_override = zve_ov or None
+    c1, c2, c3 = st.columns(3)
+    p.kirchensteuerpflichtig = c1.checkbox("Kirchensteuerpflichtig", p.kirchensteuerpflichtig)
+    p.kirchensteuer_satz = c2.selectbox(
+        "Kirchensteuersatz",
+        [0.08, 0.09],
+        index=0 if p.kirchensteuer_satz == 0.08 else 1,
+        format_func=lambda x: f"{int(x * 100)} % (BW/BY = 8 %)",
+    )
+    p.gesetzlich_versichert = c3.checkbox("Gesetzlich versichert", p.gesetzlich_versichert)
+    p.grenzsteuersatz_vereinfacht = (
+        st.slider("Vereinfachter kombinierter Grenzsteuersatz %", 0.0, 50.0, p.grenzsteuersatz_vereinfacht * 100, 0.5)
+        / 100
+    )
+    p.tarifjahr = st.selectbox("Tarifjahr", [2025, 2026], index=1 if p.tarifjahr >= 2026 else 0)
+    zve = zve_schaetzung(p)
+    if zve is not None:
+        st.info(
+            f"Geschätztes zvE: **{eur(zve, 0)}** · Steuer gesamt (ESt+Soli+KiSt): **{eur(gesamtsteuer(zve, p)['gesamt'])}** · "
+            f"rechnerischer Grenzsteuersatz: **{pct(grenzsteuersatz(zve, p), 1)}** – Näherung, keine Steuerberatung."
+        )
+    if st.button("Profil speichern", type="primary"):
+        db.kv_set("steuerprofil", p.model_dump())
+        ss.ass.tax = p
+        st.success("Gespeichert (lokale Datenbank). Wird nicht an Inseratsanbieter übertragen.")
+    st.subheader("Grunderwerbsteuer (Modellstand – amtlich verifizieren)")
+    st.dataframe(
+        pd.DataFrame([{"Bundesland": k, "Satz": pct(v, 1)} for k, v in grest_table().items()]), hide_index=True
+    )
+    st.caption("Anpassen in config/defaults.json. Dort auch Zielwerte, Ampel-Schwellen und Standardannahmen.")
+    st.subheader("KI (Anthropic Claude) – optional")
+    st.caption(
+        "Für KI-Auslese von Exposés und Standort-Recherche. Am sichersten als Umgebungsvariable "
+        "ANTHROPIC_API_KEY setzen. Hier eingegeben gilt der Schlüssel nur für diese Sitzung und wird nicht gespeichert."
+    )
+    key = st.text_input("API-Schlüssel (nur Sitzung)", value=ss.get("api_key", ""), type="password")
+    ss.api_key = key or None
+    st.write("Status: " + ("✅ verfügbar" if ki.verfuegbar(ss.get("api_key")) else "⚪ kein Schlüssel"))
+    st.subheader("Live-Abgleich öffentlicher Daten")
+    auto = st.checkbox(
+        "Standortdaten automatisch abrufen und nach Ablauf erneuern", value=db.kv_get("auto_abgleich", True)
+    )
+    db.kv_set("auto_abgleich", auto)
+    tok = st.text_input(
+        "GENESIS-Token (Regionalstatistik/Destatis/Zensus, kostenloses Konto; nur Sitzung)",
+        value=ss.get("genesis_token", ""),
+        type="password",
+        help="Alternativ Umgebungsvariable GENESIS_TOKEN. Tabellen in config/defaults.json → marktdaten.genesis_tabellen.",
+    )
+    ss.genesis_token = tok or None
+    st.subheader("Speichern & Vergleichen")
+    autos = st.checkbox(
+        "Jedes erfasste Angebot automatisch speichern (für Vergleich)", value=db.kv_get("autosave", True)
+    )
+    db.kv_set("autosave", autos)
+    st.subheader("Aktualität der Rechts- und Steuerparameter")
+    d = load_defaults()
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {"Parameter": k, "Stand": date.fromisoformat(v).strftime("%d.%m.%Y")}
+                for k, v in d.get("parameter_stand", {}).items()
+            ]
+        ),
+        hide_index=True,
+    )
+    st.caption(
+        f"Warnung, wenn älter als {d.get('parameter_max_alter_tage', 180)} Tage. Aktualisierung über einen "
+        "Pull Request im Repository (wird regelmäßig automatisch geprüft)."
+    )
+    st.subheader("Daten")
+    st.write(f"Lokale Datenbank: `{db.path}`")
+
+
+# ---------------------------------------------------------------------------
+# Prozess & Aufgaben
+# ---------------------------------------------------------------------------
+
+
+def phase_setzen(pid: int, phase: str) -> int:
+    """Setzt die Phase und legt die zugehörigen Aufgaben an (ohne Dubletten)."""
+    db.set_status(pid, phase)
+    n = 0
+    for titel, faellig in prozess.aufgaben_fuer_phase(phase):
+        db.add_task(pid, titel, faellig, phase, "phase")
+        n += 1
+    return n
+
+
+def suchprofil_laden() -> prozess.Suchprofil:
+    raw = db.kv_get("suchprofil")
+    return prozess.Suchprofil.model_validate(raw) if raw else prozess.Suchprofil()
+
+
+def page_process() -> None:
+    st.title("🔁 Prozess & Aufgaben")
+    st.caption(
+        "Vom Suchen bis zum Bestand: Phase je Objekt, automatische Aufgaben mit Fristen, Schnellcheck, "
+        "Besichtigung, Bankangebote, Dokumente, Angebot und Erinnerungen."
+    )
+    t_pipe, t_tasks, t_check, t_besicht, t_bank, t_docs, t_offer, t_rem = st.tabs(
+        [
+            "Pipeline",
+            "Aufgaben",
+            "Suchprofil & Schnellcheck",
+            "Besichtigung",
+            "Bankangebote",
+            "Dokumente",
+            "Kaufpreisangebot",
+            "Bestand & Fristen",
+        ]
+    )
+    props = db.list_properties()
+    with t_pipe:
+        if not props:
+            st.info("Noch keine Objekte gespeichert.")
+        else:
+            counts = {ph: [p["name"] for p in props if (p["status"] or "Suche/Eingang") == ph] for ph in prozess.PHASEN}
+            st.dataframe(
+                pd.DataFrame([{"Phase": ph, "Anzahl": len(n), "Objekte": ", ".join(n)} for ph, n in counts.items()]),
+                hide_index=True,
+                width="stretch",
+            )
+            st.divider()
+            opts = {f"{p['name']} (ID {p['id']})": p for p in props}
+            c1, c2, c3 = st.columns([2, 2, 1])
+            pick = c1.selectbox("Objekt", list(opts), key="pipe_obj")
+            aktuell = opts[pick]["status"] if opts[pick]["status"] in prozess.PHASEN else prozess.PHASEN[0]
+            ph = c2.selectbox("Phase", prozess.PHASEN, index=prozess.PHASEN.index(aktuell), key="pipe_phase")
+            if c3.button("Phase setzen", type="primary"):
+                n = phase_setzen(opts[pick]["id"], ph)
+                st.success(f"Phase „{ph}“ gesetzt, {n} Aufgabe(n) angelegt.")
+                st.rerun()
+    with t_tasks:
+        nur_offen = st.checkbox("nur offene", True)
+        tasks = db.tasks(offen=True if nur_offen else None)
+        heute = date.today().isoformat()
+        if not tasks:
+            st.info("Keine Aufgaben. Phase eines Objekts setzen oder unten eine Aufgabe anlegen.")
+        for t in tasks:
+            c1, c2, c3 = st.columns([6, 2, 1])
+            faellig = t["faellig"] or ""
+            mark = "🔴 " if faellig and faellig < heute and not t["erledigt"] else ("🟠 " if faellig == heute else "")
+            c1.markdown(f"{mark}**{t['titel']}** – {t['name'] or 'allgemein'} ({t['phase'] or 'manuell'})")
+            c2.caption(f"fällig {date.fromisoformat(faellig):%d.%m.%Y}" if faellig else "ohne Frist")
+            done = c3.checkbox("erledigt", bool(t["erledigt"]), key=f"task_{t['id']}")
+            if done != bool(t["erledigt"]):
+                db.set_task_done(t["id"], done)
+                st.rerun()
+        with st.form("neue_aufgabe"):
+            c1, c2, c3 = st.columns([3, 2, 1])
+            titel = c1.text_input("Neue Aufgabe")
+            fae = c2.date_input("fällig", value=None, format="DD.MM.YYYY")
+            obj = c3.selectbox("Objekt", ["allgemein"] + [f"{p['name']} (ID {p['id']})" for p in props])
+            if st.form_submit_button("Anlegen") and titel:
+                pid = None if obj == "allgemein" else int(obj.rsplit("ID ", 1)[1].rstrip(")"))
+                db.add_task(pid, titel, fae.isoformat() if fae else None)
+                st.rerun()
+    with t_check:
+        prof = suchprofil_laden()
+        with st.form("suchprofil"):
+            c1, c2, c3 = st.columns(3)
+            prof.bundeslaender = c1.multiselect("Bundesländer (leer = alle)", BUNDESLAENDER, default=prof.bundeslaender)
+            orte = c2.text_input("Orte (Komma-getrennt, leer = alle)", ", ".join(prof.orte))
+            prof.max_kaufpreis = (
+                c3.number_input("max. Kaufpreis €", 0.0, value=prof.max_kaufpreis, step=10000.0) or None
+            )
+            c1, c2, c3, c4 = st.columns(4)
+            prof.min_bruttorendite = (
+                c1.number_input("min. Bruttorendite %", 0.0, 30.0, prof.min_bruttorendite * 100, 0.5) / 100
+            )
+            prof.max_faktor = c2.number_input("max. Faktor", 0.0, value=prof.max_faktor, step=0.5) or None
+            prof.min_wohnungen = c3.number_input("min. WE", 0, value=prof.min_wohnungen, step=1) or None
+            prof.max_wohnungen = c4.number_input("max. WE", 0, value=prof.max_wohnungen, step=1) or None
+            c1, c2, c3, c4 = st.columns(4)
+            prof.min_baujahr = c1.number_input("Baujahr ab", 0, value=prof.min_baujahr, step=1) or None
+            prof.min_vermietungsquote = (
+                c2.number_input("min. Vermietung %", 0.0, 100.0, (prof.min_vermietungsquote or 0) * 100, 5.0) / 100
+                or None
+            )
+            prof.min_dscr = c3.number_input("min. DSCR", 0.0, value=prof.min_dscr, step=0.05) or None
+            prof.min_cf_nach_steuern = c4.number_input(
+                "min. CF nach Steuern €/M", value=prof.min_cf_nach_steuern, step=25.0
+            )
+            prof.ausschluss_energieklassen = st.multiselect(
+                "Energieklassen ausschließen",
+                ["A+", "A", "B", "C", "D", "E", "F", "G", "H"],
+                default=prof.ausschluss_energieklassen,
+            )
+            prof.ausschluss_erbbaurecht = st.checkbox("Erbbaurecht ausschließen", prof.ausschluss_erbbaurecht)
+            if st.form_submit_button("Suchprofil speichern", type="primary"):
+                prof.orte = [o.strip() for o in orte.split(",") if o.strip()]
+                db.kv_set("suchprofil", prof.model_dump())
+                st.success("Gespeichert.")
+        rows = []
+        for r in db.latest_analyses():
+            pr = Property.model_validate_json(r["property_json"])
+            fin_a = run(pr, ss.ass, mit_prognose=False)
+            res = prozess.schnellcheck(pr, fin_a.fin, prof, fin_a.tax.cf_nach_steuern_monat)
+            rows.append(
+                {
+                    "Objekt": pr.name,
+                    "Urteil": prozess.schnellcheck_urteil(res),
+                    "erfüllt": sum(1 for x in res if x.erfuellt),
+                    "verfehlt": ", ".join(x.kriterium for x in res if x.erfuellt is False),
+                    "unbekannt": ", ".join(x.kriterium for x in res if x.erfuellt is None),
+                }
+            )
+        if rows:
+            st.markdown("**Schnellcheck aller gespeicherten Objekte** (gleiche, aktuelle Annahmen)")
+            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    with t_besicht:
+        if not ss.pid:
+            st.info("Bitte ein gespeichertes Objekt laden.")
+        else:
+            raw = db.kv_get(f"besichtigung:{ss.pid}")
+            b = prozess.Besichtigung.model_validate(raw) if raw else prozess.Besichtigung()
+            with st.form("besichtigung"):
+                c1, c2 = st.columns(2)
+                b.datum = c1.date_input("Datum", value=b.datum, format="DD.MM.YYYY")
+                b.teilnehmer = c2.text_input("Teilnehmer", b.teilnehmer)
+                for key, label in prozess.BESICHTIGUNG_BAUTEILE:
+                    v = b.bauteile.get(key, prozess.BauteilBewertung())
+                    c1, c2, c3, c4 = st.columns([2, 1, 1, 3])
+                    note = c1.select_slider(
+                        label,
+                        options=[0, 1, 2, 3, 4, 5],
+                        value=v.note or 0,
+                        format_func=lambda x: "–" if x == 0 else str(x),
+                        key=f"b_{key}",
+                    )
+                    kosten = c2.number_input(
+                        "Kosten €", 0.0, value=v.kosten_schaetzung or 0.0, step=500.0, key=f"bk_{key}"
+                    )
+                    sofort = c3.checkbox("sofort", v.sofort, key=f"bs_{key}")
+                    notiz = c4.text_input(
+                        "Notiz", v.notiz, key=f"bn_{key}", label_visibility="collapsed", placeholder="Notiz"
+                    )
+                    b.bauteile[key] = prozess.BauteilBewertung(
+                        note=note or None, kosten_schaetzung=kosten or None, sofort=sofort, notiz=notiz
+                    )
+                b.gesamteindruck = st.text_area("Gesamteindruck", b.gesamteindruck)
+                if st.form_submit_button("Protokoll speichern", type="primary"):
+                    db.kv_set(f"besichtigung:{ss.pid}", json.loads(b.model_dump_json()))
+                    st.success("Gespeichert.")
+            ausw = prozess.besichtigung_auswertung(b)
+            c = st.columns(4)
+            c[0].metric("Ø Note (1–5)", num(ausw["durchschnitt"], 1))
+            c[1].metric("Sofort-Kosten", eur(ausw["kosten_sofort"], 0))
+            c[2].metric("Kosten gesamt", eur(ausw["kosten_gesamt"], 0))
+            c[3].metric("bewertet", f"{ausw['bewertet']}/{ausw['von']}")
+            if ausw["kritische_bauteile"]:
+                st.warning("Kritisch: " + ", ".join(ausw["kritische_bauteile"]))
+            if st.button("In Analyse übernehmen (Gebäudezustand + Sofort-Kosten als Renovierung)"):
+                if ausw["gebaeudezustand_punkte"]:
+                    ss.bewertung_manuell["Gebäudezustand"] = ausw["gebaeudezustand_punkte"]
+                ss.prop.renovierung_sofort = float(ausw["kosten_sofort"])
+                autosave("Besichtigung übernommen")
+                st.success("Übernommen und gespeichert.")
+    with t_bank:
+        if not ss.prop:
+            st.info("Bitte ein Objekt laden.")
+        else:
+            fin_now = run(ss.prop, ss.ass, mit_prognose=False).fin
+            bedarf = fin_now.darlehen or 0.0
+            st.caption(f"Darlehensbedarf laut Analyse: **{eur(bedarf, 0)}** (Kaufpreis + Nebenkosten − Eigenkapital).")
+            key = f"angebote:{ss.pid or 'neu'}"
+            df = pd.DataFrame(db.kv_get(key, []) or [], columns=list(prozess.Bankangebot.model_fields))
+            for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
+                df[c_] = pd.to_numeric(df[c_], errors="coerce") * 100
+            ed = st.data_editor(
+                df,
+                num_rows="dynamic",
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    "bank": st.column_config.TextColumn("Bank", required=True),
+                    "sollzins": st.column_config.NumberColumn("Sollzins %", format="%.2f", required=True),
+                    "effektivzins": st.column_config.NumberColumn("Effektivzins %", format="%.2f"),
+                    "anfangstilgung": st.column_config.NumberColumn("Tilgung %", format="%.2f"),
+                    "zinsbindung_jahre": st.column_config.NumberColumn("Zinsbindung J.", format="%d"),
+                    "darlehen": st.column_config.NumberColumn("Darlehen € (leer = Bedarf)", format="%.0f"),
+                    "gebuehren": st.column_config.NumberColumn("Gebühren €", format="%.0f"),
+                    "sondertilgung_pct": st.column_config.NumberColumn("Sondertilg. %", format="%.1f"),
+                    "bereitstellungszinsfrei_monate": st.column_config.NumberColumn("bereitst.-frei Mon.", format="%d"),
+                    "vollfinanzierung_moeglich": st.column_config.CheckboxColumn("Vollfin."),
+                },
+                key="bank_ed",
+            )
+            angebote = []
+            for _, r in ed.iterrows():
+                d = {k: none_if_nan(v) for k, v in r.items()}
+                if not d.get("bank") or d.get("sollzins") is None:
+                    continue
+                for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
+                    if d.get(c_) is not None:
+                        d[c_] = d[c_] / 100
+                d["anfangstilgung"] = d.get("anfangstilgung") or 0.02
+                d["zinsbindung_jahre"] = int(d.get("zinsbindung_jahre") or 10)
+                d["gebuehren"] = d.get("gebuehren") or 0.0
+                angebote.append(prozess.Bankangebot(**d))
+            if st.button("Angebote speichern"):
+                db.kv_set(key, [json.loads(a.model_dump_json()) for a in angebote])
+                st.success("Gespeichert.")
+            if angebote and bedarf:
+                erg = prozess.angebote_vergleichen(angebote, bedarf)
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Rang": i + 1,
+                                "Bank": e["bank"],
+                                "deckt Bedarf": "ja" if e["deckt_bedarf"] else "NEIN",
+                                "Rate/M": eur(e["rate"]),
+                                "Zinsen bis Ende ZB": eur(e["zinsen_zinsbindung"], 0),
+                                "Kosten/Jahr": eur(e["kosten_pro_jahr"], 0),
+                                "Restschuld Ende ZB": eur(e["restschuld_ende"], 0),
+                                "Sollzins": pct(e["sollzins"]),
+                                "Effektiv": pct(e["effektivzins"]),
+                                "ZB": e["zinsbindung"],
+                            }
+                            for i, e in enumerate(erg)
+                        ]
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+                best = next((a for a in angebote if a.bank == erg[0]["bank"]), None)
+                if best and st.button(f"Bestes Angebot ({best.bank}) in die Analyse übernehmen"):
+                    ss.ass.financing.sollzins = best.sollzins
+                    ss.ass.financing.tilgungsmodus = "prozent"
+                    ss.ass.financing.anfangstilgung = best.anfangstilgung
+                    ss.ass.financing.zinsbindung_jahre = best.zinsbindung_jahre
+                    st.success("Übernommen – Analyse rechnet mit diesen Konditionen.")
+    with t_docs:
+        if not ss.pid:
+            st.info("Bitte ein gespeichertes Objekt laden.")
+        else:
+            items = {
+                it["id"]: f"{it['phase']} › {it['text']}"
+                for it in checklists.all_items()
+                if it["phase"].startswith("2")
+            }
+            up = st.file_uploader("Dokument hochladen (bleibt lokal)", key="doc_up")
+            zuordnung = st.selectbox(
+                "Checklistenpunkt (wird abgehakt)", ["–"] + list(items), format_func=lambda k: items.get(k, "keiner")
+            )
+            if up and st.button("Speichern", key="doc_save"):
+                ziel = ROOT / "data" / "local" / "dokumente" / str(ss.pid)
+                ziel.mkdir(parents=True, exist_ok=True)
+                name = Path(up.name).name
+                (ziel / name).write_bytes(up.getvalue())
+                db.add_document(ss.pid, name, str(ziel / name), up.type, None if zuordnung == "–" else zuordnung)
+                if zuordnung != "–":
+                    db.set_check(ss.pid, zuordnung, True)
+                st.success("Gespeichert.")
+            docs = db.documents(ss.pid)
+            if docs:
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Datei": d["dateiname"],
+                                "Checkliste": items.get(d["checklisten_id"], "–"),
+                                "hochgeladen": d["hochgeladen"][:16],
+                            }
+                            for d in docs
+                        ]
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+    with t_offer:
+        if not ss.prop:
+            st.info("Bitte ein Objekt laden.")
+        else:
+            sp = run(ss.prop, ss.ass, mit_prognose=False).strategie
+            c1, c2 = st.columns(2)
+            preis = c1.number_input("Angebotspreis €", 0.0, value=float(sp["erstangebot"] or 0.0), step=500.0)
+            gueltig = c2.date_input("Bindung bis", value=None, format="DD.MM.YYYY")
+            st.caption(
+                f"Analyse: Erstangebot {eur(sp['erstangebot'], 0)} · Ziel {eur(sp['ziel'], 0)} · "
+                f"Obergrenze {eur(sp['obergrenze'], 0)} (strategisch, keine Marktwertschätzung)"
+            )
+            vorb = st.multiselect("Vorbehalte", broker.STANDARD_VORBEHALTE, default=broker.STANDARD_VORBEHALTE)
+            begr = st.text_area("Begründung (optional, z. B. Sanierungsbedarf laut Besichtigung)")
+            st.code(
+                broker.build_offer(
+                    ss.prop.name, eur(preis, 0), vorb, f"{gueltig:%d.%m.%Y}" if gueltig else None, begr or None
+                ),
+                language=None,
+            )
+            st.caption("Wird nicht automatisch versendet.")
+    with t_rem:
+        if not ss.prop:
+            st.info("Bitte ein Objekt laden.")
+        else:
+            kd = st.date_input("Kaufdatum / Besitzübergang", value=None, format="DD.MM.YYYY", key="kaufdatum")
+            rem = prozess.erinnerungen(ss.prop, kd, ss.ass.financing.zinsbindung_jahre)
+            st.dataframe(
+                pd.DataFrame([{"Termin": d.strftime("%d.%m.%Y"), "Was": t} for t, d in rem]),
+                hide_index=True,
+                width="stretch",
+            )
+            if ss.pid and st.button("Als Aufgaben übernehmen"):
+                for t, d in rem:
+                    db.add_task(ss.pid, t, d.isoformat(), "Bestand", "erinnerung")
+                st.success("Übernommen.")
+
+
+# ---------------------------------------------------------------------------
+# Vergleich
+# ---------------------------------------------------------------------------
+
+
+def page_compare() -> None:
+    st.title("⚖️ Objektvergleich")
+    st.caption(
+        "Alle Objekte werden mit denselben, aktuellen Annahmen neu gerechnet (gleiche Modellbasis). "
+        "Szenariomieten werden nie als IST verglichen."
+    )
+    props = db.list_properties()
+    if len(props) < 1:
+        st.info("Noch keine Objekte gespeichert – jedes erfasste Angebot wird automatisch gespeichert.")
+        return
+    opts = {f"{p['name']} (ID {p['id']})": p["id"] for p in props}
+    sel = st.multiselect("Objekte", list(opts), default=list(opts)[: min(4, len(opts))])
+    if not sel:
+        return
+    spalten = {}
+    items = []
+    for name in sel:
+        pr = db.load_property(opts[name])
+        a = run(pr, ss.ass, mit_prognose=True)
+        s_ = a.summary()
+        kz = a.projection.get("kennzahlen", {})
+        items.append(s_)
+        spalten[pr.name] = {
+            "Ort": pr.ort or "–",
+            "Kaufpreis": eur(s_["kaufpreis"], 0),
+            "Erwerbskosten": eur(s_["erwerbskosten"], 0),
+            "Wohnungen": s_["wohnungen"],
+            "Wohnfläche": qm(s_["wohnflaeche"]),
+            "Preis €/m²": eur(a.fin.preis_je_qm, 0),
+            "IST-Miete/M": eur(s_["ist_kaltmiete"]),
+            "Miete-Status": s_["miete_status"],
+            "Miete €/m²": num(a.fin.miete_je_qm),
+            "Bruttorendite": badge(s_["bruttorendite"], "bruttorendite", pct),
+            "Faktor": num(s_["faktor"], 1),
+            "Rate/M": eur(s_["rate"]),
+            "CF vor St./M": eur(s_["cf_vor_monat"]),
+            "CF nach St./M": badge(s_["cf_nach_monat"], "cf_nach_steuern_monat", eur),
+            "DSCR": badge(s_["dscr_vor"], "dscr_vor", num),
+            "Break-even-Preis": eur(s_["break_even_preis"], 0),
+            "Nettovermögen Ende Prognose": eur(kz.get("nettovermoegen_ende"), 0),
+            "Energie": pr.energieklasse or "–",
+            "Baujahr": pr.baujahr or "–",
+            "Bewertung (1–5)": num(s_["bewertung"], 1),
+            "Fazit": s_["fazit"],
+        }
+    st.dataframe(pd.DataFrame(spalten).astype(str), width="stretch")
+    st.plotly_chart(charts.portfolio_scatter(items), width="stretch")
+
+
+# ---------------------------------------------------------------------------
+# Hilfe
+# ---------------------------------------------------------------------------
+
+
+def page_help() -> None:
+    hilfe = ROOT / "HILFE.md"
+    st.markdown(hilfe.read_text(encoding="utf-8") if hilfe.exists() else "HILFE.md fehlt.")
+
+
+PAGES = dict(
+    zip(
+        SEITEN,
+        [
+            page_dashboard,
+            page_capture,
+            page_analysis,
+            page_atlas,
+            page_checklists,
+            page_broker,
+            page_process,
+            page_compare,
+            page_bank,
+            page_settings,
+            page_help,
+        ],
+        strict=True,
+    )
+)
+PAGES[seite]()
+st.divider()
+st.caption(
+    "Keine Gewähr. Dieses Tool ersetzt keine Rechts-, Steuer- oder Finanzberatung. Steuer- und Rechtsparameter vor Nutzung prüfen."
+)

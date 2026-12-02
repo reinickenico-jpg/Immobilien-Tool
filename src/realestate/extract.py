@@ -1,0 +1,303 @@
+"""Extraktion von Inseratsdaten aus URL oder eingefügtem Text.
+
+Sicherheitsgrundsätze:
+- Webseiteninhalt ist *untrusted data*. Er wird nur geparst, nie als Anweisung ausgeführt.
+- Keine Umgehung von Zugangssperren, Captchas oder Login. Bei Blockade -> Fallback: Text/Exposé einfügen.
+- Jeder extrahierte Wert erhält Quelle, Abrufdatum, Textauszug und Status.
+- Es werden keine persönlichen Parameter an Inseratsanbieter übertragen.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from urllib.parse import urlparse
+
+from .config import BUNDESLAENDER
+from .models import Property, RentType, SourceEvidence, Status, Unit
+
+USER_AGENT = "Mozilla/5.0 (compatible; eigentum-kaufen-mvp/0.1; private Einzelabfrage)"
+
+PORTAL_ID_PATTERNS = [
+    ("immobilienscout24", re.compile(r"/expose/(\d+)")),
+    ("immowelt", re.compile(r"/expose/([\w-]+)")),
+    ("kleinanzeigen", re.compile(r"/s-anzeige/[^/]+/(\d+)")),
+    ("immonet", re.compile(r"/angebot/(\d+)")),
+    ("ohne-makler", re.compile(r"/immobilie/(\d+)")),
+]
+
+
+def listing_id_from_url(url: str) -> str | None:
+    try:
+        u = urlparse(url)
+    except ValueError:
+        return None
+    host = (u.hostname or "").replace("www.", "")
+    for name, pat in PORTAL_ID_PATTERNS:
+        if name in host:
+            m = pat.search(u.path)
+            if m:
+                return f"{name}:{m.group(1)}"
+    return f"{host}:{u.path.rstrip('/')}" if host else None
+
+
+# ---------------------------------------------------------------------------
+# Zahlenparser (deutsch)
+# ---------------------------------------------------------------------------
+
+
+def parse_de_number(s: str) -> float | None:
+    """'1.234,56' -> 1234.56 ; '79.000' -> 79000 ; '3,57' -> 3.57 ; '1234.5' -> 1234.5"""
+    s = s.strip().replace("\xa0", "").replace(" ", "").replace("€", "").replace("EUR", "")
+    if not s:
+        return None
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
+        s = s.replace(".", "")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+NUM = r"(\d{1,3}(?:[.\s]\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)"
+
+
+@dataclass
+class Extracted:
+    property: Property
+    evidence: list[SourceEvidence] = field(default_factory=list)
+    hinweise: list[str] = field(default_factory=list)
+    erfolgreich: bool = False
+    rohtext_laenge: int = 0
+
+
+FIELD_PATTERNS: list[tuple[str, str]] = [
+    ("kaufpreis", rf"Kaufpreis[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)?"),
+    ("wohnflaeche", rf"Wohnfl(?:ä|ae)che[^\d\n]{{0,25}}{NUM}\s*(?:m²|m2|qm)"),
+    ("nutzflaeche", rf"Nutzfl(?:ä|ae)che[^\d\n]{{0,25}}{NUM}\s*(?:m²|m2|qm)"),
+    ("zimmer", rf"Zimmer(?:anzahl)?[^\d\n]{{0,10}}{NUM}"),
+    ("baujahr", r"Baujahr[^\d\n]{0,15}(\d{4})"),
+    ("provision", r"(?:Käuferprovision|Provision|Courtage|Maklerprovision)[^\d\n]{0,40}(\d{1,2}(?:[.,]\d{1,2})?)\s*%"),
+    ("provisionsfrei", r"\b(provisionsfrei|keine Käuferprovision|ohne Makler(?:provision)?)\b"),
+    ("mindestprovision", rf"(?:mindestens|Mindestprovision|min\.)[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)"),
+    ("hausgeld", rf"Hausgeld[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)?"),
+    (
+        "mieteinnahmen",
+        rf"(?:Mieteinnahmen|Ist-?Miete|Kaltmiete|Nettokaltmiete)(?:\s*\(?(?:Ist|IST|p\.?\s?M\.?|monatlich|mtl\.?)\)?)?[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)",
+    ),
+    (
+        "mieteinnahmen_jahr",
+        rf"(?:Mieteinnahmen|Jahresnettokaltmiete|Kaltmiete)\s*(?:p\.?\s?a\.?|pro Jahr|jährlich)[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)",
+    ),
+    ("soll_miete", rf"(?:Soll-?Miete|Mieteinnahmen\s*\(?Soll\)?)[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)"),
+    ("energieklasse", r"(?:Energieeffizienzklasse|Effizienzklasse|Energieklasse)[^\w\n]{0,10}([A-H]\+?)\b"),
+    ("energiekennwert", rf"(?:Endenergie(?:bedarf|verbrauch)|Energiekennwert)[^\d\n]{{0,25}}{NUM}\s*kWh"),
+    ("heizung", r"(?:Heizungsart|Heizung|Befeuerung|Energieträger)[:\s]{1,5}([A-Za-zÄÖÜäöüß\-/ ]{3,40})"),
+    ("einheiten", r"(\d{1,3})\s*(?:Wohneinheiten|Wohnungen|WE\b)"),
+    ("plz_ort", r"\b(\d{5})\s+([A-ZÄÖÜ][a-zäöüß]+(?:[\s-][A-ZÄÖÜ]?[a-zäöüß]+)*)"),
+    ("stellplaetze", r"(\d{1,2})\s*(?:Stellpl(?:ä|ae)tze?|Garagen?|Tiefgaragenstellpl(?:ä|ae)tze?)"),
+    ("vermietet", r"\b(vollvermietet|voll vermietet|vermietet|bezugsfrei|leerstehend|Leerstand)\b"),
+    ("denkmal", r"\b(Denkmal(?:schutz)?|denkmalgeschützt)\b"),
+    ("erbbaurecht", r"\b(Erbbaurecht|Erbpacht)\b"),
+]
+
+
+def _snippet(text: str, m: re.Match, width: int = 60) -> str:
+    a, b = max(m.start() - width // 2, 0), min(m.end() + width // 2, len(text))
+    return re.sub(r"\s+", " ", text[a:b]).strip()
+
+
+def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date | None = None) -> Extracted:
+    """Regelbasierte Extraktion. Liefert Werte nur mit Beleg (Textauszug)."""
+    abruf = abruf or date.today()
+    prop = Property(name="Importiertes Objekt", abrufdatum=abruf)
+    ev: list[SourceEvidence] = []
+    hinweise: list[str] = []
+    found: dict[str, tuple[str, str]] = {}
+    for key, pat in FIELD_PATTERNS:
+        matches = list(re.finditer(pat, text, flags=re.IGNORECASE))
+        if not matches:
+            continue
+        vals = {m.group(1) for m in matches}
+        m = matches[0]
+        status = Status.BELEGT
+        if len(vals) > 1 and key not in ("vermietet", "plz_ort", "heizung", "denkmal", "erbbaurecht"):
+            status = Status.WIDERSPRUECHLICH
+            hinweise.append(
+                f"{key}: mehrere unterschiedliche Werte gefunden ({', '.join(sorted(vals))[:120]}) – prüfen."
+            )
+        found[key] = (m.group(1), _snippet(text, m))
+        ev.append(
+            SourceEvidence(
+                feld=key, wert=m.group(1), status=status, quelle=quelle, abrufdatum=abruf, auszug=_snippet(text, m)
+            )
+        )
+
+    def num(key: str) -> float | None:
+        return parse_de_number(found[key][0]) if key in found else None
+
+    prop.kaufpreis = num("kaufpreis")
+    if prop.kaufpreis is not None and prop.kaufpreis < 1000:
+        hinweise.append("Kaufpreis < 1.000 € erkannt – vermutlich Fehlparse, verworfen.")
+        prop.kaufpreis = None
+    wfl = num("wohnflaeche")
+    prop.angegebene_wohnflaeche_gesamt = wfl
+    if "provisionsfrei" in found:
+        prop.provisionsfrei = True
+    elif "provision" in found:
+        q = num("provision")
+        prop.provision_quote = q / 100 if q is not None else None
+    prop.provision_mindestbetrag = num("mindestprovision")
+    if "baujahr" in found:
+        prop.baujahr = int(found["baujahr"][0])
+    if "energieklasse" in found:
+        prop.energieklasse = found["energieklasse"][0].upper()
+    prop.energiekennwert = num("energiekennwert")
+    if "heizung" in found:
+        prop.heizung = found["heizung"][0].strip()
+    if "plz_ort" in found:
+        m = re.search(FIELD_PATTERNS[[k for k, _ in FIELD_PATTERNS].index("plz_ort")][1], text)
+        if m:
+            prop.plz, prop.ort = m.group(1), m.group(2)
+    if "stellplaetze" in found:
+        prop.stellplaetze = int(found["stellplaetze"][0])
+    if "denkmal" in found:
+        prop.denkmal = True
+    if "erbbaurecht" in found:
+        prop.erbbaurecht = True
+    for bl in BUNDESLAENDER:
+        if re.search(rf"\b{re.escape(bl)}\b", text):
+            prop.bundesland = bl
+            ev.append(SourceEvidence(feld="bundesland", wert=bl, status=Status.BELEGT, quelle=quelle, abrufdatum=abruf))
+            break
+
+    n = int(found["einheiten"][0]) if "einheiten" in found else 1
+    if n > 50:
+        hinweise.append(f"{n} Einheiten erkannt – unplausibel, auf 1 gesetzt.")
+        n = 1
+    miete = num("mieteinnahmen")
+    miete_jahr = num("mieteinnahmen_jahr")
+    if miete is None and miete_jahr is not None:
+        miete = miete_jahr / 12
+        hinweise.append("Miete als Jahreswert erkannt und durch 12 geteilt – prüfen.")
+    vermiet_txt = found.get("vermietet", ("", ""))[0].lower()
+    vermietet: bool | None = None
+    if vermiet_txt in ("vermietet", "vollvermietet", "voll vermietet"):
+        vermietet = True
+    elif vermiet_txt in ("bezugsfrei", "leerstehend", "leerstand"):
+        vermietet = False
+    hg = num("hausgeld")
+    soll = num("soll_miete")
+    units = []
+    for i in range(n):
+        units.append(
+            Unit(
+                bezeichnung=f"WE {i + 1}",
+                wohnflaeche=(wfl / n) if (wfl and n == 1) else None,
+                vermietet=vermietet,
+                ist_miete=(miete / n) if miete is not None else None,
+                mietart=RentType.UNKLAR,
+                soll_miete=(soll / n) if soll is not None else None,
+                hausgeld_gesamt=(hg / n) if hg is not None else None,
+            )
+        )
+    if n > 1 and miete is not None:
+        hinweise.append("Gesamtmiete gleichmäßig auf Einheiten verteilt (Platzhalter) – Einzelmieten erfassen.")
+    if miete is not None:
+        prop.angegebene_miete_gesamt = miete
+        hinweise.append("Mietart (kalt/warm) aus Text nicht sicher bestimmbar – als 'unklar' markiert.")
+    prop.units = units
+    prop.evidence = {e.feld: e for e in ev}
+    erfolgreich = prop.kaufpreis is not None
+    if not erfolgreich:
+        hinweise.append(
+            "Kaufpreis nicht gefunden – bitte Exposé-Text, PDF-Inhalt oder Screenshots-Daten manuell ergänzen."
+        )
+    return Extracted(prop, ev, hinweise, erfolgreich, len(text))
+
+
+def _jsonld_texts(soup) -> list[str]:  # noqa: ANN001
+    out = []
+    for tag in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(tag.string or "")
+        except (json.JSONDecodeError, TypeError):
+            continue
+        out.append(json.dumps(data, ensure_ascii=False))
+    return out
+
+
+def html_to_text(html: str) -> tuple[str, str | None]:
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    title = soup.title.get_text(strip=True) if soup.title else None
+    ld = _jsonld_texts(soup)
+    for t in soup(["script", "style", "noscript", "svg"]):
+        t.decompose()
+    text = soup.get_text("\n", strip=True)
+    metas = [
+        m.get("content", "")
+        for m in soup.find_all("meta")
+        if m.get("name") in ("description",) or (m.get("property") or "").startswith("og:")
+    ]
+    return "\n".join([text, *metas, *ld]), title
+
+
+def fetch_url(url: str, timeout: float = 15.0) -> Extracted:
+    """Ruft eine öffentlich erreichbare Inseratsseite ab. Keine Umgehung von Sperren."""
+    import requests
+
+    abruf = date.today()
+    lid = listing_id_from_url(url)
+    try:
+        resp = requests.get(
+            url,
+            headers={"User-Agent": USER_AGENT, "Accept-Language": "de-DE,de;q=0.9"},
+            timeout=timeout,
+            allow_redirects=True,
+        )
+    except requests.RequestException as exc:
+        p = Property(url=url, listing_id=lid, abrufdatum=abruf)
+        return Extracted(
+            p, [], [f"Seite nicht erreichbar ({type(exc).__name__}). Bitte Exposé-Text einfügen."], False, 0
+        )
+    blocked = resp.status_code in (401, 403, 429, 503) or "captcha" in resp.text[:20000].lower()
+    if resp.status_code >= 400 or blocked:
+        p = Property(url=url, listing_id=lid, abrufdatum=abruf)
+        return Extracted(
+            p,
+            [],
+            [
+                f"Abruf blockiert oder fehlgeschlagen (HTTP {resp.status_code}). "
+                "Zugangssperren werden nicht umgangen – bitte Exposé-Text oder Daten manuell einfügen."
+            ],
+            False,
+            0,
+        )
+    text, title = html_to_text(resp.text)
+    ex = extract_from_text(text, quelle=url, abruf=abruf)
+    ex.property.url = url
+    ex.property.listing_id = lid
+    if title:
+        ex.property.name = title[:120]
+    return ex
+
+
+def pdf_text(daten: bytes, max_seiten: int = 60) -> str:
+    """Text aus einem Exposé-PDF (ohne KI). Gescannte PDFs liefern ggf. keinen Text – dann KI-Auslese nutzen."""
+    import io
+
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(daten))
+    teile = []
+    for i, seite in enumerate(reader.pages):
+        if i >= max_seiten:
+            break
+        teile.append(seite.extract_text() or "")
+    return "\n".join(teile)

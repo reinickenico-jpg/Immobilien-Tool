@@ -1,0 +1,104 @@
+{
+  "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
+  "model_version": "1.1.0",
+  "grunderwerbsteuer": {
+    "Baden-Württemberg": 0.05,
+    "Bayern": 0.035,
+    "Berlin": 0.06,
+    "Brandenburg": 0.065,
+    "Bremen": 0.055,
+    "Hamburg": 0.055,
+    "Hessen": 0.06,
+    "Mecklenburg-Vorpommern": 0.06,
+    "Niedersachsen": 0.05,
+    "Nordrhein-Westfalen": 0.065,
+    "Rheinland-Pfalz": 0.05,
+    "Saarland": 0.065,
+    "Sachsen": 0.055,
+    "Sachsen-Anhalt": 0.05,
+    "Schleswig-Holstein": 0.065,
+    "Thüringen": 0.05
+  },
+  "erwerb": {
+    "notar_grundbuch_quote": 0.02
+  },
+  "finanzierung": {
+    "sollzins": 0.0575,
+    "tilgungsmodus": "prozent",
+    "anfangstilgung": 0.015,
+    "volltilgung_jahre": 30,
+    "zinsbindung_jahre": 10,
+    "anschlusszins": 0.07,
+    "eigenkapital": 0.0
+  },
+  "betrieb": {
+    "mietausfall_quote": 0.03,
+    "private_ruecklage_quote_kaufpreis": 0.01,
+    "verwaltung_je_we_monat": 35.0,
+    "hausgeld_nu_default_je_we_monat": 60.0,
+    "hausgeld_default_anteil_weg_ruecklage": 0.5
+  },
+  "steuer": {
+    "grenzsteuersatz_vereinfacht": 0.385,
+    "szenarien": [
+      0.25,
+      0.3,
+      0.35,
+      0.385
+    ],
+    "gebaeudeanteil": 0.8,
+    "veranlagung": "einzeln",
+    "jahresbrutto": 68666,
+    "kirchensteuer_satz": 0.08,
+    "kirchensteuerpflichtig": true,
+    "gesetzlich_versichert": true,
+    "tarifjahr": 2026
+  },
+  "ziele": {
+    "bruttorendite_min": 0.09,
+    "bruttorendite_bevorzugt": 0.1,
+    "bruttorendite_pruefbereich_unten": 0.07,
+    "dscr_min": 1.2
+  },
+  "prognose": {
+    "jahre": 30,
+    "mietsteigerung_pa": 0.015,
+    "kostensteigerung_pa": 0.02,
+    "wertsteigerung_pa": 0.01
+  },
+  "ampel": {
+    "bruttorendite": {
+      "gruen": 0.1,
+      "gelb": 0.09,
+      "rot": 0.07
+    },
+    "nettorendite_nach_ruecklagen": {
+      "gruen": 0.05,
+      "gelb": 0.04,
+      "rot": 0.03
+    },
+    "dscr_vor": {
+      "gruen": 1.2,
+      "gelb": 1.1,
+      "rot": 1.0
+    },
+    "cf_nach_steuern_monat": {
+      "gruen": 0.0,
+      "gelb": -50.0,
+      "rot": -150.0
+    }
+  },
+  "parameter_stand": {
+    "Grunderwerbsteuer": "2026-12-02",
+    "Einkommensteuertarif": "2026-12-02",
+    "AfA-Sätze": "2026-12-02",
+    "Mietrecht (Kappung, Fristen)": "2026-12-02",
+    "Checklisten": "2026-12-02"
+  },
+  "parameter_max_alter_tage": 180,
+  "marktdaten": {
+    "max_alter_tage": 30,
+    "_hinweis_genesis": "Tabellen nur mit eigenem GENESIS-Token; Format: name -> {tabelle, quelle}. Codes vor Nutzung im GENESIS-Katalog prüfen.",
+    "genesis_tabellen": {}
+  }
+}
