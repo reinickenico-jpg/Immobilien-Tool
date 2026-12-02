@@ -77,7 +77,34 @@ from realestate.stress import (  # noqa: E402
 )
 from realestate.tax import gesamtsteuer, grenzsteuersatz, zve_schaetzung  # noqa: E402
 
-st.set_page_config(page_title="Eigentum kaufen – Immobilienanalyse", page_icon="🏠", layout="wide")
+st.set_page_config(
+    page_title="Immobilien | Investment Workspace",
+    page_icon="🏠",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# Statische Gestaltung; niemals Inseratsdaten in HTML interpolieren.
+st.markdown(
+    """
+    <style>
+    .block-container {max-width: 1500px; padding-top: 2rem; padding-bottom: 4rem;}
+    [data-testid="stSidebar"] {border-right: 1px solid rgba(128,128,128,.22);}
+    [data-testid="stMetric"] {
+        border: 1px solid rgba(128,128,128,.24);
+        border-radius: 12px; padding: 1rem 1.15rem;
+    }
+    [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
+    .stButton button, .stDownloadButton button {border-radius: 8px; min-height: 2.5rem;}
+    [data-testid="stDataFrame"] {border-radius: 8px;}
+    h1, h2, h3 {letter-spacing: -.025em;}
+    @media (max-width: 640px) {
+        .block-container {padding: 1.25rem 1rem 3rem;}
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -184,7 +211,8 @@ SEITEN = [
     "❓ Hilfe",
 ]
 with st.sidebar:
-    st.markdown("## 🏠 Eigentum kaufen")
+    st.markdown("## Immobilien")
+    st.caption("INVESTMENT WORKSPACE")
     st.caption(f"App {__version__} · Modell {model_version()}")
     seite = st.radio("Navigation", SEITEN, label_visibility="collapsed", key="nav")
     veraltet = marktdaten.parameter_veraltet()
