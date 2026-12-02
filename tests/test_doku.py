@@ -1,0 +1,59 @@
+"""Prüft, dass HILFE.md zu den Regeln im Code passt (CLAUDE.md: Doku darf nicht unbemerkt veralten)."""
+
+from pathlib import Path
+
+from realestate.config import default_assumptions, grest_table, load_defaults, ziele
+from realestate.finance import TILGUNGSMODI
+from realestate.formatting import eur
+
+ROOT = Path(__file__).resolve().parents[1]
+HILFE = (ROOT / "HILFE.md").read_text(encoding="utf-8")
+
+
+def _pct(x: float) -> str:
+    """Prozent wie in der Hilfe geschrieben: 0.055 -> "5,5 %", 0.05 -> "5 %", 0.0575 -> "5,75 %"."""
+    zahl = f"{x * 100:.2f}".rstrip("0").rstrip(".")
+    return zahl.replace(".", ",") + " %"
+
+
+def test_grunderwerbsteuer_in_hilfe():
+    for land, satz in grest_table().items():
+        assert f"| {land} | {_pct(satz)} |" in HILFE, f"{land} {_pct(satz)} fehlt/abweichend in HILFE.md"
+
+
+def test_standardannahmen_in_hilfe():
+    a = default_assumptions()
+    erwartet = [
+        f"| Sollzins | {_pct(a.financing.sollzins)} |",
+        f"| Anfangstilgung | {_pct(a.financing.anfangstilgung)} |",
+        f"| Zinsbindung | {a.financing.zinsbindung_jahre} Jahre |",
+        f"| Anschlusszins (Stress) | {_pct(a.financing.anschlusszins)} |",
+        f"| Mietausfallreserve | {_pct(a.operating.mietausfall_quote)} der IST-Kaltmiete |",
+        f"| Private Instandhaltungsrücklage | {_pct(a.operating.private_ruecklage_quote)} des Kaufpreises pro Jahr |",
+        f"| Mietverwaltung | {a.operating.verwaltung_je_we:.0f} € je Wohnung und Monat |",
+        f"{a.operating.hausgeld_default_je_we:.0f} € je Wohnung und Monat (inkl. WEG-Rücklage)",
+        f"| Notar und Grundbuch | {_pct(a.operating.notar_grundbuch_quote)} des Kaufpreises |",
+        f"| Gebäudeanteil für AfA | {_pct(a.tax.gebaeudeanteil)} |",
+        f"| Grenzsteuersatz (vereinfacht) | {_pct(a.tax.grenzsteuersatz_vereinfacht)} |",
+        f"| Jahresbrutto im Steuerprofil | {eur(a.tax.jahresbrutto, 0)} (Einstellungen) |",
+        f"mindestens {_pct(ziele()['bruttorendite_min'])}, bevorzugt {_pct(ziele()['bruttorendite_bevorzugt'])}",
+        f"| DSCR | mindestens {ziele()['dscr_min']:.2f}".replace(".", ","),
+    ]
+    for e in erwartet:
+        assert e in HILFE, f"HILFE.md passt nicht zum Code: {e}"
+
+
+def test_fristen_und_tilgungsmodi_in_hilfe():
+    d = load_defaults()
+    assert f"nach {d['marktdaten']['max_alter_tage']} Tagen automatisch" in HILFE
+    assert f"älter als {d['parameter_max_alter_tage']} Tage" in HILFE
+    for text in TILGUNGSMODI.values():
+        assert text in HILFE
+
+
+def test_alle_seiten_in_hilfe():
+    app = (ROOT / "app.py").read_text(encoding="utf-8")
+    start = app.index("SEITEN = [")
+    seiten = [z.strip().strip('",') for z in app[start : app.index("]", start)].splitlines()[1:] if z.strip()]
+    for s in seiten:
+        assert f"| {s} |" in HILFE, f"Seite {s} fehlt in HILFE.md"

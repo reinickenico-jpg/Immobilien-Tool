@@ -22,11 +22,21 @@ Dann im Browser `http://localhost:8501` öffnen. Erste Schritte:
 3. **🧮 Analyse** → Kennzahlen, Diagramme, Regler in der Seitenleiste; unter *Export* versioniert speichern.
 4. **📊 Dashboard** / **🗺️ Rendite-Preisatlas** → Objekte vergleichen, Karte.
 
-Tests und Linting:
+Bedienung „für Dummies“: [HILFE.md](HILFE.md) (auch in der App unter „❓ Hilfe“).
+
+Optional für KI-Funktionen und amtliche Statistik (nie ins Repository schreiben):
 
 ```bash
-pytest -q
+export ANTHROPIC_API_KEY="sk-ant-..."   # KI-Auslese von Exposés, KI-Standortrecherche
+export GENESIS_TOKEN="..."              # kostenloses Konto bei regionalstatistik.de / destatis.de
+```
+
+Prüfungen (wie im GitHub-Check „Tests“):
+
+```bash
 ruff check .
+ruff format --check .
+python -m pytest
 ```
 
 ## Funktionen
@@ -46,6 +56,11 @@ ruff check .
 | Kommunikation | Makleranfrage-Baukasten (kurz/ausführlich, nie automatischer Versand) |
 | Bank | Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
+| Live-Abgleich | Automatisch: Gemeinde/Bundesland/AGS (OSM Nominatim), Einwohner-Zeitreihe (Wikidata), Umfeld (OSM Overpass); Cache mit automatischer Erneuerung nach 30 Tagen; optional GENESIS mit Token |
+| KI (optional) | Claude liest Exposé-Text, PDF, Scans und Screenshots inkl. Einzelmieten mit Beleg; Standortrecherche per Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitsmarkt) mit Quellen |
+| Prozess | Phasen von Suche bis Bestand, automatische Aufgaben mit Fristen, Suchprofil-Schnellcheck, Besichtigungsprotokoll, Bankangebote-Vergleich, Dokumentablage, Kaufpreisangebot, Fristen im Bestand |
+| Vergleich | Alle Objekte nebeneinander mit denselben aktuellen Annahmen; jedes erfasste Angebot wird automatisch gespeichert |
+| Tilgung | frei wählbar: Anfangstilgung %, Wunschrate €/Monat oder schuldenfrei in n Jahren |
 
 ### Herkunft der Funktionen
 - **Spezifikation (CLAUDE.md)**: Investitionsparameter, Rechenkern, Steuerlogik, Ausgabe-Struktur, Abnahmetests.
@@ -66,7 +81,10 @@ src/realestate/
   scoring.py / validation.py Lage-Score, Gesamtbewertung, Ampel, Red Flags, Plausibilität
   rentcompare.py             Vergleichsmieten, § 558 / § 559 BGB
   extract.py / geocode.py    URL-/Text-Extraktion, optionales Geocoding (OSM Nominatim)
-  storage.py                 SQLite
+  storage.py                 SQLite (nur ergänzende Schemaänderungen)
+  marktdaten.py              Live-Abgleich öffentlicher Datenquellen mit Cache
+  ki.py                      optionale KI-Auslese und Standortrecherche (Anthropic)
+  prozess.py                 Phasen, Aufgaben, Schnellcheck, Besichtigung, Bankangebote, Fristen
   report.py / charts.py      Export, Diagramme
   pipeline.py                Bündelt eine komplette Analyse (eine Quelle für UI, Report, Speicherung)
   checklists.py / broker.py / household.py / atlas.py
@@ -80,10 +98,17 @@ Grundsätze: Raten intern als Dezimalzahlen, Geld als double, Rundung erst bei A
 
 ## Versionierung & Entwicklung
 
-- SemVer für die App, separate **Modell-Version** für Rechenregeln (siehe `CHANGELOG.md`).
-- Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`).
-- Jede Formeländerung: Test ergänzen → `pytest` → Modell-Version in `config/defaults.json` erhöhen → CHANGELOG.
-- CI (GitHub Actions): Ruff + Pytest auf Python 3.11/3.12.
+Regeln in [CLAUDE.md](CLAUDE.md) und [Prompt_Anweisung_Senior_Entwickler.md](Prompt_Anweisung_Senior_Entwickler.md)
+(übernommen aus QT-Tool/NIRE_Projekt): Arbeitsbranch → PR nach `main` → Merge-Commit bei grünem Check „Tests“;
+deutsche Commit-Nachrichten; `VERSION` ist die einzige Versionsquelle; Changelog nach Keep a Changelog.
+Zusätzlich gibt es die **Modell-Version** (`config/defaults.json`) für Rechenregeln und Parameter; sie wird mit
+jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.md` zu den Werten im Code passt.
+
+## Datenschutz
+
+- Alle Objekt-, Steuer- und Haushaltsdaten bleiben lokal in `data/local/` (git-ignoriert).
+- An Datenquellen gehen nur Ort/Adresse/Koordinaten; an die KI nur Exposé-Unterlagen bzw. Ort – nie das Steuerprofil.
+- API-Schlüssel nur über Umgebungsvariablen oder sitzungsweise Eingabe; sie werden nicht gespeichert.
 
 ## Bekannte Grenzen
 
@@ -97,4 +122,13 @@ Grundsätze: Raten intern als Dezimalzahlen, Geld als double, Rundung erst bei A
   Werbungskosten der Finanzierung (z. B. Grundschuldbestellung), Inventar-AfA und Sonder-AfA nicht modelliert.
 - **Lage-Score** und **Gesamtbewertung** sind qualitativ, keine statistisch validierte Prognose.
 - Mietrechtliche Hinweise (§§ 556d, 558, 559 BGB) sind vereinfacht; lokale Verordnungen prüfen.
-- Optionale LLM-gestützte Extraktion ist vorbereitet (Extra `llm`), aber noch nicht implementiert.
+- **KI-Funktionen** wurden mit nachgestellten Antworten getestet, nicht mit einem echten API-Schlüssel. Kosten
+  entstehen über den eigenen Anthropic-Account.
+- **Live-Abgleich:** Overpass (Umfeld) war in der Entwicklungsumgebung nicht erreichbar und ist nur mit
+  nachgestellten Antworten getestet; Nominatim begrenzt Anfragen (1/s, Fair Use) – die App fragt pro Sitzung
+  höchstens alle 10 Minuten je Objekt automatisch an. Wikidata-Einwohnerzahlen sind gemeinschaftlich gepflegt.
+- **GENESIS/Zensus:** nur mit eigenem Token; Tabellencodes sind bewusst nicht vorbelegt und müssen im Katalog geprüft
+  und in `config/defaults.json → marktdaten.genesis_tabellen` eingetragen werden.
+- **Mietportale** werden nicht automatisch ausgelesen (Sperren, Nutzungsbedingungen). Angebotsmieten kommen aus der
+  KI-Recherche mit Quellenangabe oder aus eigenen Einträgen.
+- **immocation-Standort-Tool** erfordert ein Login und wird nicht verwendet.

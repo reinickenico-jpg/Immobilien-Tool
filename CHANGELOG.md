@@ -19,5 +19,20 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Sonderumlage, Kaufpreis × Zins), **Lage-Score**, **Gesamtbewertung**, Risikohinweise, Plausibilitätsprüfung.
 - **Mietvergleich** mit Mieterhöhungsspielraum nach § 558 BGB und Modernisierungsumlage.
 - **Extraktion** aus Inserats-URL oder Exposé-Text mit Beleg je Feld, Dublettenerkennung per Inserats-ID.
+- **Tilgung frei wählbar:** Anfangstilgung in %, Wunschrate €/Monat oder schuldenfrei in n Jahren.
+- **Live-Abgleich** öffentlicher Daten (OpenStreetMap, Wikidata, optional GENESIS) mit Cache und automatischer
+  Erneuerung nach 30 Tagen; Vorschläge für den Lage-Score; Bundesland/PLZ/Koordinaten automatisch aus der Adresse.
+- **KI-Funktionen (optional, eigener API-Schlüssel):** Exposé-Auslese aus Text, PDF und Bildern inkl.
+  Einzelmieten mit Beleg; Standortrecherche per Websuche mit Quellen; Vorbelegung der Vergleichsmiete.
+- **Prozess & Aufgaben:** Phasen von Suche bis Bestand, automatische Aufgaben mit Fristen, Suchprofil mit
+  Schnellcheck, Besichtigungsprotokoll, Vergleich von Bankangeboten, Dokumentablage, Kaufpreisangebot,
+  Fristen im Bestand; neue Checkliste „Suche & Strategie“.
+- **Vergleich:** alle Objekte nebeneinander auf gleicher Rechenbasis; jedes erfasste Angebot wird automatisch
+  gespeichert. PDF-Text wird auch ohne KI gelesen.
+- **Aktualität:** Stand-Datum je Rechts-/Steuerparameter mit Warnung nach 180 Tagen.
+- **Doku:** HILFE.md „für Dummies“ (in der App), Test prüft Übereinstimmung von Hilfe und Code.
 - **Oberfläche:** Dashboard, Objekterfassung, Analyse mit Live-Reglern, Rendite-Preisatlas mit Karte, Checklisten,
   Makleranfrage, Bankgespräch, Einstellungen; Export als Markdown, JSON und CSV; versionierte Analysen in SQLite.
+
+### Geändert
+- Steuerprofil-Standard: Jahresbrutto 68.666 € (in Einstellungen und Analyse änderbar). Modell-Version 1.1.0.
