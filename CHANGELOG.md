@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.1.0] – 2026-12-02
+
 ### Neu
 - **Rechenkern:** Erwerbskosten (Grunderwerbsteuer je Bundesland, Notar/Grundbuch, Provision inkl. Mindestbetrag),
   Vollfinanzierung von Kaufpreis plus tatsächlichen Nebenkosten ohne 110-%-Deckel, monatlicher Tilgungsplan mit
@@ -33,6 +35,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Doku:** HILFE.md „für Dummies“ (in der App), Test prüft Übereinstimmung von Hilfe und Code.
 - **Oberfläche:** Dashboard, Objekterfassung, Analyse mit Live-Reglern, Rendite-Preisatlas mit Karte, Checklisten,
   Makleranfrage, Bankgespräch, Einstellungen; Export als Markdown, JSON und CSV; versionierte Analysen in SQLite.
+
+### Behoben
+- Kostenangaben für KI-Auslese und Standortrecherche realistisch angegeben (statt „wenige Cent“).
 
 ### Geändert
 - Steuerprofil-Standard: Jahresbrutto 68.666 € (in Einstellungen und Analyse änderbar). Modell-Version 1.1.0.
