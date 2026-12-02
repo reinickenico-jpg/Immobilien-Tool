@@ -101,3 +101,45 @@ def build_message(
         ]
     lines += ["Vielen Dank und freundliche Grüße", ""]
     return "\n".join(lines)
+
+
+STANDARD_VORBEHALTE = [
+    "Prüfung der vollständigen Unterlagen (Mietverträge, Wirtschaftsplan, Protokolle, Teilungserklärung) ohne negative Erkenntnisse",
+    "verbindliche Finanzierungszusage meiner Bank",
+    "Bestätigung der angegebenen IST-Mieten und Hausgeldaufteilung",
+    "keine beschlossenen oder absehbaren Sonderumlagen, sofern nicht im Kaufpreis berücksichtigt",
+]
+
+
+def build_offer(
+    objekt: str,
+    preis_text: str,
+    vorbehalte: list[str],
+    gueltig_bis: str | None = None,
+    begruendung: str | None = None,
+    anrede: str = "Sehr geehrte Damen und Herren,",
+) -> str:
+    """Schriftliches, unverbindliches Kaufpreisangebot. Wird nie automatisch versendet."""
+    lines = [
+        anrede,
+        "",
+        f"nach Prüfung der mir vorliegenden Informationen zu „{objekt}“ biete ich Ihnen einen "
+        f"Kaufpreis von {preis_text} an.",
+    ]
+    if begruendung:
+        lines += ["", begruendung.strip()]
+    if vorbehalte:
+        lines += ["", "Das Angebot ist unverbindlich und steht unter folgenden Vorbehalten:"]
+        lines += [f"- {v}" for v in vorbehalte]
+    if gueltig_bis:
+        lines += ["", f"An dieses Angebot halte ich mich bis zum {gueltig_bis} gebunden."]
+    lines += [
+        "",
+        "Ein rechtsverbindlicher Kauf kommt erst mit notarieller Beurkundung zustande.",
+        "",
+        "Ich freue mich auf Ihre Rückmeldung.",
+        "",
+        "Freundliche Grüße",
+        "",
+    ]
+    return "\n".join(lines)

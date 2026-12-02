@@ -286,3 +286,18 @@ def fetch_url(url: str, timeout: float = 15.0) -> Extracted:
     if title:
         ex.property.name = title[:120]
     return ex
+
+
+def pdf_text(daten: bytes, max_seiten: int = 60) -> str:
+    """Text aus einem Exposé-PDF (ohne KI). Gescannte PDFs liefern ggf. keinen Text – dann KI-Auslese nutzen."""
+    import io
+
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(daten))
+    teile = []
+    for i, seite in enumerate(reader.pages):
+        if i >= max_seiten:
+            break
+        teile.append(seite.extract_text() or "")
+    return "\n".join(teile)

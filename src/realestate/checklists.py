@@ -9,6 +9,39 @@ from __future__ import annotations
 Item = tuple[str, str, str, str]
 
 CHECKLISTEN: dict[str, dict[str, list[Item]]] = {
+    "0 · Suche & Strategie": {
+        "Vorbereitung": [
+            (
+                "su_profil",
+                "Suchprofil im Tool festlegen (Region, Preis, Rendite, Faktor, WE-Anzahl)",
+                "hoch",
+                "Klare Kriterien verhindern Bauchentscheidungen; der Schnellcheck nutzt das Profil.",
+            ),
+            (
+                "su_bank",
+                "Finanzierungsrahmen vorab mit 1–2 Banken/Vermittlern klären (Vollfinanzierung möglich?)",
+                "hoch",
+                "Ohne Rahmen ist man bei guten Angeboten zu langsam.",
+            ),
+            ("su_reserve", "Liquiditätsreserve festlegen (Leerstand, Reparaturen, Sonderumlagen)", "hoch", ""),
+            (
+                "su_unterlagen",
+                "Bank-Unterlagen digital vorbereiten (Selbstauskunft, Gehalt, Steuerbescheide)",
+                "mittel",
+                "",
+            ),
+        ],
+        "Quellen": [
+            (
+                "su_portale",
+                "Suchaufträge in Portalen anlegen (ImmoScout24, Immowelt, Kleinanzeigen) – manuell",
+                "mittel",
+                "Neue Angebote per Link oder Exposé-Text ins Tool übernehmen.",
+            ),
+            ("su_netzwerk", "Netzwerk: lokale Makler, Hausverwaltungen, Banken (Off-Market-Angebote)", "mittel", ""),
+            ("su_zvg", "Zwangsversteigerungen prüfen (zvg-portal.de) – Gutachten lesen", "niedrig", ""),
+        ],
+    },
     "1 · Vorprüfung (Exposé)": {
         "Zahlen": [
             (
