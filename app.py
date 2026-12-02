@@ -1899,7 +1899,7 @@ def rent_tab(prop: Property) -> None:
 
 
 def page_dashboard() -> None:
-    st.title("📊 Dashboard")
+    st.title("Investment Analytics Center")
     latest = db.latest_analyses()
     if not latest:
         st.info(
@@ -1922,53 +1922,99 @@ def page_dashboard() -> None:
             }
         )
         items.append(s)
+    st.caption("Investment Analytics · Vergleich gespeicherter Exposés")
+    st.info("Historische Analysen können unterschiedliche Finanzierungsannahmen enthalten.")
+    standard = st.checkbox("Alle Objekte mit aktuellen Finanzierungsannahmen neu berechnen", value=True)
+    if standard:
+        for i, r in zip(items, latest, strict=True):
+            p = Property.model_validate_json(r["property_json"])
+            try:
+                fresh = run(p, ss.ass, mit_prognose=False).summary()
+                # Lage und Gesamtbewertung nicht mit fehlenden Lageeingaben überschreiben.
+                fresh.pop("lage_score", None)
+                fresh.pop("bewertung", None)
+                fresh.pop("fazit", None)
+                i.update(fresh)
+                i["vergleichbar"] = True
+            except Exception:
+                i["vergleichbar"] = False
+        failed = sum(not i["vergleichbar"] for i in items)
+        if failed:
+            st.warning(f"{failed} Objekte konnten nicht neu berechnet werden und werden ausgeschlossen.")
+        items = [i for i in items if i["vergleichbar"]]
+    if not items:
+        st.warning("Keine vergleichbaren Analysen verfügbar.")
+        return
     z = ziele()
-    c = st.columns(5)
-    c[0].metric("Objekte", len(items))
-    known = [i for i in items if i["bruttorendite"] is not None]
-    c[1].metric("Ø IST-Bruttorendite", pct(sum(i["bruttorendite"] for i in known) / len(known)) if known else "–")
-    c[2].metric(
-        f"≥ {pct(z['bruttorendite_min'], 0)} Rendite",
-        sum(1 for i in known if i["bruttorendite"] >= z["bruttorendite_min"]),
-    )
-    c[3].metric("CF nach Steuern ≥ 0", sum(1 for i in items if (i["cf_nach_monat"] or -1) >= 0))
-    c[4].metric("Volumen Kaufpreise", eur(sum(i["kaufpreis"] or 0 for i in items), 0))
-
     f1, f2, f3 = st.columns(3)
     bl = f1.multiselect("Bundesland", sorted({i["bundesland"] for i in items if i["bundesland"]}))
     status = f2.multiselect("Status", sorted({i["status"] for i in items if i["status"]}))
-    nur_ist = f3.checkbox("nur belegte IST-Mieten", False)
+    nur_ist = f3.checkbox("Nur belegte IST-Mieten", False)
+    f4, f5, f6 = st.columns(3)
+    suche = f4.text_input("Objekt oder Ort suchen").casefold()
+    min_yield = f5.number_input("Mindestrendite (%)", min_value=0.0, value=0.0, step=0.5)
+    max_price = f6.number_input("Max. Kaufpreis (€; 0 = unbegrenzt)", min_value=0, value=0, step=10000)
     sel = [
-        i
-        for i in items
+        i for i in items
         if (not bl or i["bundesland"] in bl)
         and (not status or i["status"] in status)
         and (not nur_ist or i["miete_status"] == "belegt")
+        and (not suche or suche in f"{i['name']} {i['ort']}".casefold())
+        and (not min_yield or (i["bruttorendite"] is not None and i["bruttorendite"] * 100 >= min_yield))
+        and (not max_price or (i["kaufpreis"] is not None and i["kaufpreis"] <= max_price))
     ]
-    df = pd.DataFrame(
-        [
-            {
-                "ID": i["id"],
-                "Objekt": i["name"],
-                "Ort": i["ort"],
-                "BL": i["bundesland"],
-                "Status": i["status"],
-                "Kaufpreis": eur(i["kaufpreis"], 0),
-                "IST-Miete": eur(i["ist_kaltmiete"]),
-                "Miete-Status": i["miete_status"],
-                "Brutto": badge(i["bruttorendite"], "bruttorendite", pct),
-                "Faktor": num(i["faktor"], 1),
-                "CF vor/M": eur(i["cf_vor_monat"]),
-                "CF nach/M": badge(i["cf_nach_monat"], "cf_nach_steuern_monat", eur),
-                "DSCR": badge(i["dscr_vor"], "dscr_vor", num),
-                "Break-even": eur(i["break_even_preis"], 0),
-                "Bewertung": num(i["bewertung"], 1),
-                "Stand": i["datum"],
-            }
-            for i in sel
-        ]
-    )
-    st.dataframe(df, hide_index=True, width="stretch")
+    if not sel:
+        st.info("Keine Objekte entsprechen den Filtern.")
+        return
+    known = [i for i in sel if i["bruttorendite"] is not None]
+    c = st.columns(5)
+    c[0].metric("Objekte", len(sel))
+    c[1].metric("Ø IST-Bruttorendite", pct(sum(i["bruttorendite"] for i in known) / len(known)) if known else "–")
+    c[2].metric(f"≥ {pct(z['bruttorendite_min'], 0)} Rendite", sum(i["bruttorendite"] >= z["bruttorendite_min"] for i in known))
+    c[3].metric("CF nach Steuern ≥ 0", sum(i["cf_nach_monat"] is not None and i["cf_nach_monat"] >= 0 for i in sel))
+    c[4].metric("Kaufpreisvolumen (bekannt)", eur(sum(i["kaufpreis"] or 0 for i in sel), 0))
+    st.caption(f"Rendite verfügbar: {len(known)}/{len(sel)} · Unbekannte Werte bleiben leer.")
+    fields = {
+        "kaufpreis": "Kaufpreis €", "erwerbskosten": "Erwerbskosten €", "darlehen": "Darlehen €",
+        "rate": "Rate €/Monat", "ist_kaltmiete": "IST-Kaltmiete €/Monat",
+        "soll_miete": "SOLL-Miete €/Monat", "wohnungen": "Wohnungen", "wohnflaeche": "Wohnfläche m²",
+        "bruttorendite": "Bruttorendite %", "faktor": "Faktor", "noi_monat": "NOI €/Monat",
+        "dscr_vor": "DSCR", "cf_vor_monat": "CF vor Steuer €/Monat",
+        "cf_nach_monat": "CF nach Steuer €/Monat", "steuerergebnis": "Steuerergebnis €",
+        "break_even_preis": "Break-even €", "lage_score": "Lage-Score", "bewertung": "Historische Bewertung",
+    }
+    rows = []
+    for i in sel:
+        row = {"ID": i["id"], "Objekt": i["name"], "Ort": i["ort"], "Status": i["status"],
+               "Mietdaten": i["miete_status"], "Stand": i["datum"]}
+        for key, label in fields.items():
+            value = i.get(key)
+            row[label] = value * 100 if key == "bruttorendite" and value is not None else value
+        rows.append(row)
+    df = pd.DataFrame(rows)
+    sort = st.selectbox("Sortieren nach", list(fields.values()), index=8)
+    ascending = st.checkbox("Aufsteigend sortieren", False)
+    df = df.sort_values(sort, ascending=ascending, na_position="last")
+    visible = st.multiselect("Kennzahlen anzeigen", list(fields.values()), default=[
+        "Kaufpreis €", "IST-Kaltmiete €/Monat", "Bruttorendite %", "CF vor Steuer €/Monat",
+        "CF nach Steuer €/Monat", "DSCR", "Break-even €"])
+    st.dataframe(df[["ID", "Objekt", "Ort", "Status", "Mietdaten", *visible]], hide_index=True, width="stretch")
+    st.download_button("Vergleich als CSV", df.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+                       file_name="investment-vergleich.csv", mime="text/csv")
+    metric = st.selectbox("Diagramm-Kennzahl", list(fields.values()), index=8)
+    plot = df[["ID", "Objekt", metric]].dropna(subset=[metric]).copy()
+    if not plot.empty:
+        plot["Objekt"] = plot["Objekt"] + " (#" + plot["ID"].astype(str) + ")"
+        st.bar_chart(plot.set_index("Objekt")[metric])
+    st.subheader("Direktvergleich")
+    ids = st.multiselect("Objekte nebeneinander vergleichen", df["ID"].tolist(),
+                         default=df["ID"].tolist()[:min(3, len(df))],
+                         format_func=lambda pid: str(df.loc[df["ID"] == pid, "Objekt"].iloc[0]) + f" (#{pid})")
+    if ids:
+        comparison = df[df["ID"].isin(ids)].copy()
+        comparison["Objekt"] = comparison["Objekt"] + " (#" + comparison["ID"].astype(str) + ")"
+        st.dataframe(comparison.set_index("Objekt")[["Mietdaten", *fields.values()]].T, width="stretch")
+    st.subheader("Rendite, Risiko und Standort")
     c1, c2 = st.columns(2)
     c1.plotly_chart(charts.portfolio_scatter(sel), width="stretch")
     pts = []
