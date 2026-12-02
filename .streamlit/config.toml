@@ -1,0 +1,6 @@
+# Zentrales Theme (CLAUDE.md: Farben an einer Stelle)
+[theme]
+primaryColor = "#257de0"
+
+[browser]
+gatherUsageStats = false

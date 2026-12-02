@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -24,16 +26,30 @@ from realestate import (  # noqa: E402
     charts,
     checklists,
     household,
+    ki,
+    marktdaten,
+    prozess,
 )
 from realestate import atlas as atlas_mod  # noqa: E402
-from realestate.config import BUNDESLAENDER, ROOT, default_assumptions, grest_table, model_version, ziele  # noqa: E402
-from realestate.extract import extract_from_text, fetch_url, listing_id_from_url  # noqa: E402
+from realestate.config import (  # noqa: E402
+    BUNDESLAENDER,
+    ROOT,
+    default_assumptions,
+    grest_table,
+    load_defaults,
+    model_version,
+    ziele,
+)
+from realestate.extract import extract_from_text, fetch_url, listing_id_from_url, pdf_text  # noqa: E402
+from realestate.finance import TILGUNGSMODI  # noqa: E402
 from realestate.formatting import eur, num, pct, qm  # noqa: E402
 from realestate.models import (  # noqa: E402
     Assumptions,
     LeaseType,
     Property,
     RentType,
+    SourceEvidence,
+    Status,
     TaxProfile,
     Unit,
     UnitType,
@@ -120,6 +136,19 @@ def save_current() -> int:
     return pid
 
 
+def autosave(label: str = "Autosave") -> int | None:
+    """Speichert Objekt und eine Analyseversion automatisch – so ist jedes neue Angebot vergleichbar."""
+    if not ss.prop or not db.kv_get("autosave", True):
+        return None
+    pid = save_current()
+    try:
+        a = run(ss.prop, ss.ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, mit_prognose=False)
+        db.save_analysis(pid, ss.prop, ss.ass, a.to_dict(), label)
+    except Exception as exc:  # noqa: BLE001 – Speichern darf die Erfassung nicht abbrechen
+        st.warning(f"Analyse konnte nicht automatisch gespeichert werden: {exc}")
+    return pid
+
+
 def none_if_nan(v):
     if v is None:
         return None
@@ -145,13 +174,22 @@ SEITEN = [
     "🗺️ Rendite-Preisatlas",
     "✅ Checklisten",
     "✉️ Makleranfrage",
+    "🔁 Prozess & Aufgaben",
+    "⚖️ Vergleich",
     "🏦 Bankgespräch",
     "⚙️ Einstellungen",
+    "❓ Hilfe",
 ]
 with st.sidebar:
     st.markdown("## 🏠 Eigentum kaufen")
     st.caption(f"App {__version__} · Modell {model_version()}")
     seite = st.radio("Navigation", SEITEN, label_visibility="collapsed", key="nav")
+    veraltet = marktdaten.parameter_veraltet()
+    if veraltet:
+        st.warning("Rechts-/Steuerparameter prüfen: " + ", ".join(veraltet))
+    offene = [t for t in db.tasks(offen=True) if t["faellig"] and t["faellig"] <= date.today().isoformat()]
+    if offene:
+        st.error(f"⏰ {len(offene)} fällige Aufgabe(n) – siehe „Prozess & Aufgaben“")
     st.divider()
     if ss.prop:
         st.markdown(f"**Aktuelles Objekt:** {ss.prop.name}")
@@ -248,6 +286,33 @@ UNIT_COLUMN_CONFIG = {
 }
 
 
+def lokalisieren(p: Property, anzeigen: bool = False) -> None:
+    """Adresse über OpenStreetMap auflösen; ergänzt nur leere Felder (Bundesland, PLZ, Koordinaten)."""
+    try:
+        g = marktdaten.adresse_aufloesen(p.adresse, p.plz, p.ort)
+    except Exception as exc:  # noqa: BLE001 – Netzfehler nur melden
+        st.warning(f"Adresse nicht auflösbar: {exc}")
+        return
+    if not g:
+        if anzeigen:
+            st.warning("Adresse nicht gefunden – Koordinaten ggf. manuell eintragen.")
+        return
+    p.lat, p.lon = g.lat, g.lon
+    if not p.bundesland and g.bundesland:
+        p.bundesland = g.bundesland
+        p.evidence["bundesland"] = SourceEvidence(
+            feld="bundesland",
+            wert=g.bundesland,
+            status=Status.RECHERCHIERT,
+            quelle="OpenStreetMap Nominatim",
+            abrufdatum=date.today(),
+        )
+    if not p.plz and g.plz:
+        p.plz = g.plz
+    if anzeigen:
+        st.success(f"Gefunden: {g.anzeige or g.name}")
+
+
 def opt_bool_select(label: str, value, key: str):
     return JA_NEIN[st.selectbox(label, list(JA_NEIN), index=list(JA_NEIN).index(JA_NEIN_REV[value]), key=key)]
 
@@ -258,8 +323,15 @@ def page_capture() -> None:
         "Eine Inserats-URL genügt als Start. Ist die Seite gesperrt, Exposé-Text einfügen – es werden keine "
         "Zugangssperren umgangen und keine Daten erfunden. Alle Werte bleiben editierbar."
     )
-    t_url, t_text, t_ex, t_saved, t_new = st.tabs(
-        ["🔗 URL", "📋 Text/Exposé einfügen", "📚 Historische Beispiele", "💾 Gespeicherte Objekte", "✏️ Leer anlegen"]
+    t_url, t_text, t_ki, t_ex, t_saved, t_new = st.tabs(
+        [
+            "🔗 URL",
+            "📋 Text/PDF einfügen",
+            "🤖 KI-Auslese",
+            "📚 Historische Beispiele",
+            "💾 Gespeicherte Objekte",
+            "✏️ Leer anlegen",
+        ]
     )
     with t_url:
         url = st.text_input("Inserats-URL", placeholder="https://www.immobilienscout24.de/expose/…")
@@ -276,9 +348,23 @@ def page_capture() -> None:
             if ex.erfolgreich:
                 st.success(f"{len(ex.evidence)} Felder mit Beleg extrahiert – bitte unten prüfen und ergänzen.")
             set_current(ex.property, dup)
+            if ex.erfolgreich:
+                autosave("Import URL")
     with t_text:
+        pdf = st.file_uploader("Exposé-PDF (Text wird lokal gelesen, ohne KI)", type=["pdf"], key="pdf_plain")
+        vorlage = ""
+        if pdf is not None:
+            try:
+                vorlage = pdf_text(pdf.getvalue())
+                if not vorlage.strip():
+                    st.warning("Kein Text im PDF (gescannt?) – bitte KI-Auslese verwenden.")
+            except Exception as exc:  # noqa: BLE001 – defekte PDFs verständlich melden
+                st.error(f"PDF nicht lesbar: {exc}")
         txt = st.text_area(
-            "Exposé-/Inseratstext", height=220, help="Text aus Inserat oder PDF kopieren. Wird nur lokal geparst."
+            "Exposé-/Inseratstext",
+            value=vorlage,
+            height=220,
+            help="Text aus Inserat oder PDF kopieren. Wird nur lokal geparst.",
         )
         quelle = st.text_input("Quelle (URL oder Bezeichnung)", value="Exposé (Text eingefügt)")
         if st.button("Text auswerten", disabled=not txt):
@@ -290,6 +376,43 @@ def page_capture() -> None:
                 st.warning(h)
             st.success(f"{len(ex.evidence)} Felder erkannt.")
             set_current(ex.property, db.find_duplicate(ex.property.listing_id))
+            if ex.erfolgreich:
+                autosave("Import Text")
+    with t_ki:
+        st.caption(
+            "Claude liest Exposé-Text, PDFs (auch gescannt) und Screenshots aus – inklusive Einzelmieten, "
+            "Hausgeldaufteilung und Belegen. Benötigt einen eigenen Anthropic-API-Schlüssel (Einstellungen → KI). "
+            "Übertragen werden nur die Exposé-Unterlagen, nie dein Steuerprofil. Ergebnisse immer prüfen."
+        )
+        if not ki.verfuegbar(ss.get("api_key")):
+            st.info("Kein API-Schlüssel hinterlegt – unter „⚙️ Einstellungen → KI“ eintragen.")
+        dateien = st.file_uploader(
+            "PDF oder Bilder", type=["pdf", "png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key="ki_files"
+        )
+        ki_text = st.text_area("Optional: Exposé-Text", height=150, key="ki_text")
+        ki_quelle = st.text_input("Quelle (URL/Bezeichnung)", value="Exposé (KI-Auslese)", key="ki_quelle")
+        if st.button(
+            "Mit KI auslesen", type="primary", disabled=not (dateien or ki_text) or not ki.verfuegbar(ss.get("api_key"))
+        ):
+            try:
+                with st.spinner("Claude liest das Exposé …"):
+                    prop, hinweise = ki.extract_expose(
+                        text=ki_text or None,
+                        dateien=[(f.name, f.getvalue()) for f in (dateien or [])],
+                        quelle=ki_quelle,
+                        api_key=ss.get("api_key"),
+                    )
+                if ki_quelle.startswith("http"):
+                    prop.url, prop.listing_id = ki_quelle, listing_id_from_url(ki_quelle)
+                for h in hinweise:
+                    st.warning(h)
+                st.success(
+                    f"{len(prop.units)} Einheit(en) und {len(prop.evidence)} belegte Felder erkannt – bitte prüfen."
+                )
+                set_current(prop, db.find_duplicate(prop.listing_id))
+                autosave("Import KI")
+            except ki.KiFehler as exc:
+                st.error(str(exc))
     with t_ex:
         exs = load_examples()
         st.caption(
@@ -478,20 +601,15 @@ def property_form() -> None:
             new.lat, new.lon = lat, lon
             new.units = df_to_units(df)
             ss.prop = Property.model_validate(new.model_dump())
-            st.success("Übernommen. Weiter unter „🧮 Analyse“.")
+            if (ss.prop.adresse or ss.prop.ort) and ss.prop.lat is None:
+                lokalisieren(ss.prop)
+            pid = autosave("Erfassung")
+            st.success("Übernommen" + (f" und gespeichert (ID {pid})" if pid else "") + ". Weiter unter „🧮 Analyse“.")
         except Exception as exc:  # noqa: BLE001
             st.error(f"Eingabe ungültig: {exc}")
     c1, c2 = st.columns([1, 3])
-    if c1.button("📍 Adresse geocodieren (OpenStreetMap)"):
-        from realestate.geocode import geocode
-
-        q = ", ".join(x for x in [p.adresse, p.plz, p.ort, "Deutschland"] if x)
-        res = geocode(q, db)
-        if res:
-            p.lat, p.lon = res[0], res[1]
-            st.success(f"Gefunden: {res[2]}")
-        else:
-            st.warning("Keine Koordinaten gefunden oder kein Netz. Koordinaten ggf. manuell eintragen.")
+    if c1.button("📍 Adresse auflösen (Koordinaten, Bundesland, PLZ)"):
+        lokalisieren(p, anzeigen=True)
     c2.caption("Es wird nur die Objektadresse an OpenStreetMap Nominatim übertragen; Ergebnisse werden lokal gecacht.")
 
 
@@ -530,7 +648,22 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
         f = a.financing
         with st.expander("Finanzierung", expanded=True):
             f.sollzins = st.slider("Sollzins %", 0.0, 10.0, f.sollzins * 100, 0.05) / 100
-            f.anfangstilgung = st.slider("Anfangstilgung %", 0.0, 6.0, f.anfangstilgung * 100, 0.1) / 100
+            modi = list(TILGUNGSMODI)
+            f.tilgungsmodus = st.radio(
+                "Tilgung festlegen über",
+                modi,
+                index=modi.index(f.tilgungsmodus) if f.tilgungsmodus in modi else 0,
+                format_func=lambda m: TILGUNGSMODI[m],
+            )
+            if f.tilgungsmodus == "prozent":
+                f.anfangstilgung = st.slider("Anfangstilgung %", 0.0, 10.0, f.anfangstilgung * 100, 0.1) / 100
+            elif f.tilgungsmodus == "rate":
+                f.wunschrate = st.number_input(
+                    "Wunschrate Hauptdarlehen €/Monat", 0.0, value=float(f.wunschrate or 0.0), step=25.0
+                )
+            else:
+                f.volltilgung_jahre = st.slider("schuldenfrei nach Jahren", 5, 50, int(f.volltilgung_jahre))
+                st.caption("Gilt bei gleichbleibendem Zins; nach der Zinsbindung greift der Anschlusszins.")
             f.zinsbindung_jahre = st.slider("Zinsbindung Jahre", 1, 30, f.zinsbindung_jahre)
             f.anschlusszins = st.slider("Anschlusszins (Stress) %", 0.0, 12.0, f.anschlusszins * 100, 0.25) / 100
             f.anschluss_rate_beibehalten = st.checkbox(
@@ -580,6 +713,14 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
             )
         t = a.tax
         with st.expander("Steuer"):
+            brutto = st.number_input(
+                "Jahresbrutto € (persönlich, nur lokal)", 0.0, value=float(a.tax.jahresbrutto or 0.0), step=500.0
+            )
+            a.tax.jahresbrutto = brutto or None
+            a.tax.kirchensteuerpflichtig = st.checkbox("Kirchensteuer", a.tax.kirchensteuerpflichtig)
+            zve = zve_schaetzung(a.tax)
+            if zve is not None:
+                st.caption(f"zvE ca. {eur(zve, 0)} · Grenzsteuersatz ca. {pct(grenzsteuersatz(zve, a.tax), 1)}")
             t.methode = st.radio(
                 "Methode", ["vereinfacht", "progressiv"], index=0 if t.methode == "vereinfacht" else 1, horizontal=True
             )
@@ -1134,7 +1275,179 @@ RECHERCHE_LINKS = [
 ]
 
 
+ABGLEICH_PAUSE_S = 600
+
+
+def abgleich_holen(prop: Property, erzwingen: bool = False) -> marktdaten.Abgleich | None:
+    """Live-Abgleich (öffentliche Daten); nutzt den Cache und erneuert veraltete Daten automatisch."""
+    if not (prop.adresse or prop.ort or prop.lat is not None):
+        return None
+    # Pro Sitzung höchstens alle ABGLEICH_PAUSE_S neu anfragen (Fair Use der freien Dienste, auch bei Fehlern)
+    key = marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon)
+    memo = ss.setdefault("abgleich_memo", {})
+    if not erzwingen and key in memo and time.time() - memo[key][0] < ABGLEICH_PAUSE_S:
+        return memo[key][1]
+    with st.spinner("Live-Abgleich mit öffentlichen Datenquellen …"):
+        a = marktdaten.live_abgleich(
+            prop.adresse,
+            prop.plz,
+            prop.ort,
+            prop.lat,
+            prop.lon,
+            storage=db,
+            erzwingen=erzwingen,
+            genesis_token=ss.get("genesis_token") or os.environ.get("GENESIS_TOKEN"),
+        )
+    memo[key] = (time.time(), a)
+    return a
+
+
+def recherche_key(prop: Property) -> str:
+    return "recherche:" + marktdaten.cache_key(None, prop.plz, prop.ort, None, None)
+
+
+def recherche_laden(prop: Property) -> dict | None:
+    return db.kv_get(recherche_key(prop))
+
+
+def live_panel(prop: Property) -> None:
+    st.markdown("#### 🔄 Live-Abgleich Standort")
+    if not (prop.adresse or prop.ort or prop.lat is not None):
+        st.info("Ort oder Adresse erfassen, dann werden Standortdaten automatisch abgerufen.")
+        return
+    c1, c2 = st.columns([3, 1])
+    erzwingen = c2.button("Jetzt aktualisieren", key="live_refresh")
+    a = abgleich_holen(prop, erzwingen) if (db.kv_get("auto_abgleich", True) or erzwingen) else None
+    if a is None:
+        c1.caption("Automatischer Abgleich ist in den Einstellungen ausgeschaltet.")
+        return
+    g = a.gemeinde or {}
+    c1.caption(
+        f"Gemeinde: **{g.get('name') or '–'}** · AGS {g.get('ags') or '–'} · {g.get('bundesland') or '–'} · "
+        f"Stand {a.abgerufen[:16].replace('T', ' ')} (automatische Erneuerung nach "
+        f"{load_defaults().get('marktdaten', {}).get('max_alter_tage', 30)} Tagen) · Quellen: {', '.join(a.quellen) or '–'}"
+    )
+    for f in a.fehler:
+        st.warning(f)
+    if g.get("anzeige") and "ACHTUNG" in g.get("anzeige", ""):
+        st.warning(g["anzeige"])
+    k1, k2, k3 = st.columns(3)
+    if a.bevoelkerung:
+        k1.metric(
+            "Einwohner (letzter Stand)",
+            f"{a.bevoelkerung[-1][1]:,}".replace(",", "."),
+            help=f"Jahr {a.bevoelkerung[-1][0]}",
+        )
+    k2.metric("Entwicklung 5 Jahre", pct(a.trend_5j, 1))
+    k3.metric("Entwicklung 10 Jahre", pct(a.trend_10j, 1))
+    cc1, cc2 = st.columns(2)
+    if len(a.bevoelkerung) >= 2:
+        cc1.plotly_chart(
+            charts.line_xy(
+                [j for j, _ in a.bevoelkerung],
+                {"Einwohner": [v for _, v in a.bevoelkerung]},
+                "Einwohnerentwicklung (Wikidata)",
+                "Jahr",
+                "Einwohner",
+            ),
+            width="stretch",
+        )
+    if a.umfeld:
+        cc2.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Kategorie": v["bezeichnung"],
+                        "Radius": f"{v['radius_m']} m",
+                        "Anzahl": v["anzahl"],
+                        "nächste": f"{v['naechste_m']} m" if v["naechste_m"] is not None else "–",
+                    }
+                    for v in a.umfeld.values()
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    if a.vorschlag_lage:
+        st.markdown("**Vorschläge für den Lage-Score aus den Daten**")
+        for k, (pkt, txt) in a.vorschlag_lage.items():
+            mx = dict((kk, m) for kk, _, m in LAGE_KRITERIEN)[k]
+            st.markdown(f"- {dict((kk, lbl) for kk, lbl, _ in LAGE_KRITERIEN)[k]}: **{pkt}/{mx}** – {txt}")
+        if st.button("Vorschläge übernehmen", key="lage_vorschlag"):
+            for k, (pkt, txt) in a.vorschlag_lage.items():
+                ss.lage[k] = pkt
+                ss.lage_text[k] = txt
+                st.session_state[f"known_{k}"] = True
+                st.session_state[f"lage_{k}"] = pkt
+                st.session_state[f"lt_{k}"] = txt
+            st.rerun()
+
+    st.markdown("#### 🤖 KI-Standortrecherche (Mietspiegel, Angebotsmieten, Arbeitsmarkt)")
+    r = recherche_laden(prop)
+    if r:
+        alt = (date.today() - date.fromisoformat(r["abgerufen"])).days
+        st.caption(
+            f"Stand {date.fromisoformat(r['abgerufen']):%d.%m.%Y}"
+            + (" – **veraltet, bitte aktualisieren**" if alt > 30 else "")
+        )
+        d = r["daten"]
+        m = st.columns(4)
+        von, bis = d.get("vergleichsmiete_qm_von"), d.get("vergleichsmiete_qm_bis")
+        m[0].metric("Vergleichsmiete €/m²", f"{num(von)}–{num(bis)}" if von or bis else "–")
+        m[1].metric("Angebotsmiete Median €/m²", num(d.get("angebotsmiete_qm_median")))
+        m[2].metric(
+            "Leerstand",
+            pct(d["leerstandsquote_prozent"] / 100, 1) if d.get("leerstandsquote_prozent") is not None else "–",
+        )
+        m[3].metric(
+            "Arbeitslosenquote",
+            pct(d["arbeitslosenquote_prozent"] / 100, 1) if d.get("arbeitslosenquote_prozent") is not None else "–",
+        )
+        st.write(d.get("zusammenfassung", ""))
+        for risk in d.get("risiken", []):
+            st.markdown(f"- ⚠️ {risk}")
+        if d.get("quellen"):
+            st.dataframe(pd.DataFrame(d["quellen"]), hide_index=True, width="stretch")
+        with st.expander("Vollständiger Recherchebericht"):
+            st.markdown(r.get("bericht", ""))
+    kann = ki.verfuegbar(ss.get("api_key"))
+    if st.button(
+        "KI-Recherche starten" if not r else "KI-Recherche aktualisieren",
+        disabled=not kann or not prop.ort,
+        help=None if kann else "API-Schlüssel unter Einstellungen → KI eintragen",
+    ):
+        try:
+            with st.spinner("Claude recherchiert öffentliche Quellen (1–3 Minuten) …"):
+                res = ki.standort_recherche(
+                    prop.ort,
+                    prop.bundesland,
+                    prop.plz,
+                    prop.adresse,
+                    prop.wohnflaeche,
+                    prop.baujahr,
+                    api_key=ss.get("api_key"),
+                )
+            db.kv_set(
+                recherche_key(prop),
+                {
+                    "abgerufen": res.abgerufen.isoformat(),
+                    "daten": res.daten.model_dump(),
+                    "bericht": res.bericht,
+                    "hinweise": res.hinweise,
+                },
+            )
+            st.rerun()
+        except ki.KiFehler as exc:
+            st.error(str(exc))
+    st.caption(
+        "Angebotsmieten sind keine Vertragsmieten; Werte mit Quelle prüfen. Kosten: wenige Cent je Recherche "
+        "über deinen API-Schlüssel."
+    )
+    st.divider()
+
+
 def location_tab(prop: Property) -> None:
+    live_panel(prop)
     c1, c2 = st.columns([3, 2])
     with c1:
         st.markdown("**Lage-Score (0–100)** – jede Teilwertung begründen; ohne Adresse nur vorläufig.")
@@ -1211,6 +1524,36 @@ def rent_tab(prop: Property) -> None:
             st.info("Objekt ist noch nicht gespeichert – Vergleichsmieten nur in dieser Sitzung gehalten.")
     comp_objs = [Comparable(**{k: v for k, v in it.items() if k in Comparable.model_fields}) for it in items]
     stats = comparable_stats(comp_objs)
+    eigene = [
+        (u.ist_kaltmiete / u.wohnflaeche) for u in prop.wohnungen if u.ist_kaltmiete and u.wohnflaeche and u.vermietet
+    ]
+    eigen_qm = sum(eigene) / len(eigene) if eigene else None
+    rd = (recherche_laden(prop) or {}).get("daten", {})
+    refs = [
+        ("Eigene IST-Miete (Ø der vermieteten WE)", eigen_qm, "Mietverträge/Erfassung"),
+        ("Mietspiegel von", rd.get("vergleichsmiete_qm_von"), "KI-Recherche"),
+        ("Mietspiegel bis", rd.get("vergleichsmiete_qm_bis"), "KI-Recherche"),
+        ("Angebotsmiete Median", rd.get("angebotsmiete_qm_median"), "KI-Recherche (Angebote ≠ Verträge)"),
+        ("Zensus 2022 Ø Bestandsmiete", rd.get("bestandsmiete_qm_zensus"), "KI-Recherche/Zensus"),
+        ("Vergleichsmieten (eigene Liste) Median", stats["median"] if stats else None, "eigene Einträge"),
+    ]
+    if any(v for _, v, _ in refs[1:]):
+        st.markdown("**Abgleich €/m² (live aus Recherche und eigener Liste)**")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Referenz": n,
+                        "€/m²": num(v),
+                        "Abweichung eigene Miete": pct(eigen_qm / v - 1, 1) if v and eigen_qm else "–",
+                        "Quelle": q,
+                    }
+                    for n, v, q in refs
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
     c1, c2 = st.columns(2)
     with c1:
         if stats:
@@ -1250,7 +1593,13 @@ def rent_tab(prop: Property) -> None:
             st.plotly_chart(fig, width="stretch")
     with c2:
         st.markdown("**Mietsteigerungspotenzial (§ 558 BGB)** – theoretisch, keine garantierte Erhöhung")
-        default_vgl = stats["median"] if stats else 0.0
+        rech = (recherche_laden(prop) or {}).get("daten", {})
+        rv, rb = rech.get("vergleichsmiete_qm_von"), rech.get("vergleichsmiete_qm_bis")
+        if rv or rb:
+            default_vgl = ((rv or rb) + (rb or rv)) / 2
+            st.caption(f"Vorbelegt aus KI-Recherche (Mietspiegel {num(rv)}–{num(rb)} €/m², Mitte) – bitte prüfen.")
+        else:
+            default_vgl = stats["median"] if stats else 0.0
         vgl = st.number_input(
             "Ortsübliche Vergleichsmiete €/m² (Mietspiegel)", 0.0, value=float(round(default_vgl, 2)), step=0.1
         )
@@ -1389,20 +1738,9 @@ def page_dashboard() -> None:
     c1, c2, c3 = st.columns([2, 2, 1])
     opts = {f"{i['name']} (ID {i['id']})": i["id"] for i in items}
     pick = c1.selectbox("Objekt", list(opts), key="dash_pick")
-    new_status = c2.selectbox(
-        "Status",
-        [
-            "in Prüfung",
-            "Unterlagen angefragt",
-            "Besichtigung",
-            "Angebot abgegeben",
-            "verhandelt",
-            "gekauft",
-            "abgelehnt",
-        ],
-    )
+    new_status = c2.selectbox("Phase", prozess.PHASEN)
     if c3.button("Setzen"):
-        db.set_status(opts[pick], new_status)
+        phase_setzen(opts[pick], new_status)
         st.rerun()
     if st.button("Ausgewähltes Objekt öffnen"):
         set_current(db.load_property(opts[pick]), opts[pick])
@@ -1650,20 +1988,469 @@ def page_settings() -> None:
         pd.DataFrame([{"Bundesland": k, "Satz": pct(v, 1)} for k, v in grest_table().items()]), hide_index=True
     )
     st.caption("Anpassen in config/defaults.json. Dort auch Zielwerte, Ampel-Schwellen und Standardannahmen.")
+    st.subheader("KI (Anthropic Claude) – optional")
+    st.caption(
+        "Für KI-Auslese von Exposés und Standort-Recherche. Am sichersten als Umgebungsvariable "
+        "ANTHROPIC_API_KEY setzen. Hier eingegeben gilt der Schlüssel nur für diese Sitzung und wird nicht gespeichert."
+    )
+    key = st.text_input("API-Schlüssel (nur Sitzung)", value=ss.get("api_key", ""), type="password")
+    ss.api_key = key or None
+    st.write("Status: " + ("✅ verfügbar" if ki.verfuegbar(ss.get("api_key")) else "⚪ kein Schlüssel"))
+    st.subheader("Live-Abgleich öffentlicher Daten")
+    auto = st.checkbox(
+        "Standortdaten automatisch abrufen und nach Ablauf erneuern", value=db.kv_get("auto_abgleich", True)
+    )
+    db.kv_set("auto_abgleich", auto)
+    tok = st.text_input(
+        "GENESIS-Token (Regionalstatistik/Destatis/Zensus, kostenloses Konto; nur Sitzung)",
+        value=ss.get("genesis_token", ""),
+        type="password",
+        help="Alternativ Umgebungsvariable GENESIS_TOKEN. Tabellen in config/defaults.json → marktdaten.genesis_tabellen.",
+    )
+    ss.genesis_token = tok or None
+    st.subheader("Speichern & Vergleichen")
+    autos = st.checkbox(
+        "Jedes erfasste Angebot automatisch speichern (für Vergleich)", value=db.kv_get("autosave", True)
+    )
+    db.kv_set("autosave", autos)
+    st.subheader("Aktualität der Rechts- und Steuerparameter")
+    d = load_defaults()
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {"Parameter": k, "Stand": date.fromisoformat(v).strftime("%d.%m.%Y")}
+                for k, v in d.get("parameter_stand", {}).items()
+            ]
+        ),
+        hide_index=True,
+    )
+    st.caption(
+        f"Warnung, wenn älter als {d.get('parameter_max_alter_tage', 180)} Tage. Aktualisierung über einen "
+        "Pull Request im Repository (wird regelmäßig automatisch geprüft)."
+    )
     st.subheader("Daten")
     st.write(f"Lokale Datenbank: `{db.path}`")
 
 
-PAGES = {
-    SEITEN[0]: page_dashboard,
-    SEITEN[1]: page_capture,
-    SEITEN[2]: page_analysis,
-    SEITEN[3]: page_atlas,
-    SEITEN[4]: page_checklists,
-    SEITEN[5]: page_broker,
-    SEITEN[6]: page_bank,
-    SEITEN[7]: page_settings,
-}
+# ---------------------------------------------------------------------------
+# Prozess & Aufgaben
+# ---------------------------------------------------------------------------
+
+
+def phase_setzen(pid: int, phase: str) -> int:
+    """Setzt die Phase und legt die zugehörigen Aufgaben an (ohne Dubletten)."""
+    db.set_status(pid, phase)
+    n = 0
+    for titel, faellig in prozess.aufgaben_fuer_phase(phase):
+        db.add_task(pid, titel, faellig, phase, "phase")
+        n += 1
+    return n
+
+
+def suchprofil_laden() -> prozess.Suchprofil:
+    raw = db.kv_get("suchprofil")
+    return prozess.Suchprofil.model_validate(raw) if raw else prozess.Suchprofil()
+
+
+def page_process() -> None:
+    st.title("🔁 Prozess & Aufgaben")
+    st.caption(
+        "Vom Suchen bis zum Bestand: Phase je Objekt, automatische Aufgaben mit Fristen, Schnellcheck, "
+        "Besichtigung, Bankangebote, Dokumente, Angebot und Erinnerungen."
+    )
+    t_pipe, t_tasks, t_check, t_besicht, t_bank, t_docs, t_offer, t_rem = st.tabs(
+        [
+            "Pipeline",
+            "Aufgaben",
+            "Suchprofil & Schnellcheck",
+            "Besichtigung",
+            "Bankangebote",
+            "Dokumente",
+            "Kaufpreisangebot",
+            "Bestand & Fristen",
+        ]
+    )
+    props = db.list_properties()
+    with t_pipe:
+        if not props:
+            st.info("Noch keine Objekte gespeichert.")
+        else:
+            counts = {ph: [p["name"] for p in props if (p["status"] or "Suche/Eingang") == ph] for ph in prozess.PHASEN}
+            st.dataframe(
+                pd.DataFrame([{"Phase": ph, "Anzahl": len(n), "Objekte": ", ".join(n)} for ph, n in counts.items()]),
+                hide_index=True,
+                width="stretch",
+            )
+            st.divider()
+            opts = {f"{p['name']} (ID {p['id']})": p for p in props}
+            c1, c2, c3 = st.columns([2, 2, 1])
+            pick = c1.selectbox("Objekt", list(opts), key="pipe_obj")
+            aktuell = opts[pick]["status"] if opts[pick]["status"] in prozess.PHASEN else prozess.PHASEN[0]
+            ph = c2.selectbox("Phase", prozess.PHASEN, index=prozess.PHASEN.index(aktuell), key="pipe_phase")
+            if c3.button("Phase setzen", type="primary"):
+                n = phase_setzen(opts[pick]["id"], ph)
+                st.success(f"Phase „{ph}“ gesetzt, {n} Aufgabe(n) angelegt.")
+                st.rerun()
+    with t_tasks:
+        nur_offen = st.checkbox("nur offene", True)
+        tasks = db.tasks(offen=True if nur_offen else None)
+        heute = date.today().isoformat()
+        if not tasks:
+            st.info("Keine Aufgaben. Phase eines Objekts setzen oder unten eine Aufgabe anlegen.")
+        for t in tasks:
+            c1, c2, c3 = st.columns([6, 2, 1])
+            faellig = t["faellig"] or ""
+            mark = "🔴 " if faellig and faellig < heute and not t["erledigt"] else ("🟠 " if faellig == heute else "")
+            c1.markdown(f"{mark}**{t['titel']}** – {t['name'] or 'allgemein'} ({t['phase'] or 'manuell'})")
+            c2.caption(f"fällig {date.fromisoformat(faellig):%d.%m.%Y}" if faellig else "ohne Frist")
+            done = c3.checkbox("erledigt", bool(t["erledigt"]), key=f"task_{t['id']}")
+            if done != bool(t["erledigt"]):
+                db.set_task_done(t["id"], done)
+                st.rerun()
+        with st.form("neue_aufgabe"):
+            c1, c2, c3 = st.columns([3, 2, 1])
+            titel = c1.text_input("Neue Aufgabe")
+            fae = c2.date_input("fällig", value=None, format="DD.MM.YYYY")
+            obj = c3.selectbox("Objekt", ["allgemein"] + [f"{p['name']} (ID {p['id']})" for p in props])
+            if st.form_submit_button("Anlegen") and titel:
+                pid = None if obj == "allgemein" else int(obj.rsplit("ID ", 1)[1].rstrip(")"))
+                db.add_task(pid, titel, fae.isoformat() if fae else None)
+                st.rerun()
+    with t_check:
+        prof = suchprofil_laden()
+        with st.form("suchprofil"):
+            c1, c2, c3 = st.columns(3)
+            prof.bundeslaender = c1.multiselect("Bundesländer (leer = alle)", BUNDESLAENDER, default=prof.bundeslaender)
+            orte = c2.text_input("Orte (Komma-getrennt, leer = alle)", ", ".join(prof.orte))
+            prof.max_kaufpreis = (
+                c3.number_input("max. Kaufpreis €", 0.0, value=prof.max_kaufpreis, step=10000.0) or None
+            )
+            c1, c2, c3, c4 = st.columns(4)
+            prof.min_bruttorendite = (
+                c1.number_input("min. Bruttorendite %", 0.0, 30.0, prof.min_bruttorendite * 100, 0.5) / 100
+            )
+            prof.max_faktor = c2.number_input("max. Faktor", 0.0, value=prof.max_faktor, step=0.5) or None
+            prof.min_wohnungen = c3.number_input("min. WE", 0, value=prof.min_wohnungen, step=1) or None
+            prof.max_wohnungen = c4.number_input("max. WE", 0, value=prof.max_wohnungen, step=1) or None
+            c1, c2, c3, c4 = st.columns(4)
+            prof.min_baujahr = c1.number_input("Baujahr ab", 0, value=prof.min_baujahr, step=1) or None
+            prof.min_vermietungsquote = (
+                c2.number_input("min. Vermietung %", 0.0, 100.0, (prof.min_vermietungsquote or 0) * 100, 5.0) / 100
+                or None
+            )
+            prof.min_dscr = c3.number_input("min. DSCR", 0.0, value=prof.min_dscr, step=0.05) or None
+            prof.min_cf_nach_steuern = c4.number_input(
+                "min. CF nach Steuern €/M", value=prof.min_cf_nach_steuern, step=25.0
+            )
+            prof.ausschluss_energieklassen = st.multiselect(
+                "Energieklassen ausschließen",
+                ["A+", "A", "B", "C", "D", "E", "F", "G", "H"],
+                default=prof.ausschluss_energieklassen,
+            )
+            prof.ausschluss_erbbaurecht = st.checkbox("Erbbaurecht ausschließen", prof.ausschluss_erbbaurecht)
+            if st.form_submit_button("Suchprofil speichern", type="primary"):
+                prof.orte = [o.strip() for o in orte.split(",") if o.strip()]
+                db.kv_set("suchprofil", prof.model_dump())
+                st.success("Gespeichert.")
+        rows = []
+        for r in db.latest_analyses():
+            pr = Property.model_validate_json(r["property_json"])
+            fin_a = run(pr, ss.ass, mit_prognose=False)
+            res = prozess.schnellcheck(pr, fin_a.fin, prof, fin_a.tax.cf_nach_steuern_monat)
+            rows.append(
+                {
+                    "Objekt": pr.name,
+                    "Urteil": prozess.schnellcheck_urteil(res),
+                    "erfüllt": sum(1 for x in res if x.erfuellt),
+                    "verfehlt": ", ".join(x.kriterium for x in res if x.erfuellt is False),
+                    "unbekannt": ", ".join(x.kriterium for x in res if x.erfuellt is None),
+                }
+            )
+        if rows:
+            st.markdown("**Schnellcheck aller gespeicherten Objekte** (gleiche, aktuelle Annahmen)")
+            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    with t_besicht:
+        if not ss.pid:
+            st.info("Bitte ein gespeichertes Objekt laden.")
+        else:
+            raw = db.kv_get(f"besichtigung:{ss.pid}")
+            b = prozess.Besichtigung.model_validate(raw) if raw else prozess.Besichtigung()
+            with st.form("besichtigung"):
+                c1, c2 = st.columns(2)
+                b.datum = c1.date_input("Datum", value=b.datum, format="DD.MM.YYYY")
+                b.teilnehmer = c2.text_input("Teilnehmer", b.teilnehmer)
+                for key, label in prozess.BESICHTIGUNG_BAUTEILE:
+                    v = b.bauteile.get(key, prozess.BauteilBewertung())
+                    c1, c2, c3, c4 = st.columns([2, 1, 1, 3])
+                    note = c1.select_slider(
+                        label,
+                        options=[0, 1, 2, 3, 4, 5],
+                        value=v.note or 0,
+                        format_func=lambda x: "–" if x == 0 else str(x),
+                        key=f"b_{key}",
+                    )
+                    kosten = c2.number_input(
+                        "Kosten €", 0.0, value=v.kosten_schaetzung or 0.0, step=500.0, key=f"bk_{key}"
+                    )
+                    sofort = c3.checkbox("sofort", v.sofort, key=f"bs_{key}")
+                    notiz = c4.text_input(
+                        "Notiz", v.notiz, key=f"bn_{key}", label_visibility="collapsed", placeholder="Notiz"
+                    )
+                    b.bauteile[key] = prozess.BauteilBewertung(
+                        note=note or None, kosten_schaetzung=kosten or None, sofort=sofort, notiz=notiz
+                    )
+                b.gesamteindruck = st.text_area("Gesamteindruck", b.gesamteindruck)
+                if st.form_submit_button("Protokoll speichern", type="primary"):
+                    db.kv_set(f"besichtigung:{ss.pid}", json.loads(b.model_dump_json()))
+                    st.success("Gespeichert.")
+            ausw = prozess.besichtigung_auswertung(b)
+            c = st.columns(4)
+            c[0].metric("Ø Note (1–5)", num(ausw["durchschnitt"], 1))
+            c[1].metric("Sofort-Kosten", eur(ausw["kosten_sofort"], 0))
+            c[2].metric("Kosten gesamt", eur(ausw["kosten_gesamt"], 0))
+            c[3].metric("bewertet", f"{ausw['bewertet']}/{ausw['von']}")
+            if ausw["kritische_bauteile"]:
+                st.warning("Kritisch: " + ", ".join(ausw["kritische_bauteile"]))
+            if st.button("In Analyse übernehmen (Gebäudezustand + Sofort-Kosten als Renovierung)"):
+                if ausw["gebaeudezustand_punkte"]:
+                    ss.bewertung_manuell["Gebäudezustand"] = ausw["gebaeudezustand_punkte"]
+                ss.prop.renovierung_sofort = float(ausw["kosten_sofort"])
+                autosave("Besichtigung übernommen")
+                st.success("Übernommen und gespeichert.")
+    with t_bank:
+        if not ss.prop:
+            st.info("Bitte ein Objekt laden.")
+        else:
+            fin_now = run(ss.prop, ss.ass, mit_prognose=False).fin
+            bedarf = fin_now.darlehen or 0.0
+            st.caption(f"Darlehensbedarf laut Analyse: **{eur(bedarf, 0)}** (Kaufpreis + Nebenkosten − Eigenkapital).")
+            key = f"angebote:{ss.pid or 'neu'}"
+            df = pd.DataFrame(db.kv_get(key, []) or [], columns=list(prozess.Bankangebot.model_fields))
+            for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
+                df[c_] = pd.to_numeric(df[c_], errors="coerce") * 100
+            ed = st.data_editor(
+                df,
+                num_rows="dynamic",
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    "bank": st.column_config.TextColumn("Bank", required=True),
+                    "sollzins": st.column_config.NumberColumn("Sollzins %", format="%.2f", required=True),
+                    "effektivzins": st.column_config.NumberColumn("Effektivzins %", format="%.2f"),
+                    "anfangstilgung": st.column_config.NumberColumn("Tilgung %", format="%.2f"),
+                    "zinsbindung_jahre": st.column_config.NumberColumn("Zinsbindung J.", format="%d"),
+                    "darlehen": st.column_config.NumberColumn("Darlehen € (leer = Bedarf)", format="%.0f"),
+                    "gebuehren": st.column_config.NumberColumn("Gebühren €", format="%.0f"),
+                    "sondertilgung_pct": st.column_config.NumberColumn("Sondertilg. %", format="%.1f"),
+                    "bereitstellungszinsfrei_monate": st.column_config.NumberColumn("bereitst.-frei Mon.", format="%d"),
+                    "vollfinanzierung_moeglich": st.column_config.CheckboxColumn("Vollfin."),
+                },
+                key="bank_ed",
+            )
+            angebote = []
+            for _, r in ed.iterrows():
+                d = {k: none_if_nan(v) for k, v in r.items()}
+                if not d.get("bank") or d.get("sollzins") is None:
+                    continue
+                for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
+                    if d.get(c_) is not None:
+                        d[c_] = d[c_] / 100
+                d["anfangstilgung"] = d.get("anfangstilgung") or 0.02
+                d["zinsbindung_jahre"] = int(d.get("zinsbindung_jahre") or 10)
+                d["gebuehren"] = d.get("gebuehren") or 0.0
+                angebote.append(prozess.Bankangebot(**d))
+            if st.button("Angebote speichern"):
+                db.kv_set(key, [json.loads(a.model_dump_json()) for a in angebote])
+                st.success("Gespeichert.")
+            if angebote and bedarf:
+                erg = prozess.angebote_vergleichen(angebote, bedarf)
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Rang": i + 1,
+                                "Bank": e["bank"],
+                                "deckt Bedarf": "ja" if e["deckt_bedarf"] else "NEIN",
+                                "Rate/M": eur(e["rate"]),
+                                "Zinsen bis Ende ZB": eur(e["zinsen_zinsbindung"], 0),
+                                "Kosten/Jahr": eur(e["kosten_pro_jahr"], 0),
+                                "Restschuld Ende ZB": eur(e["restschuld_ende"], 0),
+                                "Sollzins": pct(e["sollzins"]),
+                                "Effektiv": pct(e["effektivzins"]),
+                                "ZB": e["zinsbindung"],
+                            }
+                            for i, e in enumerate(erg)
+                        ]
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+                best = next((a for a in angebote if a.bank == erg[0]["bank"]), None)
+                if best and st.button(f"Bestes Angebot ({best.bank}) in die Analyse übernehmen"):
+                    ss.ass.financing.sollzins = best.sollzins
+                    ss.ass.financing.tilgungsmodus = "prozent"
+                    ss.ass.financing.anfangstilgung = best.anfangstilgung
+                    ss.ass.financing.zinsbindung_jahre = best.zinsbindung_jahre
+                    st.success("Übernommen – Analyse rechnet mit diesen Konditionen.")
+    with t_docs:
+        if not ss.pid:
+            st.info("Bitte ein gespeichertes Objekt laden.")
+        else:
+            items = {
+                it["id"]: f"{it['phase']} › {it['text']}"
+                for it in checklists.all_items()
+                if it["phase"].startswith("2")
+            }
+            up = st.file_uploader("Dokument hochladen (bleibt lokal)", key="doc_up")
+            zuordnung = st.selectbox(
+                "Checklistenpunkt (wird abgehakt)", ["–"] + list(items), format_func=lambda k: items.get(k, "keiner")
+            )
+            if up and st.button("Speichern", key="doc_save"):
+                ziel = ROOT / "data" / "local" / "dokumente" / str(ss.pid)
+                ziel.mkdir(parents=True, exist_ok=True)
+                name = Path(up.name).name
+                (ziel / name).write_bytes(up.getvalue())
+                db.add_document(ss.pid, name, str(ziel / name), up.type, None if zuordnung == "–" else zuordnung)
+                if zuordnung != "–":
+                    db.set_check(ss.pid, zuordnung, True)
+                st.success("Gespeichert.")
+            docs = db.documents(ss.pid)
+            if docs:
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Datei": d["dateiname"],
+                                "Checkliste": items.get(d["checklisten_id"], "–"),
+                                "hochgeladen": d["hochgeladen"][:16],
+                            }
+                            for d in docs
+                        ]
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+    with t_offer:
+        if not ss.prop:
+            st.info("Bitte ein Objekt laden.")
+        else:
+            sp = run(ss.prop, ss.ass, mit_prognose=False).strategie
+            c1, c2 = st.columns(2)
+            preis = c1.number_input("Angebotspreis €", 0.0, value=float(sp["erstangebot"] or 0.0), step=500.0)
+            gueltig = c2.date_input("Bindung bis", value=None, format="DD.MM.YYYY")
+            st.caption(
+                f"Analyse: Erstangebot {eur(sp['erstangebot'], 0)} · Ziel {eur(sp['ziel'], 0)} · "
+                f"Obergrenze {eur(sp['obergrenze'], 0)} (strategisch, keine Marktwertschätzung)"
+            )
+            vorb = st.multiselect("Vorbehalte", broker.STANDARD_VORBEHALTE, default=broker.STANDARD_VORBEHALTE)
+            begr = st.text_area("Begründung (optional, z. B. Sanierungsbedarf laut Besichtigung)")
+            st.code(
+                broker.build_offer(
+                    ss.prop.name, eur(preis, 0), vorb, f"{gueltig:%d.%m.%Y}" if gueltig else None, begr or None
+                ),
+                language=None,
+            )
+            st.caption("Wird nicht automatisch versendet.")
+    with t_rem:
+        if not ss.prop:
+            st.info("Bitte ein Objekt laden.")
+        else:
+            kd = st.date_input("Kaufdatum / Besitzübergang", value=None, format="DD.MM.YYYY", key="kaufdatum")
+            rem = prozess.erinnerungen(ss.prop, kd, ss.ass.financing.zinsbindung_jahre)
+            st.dataframe(
+                pd.DataFrame([{"Termin": d.strftime("%d.%m.%Y"), "Was": t} for t, d in rem]),
+                hide_index=True,
+                width="stretch",
+            )
+            if ss.pid and st.button("Als Aufgaben übernehmen"):
+                for t, d in rem:
+                    db.add_task(ss.pid, t, d.isoformat(), "Bestand", "erinnerung")
+                st.success("Übernommen.")
+
+
+# ---------------------------------------------------------------------------
+# Vergleich
+# ---------------------------------------------------------------------------
+
+
+def page_compare() -> None:
+    st.title("⚖️ Objektvergleich")
+    st.caption(
+        "Alle Objekte werden mit denselben, aktuellen Annahmen neu gerechnet (gleiche Modellbasis). "
+        "Szenariomieten werden nie als IST verglichen."
+    )
+    props = db.list_properties()
+    if len(props) < 1:
+        st.info("Noch keine Objekte gespeichert – jedes erfasste Angebot wird automatisch gespeichert.")
+        return
+    opts = {f"{p['name']} (ID {p['id']})": p["id"] for p in props}
+    sel = st.multiselect("Objekte", list(opts), default=list(opts)[: min(4, len(opts))])
+    if not sel:
+        return
+    spalten = {}
+    items = []
+    for name in sel:
+        pr = db.load_property(opts[name])
+        a = run(pr, ss.ass, mit_prognose=True)
+        s_ = a.summary()
+        kz = a.projection.get("kennzahlen", {})
+        items.append(s_)
+        spalten[pr.name] = {
+            "Ort": pr.ort or "–",
+            "Kaufpreis": eur(s_["kaufpreis"], 0),
+            "Erwerbskosten": eur(s_["erwerbskosten"], 0),
+            "Wohnungen": s_["wohnungen"],
+            "Wohnfläche": qm(s_["wohnflaeche"]),
+            "Preis €/m²": eur(a.fin.preis_je_qm, 0),
+            "IST-Miete/M": eur(s_["ist_kaltmiete"]),
+            "Miete-Status": s_["miete_status"],
+            "Miete €/m²": num(a.fin.miete_je_qm),
+            "Bruttorendite": badge(s_["bruttorendite"], "bruttorendite", pct),
+            "Faktor": num(s_["faktor"], 1),
+            "Rate/M": eur(s_["rate"]),
+            "CF vor St./M": eur(s_["cf_vor_monat"]),
+            "CF nach St./M": badge(s_["cf_nach_monat"], "cf_nach_steuern_monat", eur),
+            "DSCR": badge(s_["dscr_vor"], "dscr_vor", num),
+            "Break-even-Preis": eur(s_["break_even_preis"], 0),
+            "Nettovermögen Ende Prognose": eur(kz.get("nettovermoegen_ende"), 0),
+            "Energie": pr.energieklasse or "–",
+            "Baujahr": pr.baujahr or "–",
+            "Bewertung (1–5)": num(s_["bewertung"], 1),
+            "Fazit": s_["fazit"],
+        }
+    st.dataframe(pd.DataFrame(spalten).astype(str), width="stretch")
+    st.plotly_chart(charts.portfolio_scatter(items), width="stretch")
+
+
+# ---------------------------------------------------------------------------
+# Hilfe
+# ---------------------------------------------------------------------------
+
+
+def page_help() -> None:
+    hilfe = ROOT / "HILFE.md"
+    st.markdown(hilfe.read_text(encoding="utf-8") if hilfe.exists() else "HILFE.md fehlt.")
+
+
+PAGES = dict(
+    zip(
+        SEITEN,
+        [
+            page_dashboard,
+            page_capture,
+            page_analysis,
+            page_atlas,
+            page_checklists,
+            page_broker,
+            page_process,
+            page_compare,
+            page_bank,
+            page_settings,
+            page_help,
+        ],
+        strict=True,
+    )
+)
 PAGES[seite]()
 st.divider()
 st.caption(

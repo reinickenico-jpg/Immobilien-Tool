@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS properties (
     updated TEXT NOT NULL,
     property_json TEXT NOT NULL,
     raw_json TEXT,
-    status TEXT DEFAULT 'in Prüfung',
+    status TEXT DEFAULT 'Suche/Eingang',
     notes TEXT
 );
 CREATE TABLE IF NOT EXISTS analyses (
