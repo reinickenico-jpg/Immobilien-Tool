@@ -119,9 +119,13 @@ In der Seitenleiste unter *Finanzierung → Tilgung festlegen über*:
 - **Automatisch und kostenlos:** Gemeinde, Bundesland und Gemeindeschlüssel (OpenStreetMap), Einwohner-Zeitreihe
   (Wikidata), Umfeld im Umkreis (OpenStreetMap). Die Daten werden gespeichert und nach 30 Tagen automatisch
   erneuert; „Jetzt aktualisieren“ holt sie sofort neu.
-- **Mit API-Schlüssel (kostenpflichtig, wenige Cent):** KI-Auslese von Exposés und KI-Standortrecherche per
+- **Mit API-Schlüssel (kostenpflichtig):** KI-Auslese von Exposés und KI-Standortrecherche per
   Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitslosigkeit) – immer mit Quelle. Den Schlüssel
   bekommst du unter console.anthropic.com; am besten als Umgebungsvariable `ANTHROPIC_API_KEY` setzen.
+  Die API wird getrennt vom Claude-Abo nach Verbrauch abgerechnet (Guthaben vorab aufladen, Ausgabenlimit
+  einstellbar). Grobe Richtwerte: **Exposé-Auslese ca. 0,05–0,30 €** (je nach Seitenzahl, Scans teurer),
+  **Standortrecherche ca. 0,30–1 €** (mehrere Websuchen plus gelesene Seiten). Ergebnisse werden gespeichert,
+  eine Recherche je Standort reicht in der Regel für Monate.
 - **Statistikämter (GENESIS):** mit kostenlosem Konto und Token (Einstellungen) zusätzlich amtliche Tabellen.
 - Mietportale (ImmoScout24 usw.) werden **nicht** automatisch ausgelesen – sie sperren das und verbieten es meist.
 - Übertragen werden nur Ort/Adresse bzw. Exposé-Unterlagen – nie dein Steuerprofil.

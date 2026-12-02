@@ -1440,8 +1440,8 @@ def live_panel(prop: Property) -> None:
         except ki.KiFehler as exc:
             st.error(str(exc))
     st.caption(
-        "Angebotsmieten sind keine Vertragsmieten; Werte mit Quelle prüfen. Kosten: wenige Cent je Recherche "
-        "über deinen API-Schlüssel."
+        "Angebotsmieten sind keine Vertragsmieten; Werte mit Quelle prüfen. Kosten über deinen API-Schlüssel: "
+        "grob 0,30–1 € je Recherche (Websuche und gelesene Seiten); die Ergebnisse werden gespeichert."
     )
     st.divider()
 
