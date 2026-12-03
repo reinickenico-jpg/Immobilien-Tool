@@ -1,6 +1,13 @@
 # Zentrales Theme (CLAUDE.md: Farben an einer Stelle)
 [theme]
-primaryColor = "#257de0"
+primaryColor = "#2563A6"
+font = "sans serif"
+
+[theme.sidebar]
+backgroundColor = "#142538"
+secondaryBackgroundColor = "#223B55"
+textColor = "#F1F5F9"
+primaryColor = "#6299D5"
 
 [browser]
 gatherUsageStats = false

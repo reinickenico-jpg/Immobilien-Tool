@@ -11,6 +11,15 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   übernommen; bei Paketen werden nur nummerierte Einheiten (WE 1, WE 2 …) mit eindeutiger Kaltmiete zugeordnet.
   Eine Gesamtmiete wird **nicht mehr gleichmäßig** auf die Einheiten verteilt – die Einzelmieten bleiben offen, bis
   sie belegt sind. Einziger freistehender Preis ab 10.000 € dient als Kaufpreis-Vorschlag (Status „angenommen“).
+- **Dashboard „Investment Analytics Center“:** sechs Kennzahlen, Diagramme (Rendite-Vergleich, Rendite vs.
+  Cashflow, Investitionsstruktur), Filter (Suche, Mindestrendite, Höchstpreis), Kennzahlengruppen, Sortierung,
+  Direktvergleich und CSV-Export; alle Objekte werden standardmäßig mit den aktuellen Annahmen neu berechnet.
+- Sachliches blaues Design mit dunkelblauer Seitenleiste; Navigation ohne Emojis.
+- Browserprüfung (Desktop/Tablet/Handy, hell/dunkel) als eigener GitHub-Check „UI Browser“.
+
+### Behoben
+- Die App erkennt einen geänderten Datenordner (`IMMO_DATEN`) statt eine zwischengespeicherte Datenbank weiter
+  zu nutzen.
 
 ## [0.3.0] – 2026-12-02
 

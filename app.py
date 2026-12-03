@@ -16,6 +16,7 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
@@ -77,7 +78,35 @@ from realestate.stress import (  # noqa: E402
 )
 from realestate.tax import gesamtsteuer, grenzsteuersatz, zve_schaetzung  # noqa: E402
 
-st.set_page_config(page_title="Eigentum kaufen – Immobilienanalyse", page_icon="🏠", layout="wide")
+st.set_page_config(
+    page_title="Immobilien | Investment Workspace",
+    page_icon="🏠",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# Statische Gestaltung; niemals Inseratsdaten in HTML interpolieren.
+st.markdown(
+    """
+    <style>
+    .block-container {max-width: 1800px; padding-top: 1.5rem; padding-bottom: 3rem;}
+    [data-testid="stSidebar"] {border-right: 1px solid rgba(128,128,128,.22);}
+    [data-testid="stMetric"] {
+        border: 1px solid rgba(128,128,128,.24);
+        border-radius: 4px; padding: .8rem 1rem;
+    }
+    [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
+    .stButton button, .stDownloadButton button {border-radius: 4px; min-height: 2.5rem;}
+    [data-testid="stDataFrame"] {border-radius: 4px;}
+    h1, h2, h3 {letter-spacing: -.015em;}
+    [data-testid="stMetricLabel"] {font-weight: 500;}
+    @media (max-width: 640px) {
+        .block-container {padding: 1.25rem 1rem 3rem;}
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -86,11 +115,18 @@ st.set_page_config(page_title="Eigentum kaufen – Immobilienanalyse", page_icon
 
 
 @st.cache_resource
-def get_storage() -> Storage:
-    return Storage()
+def get_storage(pfad: str) -> Storage:
+    """Eine Verbindung je Datenbankdatei – ein geänderter Datenordner (IMMO_DATEN) wird so erkannt."""
+    return Storage(pfad)
 
 
-db = get_storage()
+def aktueller_db_pfad() -> str:
+    import realestate.storage as storage_mod
+
+    return str(storage_mod.DEFAULT_DB or daten_ordner() / "immo.sqlite")
+
+
+db = get_storage(aktueller_db_pfad())
 
 
 def load_profile() -> TaxProfile:
@@ -184,9 +220,12 @@ SEITEN = [
     "❓ Hilfe",
 ]
 with st.sidebar:
-    st.markdown("## 🏠 Eigentum kaufen")
+    st.markdown("## Immobilien")
+    st.caption("INVESTMENT WORKSPACE")
     st.caption(f"App {__version__} · Modell {model_version()}")
-    seite = st.radio("Navigation", SEITEN, label_visibility="collapsed", key="nav")
+    seite = st.radio(
+        "Navigation", SEITEN, label_visibility="collapsed", key="nav", format_func=lambda label: label.split(" ", 1)[-1]
+    )
     veraltet = marktdaten.parameter_veraltet()
     if veraltet:
         st.warning("Rechts-/Steuerparameter prüfen: " + ", ".join(veraltet))
@@ -1871,7 +1910,15 @@ def rent_tab(prop: Property) -> None:
 
 
 def page_dashboard() -> None:
-    st.title("📊 Dashboard")
+    header, action = st.columns([5, 1])
+    header.title("Investment Analytics Center")
+    header.caption("Analyse, Vergleich und Bewertung von Immobilieninvestments")
+    action.button(
+        "Exposé importieren",
+        type="primary",
+        width="stretch",
+        on_click=lambda: ss.update(nav=SEITEN[1]),
+    )
     latest = db.latest_analyses()
     if not latest:
         st.info(
@@ -1894,53 +1941,182 @@ def page_dashboard() -> None:
             }
         )
         items.append(s)
+    st.caption("Investment Analytics · Vergleich gespeicherter Exposés")
+    st.info("Historische Analysen können unterschiedliche Finanzierungsannahmen enthalten.")
+    standard = st.checkbox("Alle Objekte mit aktuellen Finanzierungsannahmen neu berechnen", value=True)
+    if standard:
+        for i, r in zip(items, latest, strict=True):
+            p = Property.model_validate_json(r["property_json"])
+            try:
+                fresh = run(p, ss.ass, mit_prognose=False).summary()
+                # Lage und Gesamtbewertung nicht mit fehlenden Lageeingaben überschreiben.
+                fresh.pop("lage_score", None)
+                fresh.pop("bewertung", None)
+                fresh.pop("fazit", None)
+                i.update(fresh)
+                i["vergleichbar"] = True
+            except Exception:  # noqa: BLE001 – einzelne fehlerhafte Analyse ausschließen
+                i["vergleichbar"] = False
+        failed = sum(not i["vergleichbar"] for i in items)
+        if failed:
+            st.warning(f"{failed} Objekte konnten nicht neu berechnet werden und werden ausgeschlossen.")
+        items = [i for i in items if i["vergleichbar"]]
+    if not items:
+        st.warning("Keine vergleichbaren Analysen verfügbar.")
+        return
     z = ziele()
-    c = st.columns(5)
-    c[0].metric("Objekte", len(items))
-    known = [i for i in items if i["bruttorendite"] is not None]
-    c[1].metric("Ø IST-Bruttorendite", pct(sum(i["bruttorendite"] for i in known) / len(known)) if known else "–")
-    c[2].metric(
-        f"≥ {pct(z['bruttorendite_min'], 0)} Rendite",
-        sum(1 for i in known if i["bruttorendite"] >= z["bruttorendite_min"]),
-    )
-    c[3].metric("CF nach Steuern ≥ 0", sum(1 for i in items if (i["cf_nach_monat"] or -1) >= 0))
-    c[4].metric("Volumen Kaufpreise", eur(sum(i["kaufpreis"] or 0 for i in items), 0))
-
     f1, f2, f3 = st.columns(3)
     bl = f1.multiselect("Bundesland", sorted({i["bundesland"] for i in items if i["bundesland"]}))
     status = f2.multiselect("Status", sorted({i["status"] for i in items if i["status"]}))
-    nur_ist = f3.checkbox("nur belegte IST-Mieten", False)
+    nur_ist = f3.checkbox("Nur belegte IST-Mieten", False)
+    f4, f5, f6 = st.columns(3)
+    suche = f4.text_input("Objekt oder Ort suchen").casefold()
+    min_yield = f5.number_input("Mindestrendite (%)", min_value=0.0, value=0.0, step=0.5)
+    max_price = f6.number_input("Max. Kaufpreis (€; 0 = unbegrenzt)", min_value=0, value=0, step=10000)
     sel = [
         i
         for i in items
         if (not bl or i["bundesland"] in bl)
         and (not status or i["status"] in status)
         and (not nur_ist or i["miete_status"] == "belegt")
+        and (not suche or suche in f"{i['name']} {i['ort']}".casefold())
+        and (not min_yield or (i["bruttorendite"] is not None and i["bruttorendite"] * 100 >= min_yield))
+        and (not max_price or (i["kaufpreis"] is not None and i["kaufpreis"] <= max_price))
     ]
-    df = pd.DataFrame(
-        [
-            {
-                "ID": i["id"],
-                "Objekt": i["name"],
-                "Ort": i["ort"],
-                "BL": i["bundesland"],
-                "Status": i["status"],
-                "Kaufpreis": eur(i["kaufpreis"], 0),
-                "IST-Miete": eur(i["ist_kaltmiete"]),
-                "Miete-Status": i["miete_status"],
-                "Brutto": badge(i["bruttorendite"], "bruttorendite", pct),
-                "Faktor": num(i["faktor"], 1),
-                "CF vor/M": eur(i["cf_vor_monat"]),
-                "CF nach/M": badge(i["cf_nach_monat"], "cf_nach_steuern_monat", eur),
-                "DSCR": badge(i["dscr_vor"], "dscr_vor", num),
-                "Break-even": eur(i["break_even_preis"], 0),
-                "Bewertung": num(i["bewertung"], 1),
-                "Stand": i["datum"],
-            }
-            for i in sel
-        ]
+    if not sel:
+        st.info("Keine Objekte entsprechen den Filtern.")
+        return
+    known = [i for i in sel if i["bruttorendite"] is not None]
+    cash = [i["cf_vor_monat"] for i in sel if i["cf_vor_monat"] is not None]
+    dscr = [i["dscr_vor"] for i in sel if i["dscr_vor"] is not None]
+    c = st.columns(6)
+    c[0].metric("Objekte", len(sel))
+    c[1].metric("Kaufpreisvolumen", eur(sum(i["kaufpreis"] or 0 for i in sel), 0))
+    c[2].metric("Ø Bruttorendite", pct(sum(i["bruttorendite"] for i in known) / len(known)) if known else "–")
+    c[3].metric("Ø Cashflow vor St.", eur(sum(cash) / len(cash)) if cash else "–")
+    c[4].metric("Ø DSCR", num(sum(dscr) / len(dscr)) if dscr else "–")
+    c[5].metric("Beste Rendite", pct(max(i["bruttorendite"] for i in known)) if known else "–")
+    st.caption(
+        f"Rendite: {len(known)}/{len(sel)} · Cashflow: {len(cash)}/{len(sel)} · "
+        f"DSCR: {len(dscr)}/{len(sel)} · Unbekannte Werte bleiben leer; Mietdatenstatus beachten."
     )
-    st.dataframe(df, hide_index=True, width="stretch")
+    left, middle, right = st.columns([2, 2, 1.5])
+    ranked = sorted(known, key=lambda i: i["bruttorendite"], reverse=True)
+    names = [f"{i['name']} (#{i['id']})" for i in ranked]
+    fig = go.Figure(
+        go.Bar(
+            x=names,
+            y=[100 * i["bruttorendite"] for i in ranked],
+            marker_color=charts.SERIES[0],
+            hovertemplate="%{x}: %{y:.2f} %<extra></extra>",
+        )
+    )
+    fig.add_hline(y=100 * z["bruttorendite_min"], line_dash="dash", line_color=charts.SERIES[1])
+    fig.update_layout(title="Bruttorendite – Vergleich", height=310, margin=dict(l=10, r=10, t=45, b=10))
+    fig.update_yaxes(ticksuffix="%")
+    left.plotly_chart(fig, width="stretch")
+    scatter = [i for i in known if i["cf_vor_monat"] is not None]
+    fig = go.Figure(
+        go.Scatter(
+            x=[i["cf_vor_monat"] for i in scatter],
+            y=[100 * i["bruttorendite"] for i in scatter],
+            text=[i["name"] for i in scatter],
+            mode="markers",
+            marker=dict(color=charts.SERIES[0], size=10),
+            hovertemplate="%{text}<br>%{x:.0f} €/Monat<br>%{y:.2f} %<extra></extra>",
+        )
+    )
+    fig.update_layout(title="Rendite vs. Cashflow", height=310, margin=dict(l=10, r=10, t=45, b=10))
+    fig.update_xaxes(title="Cashflow vor Steuer €/Monat")
+    fig.update_yaxes(ticksuffix="%")
+    middle.plotly_chart(fig, width="stretch")
+    priced = [i for i in sel if i["kaufpreis"] is not None and i["kaufpreis"] > 0]
+    fig = go.Figure(
+        go.Pie(
+            labels=[f"{i['name']} (#{i['id']})" for i in priced],
+            values=[i["kaufpreis"] for i in priced],
+            hole=0.65,
+            marker=dict(colors=charts.SEQ_BLUE),
+            textinfo="percent",
+        )
+    )
+    fig.update_layout(title="Investitionsstruktur", height=310, showlegend=False, margin=dict(l=10, r=10, t=45, b=10))
+    right.plotly_chart(fig, width="stretch")
+    st.subheader("Objektvergleich")
+    fields = {
+        "kaufpreis": "Kaufpreis €",
+        "erwerbskosten": "Erwerbskosten €",
+        "darlehen": "Darlehen €",
+        "rate": "Rate €/Monat",
+        "ist_kaltmiete": "IST-Kaltmiete €/Monat",
+        "soll_miete": "SOLL-Miete €/Monat",
+        "wohnungen": "Wohnungen",
+        "wohnflaeche": "Wohnfläche m²",
+        "bruttorendite": "Bruttorendite %",
+        "faktor": "Faktor",
+        "noi_monat": "NOI €/Monat",
+        "dscr_vor": "DSCR",
+        "cf_vor_monat": "CF vor Steuer €/Monat",
+        "cf_nach_monat": "CF nach Steuer €/Monat",
+        "steuerergebnis": "Steuerergebnis €",
+        "break_even_preis": "Break-even €",
+        "lage_score": "Lage-Score",
+        "bewertung": "Historische Bewertung",
+    }
+    rows = []
+    for i in sel:
+        row = {
+            "ID": i["id"],
+            "Objekt": i["name"],
+            "Ort": i["ort"],
+            "Status": i["status"],
+            "Mietdaten": i["miete_status"],
+            "Stand": i["datum"],
+        }
+        for key, label in fields.items():
+            value = i.get(key)
+            row[label] = value * 100 if key == "bruttorendite" and value is not None else value
+        rows.append(row)
+    df = pd.DataFrame(rows)
+    sort = st.selectbox("Sortieren nach", list(fields.values()), index=8)
+    ascending = st.checkbox("Aufsteigend sortieren", False)
+    df = df.sort_values(sort, ascending=ascending, na_position="last")
+    groups = {
+        "Übersicht": ["Kaufpreis €", "IST-Kaltmiete €/Monat", "Bruttorendite %", "CF vor Steuer €/Monat", "DSCR"],
+        "Finanzen": ["Kaufpreis €", "Erwerbskosten €", "Darlehen €", "Rate €/Monat", "CF nach Steuer €/Monat"],
+        "Rendite": ["Bruttorendite %", "Faktor", "NOI €/Monat", "Break-even €"],
+        "Risiko": ["DSCR", "CF vor Steuer €/Monat", "CF nach Steuer €/Monat", "Historische Bewertung"],
+        "Standort": ["Wohnfläche m²", "Wohnungen", "Lage-Score"],
+        "Alle": list(fields.values()),
+    }
+    group = st.radio("Kennzahlengruppe", list(groups), horizontal=True, label_visibility="collapsed")
+    visible = st.multiselect(
+        "Kennzahlen anzeigen", list(fields.values()), default=groups[group], key=f"dash_cols_{group}"
+    )
+    st.dataframe(df[["ID", "Objekt", "Ort", "Status", "Mietdaten", *visible]], hide_index=True, width="stretch")
+    st.download_button(
+        "Vergleich als CSV",
+        df.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+        file_name="investment-vergleich.csv",
+        mime="text/csv",
+    )
+    metric = st.selectbox("Diagramm-Kennzahl", list(fields.values()), index=8)
+    plot = df[["ID", "Objekt", metric]].dropna(subset=[metric]).copy()
+    if not plot.empty:
+        plot["Objekt"] = plot["Objekt"] + " (#" + plot["ID"].astype(str) + ")"
+        st.bar_chart(plot.set_index("Objekt")[metric])
+    st.subheader("Direktvergleich")
+    ids = st.multiselect(
+        "Objekte nebeneinander vergleichen",
+        df["ID"].tolist(),
+        default=df["ID"].tolist()[: min(3, len(df))],
+        format_func=lambda pid: str(df.loc[df["ID"] == pid, "Objekt"].iloc[0]) + f" (#{pid})",
+    )
+    if ids:
+        comparison = df[df["ID"].isin(ids)].copy()
+        comparison["Objekt"] = comparison["Objekt"] + " (#" + comparison["ID"].astype(str) + ")"
+        st.dataframe(comparison.set_index("Objekt")[["Mietdaten", *fields.values()]].T, width="stretch")
+    st.subheader("Rendite, Risiko und Standort")
     c1, c2 = st.columns(2)
     c1.plotly_chart(charts.portfolio_scatter(sel), width="stretch")
     pts = []
