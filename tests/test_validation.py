@@ -69,7 +69,10 @@ def test_extract_from_text():
     assert p.angegebene_wohnflaeche_gesamt == 118
     assert p.provision_quote == pytest.approx(0.0357)
     assert p.baujahr == 1905 and p.bundesland == "Sachsen" and p.energieklasse == "F"
-    assert sum(u.ist_miete for u in p.units) == pytest.approx(510)
+    # Paket-Gesamtmiete ohne Einzelaufteilung: Gesamtwert merken, aber nicht auf Einheiten raten (PR #7)
+    assert p.angegebene_miete_gesamt == pytest.approx(510)
+    assert all(u.ist_miete is None for u in p.units)
+    assert any("nicht vollständig eindeutig" in h for h in ex.hinweise)
     assert all(u.mietart == RentType.UNKLAR for u in p.units)  # nie still als kalt
     assert p.evidence["kaufpreis"].auszug and p.evidence["kaufpreis"].quelle == "test"
 

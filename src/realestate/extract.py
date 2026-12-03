@@ -111,7 +111,6 @@ def _snippet(text: str, m: re.Match, width: int = 60) -> str:
     return re.sub(r"\s+", " ", text[a:b]).strip()
 
 
-
 def _explicit_cold_rents(text: str) -> list[tuple[float, str]]:
     """Nur ausdrücklich bezeichnete Kaltmieten; Jahreswerte normalisieren."""
     label = r"(?:Jahresnettokaltmiete|Jahreskaltmiete|Nettokaltmiete|Netto-Kaltmiete|Kaltmiete|NKM)"
@@ -168,7 +167,16 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         candidates = {v for v in candidates if v is not None and v >= 10000}
         if len(candidates) == 1:
             prop.kaufpreis = candidates.pop()
-            ev.append(SourceEvidence(feld="kaufpreis", wert=str(prop.kaufpreis), status=Status.ANGENOMMEN, quelle=quelle, abrufdatum=abruf, hinweis="Einziger freistehender Preis ab 10.000 EUR; bestätigen."))
+            ev.append(
+                SourceEvidence(
+                    feld="kaufpreis",
+                    wert=str(prop.kaufpreis),
+                    status=Status.ANGENOMMEN,
+                    quelle=quelle,
+                    abrufdatum=abruf,
+                    hinweis="Einziger freistehender Preis ab 10.000 EUR; bestätigen.",
+                )
+            )
     if prop.kaufpreis is not None and prop.kaufpreis < 1000:
         hinweise.append("Kaufpreis < 1.000 € erkannt – vermutlich Fehlparse, verworfen.")
         prop.kaufpreis = None
@@ -248,7 +256,7 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         blocks = list(re.finditer(r"(?im)^\s*(?:WE|Wohnung|Wohneinheit)\s*(\d+)\b", text))
         assigned = {}
         for j, block in enumerate(blocks):
-            part = text[block.end():blocks[j+1].start() if j+1 < len(blocks) else len(text)]
+            part = text[block.end() : blocks[j + 1].start() if j + 1 < len(blocks) else len(text)]
             values = _explicit_cold_rents(part)
             if len({round(v, 6) for v, _ in values}) == 1:
                 key = block.group(1)
@@ -265,7 +273,16 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
                 unit.ist_miete = value
                 unit.mietart = RentType.KALT
                 unit.vermietet = True if value > 0 else None
-                ev.append(SourceEvidence(feld=f"WE {key}.ist_miete", wert=str(value), status=Status.BELEGT, quelle=quelle, abrufdatum=abruf, auszug=part[:300]))
+                ev.append(
+                    SourceEvidence(
+                        feld=f"WE {key}.ist_miete",
+                        wert=str(value),
+                        status=Status.BELEGT,
+                        quelle=quelle,
+                        abrufdatum=abruf,
+                        auszug=part[:300],
+                    )
+                )
             miete = sum(u.ist_miete for u in units)
         else:
             hinweise.append("Einzelmieten nicht vollständig eindeutig zugeordnet – bitte ergänzen.")

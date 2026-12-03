@@ -20,10 +20,7 @@ def test_einzelmiete(text, expected):
 
 def test_paket_gleiche_einzelmieten():
     prop = extract_from_text(
-        "Kaufpreis: 330.000 €\n3 Wohnungen\n"
-        "WE 1\nKaltmiete: 600 €\n"
-        "WE 2\nKaltmiete: 600 €\n"
-        "WE 3\nKaltmiete: 520 €"
+        "Kaufpreis: 330.000 €\n3 Wohnungen\nWE 1\nKaltmiete: 600 €\nWE 2\nKaltmiete: 600 €\nWE 3\nKaltmiete: 520 €"
     ).property
     assert [u.ist_kaltmiete for u in prop.units] == [600, 600, 520]
     assert prop.angegebene_miete_gesamt == 1720
@@ -31,9 +28,7 @@ def test_paket_gleiche_einzelmieten():
 
 def test_paket_unterschiedliche_einzelmieten():
     prop = extract_from_text(
-        "Kaufpreis: 79.000 €\n2 Wohnungen\n"
-        "WE 2\nKaltmiete: 210 €\n"
-        "WE 11\nKaltmiete: 300 €"
+        "Kaufpreis: 79.000 €\n2 Wohnungen\nWE 2\nKaltmiete: 210 €\nWE 11\nKaltmiete: 300 €"
     ).property
     assert [u.ist_kaltmiete for u in prop.units] == [210, 300]
     assert prop.angegebene_miete_gesamt == 510
