@@ -6,6 +6,17 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Dashboard „Investment Analytics Center“:** sechs Kennzahlen, Diagramme (Rendite-Vergleich, Rendite vs.
+  Cashflow, Investitionsstruktur), Filter (Suche, Mindestrendite, Höchstpreis), Kennzahlengruppen, Sortierung,
+  Direktvergleich und CSV-Export; alle Objekte werden standardmäßig mit den aktuellen Annahmen neu berechnet.
+- Sachliches blaues Design mit dunkelblauer Seitenleiste; Navigation ohne Emojis.
+- Browserprüfung (Desktop/Tablet/Handy, hell/dunkel) als eigener GitHub-Check „UI Browser“.
+
+### Behoben
+- Die App erkennt einen geänderten Datenordner (`IMMO_DATEN`) statt eine zwischengespeicherte Datenbank weiter
+  zu nutzen.
+
 ## [0.3.0] – 2026-12-02
 
 ### Neu
