@@ -14,6 +14,7 @@ from .config import load_defaults, ziele
 from .finance import FinanceResult
 from .models import Property, RentType
 from .tax import TaxResult
+from .weg import WegAuswertung
 
 GUT, NEUTRAL, SCHLECHT, UNBEKANNT = "gut", "neutral", "schlecht", "unbekannt"
 SYMBOL = {GUT: "✅", NEUTRAL: "➖", SCHLECHT: "⚠️", UNBEKANNT: "❔"}
@@ -90,6 +91,7 @@ def bewerten(
     dokument_funde: list[dict] | None = None,
     besichtigung: dict | None = None,
     recherche: dict | None = None,
+    weg_auswertung: WegAuswertung | None = None,
 ) -> list[Punkt]:
     c = _cfg()
     z = ziele()
@@ -198,6 +200,53 @@ def bewerten(
         p.append(
             Punkt("Rücklagen & WEG", SCHLECHT, f"{len(prop.sonderumlagen)} Sonderumlage(n) erfasst.", "Objektangaben")
         )
+    if weg_auswertung is not None and weg_auswertung.ergebnisse:
+        wa = weg_auswertung
+        if wa.summe_beschlossen > 0:
+            p.append(
+                Punkt(
+                    "Rücklagen & WEG",
+                    SCHLECHT,
+                    f"Beschlossene Sonderumlagen (Anteil Objekt): {wa.summe_beschlossen:,.0f} €".replace(",", "."),
+                    "WEG-Maßnahmen",
+                )
+            )
+        if wa.summe_geplant > 0:
+            p.append(
+                Punkt(
+                    "Rücklagen & WEG",
+                    NEUTRAL,
+                    f"Geplante/angefochtene Maßnahmen (Anteil Objekt): {wa.summe_geplant:,.0f} €".replace(",", "."),
+                    "WEG-Maßnahmen",
+                )
+            )
+        if wa.luecke_gesamt > 0:
+            p.append(
+                Punkt(
+                    "Rücklagen & WEG",
+                    SCHLECHT,
+                    f"Liquiditätslücke gegenüber Reserve: {wa.luecke_gesamt:,.0f} €".replace(",", "."),
+                    "WEG-Maßnahmen",
+                )
+            )
+        if wa.unbekannt:
+            p.append(
+                Punkt(
+                    "Rücklagen & WEG",
+                    UNBEKANNT,
+                    f"{wa.unbekannt} WEG-Maßnahme(n) ohne berechenbaren Anteil.",
+                    "WEG-Maßnahmen",
+                )
+            )
+        if wa.ruecklage_rest is not None and wa.ruecklage_rest < 0:
+            p.append(
+                Punkt(
+                    "Rücklagen & WEG",
+                    SCHLECHT,
+                    "Geplante Entnahmen übersteigen die Erhaltungsrücklage.",
+                    "WEG-Maßnahmen",
+                )
+            )
     if prop.rechtliche_einheiten is not None and prop.rechtliche_einheiten < prop.anzahl_wohnungen:
         p.append(
             Punkt("Recht & Lasten", SCHLECHT, "Weniger Grundbucheinheiten als Wohnungen – nicht einzeln verkäuflich.")
