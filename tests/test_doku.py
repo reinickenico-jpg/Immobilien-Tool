@@ -103,3 +103,17 @@ def test_montecarlo_streuungen_in_hilfe():
         assert f"| {n} | deine Annahme | {_pct(mc['verteilungen'][g]['sd'])} |" in HILFE, f"Streuung {n} in HILFE.md"
     su = mc["verteilungen"]["sonderumlage"]
     assert f"{_pct(su['wahrscheinlichkeit_pa'])} Wahrscheinlichkeit, {su['qm_von']}–{su['qm_bis']} € je m²" in HILFE
+
+
+def test_standort_gewichte_in_hilfe():
+    from realestate.standort import NAMEN
+
+    c = load_defaults()["standort"]
+    for bereich, gewichte in c["gewichte"].items():
+        for key, g in gewichte.items():
+            assert f"{NAMEN[key]} ({g})" in HILFE, f"Gewicht {key} ({bereich}) fehlt/abweichend in HILFE.md"
+    gg = c["gesamt_gewichte"]
+    assert (
+        f"{gg['makro']:.0%} Makro + {gg['mikro']:.0%} Mikro + {gg['zukunft']:.0%} Zukunft".replace("%", " %") in HILFE
+    )
+    assert f"mindestens {c['mindest_abdeckung']:.0%}".replace("%", " %") in HILFE

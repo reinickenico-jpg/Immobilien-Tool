@@ -1,0 +1,336 @@
+"""Standortbewertung (Roadmap #13): Makro-, Mikro- und Zukunftsscore mit Datenabdeckung und Quellen.
+
+Datengrundlage, je Indikator mit Quelle und Stand:
+
+- **Live-Abgleich** (``marktdaten.Abgleich``): Gemeinde, Einwohnerentwicklung (Wikidata), Umfeld-POIs
+  (OpenStreetMap) und die Genauigkeit des gefundenen Punkts.
+- **KI-Standortrecherche** (gespeichert, untrusted): Arbeitslosen- und Leerstandsquote, Bevölkerungstrend als
+  Rückfall.
+- **Eigene Angaben** (``StandortEingaben``): Lärm, Hochwasser, Marktliquidität, Bevölkerungsprognose,
+  Neubau-Konkurrenz; eigene Quoten haben Vorrang vor der KI.
+
+Jeder Indikator bekommt 0–1 Punkte; ein Teilscore (0–100) ist der gewichtete Mittelwert der *vorhandenen*
+Indikatoren. Die **Abdeckung** ist der Anteil des Gewichts mit Daten. Unter ``mindest_abdeckung`` gibt es keinen
+Score, nur die Indikatoren – fehlende Werte zählen nie als 0.
+
+**Mikroscore nur mit genauem Punkt:** Ohne Hausnummer bzw. eigene Koordinaten bezieht sich das Umfeld auf den
+Ortsmittelpunkt. Dann wird kein Mikroscore berechnet (Abnahme #13), und der Gesamtscore entfällt ebenfalls.
+Grenzwerte und Gewichte: ``config/defaults.json → standort``.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic import BaseModel
+
+from .config import load_defaults
+from .models import Property
+
+GENAU = ("adresse", "koordinaten")
+BEREICHE = ("makro", "mikro", "zukunft")
+NAMEN = {
+    "bevoelkerung_5j": "Einwohnerentwicklung 5 Jahre",
+    "bevoelkerung_10j": "Einwohnerentwicklung 10 Jahre",
+    "arbeitslosenquote": "Arbeitslosenquote",
+    "leerstandsquote": "Leerstandsquote",
+    "marktliquiditaet": "Marktliquidität (Wiederverkauf)",
+    "oepnv": "ÖPNV (Haltestelle, Bahnhof)",
+    "versorgung": "Versorgung (Supermarkt, Arzt, Apotheke)",
+    "bildung": "Kita und Schule",
+    "laerm": "Lärm",
+    "hochwasser": "Hochwasser/Starkregen",
+    "bevoelkerungsprognose": "Bevölkerungsprognose",
+    "neubau_konkurrenz": "Neubau-Konkurrenz",
+}
+OSM = "OpenStreetMap Overpass (ODbL)"
+
+
+def _cfg() -> dict:
+    return load_defaults().get("standort", {})
+
+
+class StandortEingaben(BaseModel):
+    """Eigene Angaben je Objekt (gespeichert unter ``standort:<id>``); leer = unbekannt."""
+
+    laerm: str | None = None
+    hochwasser: str | None = None
+    marktliquiditaet: str | None = None
+    bevoelkerungsprognose: str | None = None
+    neubau_konkurrenz: str | None = None
+    arbeitslosenquote: float | None = None  # in %
+    leerstandsquote: float | None = None  # in %
+    quellen: dict[str, str] = {}  # Feld -> Quelle (z. B. "Hochwasserkarte Land, 12/2026")
+
+
+@dataclass
+class Indikator:
+    key: str
+    name: str
+    wert: str  # Anzeige
+    punkte: float | None  # 0–1; None = unbekannt bzw. nicht verwertbar
+    gewicht: float
+    quelle: str | None = None
+    stand: str | None = None
+
+
+@dataclass
+class Teilscore:
+    name: str
+    score: float | None  # 0–100
+    abdeckung: float  # 0–1
+    indikatoren: list[Indikator]
+    grund: str | None = None  # warum kein Score
+
+
+@dataclass
+class Zielgruppe:
+    gruppe: str
+    einheiten: int
+    passung: str
+
+
+@dataclass
+class Standort:
+    makro: Teilscore
+    mikro: Teilscore
+    zukunft: Teilscore
+    gesamt: float | None
+    genauigkeit: str | None
+    zielgruppen: list[Zielgruppe]
+    quellen: list[str] = field(default_factory=list)
+    hinweise: list[str] = field(default_factory=list)
+
+
+def _als_dict(abgleich: Any) -> dict | None:
+    if abgleich is None or isinstance(abgleich, dict):
+        return abgleich
+    return json.loads(abgleich.to_json())
+
+
+def _schwelle(wert: float | None, stufen: list[list[float]], hoeher_besser: bool) -> float | None:
+    if wert is None:
+        return None
+    for grenze, pkt in stufen:
+        if (wert >= grenze) if hoeher_besser else (wert <= grenze):
+            return float(pkt)
+    return 0.0
+
+
+def _pct(x: float | None, vorzeichen: bool = False) -> str:
+    if x is None:
+        return "unbekannt"
+    return (f"{x * 100:+.1f} %" if vorzeichen else f"{x * 100:.1f} %").replace(".", ",")
+
+
+def teilscore(name: str, indikatoren: list[Indikator], grund: str | None = None) -> Teilscore:
+    gesamt = sum(i.gewicht for i in indikatoren)
+    mit = [i for i in indikatoren if i.punkte is not None]
+    abdeckung = sum(i.gewicht for i in mit) / gesamt if gesamt else 0.0
+    if grund:
+        return Teilscore(name, None, abdeckung, indikatoren, grund)
+    if not mit or abdeckung < float(_cfg().get("mindest_abdeckung", 0.5)):
+        return Teilscore(name, None, abdeckung, indikatoren, f"zu wenig Daten (Abdeckung {abdeckung:.0%})")
+    score = sum(i.punkte * i.gewicht for i in mit) / sum(i.gewicht for i in mit) * 100
+    return Teilscore(name, score, abdeckung, indikatoren)
+
+
+def _oepnv(u: dict) -> float:
+    h, b = u["haltestelle"]["anzahl"], u["bahnhof"]["naechste_m"]
+    return max(1.0 if h >= 2 else 0.6 if h == 1 else 0.0, 1.0 if b is not None and b <= 1000 else 0.6 if b else 0.0)
+
+
+def _versorgung(u: dict) -> float:
+    gesund = u["arzt"]["anzahl"] + u["apotheke"]["anzahl"]
+    return min(u["supermarkt"]["anzahl"], 2) / 2 * 0.6 + min(gesund, 2) / 2 * 0.4
+
+
+def _bildung(u: dict) -> float:
+    return (0.5 if u["kita"]["anzahl"] else 0.0) + (0.5 if u["schule"]["anzahl"] else 0.0)
+
+
+def genauigkeit(prop: Property, abgleich: dict | None) -> str | None:
+    g = (abgleich or {}).get("gemeinde") or {}
+    if g.get("genauigkeit"):
+        return g["genauigkeit"]
+    if abgleich and prop.lat is not None and prop.lon is not None:
+        return "koordinaten"
+    return None  # alter Abgleich ohne Angabe – vorsichtig als ungenau behandeln
+
+
+def zielgruppen(prop: Property, umfeld: dict | None) -> list[Zielgruppe]:
+    """Zielgruppen aus den Wohnungsgrößen; Passung nur mit genauem Umfeld."""
+    stufen = _cfg().get("zielgruppen", [])
+    zaehler: dict[str, int] = {}
+    for u in prop.units:
+        if not u.wohnflaeche:
+            gruppe = "unbekannt (Wohnfläche fehlt)"
+        else:
+            gruppe = next((g for grenze, g in stufen if grenze is None or u.wohnflaeche <= grenze), "unbekannt")
+        zaehler[gruppe] = zaehler.get(gruppe, 0) + 1
+    out = []
+    for gruppe, n in zaehler.items():
+        if umfeld is None:
+            passung = "Umfeld unbekannt oder ungenau"
+        elif "Familien" in gruppe:
+            passung = "Kita/Schule in der Nähe" if _bildung(umfeld) >= 1 else "Kita oder Schule fehlt im Radius"
+        elif "Studierende" in gruppe or "Singles" in gruppe:
+            passung = "ÖPNV gut erreichbar" if _oepnv(umfeld) >= 1 else "ÖPNV schwach – Nachfrage prüfen"
+        else:
+            passung = "–"
+        out.append(Zielgruppe(gruppe, n, passung))
+    return out
+
+
+def bewerten(
+    prop: Property,
+    abgleich: Any = None,
+    recherche: dict | None = None,
+    eingaben: StandortEingaben | None = None,
+) -> Standort:
+    """``abgleich``: ``marktdaten.Abgleich`` oder dessen JSON-Dict; ``recherche``: ``daten`` der KI-Recherche."""
+    c = _cfg()
+    w = c.get("gewichte", {})
+    sw = c.get("schwellen", {})
+    st = c.get("stufen", {})
+    e = eingaben or StandortEingaben()
+    a = _als_dict(abgleich)
+    r = recherche or {}
+    stand_a = (a or {}).get("abgerufen", "")[:10] or None
+    stand_r = r.get("abgerufen")
+    quellen: list[str] = list((a or {}).get("quellen", []))
+    hinweise: list[str] = []
+
+    def ind(bereich: str, key: str, wert: str, punkte: float | None, quelle: str | None, stand: str | None = None):
+        return Indikator(key, NAMEN[key], wert, punkte, float(w.get(bereich, {}).get(key, 0)), quelle, stand)
+
+    def eigen(bereich: str, key: str) -> Indikator:
+        v = getattr(e, key)
+        p = st.get(key, {}).get(v) if v else None
+        return ind(bereich, key, v or "unbekannt", p, e.quellen.get(key) or ("eigene Angabe" if v else None))
+
+    def quote(key: str, ki_feld: str) -> Indikator:
+        eig = getattr(e, key)
+        if eig is not None:
+            v, q, s = eig, e.quellen.get(key) or "eigene Angabe", None
+        elif r.get(ki_feld) is not None:
+            v, q, s = r[ki_feld], "KI-Recherche – Quelle prüfen", stand_r
+        else:
+            v, q, s = None, None, None
+        wert = "unbekannt" if v is None else f"{v:.1f} %".replace(".", ",")
+        return ind("makro", key, wert, _schwelle(v, sw.get(key, []), hoeher_besser=False), q, s)
+
+    # Makro
+    t5 = (a or {}).get("trend_5j")
+    q5 = "Wikidata (CC0)" if t5 is not None else None
+    if t5 is None and r.get("bevoelkerung_trend_prozent_5j") is not None:
+        t5, q5 = r["bevoelkerung_trend_prozent_5j"] / 100, "KI-Recherche – Quelle prüfen"
+    makro = teilscore(
+        "Makrolage (Gemeinde/Region)",
+        [
+            ind(
+                "makro",
+                "bevoelkerung_5j",
+                _pct(t5, True),
+                _schwelle(t5, sw.get("bevoelkerung_5j", []), True),
+                q5,
+                stand_a if q5 and q5.startswith("Wikidata") else stand_r if q5 else None,
+            ),
+            quote("arbeitslosenquote", "arbeitslosenquote_prozent"),
+            quote("leerstandsquote", "leerstandsquote_prozent"),
+            eigen("makro", "marktliquiditaet"),
+        ],
+    )
+
+    # Mikro – nur mit hausnummerngenauem Punkt
+    gen = genauigkeit(prop, a)
+    u = (a or {}).get("umfeld")
+    genau = gen in GENAU
+    grund = None
+    if not a:
+        grund = "kein Live-Abgleich – Adresse erfassen und Standortdaten abrufen"
+    elif not genau:
+        grund = {
+            "strasse": "nur Straße gefunden, keine Hausnummer",
+            "ort": "nur Ort/PLZ gefunden",
+        }.get(gen or "", "Genauigkeit des Abgleichs unbekannt – Live-Abgleich aktualisieren")
+        grund = f"kein Mikroscore: {grund}; Umfeldzahlen beziehen sich nicht auf das Objekt"
+    nutz = u if genau else None
+    mikro = teilscore(
+        "Mikrolage (Adresse)",
+        [
+            ind(
+                "mikro",
+                "oepnv",
+                _umfeld_text(u, ("haltestelle", "bahnhof")),
+                _oepnv(nutz) if nutz else None,
+                OSM if u else None,
+                stand_a if u else None,
+            ),
+            ind(
+                "mikro",
+                "versorgung",
+                _umfeld_text(u, ("supermarkt", "arzt", "apotheke")),
+                _versorgung(nutz) if nutz else None,
+                OSM if u else None,
+                stand_a if u else None,
+            ),
+            ind(
+                "mikro",
+                "bildung",
+                _umfeld_text(u, ("kita", "schule")),
+                _bildung(nutz) if nutz else None,
+                OSM if u else None,
+                stand_a if u else None,
+            ),
+            eigen("mikro", "laerm"),
+            eigen("mikro", "hochwasser"),
+        ],
+        grund,
+    )
+    if a and u is None:
+        hinweise.append("Umfelddaten (OpenStreetMap) fehlen – Mikrolage nur aus eigenen Angaben.")
+
+    # Zukunft
+    t10 = (a or {}).get("trend_10j")
+    zukunft = teilscore(
+        "Zukunft (Entwicklung)",
+        [
+            ind(
+                "zukunft",
+                "bevoelkerung_10j",
+                _pct(t10, True),
+                _schwelle(t10, sw.get("bevoelkerung_10j", []), True),
+                "Wikidata (CC0)" if t10 is not None else None,
+                stand_a if t10 is not None else None,
+            ),
+            eigen("zukunft", "bevoelkerungsprognose"),
+            eigen("zukunft", "neubau_konkurrenz"),
+        ],
+    )
+
+    gg = c.get("gesamt_gewichte", {})
+    teile = {"makro": makro, "mikro": mikro, "zukunft": zukunft}
+    gesamt = None
+    if all(t.score is not None for t in teile.values()):
+        gesamt = sum(t.score * gg.get(k, 0) for k, t in teile.items()) / sum(gg.get(k, 0) for k in teile)
+    else:
+        hinweise.append("Gesamtscore erst, wenn Makro-, Mikro- und Zukunftsscore berechenbar sind.")
+    if r:
+        quellen.append(f"KI-Standortrecherche vom {stand_r or '–'} (Angaben mit Quelle prüfen)")
+    if any(getattr(e, k) is not None for k in StandortEingaben.model_fields if k != "quellen"):
+        quellen.append("eigene Angaben")
+    return Standort(makro, mikro, zukunft, gesamt, gen, zielgruppen(prop, nutz), quellen, hinweise)
+
+
+def _umfeld_text(u: dict | None, keys: tuple[str, ...]) -> str:
+    if not u:
+        return "unbekannt"
+    teile = []
+    for k in keys:
+        v = u.get(k)
+        if v:
+            teile.append(f"{v['bezeichnung']}: {v['anzahl']}" + (f" (≤{v['naechste_m']} m)" if v["naechste_m"] else ""))
+    return ", ".join(teile) or "unbekannt"

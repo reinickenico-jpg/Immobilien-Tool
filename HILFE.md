@@ -157,6 +157,30 @@ Unter **🧮 Analyse → Sanierungsfahrplan** plant das Tool die großen Bauteil
 - Das Register (Erneuerung, Zustand, Kosten mit Quelle) speicherst du je Objekt. Die Faustwerte stehen in
   `config/defaults.json → sanierung`, die Lebensdauern unter `risiko.komponenten_zyklus_jahre`.
 
+## Standortbewertung (Makro, Mikro, Zukunft)
+
+Unter **🧮 Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0–100 Punkte:
+
+| Teil | Indikatoren (Gewicht) | Daten |
+|---|---|---|
+| Makrolage | Einwohnerentwicklung 5 Jahre (30), Arbeitslosenquote (25), Leerstandsquote (30), Marktliquidität (Wiederverkauf) (15) | Live-Abgleich, KI-Recherche, eigene Angaben |
+| Mikrolage | ÖPNV (Haltestelle, Bahnhof) (25), Versorgung (Supermarkt, Arzt, Apotheke) (20), Kita und Schule (15), Lärm (20), Hochwasser/Starkregen (20) | OpenStreetMap, eigene Angaben |
+| Zukunft | Einwohnerentwicklung 10 Jahre (40), Bevölkerungsprognose (30), Neubau-Konkurrenz (30) | Live-Abgleich, eigene Angaben |
+
+- **Gesamt** = 40 % Makro + 40 % Mikro + 20 % Zukunft – nur wenn alle drei berechenbar sind.
+- **Abdeckung:** Ein Teilscore entsteht nur, wenn mindestens 50 % des Gewichts mit Daten belegt sind. Fehlende
+  Werte zählen nie als 0, sie stehen als „unbekannt“ in der Tabelle.
+- **Kein Mikroscore ohne genaue Adresse:** Findet der Live-Abgleich keine Hausnummer (nur Straße oder Ort) und
+  hast du keine Koordinaten eingetragen, gibt es keinen Mikroscore. Dann gelten die Umfeldzahlen für den
+  Ortsmittelpunkt, nicht für dein Objekt. Bei älteren Abgleichen: „Jetzt aktualisieren“ klicken.
+- **Quellen:** Jede Zeile zeigt Quelle und Stand. Eigene Arbeitslosen- und Leerstandsquoten haben Vorrang vor der
+  KI-Recherche. Zu Lärm, Hochwasser usw. trägst du die Quelle selbst ein (z. B. Hochwassergefahrenkarte des
+  Landes, Lärmkarte, Wegweiser Kommune).
+- **Zielgruppen:** aus den Wohnungsgrößen – bis 40 m² Singles, Studierende, Pendler; bis 65 m² Singles und Paare;
+  bis 90 m² Paare, kleine Familien; darüber Familien. Mit genauer Adresse prüft das Tool, ob Kita/Schule bzw. ÖPNV
+  in der Nähe sind.
+- Schwellen und Gewichte: `config/defaults.json → standort`.
+
 ## Risikosimulation (Monte Carlo)
 
 Ganz unten in **🧮 Analyse → Stresstests**. Die einzelnen Stresstests verändern immer nur eine Größe. Die

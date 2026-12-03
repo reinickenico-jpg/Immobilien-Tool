@@ -38,6 +38,7 @@ from realestate import (  # noqa: E402
     prozess,
     risiken,
     sanierung,
+    standort,
     verhandlung,
     weg,
 )
@@ -2177,8 +2178,95 @@ def live_panel(prop: Property) -> None:
     st.divider()
 
 
+STANDORT_AUSWAHL = {
+    "laerm": ("Lärm (Straße, Bahn, Gewerbe)", ["gering", "mittel", "hoch"]),
+    "hochwasser": ("Hochwasser-/Starkregenrisiko", ["keins", "gering", "mittel", "hoch"]),
+    "marktliquiditaet": ("Marktliquidität (wie schnell verkäuflich)", ["hoch", "mittel", "niedrig"]),
+    "bevoelkerungsprognose": ("Bevölkerungsprognose (z. B. Wegweiser Kommune)", ["wachsend", "stabil", "schrumpfend"]),
+    "neubau_konkurrenz": ("Neubau-Konkurrenz im Umfeld", ["gering", "mittel", "hoch"]),
+}
+
+
+def standort_abschnitt(prop: Property) -> None:
+    """Roadmap #13: Makro-, Mikro-, Zukunftsscore (Logik in realestate.standort)."""
+    st.markdown("#### 🧭 Standortbewertung: Makro, Mikro, Zukunft")
+    key = f"standort:{ss.pid}" if ss.pid else None
+    e = standort.StandortEingaben.model_validate(db.kv_get(key) or {}) if key else standort.StandortEingaben()
+    abg = None
+    if prop.adresse or prop.ort or prop.lat is not None:
+        roh = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
+        abg = json.loads(roh) if roh else None
+    rech = recherche_laden(prop) or {}
+    daten = {**rech.get("daten", {}), "abgerufen": rech.get("abgerufen")} if rech else None
+    with st.expander("Eigene Angaben (Lärm, Hochwasser, Liquidität, Prognose, Neubau)", expanded=False):
+        with st.form(f"standort_form_{ss.pid}"):
+            werte: dict = {}
+            quellen: dict = {}
+            for f, (label, opts) in STANDORT_AUSWAHL.items():
+                c1, c2 = st.columns([2, 3])
+                akt = getattr(e, f)
+                v = c1.selectbox(label, ["unbekannt", *opts], index=(opts.index(akt) + 1) if akt in opts else 0)
+                werte[f] = None if v == "unbekannt" else v
+                quellen[f] = c2.text_input("Quelle", e.quellen.get(f, ""), key=f"sq_{f}", placeholder="Quelle, Stand")
+            for f, label in (("arbeitslosenquote", "Arbeitslosenquote %"), ("leerstandsquote", "Leerstandsquote %")):
+                c1, c2 = st.columns([2, 3])
+                kenn = c1.checkbox(f"{label} bekannt", getattr(e, f) is not None, key=f"sk_{f}")
+                v = c1.number_input(label, 0.0, 100.0, float(getattr(e, f) or 0.0), step=0.1, key=f"sv_{f}")
+                werte[f] = v if kenn else None
+                quellen[f] = c2.text_input("Quelle", e.quellen.get(f, ""), key=f"sq_{f}", placeholder="Quelle, Stand")
+            if st.form_submit_button("Speichern", disabled=not key):
+                e = standort.StandortEingaben(**werte, quellen={k: v for k, v in quellen.items() if v.strip()})
+                db.kv_set(key, e.model_dump())
+                st.rerun()
+        if not key:
+            st.caption("Objekt zuerst speichern, dann lassen sich die Angaben ablegen.")
+    s = standort.bewerten(prop, abg, daten, e)
+    k = st.columns(4)
+    for spalte, t in zip(k, (s.makro, s.mikro, s.zukunft), strict=False):
+        spalte.metric(
+            t.name.split(" (")[0],
+            "unbekannt" if t.score is None else f"{t.score:.0f}/100",
+            help=f"Abdeckung {t.abdeckung:.0%}" + (f" – {t.grund}" if t.grund else ""),
+        )
+    k[3].metric("Gesamt", "unbekannt" if s.gesamt is None else f"{s.gesamt:.0f}/100")
+    for t in (s.makro, s.mikro, s.zukunft):
+        if t.grund:
+            st.caption(f"{t.name}: {t.grund}")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Bereich": t.name.split(" (")[0],
+                    "Indikator": i.name,
+                    "Wert": i.wert,
+                    "Punkte": "–" if i.punkte is None else f"{i.punkte * 100:.0f} %",
+                    "Gewicht": f"{i.gewicht:.0f}",
+                    "Quelle": i.quelle or "–",
+                    "Stand": i.stand or "–",
+                }
+                for t in (s.makro, s.mikro, s.zukunft)
+                for i in t.indikatoren
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    if s.zielgruppen:
+        st.markdown("**Zielgruppen nach Wohnungsgröße**")
+        st.dataframe(
+            pd.DataFrame(
+                [{"Zielgruppe": z.gruppe, "Einheiten": z.einheiten, "Passung": z.passung} for z in s.zielgruppen]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    st.caption(" ".join(s.hinweise) + (" Quellen: " + "; ".join(s.quellen) if s.quellen else ""))
+    st.divider()
+
+
 def location_tab(prop: Property) -> None:
     live_panel(prop)
+    standort_abschnitt(prop)
     c1, c2 = st.columns([3, 2])
     with c1:
         st.markdown("**Lage-Score (0–100)** – jede Teilwertung begründen; ohne Adresse nur vorläufig.")

@@ -63,7 +63,7 @@ python -m pytest
 | Steuern | AfA nach Baujahr, Gebäudeanteil, 15-%-Grenze, Steuerergebnis ohne Tilgung/Rücklagen, vereinfacht & progressiv (§ 32a EStG, Soli, KiSt), Szenarien 25/30/35/38,5 % |
 | Entwicklung | Prognose bis 50 Jahre: Miete (jährlich/Stufen), Kosten, Wert, Restschuld, Nettovermögen, kumulierter CF, IRR |
 | Stresstests | Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins; Monte-Carlo-Risikosimulation mit korrelierten Risiken, Quantilen und Liquiditätsreserve |
-| Lage | Lage-Score 0–100 mit Begründung je Kriterium, Radar, Karte, Recherche-Links |
+| Lage | Lage-Score 0–100 mit Begründung je Kriterium, Radar, Karte, Recherche-Links; Standortbewertung Makro/Mikro/Zukunft mit Abdeckung, Quelle je Indikator und Zielgruppen – Mikroscore nur mit hausnummerngenauer Adresse |
 | Mieten | Vergleichsmieten mit Quelle/Datum, Statistik, § 558 BGB (Kappung 15/20 %, Fristen), Modernisierungsumlage |
 | Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export) |
 | Checklisten | ~100 Punkte: Exposé-Prüfung, Unterlagen, Besichtigung, Finanzierung/Bank, Kaufvertrag/Notar, Übergabe/Steuer, je Objekt gespeichert |
@@ -107,6 +107,7 @@ src/realestate/
   bank.py                    Bank-Sicht: LTV, Beleihungswert/-auslauf, Haushalt nach Kauf, Anschluss
   datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
   sanierung.py               Bauteilregister, Sanierungsfahrplan, Rücklagen und Sonderumlagen
+  standort.py                Makro-, Mikro-, Zukunftsscore, Zielgruppen, Datenabdeckung
   montecarlo.py              Monte-Carlo-Simulation kombinierter Risiken (reproduzierbar per Seed)
   marktwert.py               Vergleichs-, Ertrags-, Sachwert, DCF und Marktwertband
   verhandlung.py             Preisgrenzen, belegte Argumente, Angebotsentwurf

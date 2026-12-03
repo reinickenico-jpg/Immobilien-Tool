@@ -330,5 +330,162 @@
       "wertsteigerung": -0.6,
       "anschlusszins": 0.3
     }
+  },
+  "standort": {
+    "_hinweis": "Roadmap #13. Punkte 0–1 je Indikator, Teilscores 0–100 als gewichteter Mittelwert der vorhandenen Indikatoren. Schwellen: Wert >= Schwelle (Bevölkerung) bzw. <= Schwelle (Quoten in %) ergibt die Punkte. Faustwerte, editierbar.",
+    "mindest_abdeckung": 0.5,
+    "gesamt_gewichte": {
+      "makro": 0.4,
+      "mikro": 0.4,
+      "zukunft": 0.2
+    },
+    "gewichte": {
+      "makro": {
+        "bevoelkerung_5j": 30,
+        "arbeitslosenquote": 25,
+        "leerstandsquote": 30,
+        "marktliquiditaet": 15
+      },
+      "mikro": {
+        "oepnv": 25,
+        "versorgung": 20,
+        "bildung": 15,
+        "laerm": 20,
+        "hochwasser": 20
+      },
+      "zukunft": {
+        "bevoelkerung_10j": 40,
+        "bevoelkerungsprognose": 30,
+        "neubau_konkurrenz": 30
+      }
+    },
+    "schwellen": {
+      "bevoelkerung_5j": [
+        [
+          0.03,
+          1.0
+        ],
+        [
+          0.01,
+          0.8
+        ],
+        [
+          -0.01,
+          0.6
+        ],
+        [
+          -0.03,
+          0.4
+        ],
+        [
+          -0.06,
+          0.2
+        ]
+      ],
+      "bevoelkerung_10j": [
+        [
+          0.06,
+          1.0
+        ],
+        [
+          0.02,
+          0.8
+        ],
+        [
+          -0.02,
+          0.6
+        ],
+        [
+          -0.06,
+          0.4
+        ],
+        [
+          -0.12,
+          0.2
+        ]
+      ],
+      "arbeitslosenquote": [
+        [
+          4,
+          1.0
+        ],
+        [
+          6,
+          0.75
+        ],
+        [
+          8,
+          0.5
+        ],
+        [
+          10,
+          0.25
+        ]
+      ],
+      "leerstandsquote": [
+        [
+          2,
+          1.0
+        ],
+        [
+          4,
+          0.75
+        ],
+        [
+          6,
+          0.5
+        ],
+        [
+          9,
+          0.25
+        ]
+      ]
+    },
+    "stufen": {
+      "laerm": {
+        "gering": 1.0,
+        "mittel": 0.5,
+        "hoch": 0.0
+      },
+      "hochwasser": {
+        "keins": 1.0,
+        "gering": 0.7,
+        "mittel": 0.3,
+        "hoch": 0.0
+      },
+      "marktliquiditaet": {
+        "hoch": 1.0,
+        "mittel": 0.6,
+        "niedrig": 0.2
+      },
+      "bevoelkerungsprognose": {
+        "wachsend": 1.0,
+        "stabil": 0.6,
+        "schrumpfend": 0.2
+      },
+      "neubau_konkurrenz": {
+        "gering": 1.0,
+        "mittel": 0.6,
+        "hoch": 0.2
+      }
+    },
+    "zielgruppen": [
+      [
+        40,
+        "Singles, Studierende, Pendler"
+      ],
+      [
+        65,
+        "Singles und Paare"
+      ],
+      [
+        90,
+        "Paare, kleine Familien"
+      ],
+      [
+        null,
+        "Familien"
+      ]
+    ]
   }
 }

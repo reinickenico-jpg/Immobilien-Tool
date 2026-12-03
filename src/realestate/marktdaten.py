@@ -111,6 +111,9 @@ class Gemeinde:
     plz: str | None = None
     stadtteil: str | None = None
     anzeige: str | None = None
+    # "adresse" (Hausnummer gefunden), "koordinaten" (vom Nutzer), "strasse" oder "ort" – Grundlage für den
+    # Mikroscore (standort.py): ohne hausnummerngenauen Punkt kein scheinpräziser Mikroscore.
+    genauigkeit: str | None = None
 
 
 def adresse_aufloesen(adresse: str | None, plz: str | None, ort: str | None) -> Gemeinde | None:
@@ -139,7 +142,16 @@ def adresse_aufloesen(adresse: str | None, plz: str | None, ort: str | None) -> 
         g.anzeige = f"{hit.get('display_name')} – ACHTUNG: gefundene PLZ {g.plz} weicht von {plz} ab"
     g.stadtteil = stadtteil
     g.anzeige = hit.get("display_name")
+    g.genauigkeit = genauigkeit_aus_treffer(addr, adresse)
     return g
+
+
+def genauigkeit_aus_treffer(addr: dict, adresse: str | None) -> str:
+    if addr.get("house_number"):
+        return "adresse"
+    if adresse and addr.get("road"):
+        return "strasse"
+    return "ort"
 
 
 def gemeinde_aus_koordinaten(lat: float, lon: float) -> Gemeinde | None:
@@ -381,6 +393,8 @@ def live_abgleich(
     try:
         if lat is not None and lon is not None:
             g = gemeinde_aus_koordinaten(lat, lon)
+            if g:
+                g.genauigkeit = "koordinaten"
         else:
             g = adresse_aufloesen(adresse, plz, ort)
         if g:
