@@ -23,6 +23,7 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ### Geändert
 - Der Live-Abgleich speichert jetzt die Genauigkeit des gefundenen Punkts (Hausnummer, Straße, Ort,
   Koordinaten). Ältere Abgleiche gelten bis zur Aktualisierung als ungenau.
+- Modell-Version 1.3.0 (neue Rechenregeln: Sanierungsfahrplan, Monte Carlo, Standortbewertung).
 
 ## [0.6.0] – 2026-12-03
 
