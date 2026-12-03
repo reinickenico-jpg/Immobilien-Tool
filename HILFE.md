@@ -43,7 +43,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 |---|---|
 | 📊 Dashboard | Alle gespeicherten Objekte mit Ampel, Karte und Phase |
 | ➕ Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
-| 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Diagramme, Live-Regler, Export |
+| 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Marktwert, Diagramme, Live-Regler, Export |
 | 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
@@ -124,6 +124,27 @@ Ampel Beleihungsauslauf: 🟢 bis 80 % · 🟡 bis 100 % · 🔴 darüber. Vollf
 fast immer über 100 % – dann rechnen Banken mit Zinsaufschlag oder verlangen Eigenkapital. Marktwert und
 Beleihungswert der Bank kannst du eintragen; sie werden je Objekt gespeichert. Die Faustwerte stehen in
 `config/defaults.json → bank`.
+
+## Marktwert (was ist das Objekt wert?)
+
+Unter **🧮 Analyse → Marktwert** rechnet das Tool vier Verfahren **getrennt** – vereinfacht nach der
+Wertermittlungsverordnung (ImmoWertV), **kein Gutachten**:
+
+| Verfahren | So wird gerechnet | Was du dafür eintragen musst |
+|---|---|---|
+| Vergleichswert | Median der Vergleichspreise je m² × Wohnfläche. Echte Kaufpreise (*Transaktion*) gehen vor; nur Inseratspreise (*Angebot*) bekommen 10 % Abschlag | Vergleichspreise mit Datum und Quelle (Grundstücksmarktbericht, Gutachterausschuss, Inserate) |
+| Ertragswert | Jahresmiete × (1 − 25 % Bewirtschaftungskosten) × Barwertfaktor aus Restnutzungsdauer und Liegenschaftszins (Standard 3,5 %) + abgezinster Bodenwert | nichts zwingend; besser: Marktmiete, Liegenschaftszins des Gutachterausschusses, Bodenrichtwert |
+| Sachwert | Herstellungskosten je m² × Wohnfläche × Restnutzungsdauer ÷ 80 Jahre + Bodenwert, × Sachwertfaktor | Herstellungskosten je m² (sonst „unbekannt“) |
+| DCF | Reinerträge der nächsten 10 Jahre mit Mietsteigerung plus Verkaufswert am Ende, abgezinst mit 5,5 % | nichts zwingend |
+
+- **Restnutzungsdauer** = 80 Jahre − Alter, mindestens 15 Jahre. Ohne Baujahr bleiben Ertrags- und Sachwert „unbekannt“.
+- **Bodenwert** = Bodenrichtwert (kostenlos über BORIS, Stichtag mit eintragen) × anteilige Grundstücksfläche
+  (Miteigentumsanteil × Grundstück). Ohne Bodenwert ist der Wert eher eine Untergrenze.
+- **Marktwertband** = vom kleinsten bis zum größten berechneten Verfahren, Mitte = Median. Daneben steht, ob der
+  Kaufpreis über, im oder unter dem Band liegt.
+- Fehlen Daten, steht dort **„unbekannt“** – das Tool erfindet keine Werte.
+- Das Marktwertband ist **nicht** dein Zielpreis: Was du zahlen solltest, ergibt sich aus Rendite und Cashflow
+  (Reiter *Zielpreise*). Die Faustwerte stehen in `config/defaults.json → marktwert`.
 
 ## Was bedeuten die Kennzahlen?
 

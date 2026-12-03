@@ -32,6 +32,7 @@ from realestate import (  # noqa: E402
     household,
     ki,
     marktdaten,
+    marktwert,
     prozess,
     risiken,
     weg,
@@ -1038,6 +1039,7 @@ def page_analysis() -> None:
             "Steuern",
             "Entwicklung über Jahre",
             "Stresstests",
+            "Marktwert",
             "Zielpreise",
             "Lage",
             "Mietvergleich",
@@ -1418,6 +1420,8 @@ def page_analysis() -> None:
             f"CF vor Steuern danach: **{eur(si['cf_vor_mit_finanzierung'])}** · {si['hinweis']}"
         )
     with tabs[7]:
+        marktwert_tab(prop, A)
+    with tabs[8]:
         st.dataframe(
             pd.DataFrame(
                 [
@@ -1441,11 +1445,11 @@ def page_analysis() -> None:
         c[2].metric("Obergrenze", eur(s["obergrenze"], 0))
         c[3].metric("Break-even-Miete / Monat", eur(f.break_even_miete))
         st.caption(s["hinweis"] + " Break-even numerisch gelöst (inkl. Mindestprovision/festen Kosten).")
-    with tabs[8]:
-        location_tab(prop)
     with tabs[9]:
-        rent_tab(prop)
+        location_tab(prop)
     with tabs[10]:
+        rent_tab(prop)
+    with tabs[11]:
         st.markdown(f"### {A.bewertung.fazit}")
         rows = []
         for kk, vv in A.bewertung.kriterien.items():
@@ -1465,7 +1469,7 @@ def page_analysis() -> None:
         st.caption(
             "Qualitative Bewertung – keine statistisch validierte Prognose. Gute Lage kompensiert keinen negativen Cashflow."
         )
-    with tabs[11]:
+    with tabs[12]:
         vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
         md = markdown_report(A, vergleich)
         c = st.columns(4)
@@ -1500,6 +1504,121 @@ def page_analysis() -> None:
                 )
         with st.expander("Report-Vorschau"):
             st.markdown(md)
+
+
+def marktwert_laden(pid: int | None) -> marktwert.MarktwertEingaben:
+    raw = db.kv_get(f"marktwert:{pid}") if pid else None
+    return marktwert.MarktwertEingaben.model_validate(raw) if raw else marktwert.MarktwertEingaben()
+
+
+def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
+    """Marktwert (Roadmap #9): Vergleichs-, Ertrags-, Sachwert und DCF getrennt; Band ≠ Investitionspreis."""
+    e = marktwert_laden(ss.pid)
+    with st.expander("Grundlagen erfassen (Vergleichspreise, BORIS, Liegenschaftszins)", expanded=not e.vergleiche):
+        st.caption(
+            "Transaktionen = tatsächlich gezahlte Preise (Grundstücksmarktbericht, Kaufpreissammlung, Gutachten); "
+            "Angebote = Inseratspreise. Bodenrichtwert kostenlos über BORIS (Stichtag mit erfassen)."
+        )
+        df = pd.DataFrame(
+            [v.model_dump() for v in e.vergleiche] or [],
+            columns=["preis_qm", "art", "datum", "quelle"],
+        )
+        df["datum"] = pd.to_datetime(df["datum"], errors="coerce")
+        neu = st.data_editor(
+            df,
+            num_rows="dynamic",
+            width="stretch",
+            key="mw_vergleiche",
+            column_config={
+                "preis_qm": st.column_config.NumberColumn("€/m²", min_value=0.0, step=50.0),
+                "art": st.column_config.SelectboxColumn(
+                    "Art", options=[marktwert.ANGEBOT, marktwert.TRANSAKTION], default=marktwert.ANGEBOT
+                ),
+                "datum": st.column_config.DateColumn("Datum", format="DD.MM.YYYY"),
+                "quelle": st.column_config.TextColumn("Quelle"),
+            },
+        )
+        c = st.columns(3)
+        brw = c[0].number_input("Bodenrichtwert €/m²", 0.0, value=e.bodenrichtwert_qm, step=10.0) or None
+        brw_d = c[1].date_input("Stichtag Bodenrichtwert", value=e.bodenrichtwert_datum, format="DD.MM.YYYY")
+        brw_q = c[2].text_input("Quelle Bodenrichtwert", value=e.bodenrichtwert_quelle or "BORIS")
+        c = st.columns(3)
+        gst = c[0].number_input("Grundstücksanteil m² (MEA × Fläche)", 0.0, value=e.grundstuecksanteil_qm) or None
+        lz = c[1].number_input(
+            "Liegenschaftszins % (leer = Faustwert)",
+            0.0,
+            15.0,
+            value=e.liegenschaftszins * 100 if e.liegenschaftszins else None,
+            step=0.1,
+        )
+        mm = c[2].number_input("Marktmiete €/m² (leer = IST-Miete)", 0.0, value=e.marktmiete_qm, step=0.1) or None
+        c = st.columns(2)
+        nhk = c[0].number_input("Herstellungskosten €/m² (für Sachwert)", 0.0, value=e.herstellungskosten_qm) or None
+        swf = c[1].number_input("Sachwertfaktor (leer = 1,0)", 0.0, 3.0, value=e.sachwertfaktor, step=0.05) or None
+        vergleiche = []
+        for r in neu.to_dict("records"):
+            preis = none_if_nan(r.get("preis_qm"))
+            if not preis or preis <= 0:
+                continue
+            d = r.get("datum")
+            vergleiche.append(
+                marktwert.Vergleich(
+                    preis_qm=float(preis),
+                    art=r.get("art") or marktwert.ANGEBOT,
+                    datum=None if d is None or pd.isna(d) else pd.Timestamp(d).date(),
+                    quelle=none_if_nan(r.get("quelle")) or None,
+                )
+            )
+        e = marktwert.MarktwertEingaben(
+            vergleiche=vergleiche,
+            bodenrichtwert_qm=brw,
+            bodenrichtwert_datum=brw_d,
+            bodenrichtwert_quelle=brw_q or None,
+            grundstuecksanteil_qm=gst,
+            liegenschaftszins=lz / 100 if lz else None,
+            marktmiete_qm=mm,
+            herstellungskosten_qm=nhk,
+            sachwertfaktor=swf,
+        )
+        if ss.pid:
+            if st.button("💾 Grundlagen speichern", key="mw_save"):
+                db.kv_set(f"marktwert:{ss.pid}", json.loads(e.model_dump_json()))
+                st.success("Gespeichert.")
+        else:
+            st.caption("Objekt speichern, um die Grundlagen dauerhaft abzulegen.")
+    r = marktwert.bewerten(prop, A.fin, e)
+    c = st.columns(4)
+    c[0].metric("Marktwert unten", eur(r.band_unten, 0))
+    c[1].metric("Marktwert Mitte", eur(r.band_mitte, 0))
+    c[2].metric("Marktwert oben", eur(r.band_oben, 0))
+    c[3].metric(
+        "Kaufpreis",
+        eur(r.kaufpreis, 0),
+        delta=pct(r.abweichung_mitte, 1) + " zur Mitte" if r.abweichung_mitte is not None else None,
+        delta_color="inverse",
+        help=f"Position: {r.position}",
+    )
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Verfahren": v.name,
+                    "Wert": eur(v.wert, 0) if v.wert is not None else "unbekannt",
+                    "Grundlage": v.grundlage,
+                    "Annahmen": " · ".join(v.annahmen),
+                }
+                for v in r.verfahren
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.markdown(
+        f"**Kaufpreis {r.position}.**" if r.position != "unbekannt" else "**Marktwert unbekannt** – Daten fehlen."
+    )
+    for h in r.hinweise:
+        st.caption("ℹ️ " + h)
+    st.caption("Marktwertband ≠ Investitionspreis: Die Zielpreise (nächster Reiter) folgen aus Rendite und Cashflow.")
 
 
 def bank_sicht_abschnitt(prop: Property, A) -> None:  # noqa: ANN001

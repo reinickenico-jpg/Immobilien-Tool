@@ -6,6 +6,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Marktwert** (Roadmap #9): Vergleichs-, Ertrags-, Sachwert und DCF als getrennte Verfahren; Transaktionen vor
+  Angeboten (Angebotsabschlag 10 %), Bodenrichtwert mit Stichtag und Quelle, Marktwertband mit Position des
+  Kaufpreises, getrennt von den strategischen Zielpreisen. Fehlende Daten ergeben „unbekannt“. Reiter
+  *Analyse → Marktwert*; Grundlagen je Objekt gespeichert. Modell-Version 1.2.0.
+
 ## [0.5.0] – 2026-12-03
 
 ### Neu

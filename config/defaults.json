@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.1.0",
+  "model_version": "1.2.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -191,5 +191,18 @@
     "mietansatz_haushalt": 0.75,
     "auslauf_gruen": 0.8,
     "auslauf_gelb": 1.0
+  },
+  "marktwert": {
+    "_hinweis": "Faustwerte für Roadmap #9 (vereinfacht nach ImmoWertV, kein Gutachten). Regionale Werte des Gutachterausschusses haben Vorrang.",
+    "angebot_abschlag": 0.1,
+    "liegenschaftszins": 0.035,
+    "bewirtschaftungskosten_quote": 0.25,
+    "gesamtnutzungsdauer": 80,
+    "restnutzungsdauer_min": 15,
+    "vergleiche_min": 3,
+    "vergleich_max_alter_jahre": 3,
+    "dcf_jahre": 10,
+    "diskontzins": 0.055,
+    "exit_aufschlag": 0.005
   }
 }

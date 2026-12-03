@@ -57,3 +57,12 @@ def test_alle_seiten_in_hilfe():
     seiten = [z.strip().strip('",') for z in app[start : app.index("]", start)].splitlines()[1:] if z.strip()]
     for s in seiten:
         assert f"| {s} |" in HILFE, f"Seite {s} fehlt in HILFE.md"
+
+
+def test_marktwert_faustwerte_in_hilfe():
+    m = load_defaults()["marktwert"]
+    assert f"bekommen {_pct(m['angebot_abschlag'])} Abschlag" in HILFE
+    assert f"Liegenschaftszins (Standard {_pct(m['liegenschaftszins'])})" in HILFE
+    assert f"(1 − {_pct(m['bewirtschaftungskosten_quote'])} Bewirtschaftungskosten)" in HILFE
+    assert f"= {m['gesamtnutzungsdauer']} Jahre − Alter, mindestens {m['restnutzungsdauer_min']} Jahre" in HILFE
+    assert f"nächsten {m['dcf_jahre']} Jahre" in HILFE and f"abgezinst mit {_pct(m['diskontzins'])}" in HILFE
