@@ -115,11 +115,18 @@ st.markdown(
 
 
 @st.cache_resource
-def get_storage() -> Storage:
-    return Storage()
+def get_storage(pfad: str) -> Storage:
+    """Eine Verbindung je Datenbankdatei – ein geänderter Datenordner (IMMO_DATEN) wird so erkannt."""
+    return Storage(pfad)
 
 
-db = get_storage()
+def aktueller_db_pfad() -> str:
+    import realestate.storage as storage_mod
+
+    return str(storage_mod.DEFAULT_DB or daten_ordner() / "immo.sqlite")
+
+
+db = get_storage(aktueller_db_pfad())
 
 
 def load_profile() -> TaxProfile:
@@ -216,7 +223,9 @@ with st.sidebar:
     st.markdown("## Immobilien")
     st.caption("INVESTMENT WORKSPACE")
     st.caption(f"App {__version__} · Modell {model_version()}")
-    seite = st.radio("Navigation", SEITEN, label_visibility="collapsed", key="nav", format_func=lambda label: label.split(" ", 1)[-1])
+    seite = st.radio(
+        "Navigation", SEITEN, label_visibility="collapsed", key="nav", format_func=lambda label: label.split(" ", 1)[-1]
+    )
     veraltet = marktdaten.parameter_veraltet()
     if veraltet:
         st.warning("Rechts-/Steuerparameter prüfen: " + ", ".join(veraltet))
@@ -1905,7 +1914,9 @@ def page_dashboard() -> None:
     header.title("Investment Analytics Center")
     header.caption("Analyse, Vergleich und Bewertung von Immobilieninvestments")
     action.button(
-        "Exposé importieren", type="primary", width="stretch",
+        "Exposé importieren",
+        type="primary",
+        width="stretch",
         on_click=lambda: ss.update(nav=SEITEN[1]),
     )
     latest = db.latest_analyses()
@@ -1963,7 +1974,8 @@ def page_dashboard() -> None:
     min_yield = f5.number_input("Mindestrendite (%)", min_value=0.0, value=0.0, step=0.5)
     max_price = f6.number_input("Max. Kaufpreis (€; 0 = unbegrenzt)", min_value=0, value=0, step=10000)
     sel = [
-        i for i in items
+        i
+        for i in items
         if (not bl or i["bundesland"] in bl)
         and (not status or i["status"] in status)
         and (not nur_ist or i["miete_status"] == "belegt")
@@ -1991,49 +2003,76 @@ def page_dashboard() -> None:
     left, middle, right = st.columns([2, 2, 1.5])
     ranked = sorted(known, key=lambda i: i["bruttorendite"], reverse=True)
     names = [f"{i['name']} (#{i['id']})" for i in ranked]
-    fig = go.Figure(go.Bar(
-        x=names, y=[100 * i["bruttorendite"] for i in ranked],
-        marker_color=charts.SERIES[0], hovertemplate="%{x}: %{y:.2f} %<extra></extra>",
-    ))
+    fig = go.Figure(
+        go.Bar(
+            x=names,
+            y=[100 * i["bruttorendite"] for i in ranked],
+            marker_color=charts.SERIES[0],
+            hovertemplate="%{x}: %{y:.2f} %<extra></extra>",
+        )
+    )
     fig.add_hline(y=100 * z["bruttorendite_min"], line_dash="dash", line_color=charts.SERIES[1])
     fig.update_layout(title="Bruttorendite – Vergleich", height=310, margin=dict(l=10, r=10, t=45, b=10))
     fig.update_yaxes(ticksuffix="%")
     left.plotly_chart(fig, width="stretch")
     scatter = [i for i in known if i["cf_vor_monat"] is not None]
-    fig = go.Figure(go.Scatter(
-        x=[i["cf_vor_monat"] for i in scatter],
-        y=[100 * i["bruttorendite"] for i in scatter],
-        text=[i["name"] for i in scatter], mode="markers",
-        marker=dict(color=charts.SERIES[0], size=10),
-        hovertemplate="%{text}<br>%{x:.0f} €/Monat<br>%{y:.2f} %<extra></extra>",
-    ))
+    fig = go.Figure(
+        go.Scatter(
+            x=[i["cf_vor_monat"] for i in scatter],
+            y=[100 * i["bruttorendite"] for i in scatter],
+            text=[i["name"] for i in scatter],
+            mode="markers",
+            marker=dict(color=charts.SERIES[0], size=10),
+            hovertemplate="%{text}<br>%{x:.0f} €/Monat<br>%{y:.2f} %<extra></extra>",
+        )
+    )
     fig.update_layout(title="Rendite vs. Cashflow", height=310, margin=dict(l=10, r=10, t=45, b=10))
     fig.update_xaxes(title="Cashflow vor Steuer €/Monat")
     fig.update_yaxes(ticksuffix="%")
     middle.plotly_chart(fig, width="stretch")
     priced = [i for i in sel if i["kaufpreis"] is not None and i["kaufpreis"] > 0]
-    fig = go.Figure(go.Pie(
-        labels=[f"{i['name']} (#{i['id']})" for i in priced],
-        values=[i["kaufpreis"] for i in priced], hole=0.65,
-        marker=dict(colors=charts.SEQ_BLUE), textinfo="percent",
-    ))
-    fig.update_layout(title="Investitionsstruktur", height=310, showlegend=False,
-                      margin=dict(l=10, r=10, t=45, b=10))
+    fig = go.Figure(
+        go.Pie(
+            labels=[f"{i['name']} (#{i['id']})" for i in priced],
+            values=[i["kaufpreis"] for i in priced],
+            hole=0.65,
+            marker=dict(colors=charts.SEQ_BLUE),
+            textinfo="percent",
+        )
+    )
+    fig.update_layout(title="Investitionsstruktur", height=310, showlegend=False, margin=dict(l=10, r=10, t=45, b=10))
     right.plotly_chart(fig, width="stretch")
     st.subheader("Objektvergleich")
     fields = {
-        "kaufpreis": "Kaufpreis €", "erwerbskosten": "Erwerbskosten €", "darlehen": "Darlehen €",
-        "rate": "Rate €/Monat", "ist_kaltmiete": "IST-Kaltmiete €/Monat",
-        "soll_miete": "SOLL-Miete €/Monat", "wohnungen": "Wohnungen", "wohnflaeche": "Wohnfläche m²",
-        "bruttorendite": "Bruttorendite %", "faktor": "Faktor", "noi_monat": "NOI €/Monat",
-        "dscr_vor": "DSCR", "cf_vor_monat": "CF vor Steuer €/Monat",
-        "cf_nach_monat": "CF nach Steuer €/Monat", "steuerergebnis": "Steuerergebnis €",
-        "break_even_preis": "Break-even €", "lage_score": "Lage-Score", "bewertung": "Historische Bewertung",
+        "kaufpreis": "Kaufpreis €",
+        "erwerbskosten": "Erwerbskosten €",
+        "darlehen": "Darlehen €",
+        "rate": "Rate €/Monat",
+        "ist_kaltmiete": "IST-Kaltmiete €/Monat",
+        "soll_miete": "SOLL-Miete €/Monat",
+        "wohnungen": "Wohnungen",
+        "wohnflaeche": "Wohnfläche m²",
+        "bruttorendite": "Bruttorendite %",
+        "faktor": "Faktor",
+        "noi_monat": "NOI €/Monat",
+        "dscr_vor": "DSCR",
+        "cf_vor_monat": "CF vor Steuer €/Monat",
+        "cf_nach_monat": "CF nach Steuer €/Monat",
+        "steuerergebnis": "Steuerergebnis €",
+        "break_even_preis": "Break-even €",
+        "lage_score": "Lage-Score",
+        "bewertung": "Historische Bewertung",
     }
     rows = []
     for i in sel:
-        row = {"ID": i["id"], "Objekt": i["name"], "Ort": i["ort"], "Status": i["status"],
-               "Mietdaten": i["miete_status"], "Stand": i["datum"]}
+        row = {
+            "ID": i["id"],
+            "Objekt": i["name"],
+            "Ort": i["ort"],
+            "Status": i["status"],
+            "Mietdaten": i["miete_status"],
+            "Stand": i["datum"],
+        }
         for key, label in fields.items():
             value = i.get(key)
             row[label] = value * 100 if key == "bruttorendite" and value is not None else value
@@ -2051,19 +2090,28 @@ def page_dashboard() -> None:
         "Alle": list(fields.values()),
     }
     group = st.radio("Kennzahlengruppe", list(groups), horizontal=True, label_visibility="collapsed")
-    visible = st.multiselect("Kennzahlen anzeigen", list(fields.values()), default=groups[group], key=f"dash_cols_{group}")
+    visible = st.multiselect(
+        "Kennzahlen anzeigen", list(fields.values()), default=groups[group], key=f"dash_cols_{group}"
+    )
     st.dataframe(df[["ID", "Objekt", "Ort", "Status", "Mietdaten", *visible]], hide_index=True, width="stretch")
-    st.download_button("Vergleich als CSV", df.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
-                       file_name="investment-vergleich.csv", mime="text/csv")
+    st.download_button(
+        "Vergleich als CSV",
+        df.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+        file_name="investment-vergleich.csv",
+        mime="text/csv",
+    )
     metric = st.selectbox("Diagramm-Kennzahl", list(fields.values()), index=8)
     plot = df[["ID", "Objekt", metric]].dropna(subset=[metric]).copy()
     if not plot.empty:
         plot["Objekt"] = plot["Objekt"] + " (#" + plot["ID"].astype(str) + ")"
         st.bar_chart(plot.set_index("Objekt")[metric])
     st.subheader("Direktvergleich")
-    ids = st.multiselect("Objekte nebeneinander vergleichen", df["ID"].tolist(),
-                         default=df["ID"].tolist()[:min(3, len(df))],
-                         format_func=lambda pid: str(df.loc[df["ID"] == pid, "Objekt"].iloc[0]) + f" (#{pid})")
+    ids = st.multiselect(
+        "Objekte nebeneinander vergleichen",
+        df["ID"].tolist(),
+        default=df["ID"].tolist()[: min(3, len(df))],
+        format_func=lambda pid: str(df.loc[df["ID"] == pid, "Objekt"].iloc[0]) + f" (#{pid})",
+    )
     if ids:
         comparison = df[df["ID"].isin(ids)].copy()
         comparison["Objekt"] = comparison["Objekt"] + " (#" + comparison["ID"].astype(str) + ")"

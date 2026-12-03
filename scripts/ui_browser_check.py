@@ -18,8 +18,16 @@ def main():
     out = Path("ui-screenshots")
     out.mkdir(exist_ok=True)
     proc = subprocess.Popen(
-        [sys.executable, "-m", "streamlit", "run", "app.py", "--server.headless=true",
-         "--server.address=127.0.0.1", "--server.port=8501"]
+        [
+            sys.executable,
+            "-m",
+            "streamlit",
+            "run",
+            "app.py",
+            "--server.headless=true",
+            "--server.address=127.0.0.1",
+            "--server.port=8501",
+        ]
     )
     try:
         for _ in range(60):
