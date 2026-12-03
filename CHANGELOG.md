@@ -26,6 +26,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Cashflow **nach** Steuern und den oberen Marktwert statt nur den Cashflow vor Steuern. Sie kommen überall
   (Analyse, Report, Angebot, Makleranfrage) aus derselben Berechnung.
 
+### Behoben
+- **Abgeschnittene Kennzahlen** (Roadmap #23): Werte und Bezeichnungen der Kennzahlkarten auf Dashboard und Analyse
+  wurden bei 1024–1440 px mit „…“ abgekürzt. Karten jetzt in 2 × 3 bzw. 3 × 4, Schriftgröße passt sich an, Text
+  bricht um statt abgeschnitten zu werden. Die Browserprüfung „UI Browser“ prüft das mit gespeicherten Beispielobjekten.
+
 ## [0.5.0] – 2026-12-03
 
 ### Neu

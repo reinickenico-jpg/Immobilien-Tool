@@ -101,7 +101,13 @@ st.markdown(
         border: 1px solid rgba(128,128,128,.24);
         border-radius: 4px; padding: .8rem 1rem;
     }
-    [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
+    [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: clamp(1.2rem, 1.7vw, 2.1rem);}
+    /* Werte nie mit „…“ abschneiden (Roadmap #23): lieber umbrechen */
+    [data-testid="stMetricValue"], [data-testid="stMetricValue"] *,
+    [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
+        overflow: visible !important; text-overflow: clip !important; white-space: normal !important;
+    }
+    [data-testid="stMetricLabel"] p {overflow-wrap: anywhere; hyphens: auto;}
     .stButton button, .stDownloadButton button {border-radius: 4px; min-height: 2.5rem;}
     [data-testid="stDataFrame"] {border-radius: 4px;}
     h1, h2, h3 {letter-spacing: -.015em;}
@@ -1014,7 +1020,7 @@ def page_analysis() -> None:
         st.info("Szenario aktiv (Regler): Kaufpreis/Miete weichen von den erfassten Daten ab.")
     st.markdown(f"#### {A.bewertung.fazit}")
 
-    c = st.columns(6)
+    c = st.columns(4) + st.columns(4) + st.columns(4)  # 3 × 4 statt 2 × 6: nichts abgeschnitten (Roadmap #23)
     kpi(c[0], "Kaufpreis", eur(f.kosten.kaufpreis, 0))
     c[1].metric(
         "IST-Bruttorendite", badge(f.bruttorendite, "bruttorendite", pct), help="IST-Kaltmiete × 12 / Kaufpreis"
@@ -1027,17 +1033,16 @@ def page_analysis() -> None:
         help=f"{eur(t.cf_nach_steuern_monat)} – vereinfachte Steuerrechnung",
     )
     c[5].metric("DSCR vor Rücklagen", badge(f.dscr_vor, "dscr_vor", num), help="modelliert, keine Bankzusage")
-    c = st.columns(6)
-    kpi(c[0], "Erwerbskosten K", eur(f.kosten.gesamt, 0))
-    kpi(c[1], "Darlehen L", eur(f.darlehen, 0), f"Finanzierungsquote {pct(f.finanzierungsquote)}")
-    kpi(c[2], "Rate / Monat", eur(f.rate))
-    kpi(c[3], "Faktor", num(f.kaufpreisfaktor, 1))
+    kpi(c[6], "Erwerbskosten K", eur(f.kosten.gesamt, 0))
+    kpi(c[7], "Darlehen L", eur(f.darlehen, 0), f"Finanzierungsquote {pct(f.finanzierungsquote)}")
+    kpi(c[8], "Rate / Monat", eur(f.rate))
+    kpi(c[9], "Faktor", num(f.kaufpreisfaktor, 1))
     kpi(
-        c[4],
+        c[10],
         "Break-even-Preis",
         eur(A.strategie["break_even_preis"], 0) if A.strategie["break_even_preis"] else "kein positiver",
     )
-    kpi(c[5], "Wohnfläche", qm(prop.wohnflaeche))
+    kpi(c[11], "Wohnfläche", qm(prop.wohnflaeche))
 
     tabs = st.tabs(
         [
@@ -2313,11 +2318,11 @@ def page_dashboard() -> None:
     known = [i for i in sel if i["bruttorendite"] is not None]
     cash = [i["cf_vor_monat"] for i in sel if i["cf_vor_monat"] is not None]
     dscr = [i["dscr_vor"] for i in sel if i["dscr_vor"] is not None]
-    c = st.columns(6)
+    c = st.columns(3) + st.columns(3)  # 2 × 3 statt 6 nebeneinander: Werte bleiben lesbar (Roadmap #23)
     c[0].metric("Objekte", len(sel))
     c[1].metric("Kaufpreisvolumen", eur(sum(i["kaufpreis"] or 0 for i in sel), 0))
     c[2].metric("Ø Bruttorendite", pct(sum(i["bruttorendite"] for i in known) / len(known)) if known else "–")
-    c[3].metric("Ø Cashflow vor St.", eur(sum(cash) / len(cash)) if cash else "–")
+    c[3].metric("Ø Cashflow vor St.", eur(sum(cash) / len(cash), 0) if cash else "–")
     c[4].metric("Ø DSCR", num(sum(dscr) / len(dscr)) if dscr else "–")
     c[5].metric("Beste Rendite", pct(max(i["bruttorendite"] for i in known)) if known else "–")
     st.caption(
