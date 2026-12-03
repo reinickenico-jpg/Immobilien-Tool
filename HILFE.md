@@ -47,7 +47,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 | 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
-| 🔁 Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Besichtigung, Bankangebote, Dokumente, Angebot, Fristen |
+| 🔁 Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
 | ⚖️ Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
 | 🏦 Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank |
 | ⚙️ Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand |
@@ -143,6 +143,23 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
   Elektrik, Bädern), Energie, Rücklagen & WEG, Hausgeld, Mieten, Ort, Rendite, Recht und den Dokumentfunden.
   Die Faustwerte (z. B. Rücklage unter 7 € je m² und Jahr = schwach) stehen in `config/defaults.json`.
 - Gescannte PDFs ohne Text: über **KI über claude.ai** auslesen lassen.
+
+## WEG & Sonderumlagen
+
+Unter **🔁 Prozess & Aufgaben → WEG & Sonderumlagen** trägst du Maßnahmen aus den Eigentümerversammlungen ein
+(Dach, Fassade, Heizung …) – mit Status (geplant, beschlossen, angefochten, abgelehnt, erledigt), Beschlussdatum,
+Fälligkeit und Beleg (z. B. „Protokoll 12.05.2025, TOP 3“). Das Tool rechnet den Anteil deines Objekts:
+
+> Anteil = (Kosten gesamt − Entnahme aus der Erhaltungsrücklage) × Anteil laut Verteilungsschlüssel
+> Beispiel: (200.000 € − 50.000 €) × 20 % (200/1.000 MEA) = **30.000 €**
+
+- Schlüssel: Miteigentumsanteile (MEA), Anzahl Einheiten, Fläche oder ein abweichender Prozentsatz laut Beschluss.
+- Fehlen Kosten oder Schlüsselwerte, bleibt der Betrag **unbekannt** (nicht 0).
+- „Käufer zahlt“ abhaken oder abwählen, sobald der Kaufvertrag das regelt; Maßnahmen, die der Verkäufer trägt,
+  zählen nicht in deine Liquiditätslücke.
+- **Liquiditätslücke** = deine Anteile minus Liquiditätsreserve (Seitenleiste der Analyse → Finanzierung).
+- Sonderumlagen mit Betrag aus hochgeladenen Protokollen lassen sich per Knopf als Entwurf übernehmen.
+- Ergebnisse erscheinen auch unter **Analyse → Stärken & Risiken**.
 
 ## KI kostenlos über dein Claude-Abo
 

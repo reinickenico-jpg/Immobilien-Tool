@@ -33,6 +33,7 @@ from realestate import (  # noqa: E402
     marktdaten,
     prozess,
     risiken,
+    weg,
 )
 from realestate import atlas as atlas_mod  # noqa: E402
 from realestate.config import (  # noqa: E402
@@ -539,7 +540,8 @@ def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
         )
     funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
     rech = (recherche_laden(prop) or {}).get("daten")
-    pts = risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech)
+    weg_a = weg.auswerten(weg_laden(ss.pid), ss.ass.financing.liquiditaetsreserve) if ss.pid else None
+    pts = risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a)
     z = risiken.zusammenfassung(pts)
     c = st.columns(4)
     c[0].metric("✅ Stärken", z[risiken.GUT])
@@ -2485,6 +2487,116 @@ def phase_setzen(pid: int, phase: str) -> int:
     return n
 
 
+def weg_laden(pid: int) -> weg.WegDaten:
+    raw = db.kv_get(f"weg:{pid}")
+    return weg.WegDaten.model_validate(raw) if raw else weg.WegDaten()
+
+
+def weg_tab() -> None:
+    if not ss.pid:
+        st.info("Bitte ein gespeichertes Objekt laden.")
+        return
+    w = weg_laden(ss.pid)
+    st.caption(
+        "Maßnahmen aus Eigentümerversammlungen mit Beschlussstatus und Beleg. Anteil des Objekts = (Kosten − "
+        "Entnahme aus der Erhaltungsrücklage) × Anteil laut Verteilungsschlüssel. Fehlende Angaben bleiben unbekannt."
+    )
+    with st.form("weg_bezug"):
+        c = st.columns(4)
+        w.mea_objekt = c[0].number_input("MEA des Objekts", 0.0, value=w.mea_objekt, step=1.0) or None
+        w.mea_gesamt = c[1].number_input("MEA gesamt", 0.0, value=w.mea_gesamt, step=100.0) or None
+        w.einheiten_objekt = c[2].number_input("Einheiten des Objekts", 0, value=w.einheiten_objekt, step=1) or None
+        w.einheiten_gesamt = c[3].number_input("Einheiten der WEG", 0, value=w.einheiten_gesamt, step=1) or None
+        c = st.columns(3)
+        w.flaeche_objekt = c[0].number_input("Fläche Objekt m²", 0.0, value=w.flaeche_objekt, step=1.0) or None
+        w.flaeche_gesamt = c[1].number_input("Fläche WEG m²", 0.0, value=w.flaeche_gesamt, step=10.0) or None
+        w.ruecklage_gesamt = c[2].number_input(
+            "Erhaltungsrücklage der WEG €", 0.0, value=w.ruecklage_gesamt, step=1000.0
+        )
+        df = pd.DataFrame(
+            [json.loads(m.model_dump_json()) for m in w.massnahmen] or [], columns=list(weg.Massnahme.model_fields)
+        )
+        for col in ("beschluss_datum", "faellig"):
+            df[col] = pd.to_datetime(df[col], errors="coerce").dt.date
+        df["anteil_individuell"] = pd.to_numeric(df["anteil_individuell"], errors="coerce") * 100
+        ed = st.data_editor(
+            df,
+            num_rows="dynamic",
+            hide_index=True,
+            width="stretch",
+            key="weg_ed",
+            column_config={
+                "bezeichnung": st.column_config.TextColumn("Maßnahme", required=True),
+                "kosten_gesamt": st.column_config.NumberColumn("Kosten gesamt €", format="%.0f"),
+                "ruecklage_entnahme": st.column_config.NumberColumn("aus Rücklage €", format="%.0f"),
+                "schluessel": st.column_config.SelectboxColumn(
+                    "Schlüssel", options=list(weg.SCHLUESSEL), required=True
+                ),
+                "anteil_individuell": st.column_config.NumberColumn("indiv. Anteil %", format="%.2f"),
+                "status": st.column_config.SelectboxColumn("Status", options=weg.STATUS, required=True),
+                "beschluss_datum": st.column_config.DateColumn("Beschluss", format="DD.MM.YYYY"),
+                "faellig": st.column_config.DateColumn("fällig", format="DD.MM.YYYY"),
+                "beleg": st.column_config.TextColumn("Beleg (Protokoll/TOP)"),
+                "kaeufer_traegt": st.column_config.CheckboxColumn("Käufer zahlt"),
+            },
+        )
+        if st.form_submit_button("Speichern", type="primary"):
+            neu = []
+            for _, r in ed.iterrows():
+                d = {k: none_if_nan(v) for k, v in r.items()}
+                if not d.get("bezeichnung"):
+                    continue
+                if d.get("anteil_individuell") is not None:
+                    d["anteil_individuell"] = d["anteil_individuell"] / 100
+                d["schluessel"] = d.get("schluessel") or "MEA"
+                d["status"] = d.get("status") or "geplant"
+                d["ruecklage_entnahme"] = d.get("ruecklage_entnahme") or 0.0
+                d["beleg"] = d.get("beleg") or ""
+                neu.append(weg.Massnahme(**d))
+            w.massnahmen = neu
+            db.kv_set(f"weg:{ss.pid}", json.loads(w.model_dump_json()))
+            st.success("Gespeichert.")
+    funde = db.kv_get(f"dokfunde:{ss.pid}", []) or []
+    vorschlaege = weg.vorschlaege_aus_funden(funde)
+    if vorschlaege and st.button(f"{len(vorschlaege)} Maßnahme(n) aus Dokumentfunden übernehmen"):
+        w.massnahmen += vorschlaege
+        db.kv_set(f"weg:{ss.pid}", json.loads(w.model_dump_json()))
+        st.rerun()
+    a = weg.auswerten(w, ss.ass.financing.liquiditaetsreserve)
+    if a.ergebnisse:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Maßnahme": e.bezeichnung,
+                        "Status": e.status,
+                        "Kosten": eur(e.kosten_gesamt, 0),
+                        "aus Rücklage": eur(e.ruecklage_entnahme, 0),
+                        "umzulegen": eur(e.umzulegen, 0),
+                        "Anteil": pct(e.anteil) if e.anteil is not None else e.anteil_text,
+                        "Betrag Objekt": eur(e.betrag_objekt, 0),
+                        "Käufer zahlt": {True: "ja", False: "nein (Verkäufer)", None: "ungeklärt"}[e.kaeufer_traegt],
+                        "Beleg": e.beleg[:80],
+                    }
+                    for e in a.ergebnisse
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        c = st.columns(4)
+        c[0].metric("Beschlossen (Anteil Objekt)", eur(a.summe_beschlossen, 0))
+        c[1].metric("Geplant/angefochten", eur(a.summe_geplant, 0))
+        c[2].metric("Liquiditätsreserve", eur(a.liquiditaetsreserve, 0), help="Seitenleiste der Analyse → Finanzierung")
+        c[3].metric(
+            "Liquiditätslücke (alles)", eur(a.luecke_gesamt, 0), help=f"nur beschlossen: {eur(a.luecke_beschlossen, 0)}"
+        )
+        if a.ruecklage_rest is not None:
+            st.caption(f"Erhaltungsrücklage nach geplanten Entnahmen: {eur(a.ruecklage_rest, 0)}")
+        for h in a.hinweise:
+            st.warning(h)
+
+
 def suchprofil_laden() -> prozess.Suchprofil:
     raw = db.kv_get("suchprofil")
     return prozess.Suchprofil.model_validate(raw) if raw else prozess.Suchprofil()
@@ -2496,12 +2608,13 @@ def page_process() -> None:
         "Vom Suchen bis zum Bestand: Phase je Objekt, automatische Aufgaben mit Fristen, Schnellcheck, "
         "Besichtigung, Bankangebote, Dokumente, Angebot und Erinnerungen."
     )
-    t_pipe, t_tasks, t_check, t_besicht, t_bank, t_docs, t_offer, t_rem = st.tabs(
+    t_pipe, t_tasks, t_check, t_besicht, t_weg, t_bank, t_docs, t_offer, t_rem = st.tabs(
         [
             "Pipeline",
             "Aufgaben",
             "Suchprofil & Schnellcheck",
             "Besichtigung",
+            "WEG & Sonderumlagen",
             "Bankangebote",
             "Dokumente",
             "Kaufpreisangebot",
@@ -2785,6 +2898,8 @@ def page_process() -> None:
                 language=None,
             )
             st.caption("Wird nicht automatisch versendet.")
+    with t_weg:
+        weg_tab()
     with t_rem:
         if not ss.prop:
             st.info("Bitte ein Objekt laden.")

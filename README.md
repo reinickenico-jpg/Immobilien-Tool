@@ -70,7 +70,7 @@ python -m pytest
 | Dokumente & Risiken | Mehrere Dateien/Links auf einmal; lokale Risikosuche in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen, Exposés und Makler-Mails; Reiter „Stärken & Risiken“ mit Bauteil-Lebensdauer, Rücklagen-, Hausgeld-, Lage- und Mietbewertung |
 | KI kostenlos | Auftragstexte für claude.ai (eigenes Abo): Exposé-Auslese, Dokumentprüfung, Standortrecherche; Antwort einfügen → geprüft übernommen |
 | KI per API (optional, kostenpflichtig) | Claude liest Exposé-Text, PDF, Scans und Screenshots inkl. Einzelmieten mit Beleg; Standortrecherche per Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitsmarkt) mit Quellen |
-| Prozess | Phasen von Suche bis Bestand, automatische Aufgaben mit Fristen, Suchprofil-Schnellcheck, Besichtigungsprotokoll, Bankangebote-Vergleich, Dokumentablage, Kaufpreisangebot, Fristen im Bestand |
+| Prozess | WEG-Maßnahmen und Sonderumlagen nach Verteilungsschlüssel, Phasen von Suche bis Bestand, automatische Aufgaben mit Fristen, Suchprofil-Schnellcheck, Besichtigungsprotokoll, Bankangebote-Vergleich, Dokumentablage, Kaufpreisangebot, Fristen im Bestand |
 | Vergleich | Alle Objekte nebeneinander mit denselben aktuellen Annahmen; jedes erfasste Angebot wird automatisch gespeichert |
 | Tilgung | frei wählbar: Anfangstilgung %, Wunschrate €/Monat oder schuldenfrei in n Jahren |
 
@@ -99,6 +99,7 @@ src/realestate/
   prozess.py                 Phasen, Aufgaben, Schnellcheck, Besichtigung, Bankangebote, Fristen
   dokumente.py               Text aus Dateien, Dokumenttyp, Risikosuche mit Beleg
   risiken.py                 Stärken-&-Risiken-Übersicht
+  weg.py                     WEG-Maßnahmen, Verteilungsschlüssel, Sonderumlagen, Liquiditätslücke
   datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
   report.py / charts.py      Export, Diagramme
   pipeline.py                Bündelt eine komplette Analyse (eine Quelle für UI, Report, Speicherung)
