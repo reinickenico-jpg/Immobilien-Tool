@@ -12,6 +12,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Gesamtverschuldung und Anschlussfinanzierung (Auslauf und Rate beim Stresszins); Faustwerte in
   `config/defaults.json → bank`. Ausdrücklich keine Kreditzusage.
 
+## [0.4.0] – 2026-12-03
+
 ### Geändert
 - **Kaltmieten-Erkennung:** ausdrücklich bezeichnete Kaltmieten (auch Jahreswerte) werden erkannt und als „kalt“
   übernommen; bei Paketen werden nur nummerierte Einheiten (WE 1, WE 2 …) mit eindeutiger Kaltmiete zugeordnet.
