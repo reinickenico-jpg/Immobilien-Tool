@@ -64,7 +64,7 @@ python -m pytest
 | Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export) |
 | Checklisten | ~100 Punkte: Exposé-Prüfung, Unterlagen, Besichtigung, Finanzierung/Bank, Kaufvertrag/Notar, Übergabe/Steuer, je Objekt gespeichert |
 | Kommunikation | Makleranfrage-Baukasten (kurz/ausführlich, nie automatischer Versand) |
-| Bank | Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
+| Bank | Bank-Sicht (LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss), Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
 | Live-Abgleich | Automatisch: Gemeinde/Bundesland/AGS (OSM Nominatim), Einwohner-Zeitreihe (Wikidata), Umfeld (OSM Overpass); Cache mit automatischer Erneuerung nach 30 Tagen; optional GENESIS mit Token |
 | Dokumente & Risiken | Mehrere Dateien/Links auf einmal; lokale Risikosuche in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen, Exposés und Makler-Mails; Reiter „Stärken & Risiken“ mit Bauteil-Lebensdauer, Rücklagen-, Hausgeld-, Lage- und Mietbewertung |
@@ -100,6 +100,7 @@ src/realestate/
   dokumente.py               Text aus Dateien, Dokumenttyp, Risikosuche mit Beleg
   risiken.py                 Stärken-&-Risiken-Übersicht
   weg.py                     WEG-Maßnahmen, Verteilungsschlüssel, Sonderumlagen, Liquiditätslücke
+  bank.py                    Bank-Sicht: LTV, Beleihungswert/-auslauf, Haushalt nach Kauf, Anschluss
   datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
   report.py / charts.py      Export, Diagramme
   pipeline.py                Bündelt eine komplette Analyse (eine Quelle für UI, Report, Speicherung)

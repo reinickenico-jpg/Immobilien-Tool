@@ -106,6 +106,25 @@ In der Seitenleiste unter *Finanzierung → Tilgung festlegen über*:
 | Schleswig-Holstein | 6,5 % |
 | Thüringen | 5 % |
 
+## Bank-Sicht & Finanzierbarkeit
+
+Unter **🧮 Analyse → Finanzierung** (unten) siehst du das Objekt so, wie eine Bank grob rechnet – als
+Modellrechnung, **keine Kreditzusage**:
+
+| Kennzahl | Bedeutung |
+|---|---|
+| LTV | Darlehen ÷ Marktwert (ohne eigene Angabe: Kaufpreis als Näherung) |
+| Beleihungsauslauf | Darlehen ÷ Beleihungswert, z. B. 111.000 € ÷ 80.000 € = 138,75 % |
+| Beleihungswert | Angabe der Bank – sonst Schätzung: das Kleinere aus Marktwert minus 15 % Sicherheitsabschlag und einem Ertragswert (Jahreskaltmiete × 75 % ÷ 5 %) |
+| Blankoanteil | Darlehensteil über dem Beleihungswert – ohne Sicherheit, kostet meist Zinsaufschlag |
+| Miete im Bankansatz | Banken rechnen Mieten nur zu 75 % in die Haushaltsrechnung ein |
+| Haushalt nach Kauf | Überschuss laut Seite *Bankgespräch* + Miete im Bankansatz − Rate − Hausgeld − Verwaltung |
+
+Ampel Beleihungsauslauf: 🟢 bis 80 % · 🟡 bis 100 % · 🔴 darüber. Vollfinanzierungen inklusive Nebenkosten liegen
+fast immer über 100 % – dann rechnen Banken mit Zinsaufschlag oder verlangen Eigenkapital. Marktwert und
+Beleihungswert der Bank kannst du eintragen; sie werden je Objekt gespeichert. Die Faustwerte stehen in
+`config/defaults.json → bank`.
+
 ## Was bedeuten die Kennzahlen?
 
 | Kennzahl | Bedeutung |

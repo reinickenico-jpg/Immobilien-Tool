@@ -10,6 +10,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **WEG & Sonderumlagen** (Roadmap #11): Maßnahmen mit Beschlussstatus, Datum, Fälligkeit und Beleg; Anteil des
   Objekts nach MEA, Einheiten, Fläche oder individuellem Schlüssel abzüglich Rücklagenentnahme; Liquiditätslücke
   gegenüber der Reserve; Übernahme aus Dokumentfunden; Ergebnisse in „Stärken & Risiken“.
+- **Bank-Sicht & Finanzierbarkeit** (Roadmap #12): LTV, Beleihungsauslauf mit Ampel, geschätzter Beleihungswert
+  (Sachwert- und Ertragswertansatz) oder Angabe der Bank, Blankoanteil, Mietansatz der Bank, Haushalt nach Kauf,
+  Gesamtverschuldung und Anschlussfinanzierung (Auslauf und Rate beim Stresszins); Faustwerte in
+  `config/defaults.json → bank`. Ausdrücklich keine Kreditzusage.
 - **Datenqualität** (Roadmap #8): Pflichtfelder mit Status belegt/angenommen/fehlt/widersprüchlich, Konflikte
   (Flächen, Mieten, widersprüchliche Belege), gewichtete Qualitätsquote und kritische Lücken mit Hinweis
   „Entscheidungsreif“ in der Analyse-Übersicht. Abnahmetests für Erfurt und Hof mit von Hand berechneten
