@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-from .finance import FinanceResult, analyze, price_table, strategic_prices
+from .finance import FinanceResult, analyze, price_table
+from .marktwert import Marktwert, MarktwertEingaben
+from .marktwert import bewerten as marktwert_bewerten
 from .models import Assumptions, Property
 from .projection import project
 from .scoring import LocationScore, OverallRating, location_score, overall_rating, red_flags
 from .tax import TaxResult, tax_analysis
 from .validation import validate
+from .verhandlung import Verhandlungsrahmen, rahmen
+from .weg import WegAuswertung
 
 
 @dataclass
@@ -25,6 +29,8 @@ class FullAnalysis:
     bewertung: OverallRating
     risiken: list[str]
     befunde: list[dict]
+    marktwert: Marktwert | None = None
+    verhandlung: Verhandlungsrahmen | None = None
 
     def summary(self) -> dict:
         f, t = self.fin, self.tax
@@ -67,6 +73,8 @@ class FullAnalysis:
             "bewertung": asdict(self.bewertung),
             "risiken": self.risiken,
             "befunde": self.befunde,
+            "marktwert": asdict(self.marktwert) if self.marktwert else None,
+            "verhandlung": asdict(self.verhandlung) if self.verhandlung else None,
         }
 
 
@@ -81,7 +89,12 @@ def run(
     lage_begruendung: dict | None = None,
     bewertung_manuell: dict | None = None,
     mit_prognose: bool = True,
+    marktwert_eingaben: MarktwertEingaben | None = None,
+    weg_auswertung: WegAuswertung | None = None,
+    max_eigenzuschuss_monat: float | None = None,
 ) -> FullAnalysis:
+    """Komplette Analyse. Marktwert und Verhandlungsrahmen (Roadmap #9/#16) gehören dazu, damit Oberfläche,
+    Report und Memorandum dieselben Preisgrenzen zeigen."""
     fin = analyze(prop, ass)
     tax = tax_analysis(prop, fin, ass.tax)
     proj = project(prop, ass, fin) if mit_prognose else {"zeilen": [], "kennzahlen": {}, "warnungen": []}
@@ -89,6 +102,15 @@ def run(
     if lage_punkte:
         lage = location_score(lage_punkte, lage_begruendung or {}, adresse_bekannt=bool(prop.adresse))
     bewertung = overall_rating(prop, fin, tax, lage, bewertung_manuell)
+    mw = marktwert_bewerten(prop, fin, marktwert_eingaben)
+    vr = rahmen(prop, ass, mw, weg_auswertung, max_eigenzuschuss_monat)
+    strategie = {
+        "erstangebot": vr.erstangebot,
+        "ziel": vr.zielpreis,
+        "obergrenze": vr.abbruchgrenze,
+        "break_even_preis": vr.cf_neutral_vor,
+        "hinweis": "Strategische Preise aus Rendite, Cashflow nach Steuern und Marktwert – keine Marktwertschätzung.",
+    }
     return FullAnalysis(
         prop,
         ass,
@@ -96,9 +118,11 @@ def run(
         tax,
         proj,
         price_table(prop, ass),
-        strategic_prices(prop, ass),
+        strategie,
         lage,
         bewertung,
         red_flags(prop, fin),
         validate(prop, fin),
+        mw,
+        vr,
     )

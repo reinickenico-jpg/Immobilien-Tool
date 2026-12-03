@@ -66,3 +66,9 @@ def test_marktwert_faustwerte_in_hilfe():
     assert f"(1 − {_pct(m['bewirtschaftungskosten_quote'])} Bewirtschaftungskosten)" in HILFE
     assert f"= {m['gesamtnutzungsdauer']} Jahre − Alter, mindestens {m['restnutzungsdauer_min']} Jahre" in HILFE
     assert f"nächsten {m['dcf_jahre']} Jahre" in HILFE and f"abgezinst mit {_pct(m['diskontzins'])}" in HILFE
+
+
+def test_verhandlung_regeln_in_hilfe():
+    v = load_defaults()["verhandlung"]
+    aufschlag = f"{v['erstangebot_rendite_aufschlag'] * 100:.0f} Prozentpunkt"
+    assert f"bevorzugter Rendite + {aufschlag} und Zielpreis, auf volle {v['erstangebot_rundung']} €" in HILFE

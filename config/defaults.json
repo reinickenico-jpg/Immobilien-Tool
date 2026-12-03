@@ -204,5 +204,10 @@
     "dcf_jahre": 10,
     "diskontzins": 0.055,
     "exit_aufschlag": 0.005
+  },
+  "verhandlung": {
+    "_hinweis": "Roadmap #16. Kein fester maximaler Eigenzuschuss (Spezifikation) – Nutzer kann ihn je Objekt setzen.",
+    "erstangebot_rundung": 500,
+    "erstangebot_rendite_aufschlag": 0.01
   }
 }

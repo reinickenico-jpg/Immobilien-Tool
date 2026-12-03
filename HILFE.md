@@ -146,6 +146,28 @@ Wertermittlungsverordnung (ImmoWertV), **kein Gutachten**:
 - Das Marktwertband ist **nicht** dein Zielpreis: Was du zahlen solltest, ergibt sich aus Rendite und Cashflow
   (Reiter *Zielpreise*). Die Faustwerte stehen in `config/defaults.json → marktwert`.
 
+## Verhandlung (was biete ich?)
+
+Unter **🧮 Analyse → Zielpreise & Verhandlung** stehen deine Preisgrenzen – alle mit denselben Annahmen gerechnet:
+
+| Grenze | Bedeutung |
+|---|---|
+| Mindestrendite / bevorzugte Rendite | Kaufpreis, bei dem die IST-Bruttorendite genau dein Ziel erreicht |
+| CF-neutral vor Steuern | Kaufpreis, bei dem der Cashflow vor Steuern genau 0 € ist (= Break-even-Preis) |
+| CF-neutral nach Steuern | Kaufpreis, bei dem der Cashflow nach Steuern genau 0 € ist |
+| Max. Eigenzuschuss | Kaufpreis, bei dem du nach Steuern genau den eingetragenen Betrag pro Monat zuschießt |
+| **Abbruchgrenze** | das Kleinste aus Mindestrendite-Preis, Cashflow-Grenze nach Steuern und oberem Marktwert – darüber nicht kaufen |
+| **Zielpreis** | das Kleinere aus Preis bei bevorzugter Rendite und Abbruchgrenze |
+| **Erstangebot** | das Kleinere aus Preis bei bevorzugter Rendite + 1 Prozentpunkt und Zielpreis, auf volle 500 € abgerundet |
+
+- Einen festen maximalen Eigenzuschuss gibt es nicht. Ohne Eintrag gilt „Cashflow nach Steuern neutral“.
+- Warum ist „CF-neutral nach Steuern“ oft **niedriger** als vor Steuern? Bei Cashflow 0 machst du steuerlich meist
+  Gewinn, weil die Tilgung nicht abziehbar ist – darauf zahlst du Steuern.
+- **Belegte Argumente** entstehen nur aus vorhandenen Daten (Marktwert, IST-Mieten, Leerstand, WEG-Sonderumlage,
+  Renovierung, Mängel, Energieklasse, DSCR) und nennen jeweils ihre Quelle.
+- Der **Angebotsentwurf** ist nur Text zum Kopieren. Das Tool versendet nichts; verbindlich wird ein Kauf erst beim Notar.
+- Dieselben Werte stehen im Report, im Reiter *Angebot* unter **🔁 Prozess & Aufgaben** und in der Makleranfrage.
+
 ## Was bedeuten die Kennzahlen?
 
 | Kennzahl | Bedeutung |

@@ -11,6 +11,14 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Angeboten (Angebotsabschlag 10 %), Bodenrichtwert mit Stichtag und Quelle, Marktwertband mit Position des
   Kaufpreises, getrennt von den strategischen Zielpreisen. Fehlende Daten ergeben „unbekannt“. Reiter
   *Analyse → Marktwert*; Grundlagen je Objekt gespeichert. Modell-Version 1.2.0.
+- **Verhandlungsassistent** (Roadmap #16): Preise bei 9/10 % Rendite, CF-neutral vor und nach Steuern,
+  optionaler maximaler Eigenzuschuss, Erstangebot, Zielpreis und Abbruchgrenze; belegte Argumente mit Quelle und
+  kopierfertiger Angebotsentwurf (kein Versand). Reiter *Analyse → Zielpreise & Verhandlung*.
+
+### Geändert
+- **Strategische Preise** (Erstangebot, Ziel, Abbruchgrenze – bisher „Obergrenze“) berücksichtigen jetzt den
+  Cashflow **nach** Steuern und den oberen Marktwert statt nur den Cashflow vor Steuern. Sie kommen überall
+  (Analyse, Report, Angebot, Makleranfrage) aus derselben Berechnung.
 
 ## [0.5.0] – 2026-12-03
 

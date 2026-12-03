@@ -313,10 +313,20 @@ def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str
         "",
         f"- Strategisches Erstangebot: **{eur(s['erstangebot'], 0)}**",
         f"- Zielpreis: **{eur(s['ziel'], 0)}**",
-        f"- Obergrenze: **{eur(s['obergrenze'], 0)}**",
+        f"- Abbruchgrenze: **{eur(s['obergrenze'], 0)}**",
         f"- {s['hinweis']}",
         "",
     ]
+    if a.verhandlung and a.verhandlung.argumente:
+        L += ["**Belegte Verhandlungsargumente:**", ""]
+        L += [f"- {x.text} *(Beleg: {x.beleg})*" for x in a.verhandlung.argumente] + [""]
+    if a.marktwert and a.marktwert.band_mitte is not None:
+        mw = a.marktwert
+        L += [
+            f"Marktwertband (Modell, kein Gutachten): {eur(mw.band_unten, 0)} – {eur(mw.band_oben, 0)}, "
+            f"Mitte {eur(mw.band_mitte, 0)}; Kaufpreis {mw.position}.",
+            "",
+        ]
     warns = sorted(set(f.warnungen + t.warnungen + a.projection.get("warnungen", [])))
     if warns:
         L += ["**Annahmen, Warnungen und fehlende Informationen:**", ""] + [f"- {w}" for w in warns] + [""]
