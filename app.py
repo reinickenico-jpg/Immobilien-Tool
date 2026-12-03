@@ -29,11 +29,14 @@ from realestate import (  # noqa: E402
     checklists,
     datenqualitaet,
     dokumente,
+    entscheidung,
     household,
     ki,
     marktdaten,
+    marktwert,
     prozess,
     risiken,
+    verhandlung,
     weg,
 )
 from realestate import atlas as atlas_mod  # noqa: E402
@@ -98,7 +101,13 @@ st.markdown(
         border: 1px solid rgba(128,128,128,.24);
         border-radius: 4px; padding: .8rem 1rem;
     }
-    [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
+    [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: clamp(1.2rem, 1.7vw, 2.1rem);}
+    /* Werte nie mit „…“ abschneiden (Roadmap #23): lieber umbrechen */
+    [data-testid="stMetricValue"], [data-testid="stMetricValue"] *,
+    [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
+        overflow: visible !important; text-overflow: clip !important; white-space: normal !important;
+    }
+    [data-testid="stMetricLabel"] p {overflow-wrap: anywhere; hyphens: auto;}
     .stButton button, .stDownloadButton button {border-radius: 4px; min-height: 2.5rem;}
     [data-testid="stDataFrame"] {border-radius: 4px;}
     h1, h2, h3 {letter-spacing: -.015em;}
@@ -213,6 +222,7 @@ SEITEN = [
     "📊 Dashboard",
     "➕ Objekt erfassen",
     "🧮 Analyse",
+    "🎯 Entscheidung",
     "🗺️ Rendite-Preisatlas",
     "✅ Checklisten",
     "✉️ Makleranfrage",
@@ -529,7 +539,8 @@ def ki_kostenlos_tab() -> None:
                 st.error(str(exc))
 
 
-def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
+def risiko_punkte(prop: Property, A) -> list:  # noqa: ANN001
+    """Stärken & Risiken aus allen gespeicherten Quellen – gleiche Grundlage für Analyse und Entscheidung."""
     abg = None
     if prop.adresse or prop.ort or prop.lat is not None:
         roh = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
@@ -542,7 +553,12 @@ def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
     funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
     rech = (recherche_laden(prop) or {}).get("daten")
     weg_a = weg.auswerten(weg_laden(ss.pid), ss.ass.financing.liquiditaetsreserve) if ss.pid else None
-    pts = risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a)
+    return risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a)
+
+
+def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
+    pts = risiko_punkte(prop, A)
+    funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
     z = risiken.zusammenfassung(pts)
     c = st.columns(4)
     c[0].metric("✅ Stärken", z[risiken.GUT])
@@ -997,14 +1013,14 @@ def page_analysis() -> None:
         st.info("Bitte zuerst ein Objekt erfassen oder laden.")
         return
     prop, ass, miet_delta = assumption_controls(ss.prop, ss.ass)
-    A = run(prop, ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell)
+    A = run(prop, ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, **objekt_kontext(ss.pid))
     f, t, b = A.fin, A.tax, A.fin.betrieb
     st.title(f"🧮 {prop.name}")
     if miet_delta or (ss.prop.kaufpreis and prop.kaufpreis != ss.prop.kaufpreis):
         st.info("Szenario aktiv (Regler): Kaufpreis/Miete weichen von den erfassten Daten ab.")
     st.markdown(f"#### {A.bewertung.fazit}")
 
-    c = st.columns(6)
+    c = st.columns(4) + st.columns(4) + st.columns(4)  # 3 × 4 statt 2 × 6: nichts abgeschnitten (Roadmap #23)
     kpi(c[0], "Kaufpreis", eur(f.kosten.kaufpreis, 0))
     c[1].metric(
         "IST-Bruttorendite", badge(f.bruttorendite, "bruttorendite", pct), help="IST-Kaltmiete × 12 / Kaufpreis"
@@ -1017,17 +1033,16 @@ def page_analysis() -> None:
         help=f"{eur(t.cf_nach_steuern_monat)} – vereinfachte Steuerrechnung",
     )
     c[5].metric("DSCR vor Rücklagen", badge(f.dscr_vor, "dscr_vor", num), help="modelliert, keine Bankzusage")
-    c = st.columns(6)
-    kpi(c[0], "Erwerbskosten K", eur(f.kosten.gesamt, 0))
-    kpi(c[1], "Darlehen L", eur(f.darlehen, 0), f"Finanzierungsquote {pct(f.finanzierungsquote)}")
-    kpi(c[2], "Rate / Monat", eur(f.rate))
-    kpi(c[3], "Faktor", num(f.kaufpreisfaktor, 1))
+    kpi(c[6], "Erwerbskosten K", eur(f.kosten.gesamt, 0))
+    kpi(c[7], "Darlehen L", eur(f.darlehen, 0), f"Finanzierungsquote {pct(f.finanzierungsquote)}")
+    kpi(c[8], "Rate / Monat", eur(f.rate))
+    kpi(c[9], "Faktor", num(f.kaufpreisfaktor, 1))
     kpi(
-        c[4],
+        c[10],
         "Break-even-Preis",
         eur(A.strategie["break_even_preis"], 0) if A.strategie["break_even_preis"] else "kein positiver",
     )
-    kpi(c[5], "Wohnfläche", qm(prop.wohnflaeche))
+    kpi(c[11], "Wohnfläche", qm(prop.wohnflaeche))
 
     tabs = st.tabs(
         [
@@ -1038,7 +1053,8 @@ def page_analysis() -> None:
             "Steuern",
             "Entwicklung über Jahre",
             "Stresstests",
-            "Zielpreise",
+            "Marktwert",
+            "Zielpreise & Verhandlung",
             "Lage",
             "Mietvergleich",
             "Bewertung & Fazit",
@@ -1418,6 +1434,8 @@ def page_analysis() -> None:
             f"CF vor Steuern danach: **{eur(si['cf_vor_mit_finanzierung'])}** · {si['hinweis']}"
         )
     with tabs[7]:
+        marktwert_tab(prop, A)
+    with tabs[8]:
         st.dataframe(
             pd.DataFrame(
                 [
@@ -1434,18 +1452,12 @@ def page_analysis() -> None:
             hide_index=True,
             width="stretch",
         )
-        s = A.strategie
-        c = st.columns(4)
-        c[0].metric("Strategisches Erstangebot", eur(s["erstangebot"], 0))
-        c[1].metric("Zielpreis", eur(s["ziel"], 0))
-        c[2].metric("Obergrenze", eur(s["obergrenze"], 0))
-        c[3].metric("Break-even-Miete / Monat", eur(f.break_even_miete))
-        st.caption(s["hinweis"] + " Break-even numerisch gelöst (inkl. Mindestprovision/festen Kosten).")
-    with tabs[8]:
-        location_tab(prop)
+        verhandlung_abschnitt(prop, A)
     with tabs[9]:
-        rent_tab(prop)
+        location_tab(prop)
     with tabs[10]:
+        rent_tab(prop)
+    with tabs[11]:
         st.markdown(f"### {A.bewertung.fazit}")
         rows = []
         for kk, vv in A.bewertung.kriterien.items():
@@ -1465,7 +1477,7 @@ def page_analysis() -> None:
         st.caption(
             "Qualitative Bewertung – keine statistisch validierte Prognose. Gute Lage kompensiert keinen negativen Cashflow."
         )
-    with tabs[11]:
+    with tabs[12]:
         vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
         md = markdown_report(A, vergleich)
         c = st.columns(4)
@@ -1500,6 +1512,221 @@ def page_analysis() -> None:
                 )
         with st.expander("Report-Vorschau"):
             st.markdown(md)
+
+
+def verhandlung_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
+    """Verhandlungsassistent (Roadmap #16): Preisgrenzen, belegte Argumente, Angebotsentwurf ohne Versand."""
+    r = A.verhandlung
+    st.markdown("#### 🤝 Verhandlungsrahmen")
+    if ss.pid:
+        gespeichert = (db.kv_get(f"verhandlung:{ss.pid}", {}) or {}).get("max_eigenzuschuss_monat")
+        ez = st.number_input(
+            "Maximaler Eigenzuschuss nach Steuern € / Monat (leer = Cashflow-neutral)",
+            0.0,
+            value=gespeichert,
+            step=25.0,
+            key="vh_ez",
+        )
+        if (ez or None) != gespeichert:
+            db.kv_set(f"verhandlung:{ss.pid}", {"max_eigenzuschuss_monat": ez or None})
+            st.rerun()
+    c = st.columns(3)
+    c[0].metric("Erstangebot", eur(r.erstangebot, 0))
+    c[1].metric("Zielpreis", eur(r.zielpreis, 0))
+    c[2].metric(
+        "Abbruchgrenze",
+        eur(r.abbruchgrenze, 0),
+        help=f"bestimmt durch: {r.abbruch_grund}",
+    )
+    if r.abstand_abbruch is not None:
+        if r.abstand_abbruch > 0:
+            st.warning(
+                f"⛔ Angebotspreis {eur(r.kaufpreis, 0)} liegt {eur(r.abstand_abbruch, 0)} über der Abbruchgrenze "
+                f"({r.abbruch_grund})."
+            )
+        else:
+            st.success(f"✅ Angebotspreis liegt {eur(-r.abstand_abbruch, 0)} unter der Abbruchgrenze.")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Grenze": "Marktwert unten / Mitte / oben",
+                    "Preis": " / ".join(eur(x, 0) for x in (r.marktwert_unten, r.marktwert_mitte, r.marktwert_oben)),
+                },
+                {
+                    "Grenze": f"Mindestrendite {pct(ziele()['bruttorendite_min'], 0)}",
+                    "Preis": eur(r.preis_rendite_min, 0),
+                },
+                {
+                    "Grenze": f"Bevorzugte Rendite {pct(ziele()['bruttorendite_bevorzugt'], 0)}",
+                    "Preis": eur(r.preis_rendite_bevorzugt, 0),
+                },
+                {"Grenze": "CF-neutral vor Steuern", "Preis": eur(r.cf_neutral_vor, 0)},
+                {"Grenze": "CF-neutral nach Steuern", "Preis": eur(r.cf_neutral_nach, 0)},
+                {
+                    "Grenze": f"Max. Eigenzuschuss {eur(r.max_eigenzuschuss_monat, 0)}/Monat nach Steuern"
+                    if r.max_eigenzuschuss_monat
+                    else "Max. Eigenzuschuss (nicht gesetzt)",
+                    "Preis": eur(r.preis_eigenzuschuss, 0),
+                },
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.markdown("**Belegte Argumente**")
+    if r.argumente:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {"Argument": a.text, "Beleg": a.beleg, "Wirkung": eur(a.betrag, 0) if a.betrag else ""}
+                    for a in r.argumente
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    else:
+        st.caption("Keine belegten Argumente aus den vorhandenen Daten – Unterlagen und Besichtigung ergänzen.")
+    entwurf = verhandlung.angebotsentwurf(prop, r)
+    if entwurf:
+        with st.expander("Angebotsentwurf (zum Kopieren – wird nie automatisch versendet)"):
+            st.code(entwurf, language=None)
+    for h in r.hinweise:
+        st.caption("ℹ️ " + h)
+    st.caption(
+        f"Break-even-Miete: {eur(A.fin.break_even_miete)}/Monat. Alle Grenzen numerisch gelöst mit denselben Annahmen."
+    )
+
+
+def objekt_kontext(pid: int | None) -> dict:
+    """Je Objekt gespeicherte Eingaben für Marktwert, WEG und Verhandlung – gleiche Basis für alle Seiten."""
+    if not pid:
+        return {}
+    vh_raw = db.kv_get(f"verhandlung:{pid}", {}) or {}
+    return {
+        "marktwert_eingaben": marktwert_laden(pid),
+        "weg_auswertung": weg.auswerten(weg_laden(pid), ss.ass.financing.liquiditaetsreserve)
+        if db.kv_get(f"weg:{pid}")
+        else None,
+        "max_eigenzuschuss_monat": vh_raw.get("max_eigenzuschuss_monat"),
+    }
+
+
+def marktwert_laden(pid: int | None) -> marktwert.MarktwertEingaben:
+    raw = db.kv_get(f"marktwert:{pid}") if pid else None
+    return marktwert.MarktwertEingaben.model_validate(raw) if raw else marktwert.MarktwertEingaben()
+
+
+def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
+    """Marktwert (Roadmap #9): Vergleichs-, Ertrags-, Sachwert und DCF getrennt; Band ≠ Investitionspreis."""
+    e = marktwert_laden(ss.pid)
+    with st.expander("Grundlagen erfassen (Vergleichspreise, BORIS, Liegenschaftszins)", expanded=not e.vergleiche):
+        st.caption(
+            "Transaktionen = tatsächlich gezahlte Preise (Grundstücksmarktbericht, Kaufpreissammlung, Gutachten); "
+            "Angebote = Inseratspreise. Bodenrichtwert kostenlos über BORIS (Stichtag mit erfassen)."
+        )
+        df = pd.DataFrame(
+            [v.model_dump() for v in e.vergleiche] or [],
+            columns=["preis_qm", "art", "datum", "quelle"],
+        )
+        df["datum"] = pd.to_datetime(df["datum"], errors="coerce")
+        neu = st.data_editor(
+            df,
+            num_rows="dynamic",
+            width="stretch",
+            key="mw_vergleiche",
+            column_config={
+                "preis_qm": st.column_config.NumberColumn("€/m²", min_value=0.0, step=50.0),
+                "art": st.column_config.SelectboxColumn(
+                    "Art", options=[marktwert.ANGEBOT, marktwert.TRANSAKTION], default=marktwert.ANGEBOT
+                ),
+                "datum": st.column_config.DateColumn("Datum", format="DD.MM.YYYY"),
+                "quelle": st.column_config.TextColumn("Quelle"),
+            },
+        )
+        c = st.columns(3)
+        brw = c[0].number_input("Bodenrichtwert €/m²", 0.0, value=e.bodenrichtwert_qm, step=10.0) or None
+        brw_d = c[1].date_input("Stichtag Bodenrichtwert", value=e.bodenrichtwert_datum, format="DD.MM.YYYY")
+        brw_q = c[2].text_input("Quelle Bodenrichtwert", value=e.bodenrichtwert_quelle or "BORIS")
+        c = st.columns(3)
+        gst = c[0].number_input("Grundstücksanteil m² (MEA × Fläche)", 0.0, value=e.grundstuecksanteil_qm) or None
+        lz = c[1].number_input(
+            "Liegenschaftszins % (leer = Faustwert)",
+            0.0,
+            15.0,
+            value=e.liegenschaftszins * 100 if e.liegenschaftszins else None,
+            step=0.1,
+        )
+        mm = c[2].number_input("Marktmiete €/m² (leer = IST-Miete)", 0.0, value=e.marktmiete_qm, step=0.1) or None
+        c = st.columns(2)
+        nhk = c[0].number_input("Herstellungskosten €/m² (für Sachwert)", 0.0, value=e.herstellungskosten_qm) or None
+        swf = c[1].number_input("Sachwertfaktor (leer = 1,0)", 0.0, 3.0, value=e.sachwertfaktor, step=0.05) or None
+        vergleiche = []
+        for r in neu.to_dict("records"):
+            preis = none_if_nan(r.get("preis_qm"))
+            if not preis or preis <= 0:
+                continue
+            d = r.get("datum")
+            vergleiche.append(
+                marktwert.Vergleich(
+                    preis_qm=float(preis),
+                    art=r.get("art") or marktwert.ANGEBOT,
+                    datum=None if d is None or pd.isna(d) else pd.Timestamp(d).date(),
+                    quelle=none_if_nan(r.get("quelle")) or None,
+                )
+            )
+        e = marktwert.MarktwertEingaben(
+            vergleiche=vergleiche,
+            bodenrichtwert_qm=brw,
+            bodenrichtwert_datum=brw_d,
+            bodenrichtwert_quelle=brw_q or None,
+            grundstuecksanteil_qm=gst,
+            liegenschaftszins=lz / 100 if lz else None,
+            marktmiete_qm=mm,
+            herstellungskosten_qm=nhk,
+            sachwertfaktor=swf,
+        )
+        if ss.pid:
+            if st.button("💾 Grundlagen speichern", key="mw_save"):
+                db.kv_set(f"marktwert:{ss.pid}", json.loads(e.model_dump_json()))
+                st.rerun()
+        else:
+            st.caption("Objekt speichern, um die Grundlagen dauerhaft abzulegen.")
+    r = marktwert.bewerten(prop, A.fin, e)
+    c = st.columns(4)
+    c[0].metric("Marktwert unten", eur(r.band_unten, 0))
+    c[1].metric("Marktwert Mitte", eur(r.band_mitte, 0))
+    c[2].metric("Marktwert oben", eur(r.band_oben, 0))
+    c[3].metric(
+        "Kaufpreis",
+        eur(r.kaufpreis, 0),
+        delta=pct(r.abweichung_mitte, 1) + " zur Mitte" if r.abweichung_mitte is not None else None,
+        delta_color="inverse",
+        help=f"Position: {r.position}",
+    )
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Verfahren": v.name,
+                    "Wert": eur(v.wert, 0) if v.wert is not None else "unbekannt",
+                    "im Band": ("ja" if v.im_band else "nein – Faustwert") if v.wert is not None else "",
+                    "Grundlage": v.grundlage,
+                    "Annahmen": " · ".join(v.annahmen),
+                }
+                for v in r.verfahren
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.markdown(
+        f"**Kaufpreis {r.position}.**" if r.position != "unbekannt" else "**Marktwert unbekannt** – Daten fehlen."
+    )
+    for h in r.hinweise:
+        st.caption("ℹ️ " + h)
+    st.caption("Marktwertband ≠ Investitionspreis: Die Zielpreise (nächster Reiter) folgen aus Rendite und Cashflow.")
 
 
 def bank_sicht_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
@@ -2091,11 +2318,11 @@ def page_dashboard() -> None:
     known = [i for i in sel if i["bruttorendite"] is not None]
     cash = [i["cf_vor_monat"] for i in sel if i["cf_vor_monat"] is not None]
     dscr = [i["dscr_vor"] for i in sel if i["dscr_vor"] is not None]
-    c = st.columns(6)
+    c = st.columns(3) + st.columns(3)  # 2 × 3 statt 6 nebeneinander: Werte bleiben lesbar (Roadmap #23)
     c[0].metric("Objekte", len(sel))
     c[1].metric("Kaufpreisvolumen", eur(sum(i["kaufpreis"] or 0 for i in sel), 0))
     c[2].metric("Ø Bruttorendite", pct(sum(i["bruttorendite"] for i in known) / len(known)) if known else "–")
-    c[3].metric("Ø Cashflow vor St.", eur(sum(cash) / len(cash)) if cash else "–")
+    c[3].metric("Ø Cashflow vor St.", eur(sum(cash) / len(cash), 0) if cash else "–")
     c[4].metric("Ø DSCR", num(sum(dscr) / len(dscr)) if dscr else "–")
     c[5].metric("Beste Rendite", pct(max(i["bruttorendite"] for i in known)) if known else "–")
     st.caption(
@@ -2247,6 +2474,100 @@ def page_dashboard() -> None:
 # ---------------------------------------------------------------------------
 
 
+def page_decision() -> None:
+    """Entscheidungsdashboard (Roadmap #21): Schnellcheck/Expertenmodus, Kauf-Freigabe, Memorandum."""
+    if not ss.prop:
+        st.info("Bitte zuerst ein Objekt erfassen oder laden.")
+        return
+    prop = ss.prop
+    kontext = objekt_kontext(ss.pid)
+    A = run(prop, ss.ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, mit_prognose=False, **kontext)
+    aufgaben = [t["titel"] for t in db.tasks(ss.pid, offen=True)] if ss.pid else []
+    e = entscheidung.entscheiden(A, risiko_punkte(prop, A), kontext.get("weg_auswertung"), aufgaben)
+    st.title(f"🎯 {prop.name}")
+    modus = st.segmented_control(
+        "Ansicht", ["Schnellcheck", "Expertenmodus"], default="Schnellcheck", key="entscheidung_modus"
+    )
+    melde = {
+        entscheidung.FREIGABE: st.success,
+        entscheidung.VERHANDELN: st.warning,
+        entscheidung.GESPERRT: st.info,
+        entscheidung.NEIN: st.error,
+    }[e.status]
+    melde(f"**{e.titel}**  \n" + "  \n".join(e.begruendung[:6]))
+    f, v, m = A.fin, A.verhandlung, A.marktwert
+    c = st.columns(3)
+    c[0].metric("Angebotspreis", eur(f.kosten.kaufpreis, 0))
+    c[1].metric("Abbruchgrenze", eur(v.abbruchgrenze, 0), help=f"bestimmt durch: {v.abbruch_grund}")
+    c[2].metric("Erstangebot", eur(v.erstangebot, 0))
+    c = st.columns(3)
+    c[0].metric("Marktwert Mitte", eur(m.band_mitte, 0) if m.band_mitte is not None else "unbekannt")
+    c[1].metric("IST-Bruttorendite", pct(f.bruttorendite))
+    c[2].metric("CF nach Steuern / Monat", eur(A.tax.cf_nach_steuern_monat, 0))
+    st.caption(f"Datenqualität {pct(e.qualitaet.quote, 0)} · Modell {model_version()}")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**Nächste Schritte**")
+        schritte = e.naechste_schritte if modus == "Expertenmodus" else e.naechste_schritte[:3]
+        for i, x in enumerate(schritte, 1):
+            st.markdown(f"{i}. {x}")
+        if not schritte:
+            st.caption("Keine offenen Schritte.")
+    with c2:
+        st.markdown("**Größte Risiken**")
+        risk = e.risiken if modus == "Expertenmodus" else e.risiken[:3]
+        for x in risk:
+            st.markdown(f"- ⚠️ {x}")
+        if not risk:
+            st.caption("Keine automatisch erkannten Risiken – Besichtigung und Unterlagen bleiben nötig.")
+    if modus == "Expertenmodus":
+        st.markdown("**Harte Ausschlusskriterien**")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Kriterium": k.name,
+                        "Ergebnis": "⛔ greift"
+                        if k.erfuellt
+                        else "✅ nein"
+                        if k.erfuellt is False
+                        else "❔ nicht prüfbar",
+                        "Detail": k.detail,
+                    }
+                    for k in e.ausschluesse
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        st.caption("Kriterien in config/defaults.json → entscheidung. Unbekannte Werte lösen keinen Ausschluss aus.")
+        st.markdown("**Investmentmemorandum**")
+        st.dataframe(
+            pd.DataFrame([{"Abschnitt": z.abschnitt, "Kennzahl": z.bezeichnung, "Wert": z.text} for z in e.zeilen]),
+            hide_index=True,
+            width="stretch",
+        )
+        datenqualitaet_box(prop, A)
+    c = st.columns(2)
+    name = "".join(ch if ch.isalnum() or ch in "-_ " else "_" for ch in prop.name).strip() or "Objekt"
+    c[0].download_button(
+        "⬇️ Memorandum (PDF)",
+        entscheidung.memorandum_pdf(A, e),
+        file_name=f"Memorandum_{name}.pdf",
+        mime="application/pdf",
+    )
+    c[1].download_button(
+        "⬇️ Memorandum (Excel)",
+        entscheidung.memorandum_excel(A, e),
+        file_name=f"Memorandum_{name}.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    st.caption(
+        "Gleiche Zahlen wie in der Analyse (eine Rechenfunktion). Modellrechnung – keine Anlage-, Steuer- oder "
+        "Rechtsberatung. Regler-Szenarien aus der Analyse fließen hier nicht ein; es gelten die erfassten Daten."
+    )
+
+
 def page_atlas() -> None:
     st.title("🗺️ Rendite-Preisatlas")
     st.caption(
@@ -2392,7 +2713,7 @@ def page_broker() -> None:
     ausf = c1.radio("Umfang", ["kurz", "ausführlich"], horizontal=True) == "ausführlich"
     preis = None
     if c2.checkbox("Kaufpreisverhandlung ansprechen") and ss.prop:
-        sp = run(ss.prop, ss.ass, mit_prognose=False).strategie
+        sp = run(ss.prop, ss.ass, mit_prognose=False, **objekt_kontext(ss.pid)).strategie
         val = st.number_input("Preisvorschlag €", 0.0, value=float(sp["erstangebot"] or 0), step=500.0)
         preis = eur(val, 0)
     vorst = None
@@ -2438,7 +2759,7 @@ def page_bank() -> None:
         db.kv_set("bank", data)
         st.success("Gespeichert (lokal).")
     if ss.prop:
-        A = run(ss.prop, ss.ass, mit_prognose=False)
+        A = run(ss.prop, ss.ass, mit_prognose=False, **objekt_kontext(ss.pid))
         md = bank_summary(A, hs, nw)
         st.divider()
         st.markdown(md)
@@ -2945,13 +3266,14 @@ def page_process() -> None:
         if not ss.prop:
             st.info("Bitte ein Objekt laden.")
         else:
-            sp = run(ss.prop, ss.ass, mit_prognose=False).strategie
+            sp = run(ss.prop, ss.ass, mit_prognose=False, **objekt_kontext(ss.pid)).strategie
             c1, c2 = st.columns(2)
             preis = c1.number_input("Angebotspreis €", 0.0, value=float(sp["erstangebot"] or 0.0), step=500.0)
             gueltig = c2.date_input("Bindung bis", value=None, format="DD.MM.YYYY")
             st.caption(
                 f"Analyse: Erstangebot {eur(sp['erstangebot'], 0)} · Ziel {eur(sp['ziel'], 0)} · "
-                f"Obergrenze {eur(sp['obergrenze'], 0)} (strategisch, keine Marktwertschätzung)"
+                f"Abbruchgrenze {eur(sp['obergrenze'], 0)} (strategisch, keine Marktwertschätzung; Details unter "
+                "Analyse → Zielpreise & Verhandlung)"
             )
             vorb = st.multiselect("Vorbehalte", broker.STANDARD_VORBEHALTE, default=broker.STANDARD_VORBEHALTE)
             begr = st.text_area("Begründung (optional, z. B. Sanierungsbedarf laut Besichtigung)")
@@ -3052,6 +3374,7 @@ PAGES = dict(
             page_dashboard,
             page_capture,
             page_analysis,
+            page_decision,
             page_atlas,
             page_checklists,
             page_broker,

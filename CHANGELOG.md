@@ -6,6 +6,31 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Marktwert** (Roadmap #9): Vergleichs-, Ertrags-, Sachwert und DCF als getrennte Verfahren; Transaktionen vor
+  Angeboten (Angebotsabschlag 10 %), Bodenrichtwert mit Stichtag und Quelle, Marktwertband mit Position des
+  Kaufpreises, getrennt von den strategischen Zielpreisen. Fehlende Daten ergeben „unbekannt“; Ertragswert und
+  DCF zählen nur mit eingetragenem Liegenschaftszins zum Band (sonst nur Faustwerte). Reiter
+  *Analyse → Marktwert*; Grundlagen je Objekt gespeichert. Modell-Version 1.2.0.
+- **Verhandlungsassistent** (Roadmap #16): Preise bei 9/10 % Rendite, CF-neutral vor und nach Steuern,
+  optionaler maximaler Eigenzuschuss, Erstangebot, Zielpreis und Abbruchgrenze; belegte Argumente mit Quelle und
+  kopierfertiger Angebotsentwurf (kein Versand). Reiter *Analyse → Zielpreise & Verhandlung*.
+- **Entscheidungsdashboard** (Roadmap #21): neue Seite *Entscheidung* mit Schnellcheck und Expertenmodus,
+  Kauf-Freigabe (Nein / Gesperrt / Nur mit Preisnachlass / Freigabe unter Vorbehalt), harten
+  Ausschlusskriterien, Risiken und nächsten Schritten. Fehlende kritische Daten sperren die Freigabe.
+  Investmentmemorandum als PDF und Excel aus denselben Zahlen wie die Oberfläche.
+- Neue Abhängigkeiten `fpdf2` (PDF) und `openpyxl` (Excel), beide kostenlos und reines Python.
+
+### Geändert
+- **Strategische Preise** (Erstangebot, Ziel, Abbruchgrenze – bisher „Obergrenze“) berücksichtigen jetzt den
+  Cashflow **nach** Steuern und den oberen Marktwert statt nur den Cashflow vor Steuern. Sie kommen überall
+  (Analyse, Report, Angebot, Makleranfrage) aus derselben Berechnung.
+
+### Behoben
+- **Abgeschnittene Kennzahlen** (Roadmap #23): Werte und Bezeichnungen der Kennzahlkarten auf Dashboard und Analyse
+  wurden bei 1024–1440 px mit „…“ abgekürzt. Karten jetzt in 2 × 3 bzw. 3 × 4, Schriftgröße passt sich an, Text
+  bricht um statt abgeschnitten zu werden. Die Browserprüfung „UI Browser“ prüft das mit gespeicherten Beispielobjekten.
+
 ## [0.5.0] – 2026-12-03
 
 ### Neu

@@ -57,3 +57,27 @@ def test_alle_seiten_in_hilfe():
     seiten = [z.strip().strip('",') for z in app[start : app.index("]", start)].splitlines()[1:] if z.strip()]
     for s in seiten:
         assert f"| {s} |" in HILFE, f"Seite {s} fehlt in HILFE.md"
+
+
+def test_marktwert_faustwerte_in_hilfe():
+    m = load_defaults()["marktwert"]
+    assert f"bekommen {_pct(m['angebot_abschlag'])} Abschlag" in HILFE
+    assert f"Liegenschaftszins (Standard {_pct(m['liegenschaftszins'])})" in HILFE
+    assert f"(1 − {_pct(m['bewirtschaftungskosten_quote'])} Bewirtschaftungskosten)" in HILFE
+    assert f"= {m['gesamtnutzungsdauer']} Jahre − Alter, mindestens {m['restnutzungsdauer_min']} Jahre" in HILFE
+    assert f"nächsten {m['dcf_jahre']} Jahre" in HILFE and f"abgezinst mit {_pct(m['diskontzins'])}" in HILFE
+
+
+def test_verhandlung_regeln_in_hilfe():
+    v = load_defaults()["verhandlung"]
+    aufschlag = f"{v['erstangebot_rendite_aufschlag'] * 100:.0f} Prozentpunkt"
+    assert f"bevorzugter Rendite + {aufschlag} und Zielpreis, auf volle {v['erstangebot_rundung']} €" in HILFE
+
+
+def test_ausschlusskriterien_in_hilfe():
+    e = load_defaults()["entscheidung"]
+    assert ("| Erbbaurecht | ausgeschlossen |" in HILFE) == bool(e["erbbaurecht_ausschliessen"])
+    assert f"| Energieklasse | {', '.join(e['energieklassen_ausschliessen'])} ausgeschlossen |" in HILFE
+    assert f"| Ungedeckte Sonderumlagen (WEG) | mehr als {_pct(e['sonderumlage_max_anteil_kaufpreis'])}" in HILFE
+    assert f"| Kaufpreis über oberem Marktwert | mehr als {_pct(e['kaufpreis_max_ueber_marktwert_oben'])} |" in HILFE
+    assert e["dscr_min_hart"] is None and e["bruttorendite_min_hart"] is None  # Hilfe: "optional einschalten"

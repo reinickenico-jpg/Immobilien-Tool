@@ -1,5 +1,10 @@
-"""Browser-Smoke-Test; Screenshots dienen der visuellen Review, nicht als Pixelbaseline."""
+"""Browser-Smoke-Test; Screenshots dienen der visuellen Review, nicht als Pixelbaseline.
 
+Phase 1: leeres Dashboard. Phase 2: Beispielobjekte gespeichert – keine Kennzahl darf abgeschnitten sein
+(Roadmap #23: Werte mit „…“ am Kartenrand).
+"""
+
+import json
 import os
 import subprocess
 import sys
@@ -10,6 +15,30 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 URL = "http://127.0.0.1:8501"
+ROOT = Path(__file__).resolve().parents[1]
+
+# Prüft jedes Element einer Kennzahlkarte auf abgeschnittenen Inhalt
+ABGESCHNITTEN_JS = """() => [...document.querySelectorAll('[data-testid="stMetric"]')]
+    .filter(m => [...m.querySelectorAll('*')].some(e => e.scrollWidth > e.clientWidth + 1))
+    .map(m => m.innerText.replace(/\\n+/g, ' | '))"""
+
+
+def beispiele_speichern() -> int:
+    sys.path.insert(0, str(ROOT / "src"))
+    from realestate.config import default_assumptions
+    from realestate.models import Property
+    from realestate.pfade import daten_ordner
+    from realestate.pipeline import run
+    from realestate.storage import Storage
+
+    db = Storage(daten_ordner() / "immo.sqlite")
+    ass = default_assumptions()
+    beispiele = json.loads((ROOT / "data" / "examples.json").read_text(encoding="utf-8"))
+    for roh in beispiele:
+        prop = Property.model_validate(roh)
+        pid = db.save_property(prop)
+        db.save_analysis(pid, prop, ass, run(prop, ass, mit_prognose=False).to_dict(), "UI-Test")
+    return len(beispiele)
 
 
 def main():
@@ -47,10 +76,23 @@ def main():
                     page.goto(URL)
                     page.get_by_role("heading", name="Investment Analytics Center").wait_for(timeout=60000)
                     page.get_by_text("Noch keine gespeicherten Analysen", exact=False).wait_for()
-                    page.screenshot(path=str(out / f"dashboard-{width}-{theme}.png"), full_page=True)
+                    page.screenshot(path=str(out / f"dashboard-leer-{width}-{theme}.png"), full_page=True)
                     assert page.locator('[data-testid="stException"]').count() == 0
                     page.close()
+            print(f"{beispiele_speichern()} Beispielobjekte gespeichert")
+            fehler = []
+            for width in (1440, 1024, 390):
+                for theme in ("light", "dark"):
+                    page = browser.new_page(viewport={"width": width, "height": 900}, color_scheme=theme)
+                    page.goto(URL)
+                    page.locator('[data-testid="stMetric"]').first.wait_for(timeout=60000)
+                    page.wait_for_timeout(1500)
+                    page.screenshot(path=str(out / f"dashboard-{width}-{theme}.png"), full_page=True)
+                    assert page.locator('[data-testid="stException"]').count() == 0
+                    fehler += [f"{width}px/{theme}: {t}" for t in page.evaluate(ABGESCHNITTEN_JS)]
+                    page.close()
             browser.close()
+            assert not fehler, "Abgeschnittene Kennzahlen:\n" + "\n".join(fehler)
     finally:
         proc.terminate()
         proc.wait(timeout=15)
