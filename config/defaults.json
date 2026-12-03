@@ -182,5 +182,14 @@
       "schwach": -0.02,
       "gut": 0.01
     }
+  },
+  "bank": {
+    "_hinweis": "Faustwerte für die Bank-Sicht (Roadmap #12); jede Bank rechnet anders.",
+    "sicherheitsabschlag": 0.15,
+    "kapitalisierungszins": 0.05,
+    "bewirtschaftungskosten_quote": 0.25,
+    "mietansatz_haushalt": 0.75,
+    "auslauf_gruen": 0.8,
+    "auslauf_gelb": 1.0
   }
 }
