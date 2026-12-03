@@ -36,6 +36,7 @@ from realestate import (  # noqa: E402
     marktwert,
     prozess,
     risiken,
+    sanierung,
     verhandlung,
     weg,
 )
@@ -1053,6 +1054,7 @@ def page_analysis() -> None:
             "Steuern",
             "Entwicklung über Jahre",
             "Stresstests",
+            "Sanierungsfahrplan",
             "Marktwert",
             "Zielpreise & Verhandlung",
             "Lage",
@@ -1434,8 +1436,10 @@ def page_analysis() -> None:
             f"CF vor Steuern danach: **{eur(si['cf_vor_mit_finanzierung'])}** · {si['hinweis']}"
         )
     with tabs[7]:
-        marktwert_tab(prop, A)
+        sanierung_tab(prop, A)
     with tabs[8]:
+        marktwert_tab(prop, A)
+    with tabs[9]:
         st.dataframe(
             pd.DataFrame(
                 [
@@ -1453,11 +1457,11 @@ def page_analysis() -> None:
             width="stretch",
         )
         verhandlung_abschnitt(prop, A)
-    with tabs[9]:
-        location_tab(prop)
     with tabs[10]:
-        rent_tab(prop)
+        location_tab(prop)
     with tabs[11]:
+        rent_tab(prop)
+    with tabs[12]:
         st.markdown(f"### {A.bewertung.fazit}")
         rows = []
         for kk, vv in A.bewertung.kriterien.items():
@@ -1477,7 +1481,7 @@ def page_analysis() -> None:
         st.caption(
             "Qualitative Bewertung – keine statistisch validierte Prognose. Gute Lage kompensiert keinen negativen Cashflow."
         )
-    with tabs[12]:
+    with tabs[13]:
         vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
         md = markdown_report(A, vergleich)
         c = st.columns(4)
@@ -1596,6 +1600,98 @@ def verhandlung_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
         st.caption("ℹ️ " + h)
     st.caption(
         f"Break-even-Miete: {eur(A.fin.break_even_miete)}/Monat. Alle Grenzen numerisch gelöst mit denselben Annahmen."
+    )
+
+
+def sanierung_laden(pid: int | None) -> sanierung.SanierungsEingaben:
+    raw = db.kv_get(f"sanierung:{pid}") if pid else None
+    return sanierung.SanierungsEingaben.model_validate(raw) if raw else sanierung.SanierungsEingaben()
+
+
+def sanierung_tab(prop: Property, A) -> None:  # noqa: ANN001
+    """Sanierungsfahrplan (Roadmap #10): Bauteilregister, Zeitplan, Finanzierung aus Rücklagen."""
+    e = sanierung_laden(ss.pid)
+    reg = e.bauteile or sanierung.standard_register()
+    with st.expander("Bauteilregister bearbeiten (Erneuerung, Zustand, Kosten)", expanded=not e.bauteile):
+        st.caption(
+            "Kosten anteilig für dein Objekt in heutigen Preisen; leer = Faustwert × Wohnfläche. Leere Lebensdauer = "
+            "Mitte des typischen Bands. Gemeinschaftseigentum zahlt die WEG-Rücklage, Sondereigentum deine private."
+        )
+        df = pd.DataFrame([b.model_dump() for b in reg], columns=list(sanierung.Bauteil.model_fields))
+        neu = st.data_editor(
+            df,
+            num_rows="dynamic",
+            width="stretch",
+            key="san_register",
+            column_config={
+                "name": st.column_config.TextColumn("Bauteil", required=True),
+                "eigentum": st.column_config.SelectboxColumn(
+                    "Eigentum", options=[sanierung.GEMEINSCHAFT, sanierung.SONDER], default=sanierung.GEMEINSCHAFT
+                ),
+                "letzte_erneuerung": st.column_config.NumberColumn("Letzte Erneuerung", min_value=1800, step=1),
+                "zustand": st.column_config.SelectboxColumn("Zustand", options=list(sanierung.ZUSTAENDE)),
+                "lebensdauer": st.column_config.NumberColumn("Lebensdauer J.", min_value=1, step=1),
+                "kosten_von": st.column_config.NumberColumn("Kosten von €", min_value=0.0, step=500.0),
+                "kosten_bis": st.column_config.NumberColumn("Kosten bis €", min_value=0.0, step=500.0),
+                "kostenquelle": st.column_config.TextColumn("Kostenquelle"),
+            },
+        )
+        bauteile = []
+        for r in neu.to_dict("records"):
+            if not none_if_nan(r.get("name")):
+                continue
+            werte = {k: none_if_nan(v) for k, v in r.items()}
+            for k in ("letzte_erneuerung", "lebensdauer"):
+                if werte.get(k) is not None:
+                    werte[k] = int(werte[k])
+            werte["eigentum"] = werte.get("eigentum") or sanierung.GEMEINSCHAFT
+            bauteile.append(sanierung.Bauteil.model_validate(werte))
+        e = sanierung.SanierungsEingaben(bauteile=bauteile)
+        if ss.pid:
+            if st.button("💾 Register speichern", key="san_save"):
+                db.kv_set(f"sanierung:{ss.pid}", json.loads(e.model_dump_json()))
+                st.rerun()
+        else:
+            st.caption("Objekt speichern, um das Register dauerhaft abzulegen.")
+    fp = sanierung.fahrplan(prop, A.fin, e)
+    c = st.columns(4)
+    c[0].metric(
+        "Kosten 30 Jahre (Mitte)", eur(fp.summe_mitte, 0), help=f"Band {eur(fp.summe_von, 0)} – {eur(fp.summe_bis, 0)}"
+    )
+    c[1].metric("Sonderumlagen gesamt", eur(fp.summe_sonderumlage, 0))
+    c[2].metric("Eigenmittel gesamt", eur(fp.summe_eigenmittel, 0))
+    c[3].metric(
+        "Höchste Belastung",
+        eur(fp.max_belastung, 0) if fp.max_belastung_jahr else "keine",
+        help=f"im Jahr {fp.max_belastung_jahr}" if fp.max_belastung_jahr else None,
+    )
+    if fp.jahre:
+        st.plotly_chart(charts.sanierung_chart(fp.jahre), width="stretch")
+    if fp.massnahmen:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Jahr": m.jahr,
+                        "Bauteil": m.bauteil + (" (überfällig)" if m.ueberfaellig else ""),
+                        "Eigentum": m.eigentum,
+                        "Kosten (Mitte)": eur(m.kosten, 0) if m.kosten is not None else "unbekannt",
+                        "Band": f"{eur(m.kosten_von, 0)} – {eur(m.kosten_bis, 0)}" if m.kosten is not None else "",
+                        "Kostenquelle": m.quelle,
+                    }
+                    for m in fp.massnahmen
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    for x in fp.nicht_planbar:
+        st.caption("❔ Nicht planbar: " + x)
+    for h in fp.hinweise:
+        st.caption("ℹ️ " + h)
+    st.caption(
+        "WEG-Zuführung und private Rücklage stecken schon im laufenden Cashflow – zusätzlich belasten ihn nur "
+        "Sonderumlagen und Eigenmittel."
     )
 
 

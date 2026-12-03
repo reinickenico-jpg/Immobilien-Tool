@@ -131,6 +131,10 @@
       "Bäder": [
         25,
         30
+      ],
+      "Innenausbau (Böden, Türen)": [
+        25,
+        35
       ]
     },
     "komponenten_stichworte": {
@@ -164,6 +168,12 @@
       "Bäder": [
         "bad",
         "sanitär"
+      ],
+      "Innenausbau (Böden, Türen)": [
+        "boden",
+        "parkett",
+        "laminat",
+        "türen"
       ]
     },
     "ruecklage_zufuehrung_qm_jahr": {
@@ -220,5 +230,67 @@
     "bruttorendite_min_hart": null,
     "sonderumlage_max_anteil_kaufpreis": 0.1,
     "kaufpreis_max_ueber_marktwert_oben": 0.1
+  },
+  "sanierung": {
+    "_hinweis": "Roadmap #10. Kostenband je m² Wohnfläche deines Objekts (anteilig, brutto, heutige Preise) – Faustwerte, nicht verifiziert. Lebensdauern stehen in risiko.komponenten_zyklus_jahre.",
+    "horizont_jahre": 30,
+    "bauteile": {
+      "Dach": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          60,
+          130
+        ]
+      },
+      "Fassade/Dämmung": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          120,
+          250
+        ]
+      },
+      "Fenster": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          70,
+          140
+        ]
+      },
+      "Heizung": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          50,
+          120
+        ]
+      },
+      "Wasser-/Abwasserleitungen": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          60,
+          130
+        ]
+      },
+      "Elektrik": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          40,
+          90
+        ]
+      },
+      "Bäder": {
+        "eigentum": "sonder",
+        "kosten_qm": [
+          120,
+          250
+        ]
+      },
+      "Innenausbau (Böden, Türen)": {
+        "eigentum": "sonder",
+        "kosten_qm": [
+          60,
+          140
+        ]
+      }
+    }
   }
 }

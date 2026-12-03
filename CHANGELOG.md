@@ -6,6 +6,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Sanierungsfahrplan** (Roadmap #10): Bauteilregister mit Gemeinschafts-/Sondereigentum, letzter Erneuerung,
+  Zustand, Lebensdauer und Kostenband mit Quelle; Zeitplan über 30 Jahre mit Kostensteigerung; Finanzierung aus
+  anteiliger WEG-Rücklage bzw. privater Rücklage, Fehlbeträge als Sonderumlage bzw. Eigenmittel – ohne doppelte
+  Rücklagenbelastung. Neues Bauteil „Innenausbau (Böden, Türen)“ in der Lebensdauer-Tabelle.
+
 ## [0.6.0] – 2026-12-03
 
 ### Neu

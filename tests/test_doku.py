@@ -81,3 +81,10 @@ def test_ausschlusskriterien_in_hilfe():
     assert f"| Ungedeckte Sonderumlagen (WEG) | mehr als {_pct(e['sonderumlage_max_anteil_kaufpreis'])}" in HILFE
     assert f"| Kaufpreis über oberem Marktwert | mehr als {_pct(e['kaufpreis_max_ueber_marktwert_oben'])} |" in HILFE
     assert e["dscr_min_hart"] is None and e["bruttorendite_min_hart"] is None  # Hilfe: "optional einschalten"
+
+
+def test_sanierung_faustwerte_in_hilfe():
+    for name, b in load_defaults()["sanierung"]["bauteile"].items():
+        von, bis = b["kosten_qm"]
+        assert f"| {name} | {von}–{bis} € |" in HILFE, f"Kostenband {name} fehlt/abweichend in HILFE.md"
+    assert f"über {load_defaults()['sanierung']['horizont_jahre']} Jahre" in HILFE

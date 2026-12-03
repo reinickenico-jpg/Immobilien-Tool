@@ -55,6 +55,7 @@ python -m pytest
 |---|---|
 | Kalkulation | Erwerbskosten je Bundesland, Provision inkl. Mindestbetrag, Vollfinanzierung inkl. tatsächlicher Nebenkosten (kein 110-%-Deckel), Rate, Restschuld, Volltilgung, 2. Darlehen, Sondertilgung, Anschlusszins |
 | Cashflow | Mietausfall 3 %, Hausgeld (n.u. inkl. WEG-Rücklage, keine Doppelzählung), Mietverwaltung 35 €/WE, Leerstandskosten, private Rücklage 1 % KP |
+| Sanierung | Bauteilregister mit Eigentum, Erneuerung, Zustand und Kostenquelle; Zeitplan 30 Jahre mit Kostensteigerung; Finanzierung aus WEG- bzw. privater Rücklage, Sonderumlagen und Eigenmittel ohne Doppelbelastung |
 | Marktwert | Vergleichs-, Ertrags-, Sachwert und DCF getrennt (vereinfacht nach ImmoWertV), Transaktionen vor Angeboten, BORIS-Bodenrichtwert mit Stichtag, Marktwertband getrennt vom Investitionspreis; fehlende Daten = unbekannt |
 | Verhandlung | Rendite-Preise 9/10 %, CF-neutral vor/nach Steuern, maximaler Eigenzuschuss, Erstangebot/Ziel/Abbruchgrenze, belegte Argumente mit Quelle, Angebotsentwurf ohne Versand |
 | Entscheidung | Kauf-Freigabe (Nein / Gesperrt / Nur mit Preisnachlass / Freigabe), harte Ausschlusskriterien, Schnellcheck und Expertenmodus, nächste Schritte, Investmentmemorandum als PDF und Excel mit denselben Zahlen |
@@ -105,6 +106,7 @@ src/realestate/
   weg.py                     WEG-Maßnahmen, Verteilungsschlüssel, Sonderumlagen, Liquiditätslücke
   bank.py                    Bank-Sicht: LTV, Beleihungswert/-auslauf, Haushalt nach Kauf, Anschluss
   datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
+  sanierung.py               Bauteilregister, Sanierungsfahrplan, Rücklagen und Sonderumlagen
   marktwert.py               Vergleichs-, Ertrags-, Sachwert, DCF und Marktwertband
   verhandlung.py             Preisgrenzen, belegte Argumente, Angebotsentwurf
   entscheidung.py            Kauf-Freigabe, Ausschlusskriterien, nächste Schritte, Memorandum (PDF/Excel)

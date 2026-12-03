@@ -27,7 +27,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
    Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
    (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
 2. **🧮 Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter Reiter für **Stärken & Risiken**, Cashflow, Finanzierung, Steuern,
-   Entwicklung über Jahre, Stresstests, Marktwert, Zielpreise & Verhandlung, Lage, Mietvergleich, Bewertung und Export. Links in der
+   Entwicklung über Jahre, Stresstests, Sanierungsfahrplan, Marktwert, Zielpreise & Verhandlung, Lage, Mietvergleich, Bewertung und Export. Links in der
    Seitenleiste verstellst du alle Annahmen live (Kaufpreis, Zins, **Tilgung**, Kosten, Steuer, Prognose).
 3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
    Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
@@ -45,7 +45,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 |---|---|
 | 📊 Dashboard | Alle gespeicherten Objekte mit Ampel, Karte und Phase |
 | ➕ Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
-| 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Marktwert, Diagramme, Live-Regler, Export |
+| 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Marktwert, Diagramme, Live-Regler, Export |
 | 🎯 Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel) |
 | 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
@@ -127,6 +127,35 @@ Ampel Beleihungsauslauf: 🟢 bis 80 % · 🟡 bis 100 % · 🔴 darüber. Vollf
 fast immer über 100 % – dann rechnen Banken mit Zinsaufschlag oder verlangen Eigenkapital. Marktwert und
 Beleihungswert der Bank kannst du eintragen; sie werden je Objekt gespeichert. Die Faustwerte stehen in
 `config/defaults.json → bank`.
+
+## Sanierungsfahrplan (was kommt in 30 Jahren?)
+
+Unter **🧮 Analyse → Sanierungsfahrplan** plant das Tool die großen Bauteile über 30 Jahre:
+
+| Schritt | So wird gerechnet |
+|---|---|
+| Fälligkeit | letzte Erneuerung (sonst Baujahr) + Lebensdauer; Zustand „schlecht“ → spätestens in 2 Jahren, „gut“ → frühestens in 5 Jahren; Überfälliges im nächsten Jahr |
+| Kosten | deine Angabe (z. B. Angebot) – sonst Faustwert je m² × Wohnfläche deines Objekts; steigen jährlich mit der Kostensteigerung |
+| Gemeinschaftseigentum (Dach, Fassade, Fenster, Heizung, Leitungen, Elektrik) | zuerst aus der anteiligen WEG-Rücklage, der Rest ist **Sonderumlage** |
+| Sondereigentum (Bäder, Innenausbau) | zuerst aus deiner privaten Rücklage, der Rest sind **Eigenmittel** |
+
+| Bauteil | Faustwert je m² Wohnfläche |
+|---|---|
+| Dach | 60–130 € |
+| Fassade/Dämmung | 120–250 € |
+| Fenster | 70–140 € |
+| Heizung | 50–120 € |
+| Wasser-/Abwasserleitungen | 60–130 € |
+| Elektrik | 40–90 € |
+| Bäder | 120–250 € |
+| Innenausbau (Böden, Türen) | 60–140 € |
+
+- **Keine Doppelbelastung:** WEG-Zuführung und private Rücklage stecken schon im laufenden Cashflow. Zusätzlich
+  zählen nur Sonderumlagen und Eigenmittel.
+- Ist der Stand der WEG-Rücklage unbekannt, rechnet das Tool vorsichtig mit 0 € und sagt das dazu.
+- Ohne Baujahr und ohne letzte Erneuerung ist ein Bauteil „nicht planbar“.
+- Das Register (Erneuerung, Zustand, Kosten mit Quelle) speicherst du je Objekt. Die Faustwerte stehen in
+  `config/defaults.json → sanierung`, die Lebensdauern unter `risiko.komponenten_zyklus_jahre`.
 
 ## Marktwert (was ist das Objekt wert?)
 
