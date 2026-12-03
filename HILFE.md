@@ -185,6 +185,10 @@ Mietrecht, Checklisten); Anpassungen kommen als Pull Request.
 
 - **„Provision unbekannt – keine Erwerbskosten?“** Absichtlich: Unbekanntes wird nicht als 0 gerechnet. Provision
   eintragen oder in der Seitenleiste ein Provisions-Szenario aktivieren.
+- **Warum sind die Einzelmieten nach dem Import leer?** Steht im Exposé nur eine Gesamtmiete für mehrere
+  Wohnungen, verteilt das Tool sie nicht auf gut Glück. Die Gesamtmiete steht unter „Miete lt. Inserat“; die
+  Einzelmieten aus Mieterliste/Mietverträgen in der Tabelle „Einheiten“ eintragen. Sind die Wohnungen im Exposé
+  nummeriert (WE 1, WE 2 …) mit eigener Kaltmiete, werden sie automatisch zugeordnet.
 - **„Mietart unklar“?** Das Exposé sagt nicht eindeutig, ob kalt oder warm. Beim Makler nachfragen; bis dahin
   rechnet das Tool mit einer Warnung so, als wäre es kalt (abschaltbar).
 - **Warum fehlt die Karte?** Ohne Internet oder ohne Koordinaten. Unter *Objekt erfassen* „Adresse auflösen“.
