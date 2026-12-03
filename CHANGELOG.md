@@ -7,6 +7,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Geändert
+- **Kaltmieten-Erkennung:** ausdrücklich bezeichnete Kaltmieten (auch Jahreswerte) werden erkannt und als „kalt“
+  übernommen; bei Paketen werden nur nummerierte Einheiten (WE 1, WE 2 …) mit eindeutiger Kaltmiete zugeordnet.
+  Eine Gesamtmiete wird **nicht mehr gleichmäßig** auf die Einheiten verteilt – die Einzelmieten bleiben offen, bis
+  sie belegt sind. Einziger freistehender Preis ab 10.000 € dient als Kaufpreis-Vorschlag (Status „angenommen“).
 - **Dashboard „Investment Analytics Center“:** sechs Kennzahlen, Diagramme (Rendite-Vergleich, Rendite vs.
   Cashflow, Investitionsstruktur), Filter (Suche, Mindestrendite, Höchstpreis), Kennzahlengruppen, Sortierung,
   Direktvergleich und CSV-Export; alle Objekte werden standardmäßig mit den aktuellen Annahmen neu berechnet.

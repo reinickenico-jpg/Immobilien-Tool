@@ -111,6 +111,26 @@ def _snippet(text: str, m: re.Match, width: int = 60) -> str:
     return re.sub(r"\s+", " ", text[a:b]).strip()
 
 
+def _explicit_cold_rents(text: str) -> list[tuple[float, str]]:
+    """Nur ausdrücklich bezeichnete Kaltmieten; Jahreswerte normalisieren."""
+    label = r"(?:Jahresnettokaltmiete|Jahreskaltmiete|Nettokaltmiete|Netto-Kaltmiete|Kaltmiete|NKM)"
+    period = r"(?:p\.?\s*a\.?|jährlich|pro Jahr|im Jahr|/Jahr|monatlich|mtl\.?|p\.?\s*m\.?|pro Monat|/Monat)"
+    pattern = rf"\b(?P<label>{label})\s*(?P<period>{period})?\s*[:=]?\s*{NUM}\s*(?:€|EUR|Euro)\s*(?P<suffix>{period})?"
+    result = []
+    for m in re.finditer(pattern, text, re.IGNORECASE):
+        context = text[max(0, m.start() - 45) : m.start()]
+        if re.search(r"(?:Soll|potenziell|möglich|erzielbar|geplant|Markt|Ziel)[\s-]*$", context, re.I):
+            continue
+        amount = parse_de_number(m.group(3))
+        if amount is None:
+            continue
+        unit = (m.group("period") or m.group("suffix") or "").lower()
+        if m.group("label").lower().startswith("jahres") or re.search(r"jahr|jähr|p\.?\s*a", unit):
+            amount /= 12
+        result.append((amount, m.group(0)))
+    return result
+
+
 def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date | None = None) -> Extracted:
     """Regelbasierte Extraktion. Liefert Werte nur mit Beleg (Textauszug)."""
     abruf = abruf or date.today()
@@ -141,6 +161,22 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         return parse_de_number(found[key][0]) if key in found else None
 
     prop.kaufpreis = num("kaufpreis")
+    if prop.kaufpreis is None:
+        prices = list(re.finditer(rf"(?im)^\s*{NUM}\s*(?:€|EUR)\s*(?:VB)?\s*$", text))
+        candidates = {parse_de_number(m.group(1)) for m in prices}
+        candidates = {v for v in candidates if v is not None and v >= 10000}
+        if len(candidates) == 1:
+            prop.kaufpreis = candidates.pop()
+            ev.append(
+                SourceEvidence(
+                    feld="kaufpreis",
+                    wert=str(prop.kaufpreis),
+                    status=Status.ANGENOMMEN,
+                    quelle=quelle,
+                    abrufdatum=abruf,
+                    hinweis="Einziger freistehender Preis ab 10.000 EUR; bestätigen.",
+                )
+            )
     if prop.kaufpreis is not None and prop.kaufpreis < 1000:
         hinweise.append("Kaufpreis < 1.000 € erkannt – vermutlich Fehlparse, verworfen.")
         prop.kaufpreis = None
@@ -181,15 +217,25 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         n = 1
     miete = num("mieteinnahmen")
     miete_jahr = num("mieteinnahmen_jahr")
-    if miete is None and miete_jahr is not None:
+    if miete_jahr is not None:
         miete = miete_jahr / 12
         hinweise.append("Miete als Jahreswert erkannt und durch 12 geteilt – prüfen.")
+    cold = _explicit_cold_rents(text)
+    cold_values = {round(value, 6) for value, _ in cold}
+    if len(cold_values) == 1 and n == 1:
+        miete = cold[0][0]
+    elif cold:
+        miete = None
+        hinweise.append("Mehrere Einheiten oder Kaltmietwerte – Gesamt-/Einzelmieten bitte eindeutig zuordnen.")
     vermiet_txt = found.get("vermietet", ("", ""))[0].lower()
     vermietet: bool | None = None
     if vermiet_txt in ("vermietet", "vollvermietet", "voll vermietet"):
         vermietet = True
     elif vermiet_txt in ("bezugsfrei", "leerstehend", "leerstand"):
         vermietet = False
+    if n > 1 and re.search(r"\b(?:bezugsfrei|leerstehend|Leerstand|unvermietet|nicht vermietet)\b", text, re.I):
+        vermietet = None
+        hinweise.append("Mögliche Teilvermietung – Vermietungsstatus je Einheit prüfen.")
     hg = num("hausgeld")
     soll = num("soll_miete")
     units = []
@@ -200,16 +246,50 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
                 wohnflaeche=(wfl / n) if (wfl and n == 1) else None,
                 vermietet=vermietet,
                 ist_miete=(miete / n) if miete is not None else None,
-                mietart=RentType.UNKLAR,
+                mietart=RentType.KALT if cold and len(cold_values) == 1 and n == 1 else RentType.UNKLAR,
                 soll_miete=(soll / n) if soll is not None else None,
                 hausgeld_gesamt=(hg / n) if hg is not None else None,
             )
         )
-    if n > 1 and miete is not None:
-        hinweise.append("Gesamtmiete gleichmäßig auf Einheiten verteilt (Platzhalter) – Einzelmieten erfassen.")
+    if n > 1:
+        # Nur explizit nummerierte Einheiten zuordnen, niemals nach Reihenfolge raten.
+        blocks = list(re.finditer(r"(?im)^\s*(?:WE|Wohnung|Wohneinheit)\s*(\d+)\b", text))
+        assigned = {}
+        for j, block in enumerate(blocks):
+            part = text[block.end() : blocks[j + 1].start() if j + 1 < len(blocks) else len(text)]
+            values = _explicit_cold_rents(part)
+            if len({round(v, 6) for v, _ in values}) == 1:
+                key = block.group(1)
+                value = values[0][0]
+                if key in assigned and assigned[key][0] != value:
+                    assigned[key] = (None, part)
+                else:
+                    assigned[key] = (value, part)
+        for unit in units:
+            unit.ist_miete = None
+        if len(assigned) == n and all(v[0] is not None for v in assigned.values()):
+            for unit, (key, (value, part)) in zip(units, assigned.items()):
+                unit.bezeichnung = f"WE {key}"
+                unit.ist_miete = value
+                unit.mietart = RentType.KALT
+                unit.vermietet = True if value > 0 else None
+                ev.append(
+                    SourceEvidence(
+                        feld=f"WE {key}.ist_miete",
+                        wert=str(value),
+                        status=Status.BELEGT,
+                        quelle=quelle,
+                        abrufdatum=abruf,
+                        auszug=part[:300],
+                    )
+                )
+            miete = sum(u.ist_miete for u in units)
+        else:
+            hinweise.append("Einzelmieten nicht vollständig eindeutig zugeordnet – bitte ergänzen.")
     if miete is not None:
         prop.angegebene_miete_gesamt = miete
-        hinweise.append("Mietart (kalt/warm) aus Text nicht sicher bestimmbar – als 'unklar' markiert.")
+        if not (cold and len(cold_values) == 1 and n == 1):
+            hinweise.append("Mietart (kalt/warm) aus Text nicht sicher bestimmbar – als 'unklar' markiert.")
     prop.units = units
     prop.evidence = {e.feld: e for e in ev}
     erfolgreich = prop.kaufpreis is not None
