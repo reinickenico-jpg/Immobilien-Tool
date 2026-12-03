@@ -140,6 +140,15 @@ Beleihungswert der Bank kannst du eintragen; sie werden je Objekt gespeichert. D
 
 **Ampel:** 🟢 Ziel erreicht · 🟡 knapp · 🟠 Prüfbereich · 🔴 verfehlt · ⚪ Daten fehlen.
 
+## Datenqualität
+
+Oben in **🧮 Analyse → Übersicht** zeigt die Box **Datenqualität**, wie belastbar die Zahlen sind:
+✅ belegt · 🟡 angenommen (bestätigen lassen) · ❌ fehlt · ⚠️ widersprüchlich. Geprüft werden Kaufpreis,
+Bundesland, Provision, IST-Kaltmieten je Wohnung, Wohnfläche und Hausgeld-Aufteilung (kritisch) sowie Rücklage,
+Baujahr, Energieausweis, Adresse und Grundbuch. Kritische Felder zählen doppelt. Erst wenn keine kritische Lücke und
+kein Widerspruch mehr offen ist, steht dort **„Entscheidungsreif“**. Fehlende Werte werden nie als 0 gerechnet –
+ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
+
 ## Dateien, Links und Risiken
 
 - **📂 Dateien & Links** (unter *Objekt erfassen*): beliebig viele Dateien (PDF, Word .docx, TXT, HTML, E-Mail .eml)

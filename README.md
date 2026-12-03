@@ -101,6 +101,7 @@ src/realestate/
   risiken.py                 Stärken-&-Risiken-Übersicht
   weg.py                     WEG-Maßnahmen, Verteilungsschlüssel, Sonderumlagen, Liquiditätslücke
   bank.py                    Bank-Sicht: LTV, Beleihungswert/-auslauf, Haushalt nach Kauf, Anschluss
+  datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
   report.py / charts.py      Export, Diagramme
   pipeline.py                Bündelt eine komplette Analyse (eine Quelle für UI, Report, Speicherung)
   checklists.py / broker.py / household.py / atlas.py
