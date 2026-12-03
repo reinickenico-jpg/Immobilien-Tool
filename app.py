@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from realestate import (  # noqa: E402
     __version__,  # noqa: E402
+    bank,
     broker,
     charts,
     checklists,
@@ -1188,6 +1189,7 @@ def page_analysis() -> None:
                     hide_index=True,
                     width="stretch",
                 )
+        bank_sicht_abschnitt(prop, A)
     with tabs[4]:
         c1, c2 = st.columns(2)
         with c1:
@@ -1494,6 +1496,68 @@ def page_analysis() -> None:
                 )
         with st.expander("Report-Vorschau"):
             st.markdown(md)
+
+
+def bank_sicht_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
+    """Bank-Sicht (Roadmap #12): LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss – keine Zusage."""
+    st.markdown("#### 🏦 Bank-Sicht & Finanzierbarkeit")
+    gespeichert = db.kv_get(f"bankwerte:{ss.pid}", {}) if ss.pid else {}
+    c1, c2 = st.columns(2)
+    mw = (
+        c1.number_input(
+            "Marktwert € (Gutachten/eigene Einschätzung; leer = Kaufpreis)",
+            0.0,
+            value=gespeichert.get("marktwert"),
+            step=1000.0,
+            key="bank_mw",
+        )
+        or None
+    )
+    bw = (
+        c2.number_input(
+            "Beleihungswert € laut Bank (leer = Schätzung)",
+            0.0,
+            value=gespeichert.get("beleihungswert"),
+            step=1000.0,
+            key="bank_bw",
+        )
+        or None
+    )
+    if ss.pid and (mw, bw) != (gespeichert.get("marktwert"), gespeichert.get("beleihungswert")):
+        db.kv_set(f"bankwerte:{ss.pid}", {"marktwert": mw, "beleihungswert": bw})
+    hh = db.kv_get("bank", None)
+    vorher = (
+        household.summarize(hh["einnahmen"], hh["ausgaben"])["ueberschuss_monat"]
+        if hh and hh.get("einnahmen")
+        else None
+    )
+    nw = household.net_worth(hh["aktiva"], hh.get("passiva", {})) if hh and hh.get("aktiva") else None
+    s = bank.bank_sicht(
+        prop, A.fin, ss.ass, mw, bw, vorher, nw["passiva"] if nw else None, nw["aktiva"] if nw else None
+    )
+    symbol = {"gruen": "🟢", "gelb": "🟡", "rot": "🔴", "grau": "⚪"}[s.ampel]
+    c = st.columns(4)
+    c[0].metric("LTV (Darlehen ÷ Marktwert)", pct(s.ltv, 1), help=s.marktwert_quelle)
+    c[1].metric("Beleihungsauslauf", f"{symbol} {pct(s.beleihungsauslauf, 1)}", help=s.beleihungswert_quelle)
+    c[2].metric("Beleihungswert", eur(s.beleihungswert, 0), help=s.beleihungswert_quelle)
+    c[3].metric("Blankoanteil (ungedeckt)", eur(s.blankoanteil, 0))
+    c = st.columns(4)
+    c[0].metric(
+        "Miete im Bankansatz / M",
+        eur(s.miete_bankansatz_monat),
+        help=f"{pct(load_defaults().get('bank', {}).get('mietansatz_haushalt'), 0)} der IST-Kaltmiete",
+    )
+    c[1].metric("Haushalt vorher / M", eur(s.haushalt_vorher), help="aus Seite Bankgespräch")
+    c[2].metric("Haushalt nach Kauf / M", eur(s.haushalt_nachher))
+    c[3].metric("Gesamtverschuldung", eur(s.gesamtverschuldung, 0))
+    st.caption(
+        f"Anschluss nach {ss.ass.financing.zinsbindung_jahre} J.: Restschuld {eur(s.restschuld_zinsbindung, 0)} · "
+        f"Auslauf dann {pct(s.auslauf_anschluss, 1)} · Rate bei {pct(ss.ass.financing.anschlusszins)} Anschlusszins "
+        f"{eur(s.rate_anschluss_stress)}/Monat · Beleihungswert-Ansätze: Sachwert {eur(s.beleihungswert_sachwert, 0)}, "
+        f"Ertragswert {eur(s.beleihungswert_ertragswert, 0)}"
+    )
+    for h in s.hinweise:
+        st.caption("ℹ️ " + h)
 
 
 RECHERCHE_LINKS = [

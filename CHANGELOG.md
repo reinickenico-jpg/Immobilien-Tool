@@ -6,6 +6,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Bank-Sicht & Finanzierbarkeit** (Roadmap #12): LTV, Beleihungsauslauf mit Ampel, geschätzter Beleihungswert
+  (Sachwert- und Ertragswertansatz) oder Angabe der Bank, Blankoanteil, Mietansatz der Bank, Haushalt nach Kauf,
+  Gesamtverschuldung und Anschlussfinanzierung (Auslauf und Rate beim Stresszins); Faustwerte in
+  `config/defaults.json → bank`. Ausdrücklich keine Kreditzusage.
+
 ### Geändert
 - **Kaltmieten-Erkennung:** ausdrücklich bezeichnete Kaltmieten (auch Jahreswerte) werden erkannt und als „kalt“
   übernommen; bei Paketen werden nur nummerierte Einheiten (WE 1, WE 2 …) mit eindeutiger Kaltmiete zugeordnet.
