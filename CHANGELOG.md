@@ -11,6 +11,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Objekts nach MEA, Einheiten, Fläche oder individuellem Schlüssel abzüglich Rücklagenentnahme; Liquiditätslücke
   gegenüber der Reserve; Übernahme aus Dokumentfunden; Ergebnisse in „Stärken & Risiken“.
 
+## [0.4.0] – 2026-12-03
+
 ### Geändert
 - **Kaltmieten-Erkennung:** ausdrücklich bezeichnete Kaltmieten (auch Jahreswerte) werden erkannt und als „kalt“
   übernommen; bei Paketen werden nur nummerierte Einheiten (WE 1, WE 2 …) mit eindeutiger Kaltmiete zugeordnet.
