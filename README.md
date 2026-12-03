@@ -99,6 +99,7 @@ src/realestate/
   prozess.py                 Phasen, Aufgaben, Schnellcheck, Besichtigung, Bankangebote, Fristen
   dokumente.py               Text aus Dateien, Dokumenttyp, Risikosuche mit Beleg
   risiken.py                 Stärken-&-Risiken-Übersicht
+  datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
   report.py / charts.py      Export, Diagramme
   pipeline.py                Bündelt eine komplette Analyse (eine Quelle für UI, Report, Speicherung)
   checklists.py / broker.py / household.py / atlas.py

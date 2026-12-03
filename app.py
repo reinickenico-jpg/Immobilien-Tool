@@ -26,6 +26,7 @@ from realestate import (  # noqa: E402
     broker,
     charts,
     checklists,
+    datenqualitaet,
     dokumente,
     household,
     ki,
@@ -1042,6 +1043,7 @@ def page_analysis() -> None:
         ]
     )
     with tabs[0]:
+        datenqualitaet_box(prop, A)
         c1, c2 = st.columns(2)
         with c1:
             st.markdown("**Risiken & Hinweise**")
@@ -1494,6 +1496,40 @@ def page_analysis() -> None:
                 )
         with st.expander("Report-Vorschau"):
             st.markdown(md)
+
+
+def datenqualitaet_box(prop: Property, A) -> None:  # noqa: ANN001
+    """Datenqualität (Roadmap #8): Pflichtfelder mit Belegstatus, Konflikte, kritische Lücken."""
+    q = datenqualitaet.bewerten(prop, A.fin)
+    titel = "✅ Entscheidungsreif" if q.entscheidungsreif else f"⚠️ {len(q.kritische_luecken)} kritische Lücke(n)"
+    with st.expander(
+        f"Datenqualität {pct(q.quote, 0)} · {titel}" + (f" · {len(q.konflikte)} Konflikt(e)" if q.konflikte else ""),
+        expanded=not q.entscheidungsreif,
+    ):
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "": datenqualitaet.SYMBOL[f.status],
+                        "Feld": f.bezeichnung,
+                        "kritisch": "ja" if f.kritisch else "",
+                        "Status": f.status,
+                        "Detail": f.detail,
+                    }
+                    for f in q.felder
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        for k in q.konflikte:
+            st.warning("Konflikt: " + k)
+        for h in q.hinweise:
+            st.caption("ℹ️ " + h)
+        st.caption(
+            "✅ belegt · 🟡 angenommen (bestätigen lassen) · ❌ fehlt · ⚠️ widersprüchlich. "
+            "Kritische Felder zählen doppelt; ohne sie keine belastbare Kaufentscheidung."
+        )
 
 
 RECHERCHE_LINKS = [

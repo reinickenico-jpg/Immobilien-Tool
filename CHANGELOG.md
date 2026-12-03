@@ -6,6 +6,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Datenqualität** (Roadmap #8): Pflichtfelder mit Status belegt/angenommen/fehlt/widersprüchlich, Konflikte
+  (Flächen, Mieten, widersprüchliche Belege), gewichtete Qualitätsquote und kritische Lücken mit Hinweis
+  „Entscheidungsreif“ in der Analyse-Übersicht. Abnahmetests für Erfurt und Hof mit von Hand berechneten
+  Sollwerten (Originalinserate liegen nicht vor).
+
 ### Geändert
 - **Kaltmieten-Erkennung:** ausdrücklich bezeichnete Kaltmieten (auch Jahreswerte) werden erkannt und als „kalt“
   übernommen; bei Paketen werden nur nummerierte Einheiten (WE 1, WE 2 …) mit eindeutiger Kaltmiete zugeordnet.
