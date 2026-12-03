@@ -6,6 +6,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **WEG & Sonderumlagen** (Roadmap #11): Maßnahmen mit Beschlussstatus, Datum, Fälligkeit und Beleg; Anteil des
+  Objekts nach MEA, Einheiten, Fläche oder individuellem Schlüssel abzüglich Rücklagenentnahme; Liquiditätslücke
+  gegenüber der Reserve; Übernahme aus Dokumentfunden; Ergebnisse in „Stärken & Risiken“.
+
 ### Geändert
 - **Kaltmieten-Erkennung:** ausdrücklich bezeichnete Kaltmieten (auch Jahreswerte) werden erkannt und als „kalt“
   übernommen; bei Paketen werden nur nummerierte Einheiten (WE 1, WE 2 …) mit eindeutiger Kaltmiete zugeordnet.
