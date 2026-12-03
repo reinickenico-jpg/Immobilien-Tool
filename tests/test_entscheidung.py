@@ -106,7 +106,8 @@ def test_export_hat_gleiche_zahlen_wie_oberflaeche(ass):
     for z in e.zeilen:
         if z.einheit != "text":
             zahl, text = excel[z.bezeichnung]
-            assert text == z.text and zahl == pytest.approx(z.zahl, rel=1e-12)
+            assert text == z.text
+            assert zahl is None if z.zahl is None else zahl == pytest.approx(z.zahl, rel=1e-12)
 
     pdf = "".join(s.extract_text() for s in PdfReader(io.BytesIO(ent.memorandum_pdf(a, e))).pages)
     for z in e.zeilen:
