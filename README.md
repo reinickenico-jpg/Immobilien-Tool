@@ -62,7 +62,7 @@ python -m pytest
 | Kennzahlen | Brutto-/Nettorendite, Faktor, NOI, DSCR, Debt Yield, CoC, Break-even-Miete/-Preis, Zielpreise 7–12 %, Angebotsstrategie |
 | Steuern | AfA nach Baujahr, Gebäudeanteil, 15-%-Grenze, Steuerergebnis ohne Tilgung/Rücklagen, vereinfacht & progressiv (§ 32a EStG, Soli, KiSt), Szenarien 25/30/35/38,5 % |
 | Entwicklung | Prognose bis 50 Jahre: Miete (jährlich/Stufen), Kosten, Wert, Restschuld, Nettovermögen, kumulierter CF, IRR |
-| Stresstests | Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins |
+| Stresstests | Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins; Monte-Carlo-Risikosimulation mit korrelierten Risiken, Quantilen und Liquiditätsreserve |
 | Lage | Lage-Score 0–100 mit Begründung je Kriterium, Radar, Karte, Recherche-Links |
 | Mieten | Vergleichsmieten mit Quelle/Datum, Statistik, § 558 BGB (Kappung 15/20 %, Fristen), Modernisierungsumlage |
 | Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export) |
@@ -107,6 +107,7 @@ src/realestate/
   bank.py                    Bank-Sicht: LTV, Beleihungswert/-auslauf, Haushalt nach Kauf, Anschluss
   datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
   sanierung.py               Bauteilregister, Sanierungsfahrplan, Rücklagen und Sonderumlagen
+  montecarlo.py              Monte-Carlo-Simulation kombinierter Risiken (reproduzierbar per Seed)
   marktwert.py               Vergleichs-, Ertrags-, Sachwert, DCF und Marktwertband
   verhandlung.py             Preisgrenzen, belegte Argumente, Angebotsentwurf
   entscheidung.py            Kauf-Freigabe, Ausschlusskriterien, nächste Schritte, Memorandum (PDF/Excel)

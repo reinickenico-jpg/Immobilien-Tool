@@ -292,5 +292,43 @@
         ]
       }
     }
+  },
+  "montecarlo": {
+    "_hinweis": "Roadmap #14. Mittelwerte = Annahmen der Analyse; hier nur Streuung (Standardabweichung p. a.), Grenzen, Sonderumlagen und Ladung auf den Marktfaktor (+ = steigt in schlechten Jahren). Faustwerte, editierbar.",
+    "pfade": 2000,
+    "jahre": 15,
+    "seed": 42,
+    "verteilungen": {
+      "mietausfall": {
+        "sd": 0.03,
+        "min": 0.0,
+        "max": 0.5
+      },
+      "mietsteigerung": {
+        "sd": 0.015
+      },
+      "kostensteigerung": {
+        "sd": 0.01
+      },
+      "wertsteigerung": {
+        "sd": 0.04
+      },
+      "anschlusszins": {
+        "sd": 0.015,
+        "min": 0.005
+      },
+      "sonderumlage": {
+        "wahrscheinlichkeit_pa": 0.03,
+        "qm_von": 20,
+        "qm_bis": 80
+      }
+    },
+    "korrelation_markt": {
+      "mietausfall": 0.5,
+      "mietsteigerung": -0.5,
+      "kostensteigerung": 0.2,
+      "wertsteigerung": -0.6,
+      "anschlusszins": 0.3
+    }
   }
 }

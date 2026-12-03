@@ -88,3 +88,18 @@ def test_sanierung_faustwerte_in_hilfe():
         von, bis = b["kosten_qm"]
         assert f"| {name} | {von}–{bis} € |" in HILFE, f"Kostenband {name} fehlt/abweichend in HILFE.md"
     assert f"über {load_defaults()['sanierung']['horizont_jahre']} Jahre" in HILFE
+
+
+def test_montecarlo_streuungen_in_hilfe():
+    mc = load_defaults()["montecarlo"]
+    namen = {
+        "mietausfall": "Mietausfall",
+        "mietsteigerung": "Mietsteigerung",
+        "kostensteigerung": "Kostensteigerung",
+        "wertsteigerung": "Wertsteigerung",
+        "anschlusszins": "Anschlusszins",
+    }
+    for g, n in namen.items():
+        assert f"| {n} | deine Annahme | {_pct(mc['verteilungen'][g]['sd'])} |" in HILFE, f"Streuung {n} in HILFE.md"
+    su = mc["verteilungen"]["sonderumlage"]
+    assert f"{_pct(su['wahrscheinlichkeit_pa'])} Wahrscheinlichkeit, {su['qm_von']}–{su['qm_bis']} € je m²" in HILFE

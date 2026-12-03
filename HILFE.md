@@ -157,6 +157,30 @@ Unter **🧮 Analyse → Sanierungsfahrplan** plant das Tool die großen Bauteil
 - Das Register (Erneuerung, Zustand, Kosten mit Quelle) speicherst du je Objekt. Die Faustwerte stehen in
   `config/defaults.json → sanierung`, die Lebensdauern unter `risiko.komponenten_zyklus_jahre`.
 
+## Risikosimulation (Monte Carlo)
+
+Ganz unten in **🧮 Analyse → Stresstests**. Die einzelnen Stresstests verändern immer nur eine Größe. Die
+Simulation lässt alle Risiken gleichzeitig wirken und spielt viele mögliche Zukünfte („Pfade“) durch:
+
+| Größe | Mittelwert | Streuung je Jahr |
+|---|---|---|
+| Mietausfall | deine Annahme | 3 % |
+| Mietsteigerung | deine Annahme | 1,5 % |
+| Kostensteigerung | deine Annahme | 1 % |
+| Wertsteigerung | deine Annahme | 4 % |
+| Anschlusszins | deine Annahme | 1,5 % |
+
+- **Sonderumlagen:** in jedem Jahr mit 3 % Wahrscheinlichkeit, 20–80 € je m² Wohnfläche.
+- **Zusammenhänge:** Ein gemeinsamer „Marktfaktor“ sorgt dafür, dass in schlechten Jahren Leerstand und Zinsen
+  steigen, während Mieten und Werte schwächer wachsen – wie in echten Krisen.
+- **Ergebnis:** Median, ungünstiger Fall (5 % der Pfade sind schlechter) und günstiger Fall (95 %) für den
+  kumulierten Cashflow vor Steuern und das Vermögen; dazu die **Liquiditätsreserve**, die in 95 % der Pfade reicht,
+  und der Anteil der Pfade mit Verlust.
+- **Seed:** Gleicher Seed = gleiches Ergebnis. So kannst du Varianten fair vergleichen.
+- Steuern werden nicht simuliert; ein 2. Darlehen läuft vereinfacht mit konstanter Rate. Fehlen Miete, Kaufpreis
+  oder Finanzierung, rechnet die Simulation nicht (keine erfundenen Werte).
+- Streuungen und Zusammenhänge stehen in `config/defaults.json → montecarlo` und sind Faustwerte.
+
 ## Marktwert (was ist das Objekt wert?)
 
 Unter **🧮 Analyse → Marktwert** rechnet das Tool vier Verfahren **getrennt** – vereinfacht nach der

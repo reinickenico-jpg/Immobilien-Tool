@@ -11,6 +11,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Zustand, Lebensdauer und Kostenband mit Quelle; Zeitplan über 30 Jahre mit Kostensteigerung; Finanzierung aus
   anteiliger WEG-Rücklage bzw. privater Rücklage, Fehlbeträge als Sonderumlage bzw. Eigenmittel – ohne doppelte
   Rücklagenbelastung. Neues Bauteil „Innenausbau (Böden, Türen)“ in der Lebensdauer-Tabelle.
+- **Risikosimulation (Monte Carlo)** (Roadmap #14) im Reiter *Stresstests*: Mietausfall, Miet- und
+  Kostensteigerung, Wertentwicklung, Anschlusszins und Sonderumlagen gleichzeitig, korreliert über einen
+  Marktfaktor; Quantile (5/50/95 %) für kumulierten Cashflow und Vermögen, Liquiditätsreserve, Verlustquote und
+  Fächerdiagramm. Reproduzierbar per Seed; ohne Streuung identisch mit der deterministischen Rechnung.
 
 ## [0.6.0] – 2026-12-03
 

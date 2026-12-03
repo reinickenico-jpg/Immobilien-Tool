@@ -34,6 +34,7 @@ from realestate import (  # noqa: E402
     ki,
     marktdaten,
     marktwert,
+    montecarlo,
     prozess,
     risiken,
     sanierung,
@@ -1435,6 +1436,7 @@ def page_analysis() -> None:
             f"Einmaliger Liquiditätsbedarf: **{eur(si['einmalig_liquiditaet'])}** · Rate: **{eur(si['monatsrate_finanziert'])}**/Monat · "
             f"CF vor Steuern danach: **{eur(si['cf_vor_mit_finanzierung'])}** · {si['hinweis']}"
         )
+        montecarlo_abschnitt(prop, ass, A)
     with tabs[7]:
         sanierung_tab(prop, A)
     with tabs[8]:
@@ -1606,6 +1608,54 @@ def verhandlung_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
 def sanierung_laden(pid: int | None) -> sanierung.SanierungsEingaben:
     raw = db.kv_get(f"sanierung:{pid}") if pid else None
     return sanierung.SanierungsEingaben.model_validate(raw) if raw else sanierung.SanierungsEingaben()
+
+
+def montecarlo_abschnitt(prop: Property, ass: Assumptions, A) -> None:  # noqa: ANN001
+    """Roadmap #14: kombinierte Risiken als Monte-Carlo-Simulation (Logik in realestate.montecarlo)."""
+    st.markdown("**Risikosimulation (Monte Carlo)**")
+    st.caption(
+        "Alle Risiken gleichzeitig: Mietausfall, Miet- und Kostensteigerung, Wertentwicklung, Anschlusszins und "
+        "zufällige Sonderumlagen werden in vielen Pfaden gezogen. Mittelwerte = deine Annahmen, Streuungen aus den "
+        "Einstellungen. Ergebnis ist eine Spannweite, keine Prognose."
+    )
+    cfg = montecarlo.einstellungen()
+    c1, c2, c3 = st.columns(3)
+    pfade = c1.number_input("Pfade", 100, 20_000, int(cfg.get("pfade", 2000)), step=500, key="mc_pfade")
+    jahre = c2.number_input("Jahre", 1, 40, int(cfg.get("jahre", 15)), key="mc_jahre")
+    seed = c3.number_input("Seed (gleich = gleiches Ergebnis)", 0, 10**6, int(cfg.get("seed", 42)), key="mc_seed")
+    r = montecarlo.simulieren(prop, ass, A.fin, int(pfade), int(jahre), int(seed))
+    if r is None:
+        st.info("Simulation nicht möglich: Miete, Kaufpreis oder Finanzierung fehlen.")
+        return
+    k = st.columns(4)
+    k[0].metric("Kum. CF Median", eur(r.cf_kumuliert[0.5]), help=f"nach {r.jahre} Jahren, vor Steuern")
+    k[1].metric("Kum. CF ungünstig (5 %)", eur(r.cf_kumuliert[0.05]), help="in 5 % der Pfade schlechter")
+    k[2].metric(
+        "Liquiditätsreserve (95 %)",
+        eur(r.liquiditaetsbedarf[0.95]),
+        help="größter kumulierter Fehlbetrag, der in 95 % der Pfade reicht",
+    )
+    k[3].metric("Pfade mit Verlust", pct(r.p_cf_negativ), help="kumulierter CF am Ende negativ")
+    st.plotly_chart(charts.montecarlo_faecher(r.faecher), width="stretch")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {"Kennzahl": n, "ungünstig (5 %)": eur(d[0.05]), "Median": eur(d[0.5]), "günstig (95 %)": eur(d[0.95])}
+                for n, d in (
+                    ("Kumulierter CF vor Steuern", r.cf_kumuliert),
+                    ("Vermögen (Wert − Restschuld + CF)", r.vermoegen_ende),
+                )
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        f"Vermögen negativ in {pct(r.p_vermoegen_negativ)} der Pfade. Annahmen: "
+        + "; ".join(r.annahmen)
+        + ". "
+        + " ".join(r.hinweise)
+    )
 
 
 def sanierung_tab(prop: Property, A) -> None:  # noqa: ANN001
