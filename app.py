@@ -1698,6 +1698,7 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
                 {
                     "Verfahren": v.name,
                     "Wert": eur(v.wert, 0) if v.wert is not None else "unbekannt",
+                    "im Band": ("ja" if v.im_band else "nein – Faustwert") if v.wert is not None else "",
                     "Grundlage": v.grundlage,
                     "Annahmen": " · ".join(v.annahmen),
                 }

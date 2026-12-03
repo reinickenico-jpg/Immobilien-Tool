@@ -114,6 +114,7 @@ def test_band_und_position(ass):
         vergleiche=[mw.Vergleich(preis_qm=1900, art=mw.TRANSAKTION, datum=date(2026, 1, 1))] * 3,
         herstellungskosten_qm=2_500,
         sachwertfaktor=1.0,
+        liegenschaftszins=0.035,
     )
     r = mw.bewerten(p, analyze(p, ass), e, HEUTE)
     werte = sorted(v.wert for v in r.verfahren)
@@ -134,3 +135,13 @@ def test_einzelwert_wird_gekennzeichnet(ass):
     r = mw.bewerten(p, analyze(p, ass), e, HEUTE)
     assert r.band_unten == r.band_oben == pytest.approx(200_000)
     assert any("Einzelwert" in h for h in r.hinweise)
+
+
+def test_faustwert_verfahren_nicht_im_band(ass):
+    # Ohne eigenen Liegenschaftszins beruhen Ertragswert und DCF nur auf Faustwerten -> Wert sichtbar, Band unbekannt
+    p = objekt()
+    r = mw.bewerten(p, analyze(p, ass), mw.MarktwertEingaben(), HEUTE)
+    assert r.ertragswert.wert is not None and not r.ertragswert.im_band
+    assert r.dcf.wert is not None and not r.dcf.im_band
+    assert r.band_mitte is None and r.position == "unbekannt"
+    assert any("Faustwerten" in h for h in r.hinweise)

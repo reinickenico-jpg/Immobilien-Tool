@@ -9,7 +9,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ### Neu
 - **Marktwert** (Roadmap #9): Vergleichs-, Ertrags-, Sachwert und DCF als getrennte Verfahren; Transaktionen vor
   Angeboten (Angebotsabschlag 10 %), Bodenrichtwert mit Stichtag und Quelle, Marktwertband mit Position des
-  Kaufpreises, getrennt von den strategischen Zielpreisen. Fehlende Daten ergeben „unbekannt“. Reiter
+  Kaufpreises, getrennt von den strategischen Zielpreisen. Fehlende Daten ergeben „unbekannt“; Ertragswert und
+  DCF zählen nur mit eingetragenem Liegenschaftszins zum Band (sonst nur Faustwerte). Reiter
   *Analyse → Marktwert*; Grundlagen je Objekt gespeichert. Modell-Version 1.2.0.
 - **Verhandlungsassistent** (Roadmap #16): Preise bei 9/10 % Rendite, CF-neutral vor und nach Steuern,
   optionaler maximaler Eigenzuschuss, Erstangebot, Zielpreis und Abbruchgrenze; belegte Argumente mit Quelle und

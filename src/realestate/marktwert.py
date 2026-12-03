@@ -14,7 +14,8 @@ Vier Verfahren, jedes für sich und mit eigener Grundlage (vereinfacht in Anlehn
 - **DCF:** Reinerträge über ``dcf_jahre`` mit Mietsteigerung, plus Verkaufswert am Ende (Reinertrag des
   Folgejahres ÷ Exit-Rendite), abgezinst mit ``diskontzins``.
 
-Das **Marktwertband** reicht vom kleinsten bis zum größten berechneten Verfahren (Mitte = Median). Es ist
+Das **Marktwertband** reicht vom kleinsten bis zum größten berechneten Verfahren (Mitte = Median). Ertragswert
+und DCF zählen nur mit, wenn der Liegenschaftszins eingetragen ist – mit dem bloßen Faustwert wären sie erfunden. Es ist
 ausdrücklich getrennt von den strategischen Investitionspreisen (Zielrendite, Cashflow). Fehlen die Daten für
 ein Verfahren, ist es ``unbekannt`` – es wird nie ein Wert erfunden. Faustwerte: ``config/defaults.json →
 marktwert``.
@@ -34,6 +35,10 @@ from .models import Property
 
 ANGEBOT, TRANSAKTION = "angebot", "transaktion"
 BERECHNET, UNBEKANNT = "berechnet", "unbekannt"
+NICHT_IM_BAND = (
+    "Nicht im Marktwertband: Liegenschaftszins nur als Faustwert – regionalen Wert des Gutachterausschusses "
+    "eintragen, dann zählt das Verfahren mit."
+)
 
 
 def _cfg() -> dict:
@@ -68,6 +73,7 @@ class Verfahren:
     status: str  # BERECHNET | UNBEKANNT
     grundlage: str
     annahmen: list[str] = field(default_factory=list)
+    im_band: bool = True  # False = nur Faustwerte, zählt nicht zum Marktwertband
 
 
 @dataclass
@@ -187,7 +193,10 @@ def ertragswert(
         annahmen.append(
             "Ohne Bodenwert gerechnet – Wert eher Untergrenze (Bodenrichtwert und Grundstücksanteil fehlen)."
         )
-    return Verfahren(name, wert, BERECHNET, grundlage, annahmen)
+    im_band = eingaben.liegenschaftszins is not None
+    if not im_band:
+        annahmen.append(NICHT_IM_BAND)
+    return Verfahren(name, wert, BERECHNET, grundlage, annahmen, im_band)
 
 
 def sachwert(
@@ -235,7 +244,10 @@ def dcf(prop: Property, fin: FinanceResult, eingaben: MarktwertEingaben) -> Verf
     annahmen = annahmen + [
         f"Mietsteigerung {g:.1%} p. a., Diskontzins {d:.1%}, Exit-Rendite {exit_rendite:.1%} (Annahmen)."
     ]
-    return Verfahren(name, wert, BERECHNET, f"{roh_text}, {jahre} Jahre + Verkaufswert", annahmen)
+    im_band = eingaben.liegenschaftszins is not None
+    if not im_band:
+        annahmen.append(NICHT_IM_BAND)
+    return Verfahren(name, wert, BERECHNET, f"{roh_text}, {jahre} Jahre + Verkaufswert", annahmen, im_band)
 
 
 def bodenwert(eingaben: MarktwertEingaben) -> float | None:
@@ -258,7 +270,7 @@ def bewerten(
     ew = ertragswert(prop, fin, e, bw, heute)
     sw = sachwert(prop, e, bw, heute)
     dc = dcf(prop, fin, e)
-    werte = sorted(x.wert for x in (v, ew, sw, dc) if x.wert is not None)
+    werte = sorted(x.wert for x in (v, ew, sw, dc) if x.wert is not None and x.im_band)
     unten = werte[0] if werte else None
     oben = werte[-1] if werte else None
     mitte = statistics.median(werte) if werte else None
@@ -266,6 +278,11 @@ def bewerten(
         hinweise.append("Nur ein Verfahren berechenbar – Band ist ein Einzelwert.")
     if v.wert is None and werte:
         hinweise.append("Vergleichswert fehlt – Band nur aus Ertrags-/Kostenansätzen.")
+    if not werte and any(x.wert is not None for x in (ew, dc)):
+        hinweise.append(
+            "Marktwertband unbekannt: Ertragswert/DCF beruhen nur auf Faustwerten. Vergleichspreise oder den "
+            "regionalen Liegenschaftszins eintragen."
+        )
     kp = prop.kaufpreis
     if kp is None or unten is None or oben is None:
         position = "unbekannt"

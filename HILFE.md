@@ -142,6 +142,10 @@ Wertermittlungsverordnung (ImmoWertV), **kein Gutachten**:
   (Miteigentumsanteil × Grundstück). Ohne Bodenwert ist der Wert eher eine Untergrenze.
 - **Marktwertband** = vom kleinsten bis zum größten berechneten Verfahren, Mitte = Median. Daneben steht, ob der
   Kaufpreis über, im oder unter dem Band liegt.
+- **Ertragswert und DCF zählen nur mit, wenn du den Liegenschaftszins einträgst.** Mit dem bloßen Faustwert von
+  3,5 % siehst du den Wert zwar, er kommt aber nicht ins Band – in günstigen Lagen liegt der regionale Zins oft
+  deutlich höher, und der Wert wäre stark überhöht. Den Liegenschaftszins findest du im Grundstücksmarktbericht
+  des Gutachterausschusses (oft kostenlos über BORIS oder die Landesportale).
 - Fehlen Daten, steht dort **„unbekannt“** – das Tool erfindet keine Werte.
 - Das Marktwertband ist **nicht** dein Zielpreis: Was du zahlen solltest, ergibt sich aus Rendite und Cashflow
   (Reiter *Zielpreise*). Die Faustwerte stehen in `config/defaults.json → marktwert`.
