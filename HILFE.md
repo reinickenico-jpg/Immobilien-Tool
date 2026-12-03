@@ -19,7 +19,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 **Aus dem Quellcode:** einmalig `pip install -r requirements.txt`, dann `streamlit run app.py` (oder unter Windows
 `start_app.bat` doppelklicken) – der Browser öffnet `http://localhost:8501`.
 
-## In 5 Schritten zur Entscheidung
+## In 6 Schritten zur Entscheidung
 
 1. **➕ Objekt erfassen** – Inserats-URL einfügen, unter **📂 Dateien & Links** mehrere Links und Dateien auf einmal
    laden (Exposé, WEG-Protokolle, Wirtschaftsplan, Abrechnungen, Makler-Mails) oder über **🤖 KI über claude.ai
@@ -27,7 +27,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
    Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
    (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
 2. **🧮 Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter Reiter für **Stärken & Risiken**, Cashflow, Finanzierung, Steuern,
-   Entwicklung über Jahre, Stresstests, Zielpreise, Lage, Mietvergleich, Bewertung und Export. Links in der
+   Entwicklung über Jahre, Stresstests, Marktwert, Zielpreise & Verhandlung, Lage, Mietvergleich, Bewertung und Export. Links in der
    Seitenleiste verstellst du alle Annahmen live (Kaufpreis, Zins, **Tilgung**, Kosten, Steuer, Prognose).
 3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
    Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
@@ -36,6 +36,8 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
    automatisch. Dort auch Suchprofil/Schnellcheck, Besichtigungsprotokoll, Bankangebote, Dokumente,
    Kaufpreisangebot und Fristen im Bestand.
 5. **⚖️ Vergleich** – mehrere Angebote nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
+6. **🎯 Entscheidung** – Ampel zur Kauf-Freigabe, Abbruchgrenze, nächste Schritte und das Investmentmemorandum
+   als PDF oder Excel.
 
 ## Die Seiten
 
@@ -44,6 +46,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 | 📊 Dashboard | Alle gespeicherten Objekte mit Ampel, Karte und Phase |
 | ➕ Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
 | 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Marktwert, Diagramme, Live-Regler, Export |
+| 🎯 Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel) |
 | 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
@@ -171,6 +174,35 @@ Unter **🧮 Analyse → Zielpreise & Verhandlung** stehen deine Preisgrenzen �
   Renovierung, Mängel, Energieklasse, DSCR) und nennen jeweils ihre Quelle.
 - Der **Angebotsentwurf** ist nur Text zum Kopieren. Das Tool versendet nichts; verbindlich wird ein Kauf erst beim Notar.
 - Dieselben Werte stehen im Report, im Reiter *Angebot* unter **🔁 Prozess & Aufgaben** und in der Makleranfrage.
+
+## Entscheidung (kaufen oder nicht?)
+
+Die Seite **🎯 Entscheidung** fasst alles zu einer Antwort zusammen. **Schnellcheck** zeigt Ampel, sechs Zahlen,
+drei nächste Schritte und drei Risiken; **Expertenmodus** zusätzlich alle Ausschlusskriterien, das komplette
+Memorandum und die Datenqualität.
+
+| Ergebnis | Wann |
+|---|---|
+| ⛔ Nicht kaufen | ein hartes Ausschlusskriterium greift (mit vorhandenen Daten) |
+| 🔒 Kauf-Freigabe gesperrt | kritische Daten fehlen oder widersprechen sich (siehe *Datenqualität*) |
+| 🟠 Nur mit Preisnachlass | der Angebotspreis liegt über deiner Abbruchgrenze |
+| ✅ Freigabe unter Vorbehalt | alles bestanden – Unterlagenprüfung, Finanzierungszusage und Notarentwurf stehen noch aus |
+
+Harte Ausschlusskriterien (Standard, änderbar in `config/defaults.json → entscheidung`):
+
+| Kriterium | Standard |
+|---|---|
+| Erbbaurecht | ausgeschlossen |
+| Energieklasse | H ausgeschlossen |
+| Ungedeckte Sonderumlagen (WEG) | mehr als 10 % des Kaufpreises |
+| Kaufpreis über oberem Marktwert | mehr als 10 % |
+
+- Ein **unbekannter** Wert löst nie einen Ausschluss aus – er sperrt aber über die Datenqualität die Freigabe.
+- Rendite und DSCR hängen vom Preis ab. Sie stecken in der Abbruchgrenze und führen zu „Nur mit
+  Preisnachlass“ statt zu einem Ausschluss. Als harte Grenze lassen sie sich optional einschalten
+  (`dscr_min_hart`, `bruttorendite_min_hart`).
+- **Investmentmemorandum:** PDF und Excel enthalten exakt die Zahlen der Seite (eine Rechenfunktion). Regler-Szenarien
+  aus der Analyse fließen nicht ein – es gelten die erfassten Daten.
 
 ## Was bedeuten die Kennzahlen?
 

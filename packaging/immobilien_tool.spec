@@ -14,7 +14,8 @@ for paket in ("streamlit", "plotly"):  # Oberfläche + Diagramme/Karten mit ihre
     daten += d
     binaries += b
     hidden += h
-hidden += ["jinja2", "bs4", "pypdf", "pydantic", "requests"]
+hidden += ["jinja2", "bs4", "pypdf", "pydantic", "requests", "fpdf", "openpyxl"]
+daten += collect_data_files("fpdf")  # Schriftmetriken der PDF-Standardschriften
 # Vorlagen der formatierten Tabellen (pandas Styler), werden erst beim Anzeigen geladen
 daten += collect_data_files("pandas.io.formats", includes=["templates/*"])
 # Alle Module der App automatisch einpacken – app.py wird von Streamlit als Datei ausgeführt und deshalb von

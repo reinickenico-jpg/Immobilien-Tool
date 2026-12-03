@@ -57,6 +57,7 @@ python -m pytest
 | Cashflow | Mietausfall 3 %, Hausgeld (n.u. inkl. WEG-Rücklage, keine Doppelzählung), Mietverwaltung 35 €/WE, Leerstandskosten, private Rücklage 1 % KP |
 | Marktwert | Vergleichs-, Ertrags-, Sachwert und DCF getrennt (vereinfacht nach ImmoWertV), Transaktionen vor Angeboten, BORIS-Bodenrichtwert mit Stichtag, Marktwertband getrennt vom Investitionspreis; fehlende Daten = unbekannt |
 | Verhandlung | Rendite-Preise 9/10 %, CF-neutral vor/nach Steuern, maximaler Eigenzuschuss, Erstangebot/Ziel/Abbruchgrenze, belegte Argumente mit Quelle, Angebotsentwurf ohne Versand |
+| Entscheidung | Kauf-Freigabe (Nein / Gesperrt / Nur mit Preisnachlass / Freigabe), harte Ausschlusskriterien, Schnellcheck und Expertenmodus, nächste Schritte, Investmentmemorandum als PDF und Excel mit denselben Zahlen |
 | Kennzahlen | Brutto-/Nettorendite, Faktor, NOI, DSCR, Debt Yield, CoC, Break-even-Miete/-Preis, Zielpreise 7–12 %, Angebotsstrategie |
 | Steuern | AfA nach Baujahr, Gebäudeanteil, 15-%-Grenze, Steuerergebnis ohne Tilgung/Rücklagen, vereinfacht & progressiv (§ 32a EStG, Soli, KiSt), Szenarien 25/30/35/38,5 % |
 | Entwicklung | Prognose bis 50 Jahre: Miete (jährlich/Stufen), Kosten, Wert, Restschuld, Nettovermögen, kumulierter CF, IRR |
@@ -106,6 +107,7 @@ src/realestate/
   datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
   marktwert.py               Vergleichs-, Ertrags-, Sachwert, DCF und Marktwertband
   verhandlung.py             Preisgrenzen, belegte Argumente, Angebotsentwurf
+  entscheidung.py            Kauf-Freigabe, Ausschlusskriterien, nächste Schritte, Memorandum (PDF/Excel)
   report.py / charts.py      Export, Diagramme
   pipeline.py                Bündelt eine komplette Analyse (eine Quelle für UI, Report, Speicherung)
   checklists.py / broker.py / household.py / atlas.py
@@ -154,6 +156,7 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
   Werbungskosten der Finanzierung (z. B. Grundschuldbestellung), Inventar-AfA und Sonder-AfA nicht modelliert.
 - **Marktwert:** vereinfachte Verfahren ohne Gutachterausschuss-Anbindung; Vergleichspreise, Bodenrichtwert und
   Liegenschaftszins trägst du selbst ein (BORIS ist kostenlos, wird aber nicht automatisch abgefragt).
+- **Memorandum-PDF** nutzt die PDF-Standardschrift: Sonderzeichen werden ersetzt (z. B. „€“ → „EUR“).
 - **Lage-Score** und **Gesamtbewertung** sind qualitativ, keine statistisch validierte Prognose.
 - Mietrechtliche Hinweise (§§ 556d, 558, 559 BGB) sind vereinfacht; lokale Verordnungen prüfen.
 - **KI-Funktionen** wurden mit nachgestellten Antworten getestet, nicht mit einem echten API-Schlüssel. Kosten

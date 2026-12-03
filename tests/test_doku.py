@@ -72,3 +72,12 @@ def test_verhandlung_regeln_in_hilfe():
     v = load_defaults()["verhandlung"]
     aufschlag = f"{v['erstangebot_rendite_aufschlag'] * 100:.0f} Prozentpunkt"
     assert f"bevorzugter Rendite + {aufschlag} und Zielpreis, auf volle {v['erstangebot_rundung']} €" in HILFE
+
+
+def test_ausschlusskriterien_in_hilfe():
+    e = load_defaults()["entscheidung"]
+    assert ("| Erbbaurecht | ausgeschlossen |" in HILFE) == bool(e["erbbaurecht_ausschliessen"])
+    assert f"| Energieklasse | {', '.join(e['energieklassen_ausschliessen'])} ausgeschlossen |" in HILFE
+    assert f"| Ungedeckte Sonderumlagen (WEG) | mehr als {_pct(e['sonderumlage_max_anteil_kaufpreis'])}" in HILFE
+    assert f"| Kaufpreis über oberem Marktwert | mehr als {_pct(e['kaufpreis_max_ueber_marktwert_oben'])} |" in HILFE
+    assert e["dscr_min_hart"] is None and e["bruttorendite_min_hart"] is None  # Hilfe: "optional einschalten"

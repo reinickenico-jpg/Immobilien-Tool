@@ -209,5 +209,16 @@
     "_hinweis": "Roadmap #16. Kein fester maximaler Eigenzuschuss (Spezifikation) – Nutzer kann ihn je Objekt setzen.",
     "erstangebot_rundung": 500,
     "erstangebot_rendite_aufschlag": 0.01
+  },
+  "entscheidung": {
+    "_hinweis": "Roadmap #21. Harte, preisunabhängige Ausschlusskriterien – greift eines, gibt es keine Kauf-Freigabe. Preisabhängige Werte (DSCR, Rendite) regelt die Abbruchgrenze; hier optional (null = aus). Editierbar.",
+    "erbbaurecht_ausschliessen": true,
+    "energieklassen_ausschliessen": [
+      "H"
+    ],
+    "dscr_min_hart": null,
+    "bruttorendite_min_hart": null,
+    "sonderumlage_max_anteil_kaufpreis": 0.1,
+    "kaufpreis_max_ueber_marktwert_oben": 0.1
   }
 }

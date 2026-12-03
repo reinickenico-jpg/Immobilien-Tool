@@ -15,6 +15,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Verhandlungsassistent** (Roadmap #16): Preise bei 9/10 % Rendite, CF-neutral vor und nach Steuern,
   optionaler maximaler Eigenzuschuss, Erstangebot, Zielpreis und Abbruchgrenze; belegte Argumente mit Quelle und
   kopierfertiger Angebotsentwurf (kein Versand). Reiter *Analyse → Zielpreise & Verhandlung*.
+- **Entscheidungsdashboard** (Roadmap #21): neue Seite *Entscheidung* mit Schnellcheck und Expertenmodus,
+  Kauf-Freigabe (Nein / Gesperrt / Nur mit Preisnachlass / Freigabe unter Vorbehalt), harten
+  Ausschlusskriterien, Risiken und nächsten Schritten. Fehlende kritische Daten sperren die Freigabe.
+  Investmentmemorandum als PDF und Excel aus denselben Zahlen wie die Oberfläche.
+- Neue Abhängigkeiten `fpdf2` (PDF) und `openpyxl` (Excel), beide kostenlos und reines Python.
 
 ### Geändert
 - **Strategische Preise** (Erstangebot, Ziel, Abbruchgrenze – bisher „Obergrenze“) berücksichtigen jetzt den

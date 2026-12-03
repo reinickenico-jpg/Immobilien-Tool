@@ -29,6 +29,7 @@ from realestate import (  # noqa: E402
     checklists,
     datenqualitaet,
     dokumente,
+    entscheidung,
     household,
     ki,
     marktdaten,
@@ -215,6 +216,7 @@ SEITEN = [
     "📊 Dashboard",
     "➕ Objekt erfassen",
     "🧮 Analyse",
+    "🎯 Entscheidung",
     "🗺️ Rendite-Preisatlas",
     "✅ Checklisten",
     "✉️ Makleranfrage",
@@ -531,7 +533,8 @@ def ki_kostenlos_tab() -> None:
                 st.error(str(exc))
 
 
-def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
+def risiko_punkte(prop: Property, A) -> list:  # noqa: ANN001
+    """Stärken & Risiken aus allen gespeicherten Quellen – gleiche Grundlage für Analyse und Entscheidung."""
     abg = None
     if prop.adresse or prop.ort or prop.lat is not None:
         roh = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
@@ -544,7 +547,12 @@ def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
     funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
     rech = (recherche_laden(prop) or {}).get("daten")
     weg_a = weg.auswerten(weg_laden(ss.pid), ss.ass.financing.liquiditaetsreserve) if ss.pid else None
-    pts = risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a)
+    return risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a)
+
+
+def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
+    pts = risiko_punkte(prop, A)
+    funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
     z = risiken.zusammenfassung(pts)
     c = st.columns(4)
     c[0].metric("✅ Stärken", z[risiken.GUT])
@@ -2461,6 +2469,100 @@ def page_dashboard() -> None:
 # ---------------------------------------------------------------------------
 
 
+def page_decision() -> None:
+    """Entscheidungsdashboard (Roadmap #21): Schnellcheck/Expertenmodus, Kauf-Freigabe, Memorandum."""
+    if not ss.prop:
+        st.info("Bitte zuerst ein Objekt erfassen oder laden.")
+        return
+    prop = ss.prop
+    kontext = objekt_kontext(ss.pid)
+    A = run(prop, ss.ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, mit_prognose=False, **kontext)
+    aufgaben = [t["titel"] for t in db.tasks(ss.pid, offen=True)] if ss.pid else []
+    e = entscheidung.entscheiden(A, risiko_punkte(prop, A), kontext.get("weg_auswertung"), aufgaben)
+    st.title(f"🎯 {prop.name}")
+    modus = st.segmented_control(
+        "Ansicht", ["Schnellcheck", "Expertenmodus"], default="Schnellcheck", key="entscheidung_modus"
+    )
+    melde = {
+        entscheidung.FREIGABE: st.success,
+        entscheidung.VERHANDELN: st.warning,
+        entscheidung.GESPERRT: st.info,
+        entscheidung.NEIN: st.error,
+    }[e.status]
+    melde(f"**{e.titel}**  \n" + "  \n".join(e.begruendung[:6]))
+    f, v, m = A.fin, A.verhandlung, A.marktwert
+    c = st.columns(3)
+    c[0].metric("Angebotspreis", eur(f.kosten.kaufpreis, 0))
+    c[1].metric("Abbruchgrenze", eur(v.abbruchgrenze, 0), help=f"bestimmt durch: {v.abbruch_grund}")
+    c[2].metric("Erstangebot", eur(v.erstangebot, 0))
+    c = st.columns(3)
+    c[0].metric("Marktwert Mitte", eur(m.band_mitte, 0) if m.band_mitte is not None else "unbekannt")
+    c[1].metric("IST-Bruttorendite", pct(f.bruttorendite))
+    c[2].metric("CF nach Steuern / Monat", eur(A.tax.cf_nach_steuern_monat, 0))
+    st.caption(f"Datenqualität {pct(e.qualitaet.quote, 0)} · Modell {model_version()}")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**Nächste Schritte**")
+        schritte = e.naechste_schritte if modus == "Expertenmodus" else e.naechste_schritte[:3]
+        for i, x in enumerate(schritte, 1):
+            st.markdown(f"{i}. {x}")
+        if not schritte:
+            st.caption("Keine offenen Schritte.")
+    with c2:
+        st.markdown("**Größte Risiken**")
+        risk = e.risiken if modus == "Expertenmodus" else e.risiken[:3]
+        for x in risk:
+            st.markdown(f"- ⚠️ {x}")
+        if not risk:
+            st.caption("Keine automatisch erkannten Risiken – Besichtigung und Unterlagen bleiben nötig.")
+    if modus == "Expertenmodus":
+        st.markdown("**Harte Ausschlusskriterien**")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Kriterium": k.name,
+                        "Ergebnis": "⛔ greift"
+                        if k.erfuellt
+                        else "✅ nein"
+                        if k.erfuellt is False
+                        else "❔ nicht prüfbar",
+                        "Detail": k.detail,
+                    }
+                    for k in e.ausschluesse
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        st.caption("Kriterien in config/defaults.json → entscheidung. Unbekannte Werte lösen keinen Ausschluss aus.")
+        st.markdown("**Investmentmemorandum**")
+        st.dataframe(
+            pd.DataFrame([{"Abschnitt": z.abschnitt, "Kennzahl": z.bezeichnung, "Wert": z.text} for z in e.zeilen]),
+            hide_index=True,
+            width="stretch",
+        )
+        datenqualitaet_box(prop, A)
+    c = st.columns(2)
+    name = "".join(ch if ch.isalnum() or ch in "-_ " else "_" for ch in prop.name).strip() or "Objekt"
+    c[0].download_button(
+        "⬇️ Memorandum (PDF)",
+        entscheidung.memorandum_pdf(A, e),
+        file_name=f"Memorandum_{name}.pdf",
+        mime="application/pdf",
+    )
+    c[1].download_button(
+        "⬇️ Memorandum (Excel)",
+        entscheidung.memorandum_excel(A, e),
+        file_name=f"Memorandum_{name}.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    st.caption(
+        "Gleiche Zahlen wie in der Analyse (eine Rechenfunktion). Modellrechnung – keine Anlage-, Steuer- oder "
+        "Rechtsberatung. Regler-Szenarien aus der Analyse fließen hier nicht ein; es gelten die erfassten Daten."
+    )
+
+
 def page_atlas() -> None:
     st.title("🗺️ Rendite-Preisatlas")
     st.caption(
@@ -3267,6 +3369,7 @@ PAGES = dict(
             page_dashboard,
             page_capture,
             page_analysis,
+            page_decision,
             page_atlas,
             page_checklists,
             page_broker,
