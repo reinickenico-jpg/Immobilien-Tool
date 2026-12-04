@@ -535,11 +535,69 @@ def _json_aus_antwort(text: str) -> str:
     return t[start : ende + 1]
 
 
+def _toleriert(daten: object, schema: type[BaseModel]) -> object:
+    """Bringt eine von Hand eingefügte Antwort in Schemaform, ohne Werte zu erfinden.
+
+    claude.ai lässt gelegentlich Felder weg, schreibt Zahlen deutsch („89.000“), Wahrheitswerte als „ja“ oder
+    einen Belegwert ohne Hülle. Fehlende Felder werden „unbekannt“ (None bzw. leere Liste) – nie 0.
+    """
+    import types
+    import typing
+
+    from .extract import parse_de_number
+
+    if not isinstance(daten, dict):
+        return daten
+    out = dict(daten)
+    for name, feld in schema.model_fields.items():
+        ann = feld.annotation
+        args = typing.get_args(ann) if typing.get_origin(ann) in (typing.Union, types.UnionType) else (ann,)
+        basis = next((a for a in args if a is not type(None)), ann)
+        optional = type(None) in args
+        v = out.get(name)
+        if typing.get_origin(basis) is list:
+            sub = (typing.get_args(basis) or (None,))[0]
+            if v is None:
+                out[name] = []
+            elif isinstance(v, list) and isinstance(sub, type) and issubclass(sub, BaseModel):
+                out[name] = [_toleriert(x, sub) for x in v]
+            elif isinstance(v, str):
+                out[name] = [v] if v.strip() else []
+            continue
+        if isinstance(basis, type) and issubclass(basis, BaseModel):
+            if v is None or not isinstance(v, dict):
+                v = {"wert": None if v is None else str(v)} if "wert" in basis.model_fields else {}
+            out[name] = _toleriert(v, basis)
+            continue
+        if name not in out:
+            out[name] = None if optional else ("" if basis is str else None)
+        elif basis is float and isinstance(v, str):
+            out[name] = parse_de_number(v.replace("m²", "").replace("%", ""))
+        elif basis is bool and isinstance(v, str):
+            out[name] = {"ja": True, "true": True, "yes": True, "nein": False, "false": False, "no": False}.get(
+                v.strip().lower()
+            )
+        elif basis is str and isinstance(v, (int, float)) and not isinstance(v, bool):
+            out[name] = str(v)
+    return out
+
+
 def antwort_einlesen(text: str, schema: type[BaseModel]) -> BaseModel:
+    import json
+    import re
+
     from pydantic import ValidationError
 
+    roh = re.sub(r",\s*([}\]])", r"\1", _json_aus_antwort(text))  # überzählige Kommas vor } oder ]
     try:
-        return schema.model_validate_json(_json_aus_antwort(text))
+        daten = json.loads(roh)
+    except json.JSONDecodeError as exc:
+        raise KiFehler(
+            f"Die Antwort ist kein gültiges JSON (Zeile {exc.lineno}, Spalte {exc.colno}). Bitte die komplette "
+            "Antwort von Claude kopieren – am besten über den Kopier-Knopf am Codeblock."
+        ) from exc
+    try:
+        return schema.model_validate(_toleriert(daten, schema))
     except ValidationError as exc:
         fehler = "; ".join(f"{'.'.join(str(x) for x in e['loc'])}: {e['msg']}" for e in exc.errors()[:5])
         raise KiFehler(
