@@ -383,15 +383,39 @@ def fetch_url(url: str, timeout: float = 15.0) -> Extracted:
     """Ruft eine öffentlich erreichbare Inseratsseite ab. Keine Umgehung von Sperren."""
     import requests
 
+    from .betrieb import einstellungen as betrieb_einstellungen
+    from .betrieb import url_pruefen
+
     abruf = date.today()
     lid = listing_id_from_url(url)
+    grund = url_pruefen(url)
+    if grund:
+        return Extracted(Property(url=url, listing_id=lid, abrufdatum=abruf), [], [grund], False, 0)
+    max_bytes = int(float(betrieb_einstellungen().get("max_seite_mb", 5)) * 1024 * 1024)
     try:
         resp = requests.get(
             url,
             headers={"User-Agent": USER_AGENT, "Accept-Language": "de-DE,de;q=0.9"},
             timeout=timeout,
             allow_redirects=True,
+            stream=True,
         )
+        ziel = url_pruefen(resp.url) if resp.url and resp.url != url else None
+        if ziel:  # Weiterleitung ins lokale Netz
+            resp.close()
+            return Extracted(Property(url=url, listing_id=lid, abrufdatum=abruf), [], [ziel], False, 0)
+        inhalt = resp.raw.read(max_bytes + 1, decode_content=True) if hasattr(resp, "raw") and resp.raw else b""
+        if len(inhalt) > max_bytes:
+            resp.close()
+            return Extracted(
+                Property(url=url, listing_id=lid, abrufdatum=abruf),
+                [],
+                ["Seite zu groß für den Abruf – bitte Exposé-Text einfügen."],
+                False,
+                0,
+            )
+        if inhalt:
+            resp._content = inhalt  # noqa: SLF001 – begrenzter Inhalt statt unbegrenztem resp.text
     except requests.RequestException as exc:
         p = Property(url=url, listing_id=lid, abrufdatum=abruf)
         return Extracted(

@@ -13,6 +13,7 @@ data/local/
 .env
 .streamlit/secrets.toml
 exports/
+sicherung_*.zip
 
 # PyInstaller-Bau
 dist/

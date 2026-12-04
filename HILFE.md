@@ -81,7 +81,7 @@ Gut zu wissen:
 | ⚖️ Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
 | 💼 Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Fristen, Kaufwirkung |
 | 🏦 Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank |
-| ⚙️ Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand |
+| ⚙️ Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Sicherung und Wiederherstellung, Neuberechnung |
 | ❓ Hilfe | Diese Anleitung |
 
 ## Standardannahmen (alle änderbar)
@@ -282,6 +282,30 @@ Phase **„Bestand“** stehen.
 - Die Reserve sollte mindestens 6 Monatsraten aller Darlehen decken. Sonst erscheint ein Hinweis.
 - Die Zinsen sind eine Näherung: Restschuld × Sollzins.
 - Schwellen stehen in `config/defaults.json → portfolio`.
+
+## Daten sichern und wiederherstellen
+
+Unter **⚙️ Einstellungen → Daten sichern und wiederherstellen**.
+
+- **Automatisch:** Beim Start legt das Tool eine Sicherung an, wenn die letzte älter als 7 Tage ist. Die letzten
+  10 Sicherungen bleiben erhalten, ältere werden gelöscht. Die Sicherungen liegen im Datenordner unter
+  `sicherungen/`.
+- **Jetzt sichern:** Das Tool legt eine ZIP-Datei mit Datenbank, Dokumenten und einem Prüfprotokoll an und prüft
+  sie sofort.
+- **Prüfen (Restore-Test):** Die Sicherung wird probeweise in einen Testordner entpackt. Geprüft werden
+  Prüfsummen, Zustand der Datenbank und Anzahl der Einträge. Deine echten Daten bleiben dabei unberührt.
+- **Wiederherstellen:** Zuerst sichert das Tool automatisch den aktuellen Stand (`…_vor-wiederherstellung.zip`).
+  Erst dann ersetzt es die Daten. Du kannst also jederzeit zurück.
+- **Anderer Rechner:** Sicherung herunterladen, auf dem neuen Rechner hochladen und wiederherstellen.
+- **Updates:** Ändert eine neue Version die Datenbank, sichert das Tool vorher automatisch. Änderungen sind nur
+  ergänzend, eine ältere Version kann die Datenbank also weiter öffnen. Zurück zur alten Version heißt: die alte
+  Version starten.
+- **Neu rechnen:** Gespeicherte Analysen bleiben unverändert, als Nachweis, worauf eine Entscheidung beruhte. Im
+  selben Bereich siehst du, was die aktuellen Regeln mit denselben Eingaben ergeben.
+- **Schutz:** Dateinamen werden bereinigt. Dokumente größer als 25 MB werden nicht gespeichert. Webseiten werden
+  nur über http(s) abgerufen, höchstens 5 MB groß und nie aus dem lokalen Netz (Router, eigener Rechner).
+- Sicherungen enthalten persönliche Daten (Steuerprofil, Dokumente). Lege sie nur an einem geschützten Ort ab.
+- Einstellungen: `config/defaults.json → datensicherung`.
 
 ## Risikosimulation (Monte Carlo)
 

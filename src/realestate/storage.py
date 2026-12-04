@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .betrieb import migrieren, sicherung_erstellen
 from .config import model_version
 from .models import Assumptions, Property
 from .pfade import daten_ordner
@@ -104,6 +105,19 @@ class Storage:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(SCHEMA)
+        datei = str(self.path) != ":memory:"
+        migrieren(
+            self._conn,
+            (lambda: sicherung_erstellen(self._conn, self.path.parent, anlass="vor-migration")) if datei else None,
+        )
+
+    def close(self) -> None:
+        """Verbindung schließen (z. B. vor dem Wiederherstellen einer Sicherung)."""
+        self._conn.close()
+
+    @property
+    def conn(self) -> sqlite3.Connection:
+        return self._conn
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:

@@ -538,5 +538,12 @@
     "klumpen_schwelle": 0.5,
     "fristen_monate": 18,
     "reserve_monate_min": 6
+  },
+  "datensicherung": {
+    "sicherungen_behalten": 10,
+    "auto_sicherung_tage": 7,
+    "sicherung_max_mb": 2000,
+    "max_dokument_mb": 25,
+    "max_seite_mb": 5
   }
 }

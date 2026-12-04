@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from realestate import (  # noqa: E402
     __version__,  # noqa: E402
     bank,
+    betrieb,
     broker,
     charts,
     checklists,
@@ -168,6 +169,24 @@ def init_state() -> None:
 
 init_state()
 ss = st.session_state
+
+
+def auto_sicherung() -> None:
+    """Einmal je Sitzung: Sicherung anlegen, wenn die letzte älter als die eingestellten Tage ist."""
+    if ss.get("auto_sicherung_geprueft"):
+        return
+    ss.auto_sicherung_geprueft = True
+    ordner = db.path.parent / "sicherungen"
+    if db.list_properties() and betrieb.auto_sicherung_faellig(ordner):
+        try:
+            betrieb.sicherung_erstellen(db.conn, db.path.parent, ordner, anlass="automatisch")
+        except OSError as exc:  # Speicherplatz, Rechte – App läuft trotzdem weiter
+            st.warning(f"Automatische Sicherung nicht möglich: {exc}")
+
+
+auto_sicherung()
+if ss.get("wiederhergestellt"):
+    st.toast(ss.pop("wiederhergestellt"))
 
 EXAMPLES_PATH = ROOT / "data" / "examples.json"
 
@@ -410,9 +429,12 @@ def lokalisieren(p: Property, anzeigen: bool = False) -> None:
 
 def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) -> dokumente.DokumentAuswertung:
     """Speichert die Datei lokal, wertet sie aus und hängt die Funde an das Objekt."""
+    sicher = betrieb.sicherer_dateiname(name)
+    zu_gross = betrieb.dokument_zu_gross(daten)
+    if zu_gross:
+        return dokumente.DokumentAuswertung(sicher, "Sonstiges", 0, hinweise=[zu_gross])
     ziel = daten_ordner() / "dokumente" / str(pid)
     ziel.mkdir(parents=True, exist_ok=True)
-    sicher = Path(name).name
     (ziel / sicher).write_bytes(daten)
     try:
         aw = dokumente.auswerten(sicher, daten)
@@ -3486,8 +3508,122 @@ def page_settings() -> None:
         f"Warnung, wenn älter als {d.get('parameter_max_alter_tage', 180)} Tage. Aktualisierung über einen "
         "Pull Request im Repository (wird regelmäßig automatisch geprüft)."
     )
-    st.subheader("Daten")
-    st.write(f"Lokale Datenbank: `{db.path}`")
+    daten_abschnitt()
+
+
+def daten_abschnitt() -> None:
+    """Roadmap #22: Sicherung, Restore-Test, Wiederherstellung, Neuberechnung (Logik in realestate.betrieb)."""
+    st.subheader("Daten sichern und wiederherstellen")
+    ordner = db.path.parent / "sicherungen"
+    cfg = betrieb.einstellungen()
+    st.caption(
+        f"Datenordner: `{db.path.parent}` · Schema-Stand {betrieb.schema_version_von(db.conn)}. Eine Sicherung "
+        f"enthält Datenbank und Dokumente. Automatisch alle {cfg.get('auto_sicherung_tage', 7)} Tage, die "
+        f"letzten {cfg.get('sicherungen_behalten', 10)} bleiben. Sicherungen enthalten persönliche Daten – "
+        "nur an einem geschützten Ort ablegen."
+    )
+    if st.button("Jetzt sichern", type="primary", key="sicherung_jetzt"):
+        z = betrieb.sicherung_erstellen(db.conn, db.path.parent, ordner)
+        b = betrieb.sicherung_pruefen(z)
+        (st.success if b.ok else st.error)(
+            f"Sicherung {z.name} erstellt"
+            + (" und geprüft." if b.ok else " – Prüfung fehlgeschlagen: " + "; ".join(b.fehler))
+        )
+    liste = betrieb.sicherungen(ordner)
+    if not liste:
+        st.info("Noch keine Sicherung vorhanden.")
+    else:
+        wahl = st.selectbox("Vorhandene Sicherungen", liste, format_func=lambda p: p.name, key="sicherung_wahl")
+        c1, c2, c3 = st.columns(3)
+        if c1.button("Prüfen (Restore-Test)", key="sicherung_pruefen"):
+            b = betrieb.sicherung_pruefen(wahl)
+            if b.ok:
+                st.success(
+                    f"In Ordnung: {b.zeilen.get('properties', 0)} Objekte, {b.zeilen.get('analyses', 0)} Analysen, "
+                    f"{sum(1 for n in b.manifest.get('dateien', {}) if n.startswith('dokumente/'))} Dokumente · "
+                    f"App {b.manifest.get('app_version')} vom {b.manifest.get('erstellt', '')[:10]}"
+                )
+            else:
+                st.error("Nicht in Ordnung: " + "; ".join(b.fehler))
+        c2.download_button(
+            "Herunterladen", wahl.read_bytes(), file_name=wahl.name, mime="application/zip", key="sicherung_dl"
+        )
+        bestaetigt = c3.checkbox("Ich will den aktuellen Stand ersetzen", key="sicherung_ok")
+        if c3.button("Wiederherstellen", disabled=not bestaetigt, key="sicherung_restore"):
+            wiederherstellen_aus(wahl)
+    hoch = st.file_uploader("Sicherung von einem anderen Rechner einspielen (ZIP)", type=["zip"], key="sicherung_up")
+    if hoch is not None and st.button("Hochgeladene Sicherung wiederherstellen", key="sicherung_up_ok"):
+        ziel = ordner / betrieb.sicherer_dateiname(hoch.name, "sicherung_import.zip")
+        if not ziel.name.startswith("sicherung_"):
+            ziel = ordner / f"sicherung_import_{ziel.name}"
+        ordner.mkdir(parents=True, exist_ok=True)
+        ziel.write_bytes(hoch.getvalue())
+        wiederherstellen_aus(ziel)
+
+    st.subheader("Gespeicherte Analysen mit aktuellen Regeln neu rechnen")
+    analysen = db.list_analyses()
+    if not analysen:
+        st.caption("Noch keine gespeicherte Analyse.")
+        return
+    st.caption(
+        "Gespeicherte Analysen bleiben unverändert (Nachweis, worauf eine Entscheidung beruhte). Hier siehst du, "
+        f"was die aktuellen Regeln (Modell {model_version()}) mit denselben Eingaben ergeben."
+    )
+    wahl = st.selectbox(
+        "Analyse",
+        analysen,
+        format_func=lambda a: f"{a['name']} · {a['created'][:10]} · Modell {a['model_version']} · {a['label'] or ''}",
+        key="neu_wahl",
+    )
+
+    def rechnen(pj: str, aj: str) -> dict:
+        return run(Property.model_validate_json(pj), Assumptions.model_validate_json(aj), mit_prognose=False).summary()
+
+    try:
+        nb = betrieb.neu_berechnen(wahl, rechnen)
+    except (ValueError, KeyError) as exc:
+        st.warning(f"Neuberechnung nicht möglich (Datenformat einer alten Version): {exc}")
+        return
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Kennzahl": z["kennzahl"],
+                    f"gespeichert (Modell {nb.modell_alt})": fmt_kz(z["key"], z["gespeichert"]),
+                    f"neu (Modell {nb.modell_neu})": fmt_kz(z["key"], z["neu"]),
+                    "Differenz": fmt_kz(z["key"], z["differenz"]),
+                }
+                for z in nb.zeilen
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "Keine Abweichung." if not nb.geaendert else "Abweichungen stammen aus geänderten Regeln oder Parametern."
+    )
+
+
+def fmt_kz(key: str, x: float | None) -> str:
+    if x is None:
+        return "–"
+    if key == "bruttorendite":
+        return pct(x)
+    if key == "dscr_vor":
+        return num(x, 2)
+    return eur(x, 0)
+
+
+def wiederherstellen_aus(zip_pfad: Path) -> None:
+    bericht, vorher = betrieb.wiederherstellen(zip_pfad, db.path.parent, db.conn, db.close)
+    if not bericht.ok:
+        st.error("Nicht wiederhergestellt: " + "; ".join(bericht.fehler))
+        return
+    get_storage.clear()
+    for k in ("prop", "pid", "sicherung_ok"):
+        ss.pop(k, None)
+    ss.wiederhergestellt = f"Wiederhergestellt aus {zip_pfad.name}. Der vorherige Stand liegt in {vorher.name}."
+    st.rerun()
 
 
 # ---------------------------------------------------------------------------

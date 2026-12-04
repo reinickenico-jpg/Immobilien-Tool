@@ -94,6 +94,7 @@ src/realestate/
   config.py                  Laden von config/defaults.json
   finance.py                 Erwerbskosten, Tilgung, Cashflow, Kennzahlen, Break-even
   tax.py                     ESt-Tarif, Soli, KiSt, AfA, Steuerwirkung
+  betrieb.py                 Sicherung/Restore-Test, Migration (nur ergänzend), Neuberechnung, sichere Dateinamen/URLs
   portfolio.py               Bestand: Darlehen einmal gezählt, gemeinsame Steuer, Klumpen, Fristen, Kaufwirkung
   steueroptimierung.py       Kaufpreisaufteilung, AfA-Varianten, 15-%-Spielraum, Verlustvortrag, Privat vs. GmbH
   projection.py              Mehrjahresprognose, IRR, max. Anschlusszins
@@ -153,6 +154,7 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
 - Alle Objekt-, Steuer- und Haushaltsdaten bleiben lokal in `data/local/` (git-ignoriert).
 - An Datenquellen gehen nur Ort/Adresse/Koordinaten; an die KI nur Exposé-Unterlagen bzw. Ort – nie das Steuerprofil.
 - API-Schlüssel nur über Umgebungsvariablen oder sitzungsweise Eingabe; sie werden nicht gespeichert.
+- Sicherungen (`sicherungen/` im Datenordner) enthalten alle persönlichen Daten und bleiben lokal; `tests/test_geheimnisse.py` prüft, dass keine Datenbank, Sicherung oder Schlüssel im Repository landet.
 
 ## Bekannte Grenzen
 

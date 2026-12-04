@@ -6,6 +6,17 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Daten sichern und wiederherstellen** (Roadmap #22) unter *Einstellungen*: Sicherung als ZIP (Datenbank,
+  Dokumente, Manifest mit Prüfsummen), automatisch alle 7 Tage, Restore-Test ohne Eingriff in die echten Daten,
+  Wiederherstellung mit vorheriger Sicherung des aktuellen Stands, Import von einem anderen Rechner.
+- Gespeicherte Analysen mit den aktuellen Regeln neu rechnen und vergleichen (ohne sie zu überschreiben).
+- Schema-Stand der Datenbank (`PRAGMA user_version`); Migrationen nur ergänzend, vorher automatische Sicherung.
+
+### Behoben
+- Webseiten-Abruf: nur http(s), keine Adressen im lokalen Netz (auch nicht nach Weiterleitung), Größengrenze.
+- Dokumente: Dateinamen wie „..“ oder Windows-Gerätenamen werden bereinigt; zu große Dateien abgelehnt.
+
 ## [0.8.0] – 2026-12-04
 
 ### Neu
