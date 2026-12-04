@@ -53,6 +53,7 @@ python -m pytest
 
 | Bereich | Inhalt |
 |---|---|
+| Erfassung | Import aus URL, Text/PDF (auch Wert in Folgezeile, Straße mit Hausnummer, Fläche/Zimmer/Miete je WE) und claude.ai-Antworten (tolerant); Maske mit Liste „Noch offen“, Plausibilitätshinweisen und kompakter Einheitentabelle |
 | Kalkulation | Erwerbskosten je Bundesland, Provision inkl. Mindestbetrag, Vollfinanzierung inkl. tatsächlicher Nebenkosten (kein 110-%-Deckel), Rate, Restschuld, Volltilgung, 2. Darlehen, Sondertilgung, Anschlusszins |
 | Cashflow | Mietausfall 3 %, Hausgeld (n.u. inkl. WEG-Rücklage, keine Doppelzählung), Mietverwaltung 35 €/WE, Leerstandskosten, private Rücklage 1 % KP |
 | Sanierung | Bauteilregister mit Eigentum, Erneuerung, Zustand und Kostenquelle; Zeitplan 30 Jahre mit Kostensteigerung; Finanzierung aus WEG- bzw. privater Rücklage, Sonderumlagen und Eigenmittel ohne Doppelbelastung |
@@ -99,6 +100,7 @@ src/realestate/
   extract.py / geocode.py    URL-/Text-Extraktion, optionales Geocoding (OSM Nominatim)
   storage.py                 SQLite (nur ergänzende Schemaänderungen)
   marktdaten.py              Live-Abgleich öffentlicher Datenquellen mit Cache
+  eingabe.py                 Prüfungen der Erfassung: fehlende Angaben, Plausibilität, Wertebereiche
   ki.py                      optionale KI-Auslese und Standortrecherche (Anthropic)
   prozess.py                 Phasen, Aufgaben, Schnellcheck, Besichtigung, Bankangebote, Fristen
   dokumente.py               Text aus Dateien, Dokumenttyp, Risikosuche mit Beleg

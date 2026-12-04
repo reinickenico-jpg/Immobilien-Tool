@@ -39,6 +39,33 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 6. **🎯 Entscheidung** – Ampel zur Kauf-Freigabe, Abbruchgrenze, nächste Schritte und das Investmentmemorandum
    als PDF oder Excel.
 
+## Objekt erfassen – so ist die Maske aufgebaut
+
+Nach dem Import (oder „Leer anlegen“) siehst du unter den Reitern die Objektdaten:
+
+1. **Noch offen** – eine Liste, was für eine belastbare Rechnung fehlt. **Fett** = wichtig (Kaufpreis, Bundesland,
+   Wohnfläche, IST-Miete), normal = sinnvoll (Mietart, nicht umlagefähiges Hausgeld, Baujahr, Adresse mit
+   Hausnummer). Darunter stehen **auffällige Werte**, z. B. eine Miete über 30 €/m² (oft eine Jahres- statt
+   Monatsmiete) oder ein Hausgeld höher als die Miete. Die Liste aktualisiert sich nach „Übernehmen“.
+2. **Grunddaten** – Bezeichnung, Adresse, Bundesland, Kaufpreis, Baujahr, Provision.
+3. **Einheiten** – eine Zeile je Wohnung. Standardmäßig nur die Spalten, die für die Rechnung zählen. Mit dem
+   Schalter **„Alle Spalten … zeigen“** kommen Mietbeginn, Vertragsart, WEG-Zuführung, Leerstandskosten und MEA
+   dazu. Ausgeblendete Werte bleiben erhalten. Negative Werte sind nicht möglich.
+4. **Weitere Angaben** – zum Aufklappen: Erwerb (Provision-Details, Inventar, Renovierung), Gebäude/Energie/WEG,
+   Angaben laut Inserat, Mängel und Notizen, Koordinaten.
+
+Gut zu wissen:
+
+- Liegt ein importierter Wert außerhalb des zulässigen Bereichs (z. B. Baujahr vor 1500 oder Provision über
+  20 %), übernimmt das Tool ihn als „unbekannt“ und sagt das in einer gelben Meldung, statt abzustürzen.
+- Beim Einfügen von Exposé-Text darf der Wert auch in der Zeile **unter** der Bezeichnung stehen (so kopiert man
+  aus ImmoScout & Co.). Erkannt werden u. a. Kaufpreis, Wohnfläche, Zimmer, Baujahr, Hausgeld (auch „davon nicht
+  umlagefähig“), Miete, Provision, Energieklasse sowie Straße mit Hausnummer. Bei Paketen mit „WE 1: 60 m², 2
+  Zimmer, Kaltmiete 520 €“ werden Fläche, Zimmer und Miete je Wohnung zugeordnet.
+- Antworten von claude.ai werden auch übernommen, wenn Claude einzelne Felder weglässt, Zahlen deutsch schreibt
+  („89.000“) oder „ja/nein“ verwendet. Fehlendes gilt als unbekannt, nie als 0.
+- Die Knöpfe „Text auswerten“, „Übernehmen“ usw. sind immer anklickbar. Ist das Feld leer, sagt das Tool Bescheid.
+
 ## Die Seiten
 
 | Seite | Wofür |
