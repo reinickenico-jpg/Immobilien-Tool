@@ -24,6 +24,21 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - Der Live-Abgleich speichert jetzt die Genauigkeit des gefundenen Punkts (Hausnummer, Straße, Ort,
   Koordinaten). Ältere Abgleiche gelten bis zur Aktualisierung als ungenau.
 - Modell-Version 1.3.0 (neue Rechenregeln: Sanierungsfahrplan, Monte Carlo, Standortbewertung).
+- **Erfassungsmaske übersichtlicher:** Liste „Noch offen“ mit fehlenden und auffälligen Angaben, Gliederung in
+  Grunddaten, Einheiten und aufklappbare weitere Angaben, kompakte Einheitentabelle mit Schalter für alle Spalten.
+- Fällige Aufgaben werden gelb statt rot angezeigt (Erinnerung, kein Fehler). Fehlende Werte erscheinen in der
+  Datenqualität nicht mehr als „Konflikt“. Netzwerkfehler beim Live-Abgleich sind verständlich formuliert.
+
+### Behoben
+- Exposé-Texte mit dem Wert in der Zeile unter der Bezeichnung werden vollständig eingelesen; der Ort schluckt
+  nicht mehr die Folgezeile; Zimmer, nicht umlagefähiges Hausgeld, Straße mit Hausnummer sowie Fläche und Zimmer
+  je Wohnung in Paketen werden übernommen; ein „Kaufpreisfaktor“ gilt nicht mehr als Preis.
+- KI-Antworten von claude.ai mit fehlenden Feldern, deutschen Zahlen, „ja/nein“ oder überzähligen Kommas führen
+  nicht mehr zu einer roten Fehlermeldung.
+- Importierte Werte außerhalb der Feldgrenzen (Baujahr, Provision, Koordinaten) lassen die Erfassung nicht mehr
+  abstürzen; Eingabefehler werden je Feld verständlich gemeldet.
+- Nach dem Einfügen von Text verschluckten gesperrte Knöpfe den ersten Klick; nach einem Import zeigte die
+  Seitenleiste noch „kein Objekt geladen“.
 
 ## [0.6.0] – 2026-12-03
 

@@ -201,7 +201,9 @@ def bewerten(prop: Property, fin: FinanceResult) -> Qualitaet:
         if e.status == Status.WIDERSPRUECHLICH
     ]
     for b in validate(prop, fin):
-        if b["schwere"] == "fehler" or "Widersprüchlich" in b["text"] or "weicht" in b["text"]:
+        # Fehlende Werte stehen schon als ❌ in der Feldliste – hier nur echte Widersprüche
+        fehlt = "fehlt" in b["text"].lower()
+        if (b["schwere"] == "fehler" and not fehlt) or "Widersprüchlich" in b["text"] or "weicht" in b["text"]:
             konflikte.append(f"{b['feld']}: {b['text']}")
     for w in fin.miete.warnungen:
         if "weicht" in w:

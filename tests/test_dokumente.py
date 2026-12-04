@@ -103,4 +103,5 @@ def test_free_claude_route_parsing():
     with pytest.raises(ki.KiFehler):
         ki.antwort_einlesen("kein json", ki.KiDokumente)
     with pytest.raises(ki.KiFehler, match="Format"):
-        ki.antwort_einlesen('{"fazit": 1}', ki.KiDokumente)
+        # echte Formfehler bleiben Fehler (kleine Abweichungen wie Zahl statt Text werden toleriert)
+        ki.antwort_einlesen('{"funde": [{"schwere": "hoch"}]}', ki.KiDokumente)

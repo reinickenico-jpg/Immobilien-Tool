@@ -70,6 +70,18 @@ def _get(
         raise DatenquelleFehler(f"{url.split('/')[2]} liefert keine gültigen Daten") from exc
 
 
+def netzfehler_text(was: str, exc: Exception) -> str:
+    """Verständliche Meldung statt technischer Ausnahme; Details in Klammern, gekürzt."""
+    name = type(exc).__name__
+    if "Timeout" in name or "Connection" in name or "Proxy" in name:
+        grund = "Dienst gerade nicht erreichbar (Verbindungsproblem)"
+    elif isinstance(exc, DatenquelleFehler):
+        grund = str(exc)[:120]
+    else:
+        grund = f"Abruf fehlgeschlagen ({name})"
+    return f"{was}: {grund} – später „Jetzt aktualisieren“ klicken. Die übrige Analyse ist davon nicht betroffen."
+
+
 class DatenquelleFehler(RuntimeError):
     """Datenquelle nicht erreichbar oder Antwort unbrauchbar."""
 
@@ -403,20 +415,20 @@ def live_abgleich(
         else:
             a.fehler.append("Adresse/Ort nicht gefunden.")
     except Exception as exc:  # noqa: BLE001 – Netzfehler sammeln, App läuft weiter
-        a.fehler.append(f"Geocoding fehlgeschlagen: {exc}")
+        a.fehler.append(netzfehler_text("Adresssuche", exc))
     if g and (g.ags or g.wikidata):
         try:
             a.bevoelkerung = bevoelkerung_zeitreihe(g.ags, g.wikidata)
             a.trend_5j, a.trend_10j = trend(a.bevoelkerung, 5), trend(a.bevoelkerung, 10)
             a.quellen.append("Wikidata – Einwohnerzahlen (CC0)")
         except Exception as exc:  # noqa: BLE001
-            a.fehler.append(f"Bevölkerungsdaten nicht abrufbar: {exc}")
+            a.fehler.append(netzfehler_text("Bevölkerungsdaten", exc))
     if g and g.lat is not None:
         try:
             a.umfeld = umfeld(g.lat, g.lon)
             a.quellen.append("OpenStreetMap Overpass – Umfeld (ODbL)")
         except Exception as exc:  # noqa: BLE001
-            a.fehler.append(f"Umfelddaten nicht abrufbar: {type(exc).__name__} {exc}"[:200])
+            a.fehler.append(netzfehler_text("Umfelddaten (OpenStreetMap)", exc))
     if genesis_token and g and g.ags:
         tabellen = _cfg().get("genesis_tabellen", {})
         a.genesis = {}
@@ -427,7 +439,7 @@ def live_abgleich(
                 )
                 a.quellen.append(f"GENESIS {spec.get('quelle')} – Tabelle {spec['tabelle']}")
             except Exception as exc:  # noqa: BLE001
-                a.fehler.append(f"GENESIS {name}: {exc}")
+                a.fehler.append(netzfehler_text(f"Regionalstatistik {name}", exc))
     pb = vorschlag_bevoelkerung(a.trend_5j)
     pv = vorschlag_verkehr(a.umfeld)
     if pb[0] is not None:
