@@ -27,6 +27,7 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   zugeschossen wird. Sie beginnt mit der ersten echten Einzahlung.
 - Methode „progressiv“: Ein Verlust über dem übrigen Einkommen wird jetzt vorgetragen und mindert spätere Jahre,
   statt zu verfallen (§ 10d EStG).
+- Modell-Version 1.4.0 (IRR-Definition, Verlustvortrag, neue Parameter `exit`, `steueroptimierung`, `portfolio`).
 
 ## [0.7.0] – 2026-12-04
 
