@@ -111,7 +111,8 @@ def test_projection_consistency(bockau, ass):
     assert rows[0]["zinsen"] == pytest.approx(fin.zinsen_jahr1)
     assert rows[0]["cf_vor_steuern"] == pytest.approx(fin.cf_vor_steuern_monat * 12, abs=0.05)
     assert rows[9]["restschuld"] == pytest.approx(fin.restschuld_zinsbindung)
-    assert pr["kennzahlen"]["eigenkapitalrendite_irr"] is None  # 0 € EK
+    # 0 € EK, aber Zuschüsse aus eigener Tasche (negativer CF): IRR ab der ersten echten Einzahlung definiert
+    assert pr["kennzahlen"]["eigenkapitalrendite_irr"] is not None and pr["kennzahlen"]["irr_hinweis"] is None
 
 
 def test_irr():

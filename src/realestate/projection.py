@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from .finance import FinanceResult, amortization_schedule, analyze
 from .models import Assumptions, Property
+from .steueroptimierung import verlust_verrechnen
 from .tax import afa_satz, gesamtsteuer, zve_schaetzung
 
 
@@ -24,6 +25,10 @@ def irr(cashflows: list[float], lo: float = -0.99, hi: float = 1.0) -> float | N
     def npv(r: float) -> float:
         return sum(cf / (1 + r) ** t for t, cf in enumerate(cashflows))
 
+    # Führende Nullen (z. B. 0 € Eigenkapital bei Vollfinanzierung) verschieben nur den Zeitpunkt – die Rendite
+    # beginnt mit der ersten echten Einzahlung des Anlegers.
+    while cashflows and abs(cashflows[0]) < 1e-9:
+        cashflows = cashflows[1:]
     if not cashflows or cashflows[0] >= 0:
         return None
     f_lo, f_hi = npv(lo), npv(hi)
@@ -85,6 +90,7 @@ def project(
         afa_basis += reno
     afa_rest = afa_basis
     zve = zve_schaetzung(tp)
+    verlustvortrag = 0.0
 
     R0 = fin.miete.R
     b = fin.betrieb
@@ -94,7 +100,7 @@ def project(
     kum_cf_vor = kum_cf_nach = 0.0
     eigenkapital = fin.eigenkapital
     rows = []
-    irr_flows = [-eigenkapital] if eigenkapital > 0 else []
+    irr_flows = [-eigenkapital]  # 0 € bei Vollfinanzierung: irr() startet mit der ersten echten Einzahlung
     for y in range(1, n + 1):
         sl = s1[(y - 1) * 12 : y * 12]
         sl2 = s2[(y - 1) * 12 : y * 12] if s2 else []
@@ -116,7 +122,9 @@ def project(
         afa_rest -= afa
         steuer_ergebnis = miete - zins - afa - (H - W) - M - U - S - (reno_sofort if y == 1 else 0.0)
         if tp.methode == "progressiv" and zve is not None:
-            wirkung = gesamtsteuer(zve, tp)["gesamt"] - gesamtsteuer(max(zve + steuer_ergebnis, 0.0), tp)["gesamt"]
+            # § 10d EStG: Verlust über dem zvE wird vorgetragen statt zu verfallen
+            zve_eff, verlustvortrag, _ = verlust_verrechnen(zve, steuer_ergebnis, verlustvortrag, pr.startjahr + y - 1)
+            wirkung = gesamtsteuer(zve, tp)["gesamt"] - gesamtsteuer(zve_eff, tp)["gesamt"]
         else:
             wirkung = -steuer_ergebnis * tp.grenzsteuersatz_vereinfacht
         cf_nach = cf_vor + wirkung
@@ -167,13 +175,16 @@ def project(
     if irr_flows and rows:
         irr_flows[-1] += rows[-1]["wert"] * (1 - verkaufskosten_quote) - rows[-1]["restschuld"]
     zb = f.zinsbindung_jahre
+    ek_irr = irr(irr_flows) if rows else None
     kennz = {
         "restschuld_ende_zinsbindung": rows[zb - 1]["restschuld"] if zb <= len(rows) else None,
         "volltilgung_jahr": next((r["jahr"] for r in rows if r["restschuld"] <= 0.01), None),
         "nettovermoegen_ende": rows[-1]["nettovermoegen"],
         "kum_cf_nach_ende": rows[-1]["kum_cf_nach"],
-        "eigenkapitalrendite_irr": irr(irr_flows) if irr_flows else None,
-        "irr_hinweis": None if irr_flows else "IRR nicht definiert bei 0 € Eigenkapital (Vollfinanzierung).",
+        "eigenkapitalrendite_irr": ek_irr,
+        "irr_hinweis": None
+        if ek_irr is not None
+        else "IRR nicht definiert: kein Zahlungsstrom mit Einzahlung und späterem Rückfluss.",
         "max_anschlusszins_cf0": max_follow_up_rate(
             rows, zb, f.anschluss_tilgung if not f.anschluss_rate_beibehalten else None
         ),

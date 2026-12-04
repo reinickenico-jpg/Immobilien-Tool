@@ -61,14 +61,15 @@ python -m pytest
 | Verhandlung | Rendite-Preise 9/10 %, CF-neutral vor/nach Steuern, maximaler Eigenzuschuss, Erstangebot/Ziel/Abbruchgrenze, belegte Argumente mit Quelle, Angebotsentwurf ohne Versand |
 | Entscheidung | Kauf-Freigabe (Nein / Gesperrt / Nur mit Preisnachlass / Freigabe), harte Ausschlusskriterien, Schnellcheck und Expertenmodus, nächste Schritte, Investmentmemorandum als PDF und Excel mit denselben Zahlen |
 | Kennzahlen | Brutto-/Nettorendite, Faktor, NOI, DSCR, Debt Yield, CoC, Break-even-Miete/-Preis, Zielpreise 7–12 %, Angebotsstrategie |
-| Steuern | AfA nach Baujahr, Gebäudeanteil, 15-%-Grenze, Steuerergebnis ohne Tilgung/Rücklagen, vereinfacht & progressiv (§ 32a EStG, Soli, KiSt), Szenarien 25/30/35/38,5 % |
-| Entwicklung | Prognose bis 50 Jahre: Miete (jährlich/Stufen), Kosten, Wert, Restschuld, Nettovermögen, kumulierter CF, IRR |
+| Steuern | AfA nach Baujahr, Gebäudeanteil (auch aus Bodenwert), 15-%-Grenze mit Restspielraum, AfA-Varianten (Gutachten, degressiv, Denkmal) mit Voraussetzungen, Verlustvortrag, Finanzierungsnebenkosten, Privat vs. GmbH, Steuerergebnis ohne Tilgung/Rücklagen, vereinfacht & progressiv (§ 32a EStG, Soli, KiSt), Szenarien 25/30/35/38,5 % |
+| Entwicklung | Prognose bis 50 Jahre: Miete (jährlich/Stufen), Kosten, Wert, Restschuld, Nettovermögen, kumulierter CF, IRR (auch bei Vollfinanzierung); Verkauf je Jahr mit Kosten, Vorfälligkeit und Spekulationssteuer, NPV, reale Werte, ETF-Vergleich mit identischen Zahlungen |
 | Stresstests | Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins; Monte-Carlo-Risikosimulation mit korrelierten Risiken, Quantilen und Liquiditätsreserve |
 | Lage | Lage-Score 0–100 mit Begründung je Kriterium, Radar, Karte, Recherche-Links; Standortbewertung Makro/Mikro/Zukunft mit Abdeckung, Quelle je Indikator und Zielgruppen – Mikroscore nur mit hausnummerngenauer Adresse |
 | Mieten | Vergleichsmieten mit Quelle/Datum, Statistik, § 558 BGB (Kappung 15/20 %, Fristen), Modernisierungsumlage |
 | Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export) |
 | Checklisten | ~100 Punkte: Exposé-Prüfung, Unterlagen, Besichtigung, Finanzierung/Bank, Kaufvertrag/Notar, Übergabe/Steuer, je Objekt gespeichert |
 | Kommunikation | Makleranfrage-Baukasten (kurz/ausführlich, nie automatischer Versand) |
+| Portfolio | Bestand aus der Phase „Bestand“: Darlehen (auch eines für mehrere Objekte) genau einmal gezählt, Cashflow vor/nach gemeinsamer Steuer, Reserve-Reichweite, Klumpenrisiken nach Bank, Zinsbindung, Ort und WEG, Fristen, Kaufwirkung eines Kandidaten |
 | Bank | Bank-Sicht (LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss), Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
 | Live-Abgleich | Automatisch: Gemeinde/Bundesland/AGS (OSM Nominatim), Einwohner-Zeitreihe (Wikidata), Umfeld (OSM Overpass); Cache mit automatischer Erneuerung nach 30 Tagen; optional GENESIS mit Token |
@@ -93,6 +94,8 @@ src/realestate/
   config.py                  Laden von config/defaults.json
   finance.py                 Erwerbskosten, Tilgung, Cashflow, Kennzahlen, Break-even
   tax.py                     ESt-Tarif, Soli, KiSt, AfA, Steuerwirkung
+  portfolio.py               Bestand: Darlehen einmal gezählt, gemeinsame Steuer, Klumpen, Fristen, Kaufwirkung
+  steueroptimierung.py       Kaufpreisaufteilung, AfA-Varianten, 15-%-Spielraum, Verlustvortrag, Privat vs. GmbH
   projection.py              Mehrjahresprognose, IRR, max. Anschlusszins
   stress.py                  Stresstests (alle über finance.analyze)
   scoring.py / validation.py Lage-Score, Gesamtbewertung, Ampel, Red Flags, Plausibilität
@@ -110,6 +113,7 @@ src/realestate/
   datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
   sanierung.py               Bauteilregister, Sanierungsfahrplan, Rücklagen und Sonderumlagen
   standort.py                Makro-, Mikro-, Zukunftsscore, Zielgruppen, Datenabdeckung
+  verkauf.py                 Exit je Verkaufsjahr (Kosten, Vorfälligkeit, Spekulationssteuer, IRR/NPV) und ETF-Vergleich
   montecarlo.py              Monte-Carlo-Simulation kombinierter Risiken (reproduzierbar per Seed)
   marktwert.py               Vergleichs-, Ertrags-, Sachwert, DCF und Marktwertband
   verhandlung.py             Preisgrenzen, belegte Argumente, Angebotsentwurf
@@ -158,8 +162,10 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
 - **Karten** laden Kacheln von OpenStreetMap im Browser; **Geocoding** benötigt Internet (Nominatim, 1 Anfrage/s).
 - **Preisatlas**: keine eingebauten Marktdaten (keine erfundenen Werte). Befüllung über eigene Analysen und
   eigene Recherche/CSV. immocation-Standortdaten werden nicht übernommen.
-- **Steuer**: vereinfachte Modellrechnung; zvE-Schätzung aus Brutto ist eine Näherung. Verlustvortrag,
-  Werbungskosten der Finanzierung (z. B. Grundschuldbestellung), Inventar-AfA und Sonder-AfA nicht modelliert.
+- **Steuer**: vereinfachte Modellrechnung; zvE-Schätzung aus Brutto ist eine Näherung. Verlustvortrag nur in der
+  Methode „progressiv“. AfA-Varianten (Gutachten, degressiv, Denkmal) und Finanzierungsnebenkosten nur als
+  Vergleich im Reiter *Steuern*, nicht in der Prognose. Inventar-AfA, Sonder-AfA § 7b und Verlustrücktrag nicht
+  modelliert. Privat vs. GmbH ist eine grobe Orientierung.
 - **Marktwert:** vereinfachte Verfahren ohne Gutachterausschuss-Anbindung; Vergleichspreise, Bodenrichtwert und
   Liegenschaftszins trägst du selbst ein (BORIS ist kostenlos, wird aber nicht automatisch abgefragt).
 - **Memorandum-PDF** nutzt die PDF-Standardschrift: Sonderzeichen werden ersetzt (z. B. „€“ → „EUR“).
