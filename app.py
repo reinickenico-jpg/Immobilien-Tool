@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from realestate import (  # noqa: E402
     __version__,  # noqa: E402
     bank,
+    beobachtung,
     betrieb,
     broker,
     charts,
@@ -273,6 +274,12 @@ with st.sidebar:
     if offene:
         # Erinnerung, kein Fehler – deshalb nicht rot
         st.warning(f"{len(offene)} fällige Aufgabe(n) – siehe „Prozess & Aufgaben“", icon=":material/alarm:")
+    meldungen = len(db.ereignisse(nur_ungelesen=True))
+    if meldungen:
+        st.info(
+            f"{meldungen} neue Meldung(en) zur Preisüberwachung – siehe „Prozess & Aufgaben“",
+            icon=":material/notifications:",
+        )
     st.divider()
     if ss.prop:
         st.markdown(f"**Aktuelles Objekt:** {ss.prop.name}")
@@ -3751,6 +3758,152 @@ def weg_tab() -> None:
             st.warning(h)
 
 
+def preisueberwachung_tab() -> None:
+    """Roadmap #15: Suchauftrags-Mails, Listen, Preisverlauf, Meldungen (Logik in realestate.beobachtung)."""
+    bo = beobachtung
+    st.caption(
+        "Nur erlaubte Wege: Suchauftrags-E-Mails der Portale (als .eml speichern oder Text kopieren), eigene Listen "
+        "(CSV) und gespeicherte Objekte. Das Tool ruft keine Portale automatisch ab und verschickt nichts."
+    )
+    c1, c2 = st.columns(2)
+    dateien = c1.file_uploader(
+        "Suchauftrags-Mails oder Listen",
+        type=["eml", "txt", "html", "htm", "csv"],
+        accept_multiple_files=True,
+        key="beob_dateien",
+    )
+    text = c2.text_area("… oder Text einer Mail/Ergebnisliste einfügen", height=150, key="beob_text")
+    k1, k2 = st.columns(2)
+    if k1.button("Einlesen und abgleichen", type="primary", key="beob_los"):
+        angebote: list[beobachtung.Angebot] = []
+        meldungen: list[str] = []
+        for f in dateien or []:
+            daten = f.getvalue()
+            zu_gross = betrieb.dokument_zu_gross(daten)
+            if zu_gross:
+                meldungen.append(f"{f.name}: {zu_gross}")
+                continue
+            name = f.name.lower()
+            if name.endswith(".csv"):
+                a, fehler = bo.aus_csv(dokumente._decode(daten), quelle=f.name)
+                angebote += a
+                meldungen += [f"{f.name}: {x}" for x in fehler]
+            elif name.endswith(".eml"):
+                angebote += bo.aus_text(bo.text_aus_email(daten), quelle=f.name)
+            elif name.endswith((".html", ".htm")):
+                angebote += bo.aus_text(bo.html_mit_links(dokumente._decode(daten)), quelle=f.name)
+            else:
+                angebote += bo.aus_text(dokumente._decode(daten), quelle=f.name)
+        if text.strip():
+            angebote += bo.aus_text(text, quelle="eingefügter Text")
+        if not angebote:
+            st.info("Keine Inseratslinks gefunden. In der Mail müssen Links zu den Exposés stehen.")
+        else:
+            ereignisse = bo.verarbeiten(db, angebote, suchprofil_laden())
+            zaehl = {art: sum(e.art == art for e in ereignisse) for art in (bo.NEU, bo.GESENKT, bo.ERHOEHT, bo.WIEDER)}
+            st.success(
+                f"{len(angebote)} Angebote gelesen · "
+                + " · ".join(f"{n} {art}" for art, n in zaehl.items() if n)
+                + (" · keine Änderungen" if not any(zaehl.values()) else "")
+            )
+            ohne_preis = [a.key for a in angebote if a.preis is None]
+            if ohne_preis:
+                meldungen.append(f"{len(ohne_preis)} Angebot(e) ohne erkennbaren Preis – bleibt „unbekannt“.")
+        for m in meldungen:
+            st.caption("ℹ️ " + m)
+    if k2.button("Gespeicherte Objekte in die Beobachtung übernehmen", key="beob_objekte"):
+        objekte = []
+        for p in db.list_properties():
+            prop = db.load_property(p["id"])
+            if prop and prop.kaufpreis and (prop.url or prop.listing_id):
+                objekte.append(
+                    bo.Angebot(
+                        url=prop.url,
+                        key=prop.listing_id or bo.schluessel(prop.url or ""),
+                        preis=prop.kaufpreis,
+                        titel=prop.name or "",
+                        ort=prop.ort,
+                        plz=prop.plz,
+                        wohnflaeche=prop.wohnflaeche or None,
+                        quelle="gespeichertes Objekt",
+                        property_id=p["id"],
+                    )
+                )
+        e = bo.verarbeiten(db, objekte)
+        st.success(f"{len(objekte)} Objekte übernommen, {sum(x.art != bo.NEU for x in e)} Änderung(en).")
+
+    st.markdown("#### Meldungen")
+    neu = db.ereignisse(nur_ungelesen=True)
+    alle = db.ereignisse()
+    if not alle:
+        st.caption("Noch keine Meldungen.")
+    else:
+        zeige = neu if neu else alle[:30]
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Datum": date.fromisoformat(e["datum"][:10]).strftime("%d.%m.%Y"),
+                        "Art": {
+                            "neu": "● neu",
+                            "Preis gesenkt": "▼ Preis gesenkt",
+                            "Preis erhöht": "▲ Preis erhöht",
+                            "wieder eingestellt": "↻ wieder eingestellt",
+                        }.get(e["art"], e["art"]),
+                        "Meldung": e["text"],
+                        "Link": e["url"],
+                    }
+                    for e in zeige
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+            column_config={"Link": st.column_config.LinkColumn(display_text="öffnen")},
+        )
+        st.caption(f"{len(neu)} ungelesen" if neu else "Keine ungelesenen Meldungen – die letzten 30 werden gezeigt.")
+        if neu and st.button("Alle als gelesen markieren", key="beob_gelesen"):
+            db.ereignisse_gelesen()
+            st.rerun()
+
+    st.markdown("#### Preisverlauf")
+    je = bo.verlauf_je_angebot(db.preisverlauf())
+    if not je:
+        st.caption("Noch keine beobachteten Angebote.")
+        return
+    mehrfach = {k: v for k, v in je.items() if len({z["preis"] for z in v}) > 1}
+    st.caption(f"{len(je)} beobachtete Angebote, davon {len(mehrfach)} mit Preisänderung.")
+    auswahl = mehrfach or je
+    key = st.selectbox(
+        "Angebot",
+        list(auswahl),
+        format_func=lambda k: f"{auswahl[k][-1].get('titel') or k} ({auswahl[k][-1].get('ort') or '–'})",
+        key="beob_key",
+    )
+    v = auswahl[key]
+    if len(v) > 1:
+        st.plotly_chart(
+            charts.line_xy(
+                [z["datum"][:10] for z in v], {"Angebotspreis": [z["preis"] for z in v]}, "Preisverlauf", "Datum", "€"
+            ),
+            width="stretch",
+        )
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Datum": date.fromisoformat(z["datum"][:10]).strftime("%d.%m.%Y"),
+                    "Preis": eur(z["preis"], 0),
+                    "Fläche": f"{num(z['wohnflaeche'], 1)} m²" if z["wohnflaeche"] else "–",
+                    "Quelle": z["quelle"],
+                }
+                for z in v
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+
+
 def suchprofil_laden() -> prozess.Suchprofil:
     raw = db.kv_get("suchprofil")
     return prozess.Suchprofil.model_validate(raw) if raw else prozess.Suchprofil()
@@ -3762,11 +3915,12 @@ def page_process() -> None:
         "Vom Suchen bis zum Bestand: Phase je Objekt, automatische Aufgaben mit Fristen, Schnellcheck, "
         "Besichtigung, Bankangebote, Dokumente, Angebot und Erinnerungen."
     )
-    t_pipe, t_tasks, t_check, t_besicht, t_weg, t_bank, t_docs, t_offer, t_rem = st.tabs(
+    t_pipe, t_tasks, t_check, t_preis, t_besicht, t_weg, t_bank, t_docs, t_offer, t_rem = st.tabs(
         [
             "Pipeline",
             "Aufgaben",
             "Suchprofil & Schnellcheck",
+            "Preisüberwachung",
             "Besichtigung",
             "WEG & Sonderumlagen",
             "Bankangebote",
@@ -4053,6 +4207,8 @@ def page_process() -> None:
                 language=None,
             )
             st.caption("Wird nicht automatisch versendet.")
+    with t_preis:
+        preisueberwachung_tab()
     with t_weg:
         weg_tab()
     with t_rem:

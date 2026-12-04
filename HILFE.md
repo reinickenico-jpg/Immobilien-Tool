@@ -77,7 +77,7 @@ Gut zu wissen:
 | 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
-| 🔁 Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
+| 🔁 Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Preisüberwachung, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
 | ⚖️ Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
 | 💼 Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Fristen, Kaufwirkung |
 | 🏦 Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank |
@@ -282,6 +282,30 @@ Phase **„Bestand“** stehen.
 - Die Reserve sollte mindestens 6 Monatsraten aller Darlehen decken. Sonst erscheint ein Hinweis.
 - Die Zinsen sind eine Näherung: Restschuld × Sollzins.
 - Schwellen stehen in `config/defaults.json → portfolio`.
+
+## Preisüberwachung (Suchaufträge, Preisänderungen)
+
+Unter **🔁 Prozess & Aufgaben → Preisüberwachung**. Das Tool ruft **keine Portale automatisch ab** und umgeht keine
+Sperren. Du gibst ihm, was du ohnehin bekommst:
+
+1. **Suchauftrags-E-Mails** der Portale: die Mail als `.eml` speichern (im Mailprogramm „Speichern unter“) und
+   hochladen, oder den Text der Mail kopieren und einfügen.
+2. **Eigene Listen** als CSV mit Kopfzeile `url;preis;titel;ort;plz;flaeche;zimmer;datum` (Datum als JJJJ-MM-TT).
+3. **Gespeicherte Objekte** per Knopf übernehmen.
+
+| Meldung | Bedeutung |
+|---|---|
+| ● neu | Inserat zum ersten Mal gesehen |
+| ▼ Preis gesenkt / ▲ Preis erhöht | gleiche Inserats-ID, anderer Preis (mit Betrag und Prozent) |
+| ↻ wieder eingestellt | neue Inserats-ID, aber gleicher Ort bzw. gleiche PLZ, Fläche ±1 m² und gleiche Zimmerzahl wie ein früher gesehenes Angebot – oft ein Hinweis auf Verhandlungsspielraum |
+| Dublette | dasselbe Angebot doppelt in einer Liste oder auf zwei Portalen – wird nur einmal gezählt, keine Meldung |
+
+- Gemeldet werden nur Angebote, die zu deinem **Suchprofil** passen (Höchstpreis, Orte). Der Preisverlauf wird
+  trotzdem vollständig gespeichert.
+- Ohne Wohnfläche erkennt das Tool keine Wiederveröffentlichung. So entsteht kein falscher Treffer.
+- Ein Angebot ohne erkennbaren Preis bleibt „unbekannt“, nicht 0.
+- Neue Meldungen stehen links in der Seitenleiste. Es werden keine E-Mails oder Nachrichten verschickt.
+- Toleranz: `config/defaults.json → preisueberwachung`.
 
 ## Daten sichern und wiederherstellen
 

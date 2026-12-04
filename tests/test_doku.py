@@ -172,3 +172,8 @@ def test_datensicherung_parameter_in_hilfe():
     assert f"Die letzten\n  {c['sicherungen_behalten']} Sicherungen" in HILFE
     assert f"größer als {c['max_dokument_mb']} MB" in HILFE
     assert f"höchstens {c['max_seite_mb']} MB" in HILFE
+
+
+def test_preisueberwachung_parameter_in_hilfe():
+    tol = load_defaults()["preisueberwachung"]["flaeche_toleranz_qm"]
+    assert f"Fläche ±{tol:g} m²" in HILFE

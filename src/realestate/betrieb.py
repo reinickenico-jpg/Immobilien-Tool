@@ -34,7 +34,7 @@ from urllib.parse import urlparse
 from . import __version__
 from .config import load_defaults, model_version
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MANIFEST = "manifest.json"
 DB_NAME = "immo.sqlite"
 DOK_ORDNER = "dokumente"
@@ -42,6 +42,15 @@ DOK_ORDNER = "dokumente"
 # Schema-Stand → SQL, das von Stand-1 auf Stand hebt. Nur ADD COLUMN / CREATE TABLE, nie umbenennen oder löschen.
 MIGRATIONEN: dict[int, list[str]] = {
     1: [],  # Ausgangsstand 0.8.0: Tabellen aus storage.SCHEMA
+    2: [  # Preisüberwachung (Roadmap #15)
+        "CREATE TABLE IF NOT EXISTS preisverlauf (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, "
+        "datum TEXT NOT NULL, preis REAL, url TEXT, titel TEXT, ort TEXT, plz TEXT, wohnflaeche REAL, "
+        "zimmer REAL, quelle TEXT, property_id INTEGER)",
+        "CREATE INDEX IF NOT EXISTS idx_preisverlauf_key ON preisverlauf(key)",
+        "CREATE TABLE IF NOT EXISTS beobachtung_ereignisse (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "datum TEXT NOT NULL, art TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, url TEXT, "
+        "gelesen INTEGER NOT NULL DEFAULT 0)",
+    ],
 }
 
 

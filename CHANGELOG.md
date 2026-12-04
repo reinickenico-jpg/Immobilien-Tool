@@ -12,6 +12,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Wiederherstellung mit vorheriger Sicherung des aktuellen Stands, Import von einem anderen Rechner.
 - Gespeicherte Analysen mit den aktuellen Regeln neu rechnen und vergleichen (ohne sie zu überschreiben).
 - Schema-Stand der Datenbank (`PRAGMA user_version`); Migrationen nur ergänzend, vorher automatische Sicherung.
+- **Preisüberwachung** (Roadmap #15) unter *Prozess & Aufgaben*: Suchauftrags-Mails (.eml oder Text, auch mit
+  Klick-Weiterleitungslinks) und CSV-Listen einlesen, Preisverlauf je Inserat, Meldungen bei Preissenkung,
+  -erhöhung und Wiederveröffentlichung unter neuer ID, Dubletten über Portale, Filter nach Suchprofil, Hinweis in
+  der Seitenleiste. Kein automatischer Portalabruf, kein Versand. Neue Tabellen über Schema-Stand 2.
 
 ### Behoben
 - Webseiten-Abruf: nur http(s), keine Adressen im lokalen Netz (auch nicht nach Weiterleitung), Größengrenze.

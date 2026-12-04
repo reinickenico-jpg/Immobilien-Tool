@@ -69,6 +69,7 @@ python -m pytest
 | Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export) |
 | Checklisten | ~100 Punkte: Exposé-Prüfung, Unterlagen, Besichtigung, Finanzierung/Bank, Kaufvertrag/Notar, Übergabe/Steuer, je Objekt gespeichert |
 | Kommunikation | Makleranfrage-Baukasten (kurz/ausführlich, nie automatischer Versand) |
+| Preisüberwachung | Suchauftrags-Mails (.eml/Text) und CSV-Listen einlesen, Preisverlauf je Inserat, Meldungen bei Preisänderung und Wiederveröffentlichung, Dubletten über Portale, Filter nach Suchprofil – ohne automatischen Portalabruf |
 | Portfolio | Bestand aus der Phase „Bestand“: Darlehen (auch eines für mehrere Objekte) genau einmal gezählt, Cashflow vor/nach gemeinsamer Steuer, Reserve-Reichweite, Klumpenrisiken nach Bank, Zinsbindung, Ort und WEG, Fristen, Kaufwirkung eines Kandidaten |
 | Bank | Bank-Sicht (LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss), Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
@@ -94,6 +95,7 @@ src/realestate/
   config.py                  Laden von config/defaults.json
   finance.py                 Erwerbskosten, Tilgung, Cashflow, Kennzahlen, Break-even
   tax.py                     ESt-Tarif, Soli, KiSt, AfA, Steuerwirkung
+  beobachtung.py             Preisüberwachung: Suchauftrags-Mails/CSV, Preisänderung, Wiederveröffentlichung, Dubletten
   betrieb.py                 Sicherung/Restore-Test, Migration (nur ergänzend), Neuberechnung, sichere Dateinamen/URLs
   portfolio.py               Bestand: Darlehen einmal gezählt, gemeinsame Steuer, Klumpen, Fristen, Kaufwirkung
   steueroptimierung.py       Kaufpreisaufteilung, AfA-Varianten, 15-%-Spielraum, Verlustvortrag, Privat vs. GmbH
