@@ -30,6 +30,7 @@ from realestate import (  # noqa: E402
     charts,
     checklists,
     datenqualitaet,
+    design,
     dokumente,
     eingabe,
     entscheidung,
@@ -101,34 +102,8 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Statische Gestaltung; niemals Inseratsdaten in HTML interpolieren.
-st.markdown(
-    """
-    <style>
-    .block-container {max-width: 1800px; padding-top: 1.5rem; padding-bottom: 3rem;}
-    [data-testid="stSidebar"] {border-right: 1px solid rgba(128,128,128,.22);}
-    [data-testid="stMetric"] {
-        border: 1px solid rgba(128,128,128,.24);
-        border-radius: 4px; padding: .8rem 1rem;
-    }
-    [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: clamp(1.2rem, 1.7vw, 2.1rem);}
-    /* Werte nie mit „…“ abschneiden (Roadmap #23): lieber umbrechen */
-    [data-testid="stMetricValue"], [data-testid="stMetricValue"] *,
-    [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
-        overflow: visible !important; text-overflow: clip !important; white-space: normal !important;
-    }
-    [data-testid="stMetricLabel"] p {overflow-wrap: anywhere; hyphens: auto;}
-    .stButton button, .stDownloadButton button {border-radius: 4px; min-height: 2.5rem;}
-    [data-testid="stDataFrame"] {border-radius: 4px;}
-    h1, h2, h3 {letter-spacing: -.015em;}
-    [data-testid="stMetricLabel"] {font-weight: 500;}
-    @media (max-width: 640px) {
-        .block-container {padding: 1.25rem 1rem 3rem;}
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+# Statische Gestaltung aus dem Designsystem; niemals Inseratsdaten in HTML interpolieren.
+st.markdown(design.CSS, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -246,50 +221,41 @@ def badge(value, key: str, fmt) -> str:
 # Seitenleiste
 # ---------------------------------------------------------------------------
 
-SEITEN = [
-    "📊 Dashboard",
-    "➕ Objekt erfassen",
-    "🧮 Analyse",
-    "🎯 Entscheidung",
-    "🗺️ Rendite-Preisatlas",
-    "✅ Checklisten",
-    "✉️ Makleranfrage",
-    "🔁 Prozess & Aufgaben",
-    "⚖️ Vergleich",
-    "💼 Portfolio & Bestand",
-    "🏦 Bankgespräch",
-    "⚙️ Einstellungen",
-    "❓ Hilfe",
-]
-with st.sidebar:
-    st.markdown("## Immobilien")
-    st.caption("INVESTMENT WORKSPACE")
-    st.caption(f"App {__version__} · Modell {model_version()}")
-    seite = st.radio(
-        "Navigation", SEITEN, label_visibility="collapsed", key="nav", format_func=lambda label: label.split(" ", 1)[-1]
-    )
-    veraltet = marktdaten.parameter_veraltet()
-    if veraltet:
-        st.warning("Rechts-/Steuerparameter prüfen: " + ", ".join(veraltet))
-    offene = [t for t in db.tasks(offen=True) if t["faellig"] and t["faellig"] <= date.today().isoformat()]
-    if offene:
-        # Erinnerung, kein Fehler – deshalb nicht rot
-        st.warning(f"{len(offene)} fällige Aufgabe(n) – siehe „Prozess & Aufgaben“", icon=":material/alarm:")
-    meldungen = len(db.ereignisse(nur_ungelesen=True))
-    if meldungen:
-        st.info(
-            f"{meldungen} neue Meldung(en) zur Preisüberwachung – siehe „Prozess & Aufgaben“",
-            icon=":material/notifications:",
-        )
-    st.divider()
-    if ss.prop:
-        st.markdown(f"**Aktuelles Objekt:** {ss.prop.name}")
-        st.caption(f"gespeichert (ID {ss.pid})" if ss.pid else "noch nicht gespeichert")
-        if st.button("💾 Objekt speichern", width="stretch"):
-            save_current()
-            st.success("Gespeichert.")
-    else:
-        st.info("Noch kein Objekt geladen – unter „Objekt erfassen“ starten.")
+SEITEN = [s.titel for s in design.seiten()]  # Reihenfolge und Gruppen: realestate/design.py
+LOGO, LOGO_ICON = ROOT / "assets" / "logo.svg", ROOT / "assets" / "logo_icon.svg"
+if LOGO.exists() and LOGO_ICON.exists():
+    st.logo(str(LOGO), icon_image=str(LOGO_ICON), size="large")
+
+
+def seitenleiste() -> None:
+    """Arbeitsbereich unter der Navigation: aktuelles Objekt, fällige Aufgaben, Meldungen, Stand."""
+    with st.sidebar:
+        if ss.prop:
+            with st.container(border=True):
+                st.caption("AKTUELLES OBJEKT")
+                st.markdown(f"**{ss.prop.name}**")
+                if ss.prop.kaufpreis:
+                    st.caption(f"{eur(ss.prop.kaufpreis, 0)} · {ss.prop.ort or 'Ort fehlt'}")
+                st.caption(f"gespeichert (ID {ss.pid})" if ss.pid else "noch nicht gespeichert")
+                if st.button("Objekt speichern", icon=":material/save:", width="stretch"):
+                    save_current()
+                    st.success("Gespeichert.")
+        else:
+            st.info("Noch kein Objekt geladen.")
+            st.page_link(SEITEN_OBJ["Objekt erfassen"], label="Objekt erfassen", icon=":material/add_home:")
+        offene = [t for t in db.tasks(offen=True) if t["faellig"] and t["faellig"] <= date.today().isoformat()]
+        if offene:
+            # Erinnerung, kein Fehler – deshalb nicht rot
+            st.warning(f"{len(offene)} fällige Aufgabe(n)", icon=":material/alarm:")
+            st.page_link(SEITEN_OBJ["Prozess & Aufgaben"], label="Zu den Aufgaben", icon=":material/task_alt:")
+        meldungen = len(db.ereignisse(nur_ungelesen=True))
+        if meldungen:
+            st.info(f"{meldungen} neue Meldung(en) zur Preisüberwachung", icon=":material/notifications:")
+            st.page_link(SEITEN_OBJ["Prozess & Aufgaben"], label="Zur Preisüberwachung", icon=":material/sell:")
+        veraltet = marktdaten.parameter_veraltet()
+        if veraltet:
+            st.warning("Rechts-/Steuerparameter prüfen: " + ", ".join(veraltet))
+        st.caption(f"App {__version__} · Modell {model_version()}")
 
 
 # ---------------------------------------------------------------------------
@@ -673,7 +639,7 @@ def nach_import(meldungen: list[tuple[str, str]]) -> None:
 
 
 def page_capture() -> None:
-    st.title("➕ Objekt erfassen")
+    st.title("Objekt erfassen")
     for art, text in ss.pop("_import_meldungen", []):
         getattr(st, art)(text)
     st.caption(
@@ -1133,6 +1099,37 @@ def kpi(col, label: str, value: str, help_: str | None = None) -> None:
     col.metric(label, value, help=help_)
 
 
+def objekt_kopf(prop: Property, A, bereich: str) -> None:  # noqa: ANN001
+    """Kopfbereich des Objekt-Workspace (Roadmap #23): Objekt, Adresse, Preis, Datenqualität.
+
+    Nur native Elemente – Inseratsdaten (Name, Adresse) nie als HTML."""
+    q = datenqualitaet.bewerten(prop, A.fin)
+    links, rechts = st.columns([3, 2], vertical_alignment="bottom")
+    with links:
+        st.caption(bereich.upper())
+        st.title(prop.name)
+        ort = " ".join(x for x in [prop.plz, prop.ort] if x)
+        teile = [x for x in [prop.adresse, ort, prop.bundesland] if x]
+        st.caption(" · ".join(teile) if teile else "Adresse fehlt – unter „Objekt erfassen“ ergänzen")
+    with rechts:
+        einheiten = len(prop.units)
+        st.markdown(
+            f":material/sell: **{eur(prop.kaufpreis, 0) if prop.kaufpreis else 'Preis fehlt'}**"
+            f" · {einheiten} Einheit{'en' if einheiten != 1 else ''} · {qm(prop.wohnflaeche)}"
+        )
+        if q.entscheidungsreif:
+            st.badge(
+                f"Datenqualität {pct(q.quote, 0)} · entscheidungsreif", icon=":material/check_circle:", color="green"
+            )
+        else:
+            st.badge(
+                f"Datenqualität {pct(q.quote, 0)} · {len(q.kritische_luecken)} kritische Lücke(n)",
+                icon=":material/warning:",
+                color="orange",
+            )
+        st.caption(f"gespeichert (ID {ss.pid})" if ss.pid else "noch nicht gespeichert")
+
+
 def page_analysis() -> None:
     if not ss.prop:
         st.info("Bitte zuerst ein Objekt erfassen oder laden.")
@@ -1140,7 +1137,7 @@ def page_analysis() -> None:
     prop, ass, miet_delta = assumption_controls(ss.prop, ss.ass)
     A = run(prop, ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, **objekt_kontext(ss.pid))
     f, t, b = A.fin, A.tax, A.fin.betrieb
-    st.title(f"🧮 {prop.name}")
+    objekt_kopf(prop, A, "Analyse")
     if miet_delta or (ss.prop.kaufpreis and prop.kaufpreis != ss.prop.kaufpreis):
         st.info("Szenario aktiv (Regler): Kaufpreis/Miete weichen von den erfassten Daten ab.")
     st.markdown(f"#### {A.bewertung.fazit}")
@@ -2901,15 +2898,12 @@ def rent_tab(prop: Property) -> None:
 
 
 def page_dashboard() -> None:
-    header, action = st.columns([5, 1])
+    # Knopf-Spalte breit genug, dass „Exposé importieren“ nie abgeschnitten wird (Roadmap #23)
+    header, action = st.columns([3, 1], vertical_alignment="center")
     header.title("Investment Analytics Center")
     header.caption("Analyse, Vergleich und Bewertung von Immobilieninvestments")
-    action.button(
-        "Exposé importieren",
-        type="primary",
-        width="stretch",
-        on_click=lambda: ss.update(nav=SEITEN[1]),
-    )
+    if action.button("Exposé importieren", type="primary", width="stretch", icon=":material/add_home:"):
+        st.switch_page(SEITEN_OBJ["Objekt erfassen"])
     latest = db.latest_analyses()
     if not latest:
         st.info(
@@ -3146,7 +3140,7 @@ def page_decision() -> None:
     A = run(prop, ss.ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, mit_prognose=False, **kontext)
     aufgaben = [t["titel"] for t in db.tasks(ss.pid, offen=True)] if ss.pid else []
     e = entscheidung.entscheiden(A, risiko_punkte(prop, A), kontext.get("weg_auswertung"), aufgaben)
-    st.title(f"🎯 {prop.name}")
+    objekt_kopf(prop, A, "Entscheidung")
     modus = st.segmented_control(
         "Ansicht", ["Schnellcheck", "Expertenmodus"], default="Schnellcheck", key="entscheidung_modus"
     )
@@ -3306,7 +3300,7 @@ def komitee_abschnitt(prop: Property, e) -> None:  # noqa: ANN001
 
 
 def page_atlas() -> None:
-    st.title("🗺️ Rendite-Preisatlas")
+    st.title("Rendite-Preisatlas")
     st.caption(
         "Kaufpreis/m², Miete/m² und Bruttorendite je Standort. Datenbasis: eigene Analysen (Inseratsdaten), "
         "historische Vergleichsobjekte und eigene Recherche/CSV-Import. Werte werden nicht erfunden – leere Felder bleiben leer."
@@ -3397,7 +3391,7 @@ def page_atlas() -> None:
 
 
 def page_checklists() -> None:
-    st.title("✅ Checklisten")
+    st.title("Checklisten")
     if not ss.pid:
         st.info(
             "Checklisten werden je gespeichertem Objekt geführt. Bitte Objekt laden und speichern. "
@@ -3431,7 +3425,7 @@ def page_checklists() -> None:
 
 
 def page_broker() -> None:
-    st.title("✉️ Makleranfrage")
+    st.title("Makleranfrage")
     st.caption("Kopierfertiger Text – wird nicht automatisch versendet.")
     objekt = st.text_input("Objekt / Inseratstitel", ss.prop.name if ss.prop else "")
     keys = list(broker.MODULE)
@@ -3460,7 +3454,7 @@ def page_broker() -> None:
 
 
 def page_bank() -> None:
-    st.title("🏦 Bankgespräch")
+    st.title("Bankgespräch")
     st.caption("Haushaltsrechnung und Vermögensaufstellung werden nur lokal gespeichert.")
     data = db.kv_get("bank", {"einnahmen": {}, "ausgaben": {}, "aktiva": {}, "passiva": {}})
     c1, c2 = st.columns(2)
@@ -3504,7 +3498,7 @@ def page_bank() -> None:
 
 
 def page_settings() -> None:
-    st.title("⚙️ Einstellungen")
+    st.title("Einstellungen")
     st.subheader("Persönliches Steuerprofil (nur lokal)")
     p = load_profile()
     c1, c2, c3 = st.columns(3)
@@ -3985,7 +3979,7 @@ def suchprofil_laden() -> prozess.Suchprofil:
 
 
 def page_process() -> None:
-    st.title("🔁 Prozess & Aufgaben")
+    st.title("Prozess & Aufgaben")
     st.caption(
         "Vom Suchen bis zum Bestand: Phase je Objekt, automatische Aufgaben mit Fristen, Schnellcheck, "
         "Besichtigung, Bankangebote, Dokumente, Angebot und Erinnerungen."
@@ -4314,7 +4308,7 @@ def portfolio_laden() -> portfolio.PortfolioEingaben:
 
 
 def page_portfolio() -> None:
-    st.title("💼 Portfolio & Bestand")
+    st.title("Portfolio & Bestand")
     st.caption(
         "Alle Objekte in der Phase „Bestand“ zusammen: Mieten, Darlehen, Liquidität, gemeinsame Steuer, "
         "Klumpenrisiken, Fristen und was ein weiterer Kauf verändert. Jedes Objekt und jedes Darlehen zählt einmal."
@@ -4525,7 +4519,7 @@ def page_portfolio() -> None:
 
 
 def page_compare() -> None:
-    st.title("⚖️ Objektvergleich")
+    st.title("Objektvergleich")
     st.caption(
         "Alle Objekte werden mit denselben, aktuellen Annahmen neu gerechnet (gleiche Modellbasis). "
         "Szenariomieten werden nie als IST verglichen."
@@ -4583,28 +4577,33 @@ def page_help() -> None:
     st.markdown(hilfe.read_text(encoding="utf-8") if hilfe.exists() else "HILFE.md fehlt.")
 
 
-PAGES = dict(
-    zip(
-        SEITEN,
-        [
-            page_dashboard,
-            page_capture,
-            page_analysis,
-            page_decision,
-            page_atlas,
-            page_checklists,
-            page_broker,
-            page_process,
-            page_compare,
-            page_portfolio,
-            page_bank,
-            page_settings,
-            page_help,
-        ],
-        strict=True,
+SEITEN_FUNKTIONEN = {
+    "Dashboard": page_dashboard,
+    "Objekt erfassen": page_capture,
+    "Prozess & Aufgaben": page_process,
+    "Makleranfrage": page_broker,
+    "Rendite-Preisatlas": page_atlas,
+    "Analyse": page_analysis,
+    "Entscheidung": page_decision,
+    "Vergleich": page_compare,
+    "Checklisten": page_checklists,
+    "Portfolio & Bestand": page_portfolio,
+    "Bankgespräch": page_bank,
+    "Einstellungen": page_settings,
+    "Hilfe": page_help,
+}
+SEITEN_OBJ = {
+    s.titel: st.Page(
+        SEITEN_FUNKTIONEN[s.titel], title=s.titel, icon=s.icon, url_path=s.pfad, default=s.titel == "Dashboard"
     )
+    for s in design.seiten()
+}
+# expanded=True: alle Seiten sichtbar, kein „View more“ (keine versteckten Seiten)
+navigation = st.navigation(
+    {gruppe: [SEITEN_OBJ[s.titel] for s in liste] for gruppe, liste in design.NAVIGATION.items()}, expanded=True
 )
-PAGES[seite]()
+seitenleiste()
+navigation.run()
 st.divider()
 st.caption(
     "Keine Gewähr. Dieses Tool ersetzt keine Rechts-, Steuer- oder Finanzberatung. Steuer- und Rechtsparameter vor Nutzung prüfen."

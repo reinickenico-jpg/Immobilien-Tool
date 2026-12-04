@@ -21,22 +21,22 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 
 ## In 6 Schritten zur Entscheidung
 
-1. **➕ Objekt erfassen** – Inserats-URL einfügen, unter **📂 Dateien & Links** mehrere Links und Dateien auf einmal
+1. **Objekt erfassen** – Inserats-URL einfügen, unter **📂 Dateien & Links** mehrere Links und Dateien auf einmal
    laden (Exposé, WEG-Protokolle, Wirtschaftsplan, Abrechnungen, Makler-Mails) oder über **🤖 KI über claude.ai
    (kostenlos)** auslesen lassen. Große Portale sperren automatische Abrufe oft – dann das Exposé als PDF hochladen.
    Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
    (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
-2. **🧮 Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter Reiter für **Stärken & Risiken**, Cashflow, Finanzierung, Steuern,
+2. **Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter Reiter für **Stärken & Risiken**, Cashflow, Finanzierung, Steuern,
    Entwicklung über Jahre, Stresstests, Sanierungsfahrplan, Marktwert, Zielpreise & Verhandlung, Lage, Mietvergleich, Bewertung und Export. Links in der
    Seitenleiste verstellst du alle Annahmen live (Kaufpreis, Zins, **Tilgung**, Kosten, Steuer, Prognose).
 3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
    Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
    Leerstand und Arbeitsmarkt mit Quellen. „Vorschläge übernehmen“ setzt Punkte im Lage-Score.
-4. **🔁 Prozess & Aufgaben** – Phase setzen (z. B. „Besichtigung“); passende Aufgaben mit Fristen entstehen
+4. **Prozess & Aufgaben** – Phase setzen (z. B. „Besichtigung“); passende Aufgaben mit Fristen entstehen
    automatisch. Dort auch Suchprofil/Schnellcheck, Besichtigungsprotokoll, Bankangebote, Dokumente,
    Kaufpreisangebot und Fristen im Bestand.
-5. **⚖️ Vergleich** – mehrere Angebote nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
-6. **🎯 Entscheidung** – Ampel zur Kauf-Freigabe, Abbruchgrenze, nächste Schritte und das Investmentmemorandum
+5. **Vergleich** – mehrere Angebote nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
+6. **Entscheidung** – Ampel zur Kauf-Freigabe, Abbruchgrenze, nächste Schritte und das Investmentmemorandum
    als PDF oder Excel.
 
 ## Objekt erfassen – so ist die Maske aufgebaut
@@ -68,21 +68,32 @@ Gut zu wissen:
 
 ## Die Seiten
 
-| Seite | Wofür |
-|---|---|
-| 📊 Dashboard | Alle gespeicherten Objekte mit Ampel, Karte und Phase |
-| ➕ Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
-| 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Marktwert, Diagramme, Live-Regler, Export |
-| 🎯 Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
-| 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
-| ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
-| ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
-| 🔁 Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Preisüberwachung, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
-| ⚖️ Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
-| 💼 Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Fristen, Kaufwirkung |
-| 🏦 Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank |
-| ⚙️ Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Sicherung und Wiederherstellung, Neuberechnung |
-| ❓ Hilfe | Diese Anleitung |
+Die Navigation links ist in fünf Bereiche gegliedert. Jede Seite hat eine eigene Adresse (z. B.
+`localhost:8501/analyse`), die du als Lesezeichen speichern kannst. Unter der Navigation siehst du immer das
+**aktuelle Objekt** (Name, Preis, Ort, Speichern-Knopf), **fällige Aufgaben** und **neue Preis-Meldungen** mit einem
+Link direkt zur passenden Seite.
+
+| Bereich | Seite | Wofür |
+|---|---|---|
+| Übersicht | Dashboard | Alle gespeicherten Objekte mit Kennzahlen, Filter, Sortierung, Ampel, Karte und Phase |
+| Akquisition | Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
+| Akquisition | Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Preisüberwachung, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
+| Akquisition | Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
+| Akquisition | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
+| Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Marktwert, Diagramme, Live-Regler, Export |
+| Analyse | Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
+| Analyse | Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
+| Analyse | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
+| Portfolio | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Fristen, Kaufwirkung |
+| Portfolio | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank |
+| Verwaltung | Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Sicherung und Wiederherstellung, Neuberechnung |
+| Verwaltung | Hilfe | Diese Anleitung |
+
+Auf **Analyse** und **Entscheidung** zeigt der Kopfbereich das Objekt mit Adresse, Kaufpreis, Zahl der Einheiten,
+Wohnfläche und **Datenqualität** (grün mit ✓ = entscheidungsreif, orange mit ⚠ = kritische Lücken).
+
+**Hell oder dunkel:** Das Tool folgt der Einstellung deines Systems. Umschalten oben rechts unter **⋮ → Settings →
+Theme**. Beide Varianten haben einen Kontrast von mindestens 4,5:1.
 
 ## Standardannahmen (alle änderbar)
 
@@ -139,7 +150,7 @@ In der Seitenleiste unter *Finanzierung → Tilgung festlegen über*:
 
 ## Bank-Sicht & Finanzierbarkeit
 
-Unter **🧮 Analyse → Finanzierung** (unten) siehst du das Objekt so, wie eine Bank grob rechnet – als
+Unter **Analyse → Finanzierung** (unten) siehst du das Objekt so, wie eine Bank grob rechnet – als
 Modellrechnung, **keine Kreditzusage**:
 
 | Kennzahl | Bedeutung |
@@ -158,7 +169,7 @@ Beleihungswert der Bank kannst du eintragen; sie werden je Objekt gespeichert. D
 
 ## Sanierungsfahrplan (was kommt in 30 Jahren?)
 
-Unter **🧮 Analyse → Sanierungsfahrplan** plant das Tool die großen Bauteile über 30 Jahre:
+Unter **Analyse → Sanierungsfahrplan** plant das Tool die großen Bauteile über 30 Jahre:
 
 | Schritt | So wird gerechnet |
 |---|---|
@@ -187,7 +198,7 @@ Unter **🧮 Analyse → Sanierungsfahrplan** plant das Tool die großen Bauteil
 
 ## Standortbewertung (Makro, Mikro, Zukunft)
 
-Unter **🧮 Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0–100 Punkte:
+Unter **Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0–100 Punkte:
 
 | Teil | Indikatoren (Gewicht) | Daten |
 |---|---|---|
@@ -211,7 +222,7 @@ Unter **🧮 Analyse → Lage** bewertet das Tool den Standort in drei Teilen, j
 
 ## Verkauf und ETF-Vergleich (lohnt sich das wirklich?)
 
-Unter **🧮 Analyse → Entwicklung über Jahre**, ganz unten. Mit dem Regler wählst du das Verkaufsjahr:
+Unter **Analyse → Entwicklung über Jahre**, ganz unten. Mit dem Regler wählst du das Verkaufsjahr:
 
 | Posten | So wird gerechnet |
 |---|---|
@@ -234,7 +245,7 @@ Unter **🧮 Analyse → Entwicklung über Jahre**, ganz unten. Mit dem Regler w
 
 ## Steuerliche Spielräume (AfA, 15-%-Grenze, Verlustvortrag, GmbH)
 
-Unter **🧮 Analyse → Steuern**, ganz unten. Die Angaben dazu trägst du im aufklappbaren Feld „Angaben für die
+Unter **Analyse → Steuern**, ganz unten. Die Angaben dazu trägst du im aufklappbaren Feld „Angaben für die
 Steuerplanung“ ein. Sie werden je Objekt gespeichert. Eine leere Angabe oder 0 bedeutet „nicht vorhanden“.
 
 | Baustein | Was das Tool rechnet |
@@ -258,7 +269,7 @@ Steuerplanung“ ein. Sie werden je Objekt gespeichert. Eine leere Angabe oder 0
 
 ## Portfolio & Bestand (was habe ich, was ändert ein Kauf?)
 
-Auf der Seite **💼 Portfolio & Bestand** erscheinen alle Objekte, die unter *Prozess & Aufgaben → Pipeline* in der
+Auf der Seite **Portfolio & Bestand** erscheinen alle Objekte, die unter *Prozess & Aufgaben → Pipeline* in der
 Phase **„Bestand“** stehen.
 
 1. **Darlehen erfassen:** Kennung, Bank, Restschuld, Sollzins, Rate, Ende der Zinsbindung und die Objekt-IDs.
@@ -285,7 +296,7 @@ Phase **„Bestand“** stehen.
 
 ## Preisüberwachung (Suchaufträge, Preisänderungen)
 
-Unter **🔁 Prozess & Aufgaben → Preisüberwachung**. Das Tool ruft **keine Portale automatisch ab** und umgeht keine
+Unter **Prozess & Aufgaben → Preisüberwachung**. Das Tool ruft **keine Portale automatisch ab** und umgeht keine
 Sperren. Du gibst ihm, was du ohnehin bekommst:
 
 1. **Suchauftrags-E-Mails** der Portale: die Mail als `.eml` speichern (im Mailprogramm „Speichern unter“) und
@@ -309,7 +320,7 @@ Sperren. Du gibst ihm, was du ohnehin bekommst:
 
 ## Daten sichern und wiederherstellen
 
-Unter **⚙️ Einstellungen → Daten sichern und wiederherstellen**.
+Unter **Einstellungen → Daten sichern und wiederherstellen**.
 
 - **Automatisch:** Beim Start legt das Tool eine Sicherung an, wenn die letzte älter als 7 Tage ist. Die letzten
   10 Sicherungen bleiben erhalten, ältere werden gelöscht. Die Sicherungen liegen im Datenordner unter
@@ -333,7 +344,7 @@ Unter **⚙️ Einstellungen → Daten sichern und wiederherstellen**.
 
 ## Risikosimulation (Monte Carlo)
 
-Ganz unten in **🧮 Analyse → Stresstests**. Die einzelnen Stresstests verändern immer nur eine Größe. Die
+Ganz unten in **Analyse → Stresstests**. Die einzelnen Stresstests verändern immer nur eine Größe. Die
 Simulation lässt alle Risiken gleichzeitig wirken und spielt viele mögliche Zukünfte („Pfade“) durch:
 
 | Größe | Mittelwert | Streuung je Jahr |
@@ -357,7 +368,7 @@ Simulation lässt alle Risiken gleichzeitig wirken und spielt viele mögliche Zu
 
 ## Marktwert (was ist das Objekt wert?)
 
-Unter **🧮 Analyse → Marktwert** rechnet das Tool vier Verfahren **getrennt** – vereinfacht nach der
+Unter **Analyse → Marktwert** rechnet das Tool vier Verfahren **getrennt** – vereinfacht nach der
 Wertermittlungsverordnung (ImmoWertV), **kein Gutachten**:
 
 | Verfahren | So wird gerechnet | Was du dafür eintragen musst |
@@ -382,7 +393,7 @@ Wertermittlungsverordnung (ImmoWertV), **kein Gutachten**:
 
 ## Verhandlung (was biete ich?)
 
-Unter **🧮 Analyse → Zielpreise & Verhandlung** stehen deine Preisgrenzen – alle mit denselben Annahmen gerechnet:
+Unter **Analyse → Zielpreise & Verhandlung** stehen deine Preisgrenzen – alle mit denselben Annahmen gerechnet:
 
 | Grenze | Bedeutung |
 |---|---|
@@ -400,11 +411,11 @@ Unter **🧮 Analyse → Zielpreise & Verhandlung** stehen deine Preisgrenzen �
 - **Belegte Argumente** entstehen nur aus vorhandenen Daten (Marktwert, IST-Mieten, Leerstand, WEG-Sonderumlage,
   Renovierung, Mängel, Energieklasse, DSCR) und nennen jeweils ihre Quelle.
 - Der **Angebotsentwurf** ist nur Text zum Kopieren. Das Tool versendet nichts; verbindlich wird ein Kauf erst beim Notar.
-- Dieselben Werte stehen im Report, im Reiter *Angebot* unter **🔁 Prozess & Aufgaben** und in der Makleranfrage.
+- Dieselben Werte stehen im Report, im Reiter *Angebot* unter **Prozess & Aufgaben** und in der Makleranfrage.
 
 ## Entscheidung (kaufen oder nicht?)
 
-Die Seite **🎯 Entscheidung** fasst alles zu einer Antwort zusammen. **Schnellcheck** zeigt Ampel, sechs Zahlen,
+Die Seite **Entscheidung** fasst alles zu einer Antwort zusammen. **Schnellcheck** zeigt Ampel, sechs Zahlen,
 drei nächste Schritte und drei Risiken; **Expertenmodus** zusätzlich alle Ausschlusskriterien, das komplette
 Memorandum und die Datenqualität.
 
@@ -433,7 +444,7 @@ Harte Ausschlusskriterien (Standard, änderbar in `config/defaults.json → ents
 
 ### Zweite Meinung: KI-Investment-Komitee
 
-Unten auf der Seite **🎯 Entscheidung** kannst du das Objekt von acht Rollen bewerten lassen: Makler, Investor,
+Unten auf der Seite **Entscheidung** kannst du das Objekt von acht Rollen bewerten lassen: Makler, Investor,
 Bank, Steuerberater, Bausachverständiger, Rechtsanwalt, Standortanalyst und Risikoprüfer.
 
 1. **Auftrag kopieren** (Feld *1 · Auftrag für claude.ai kopieren*) und in claude.ai einfügen – kostenlos über
@@ -469,7 +480,7 @@ Was das Tool mit der Antwort macht:
 
 ## Datenqualität
 
-Oben in **🧮 Analyse → Übersicht** zeigt die Box **Datenqualität**, wie belastbar die Zahlen sind:
+Oben in **Analyse → Übersicht** zeigt die Box **Datenqualität**, wie belastbar die Zahlen sind:
 ✅ belegt · 🟡 angenommen (bestätigen lassen) · ❌ fehlt · ⚠️ widersprüchlich. Geprüft werden Kaufpreis,
 Bundesland, Provision, IST-Kaltmieten je Wohnung, Wohnfläche und Hausgeld-Aufteilung (kritisch) sowie Rücklage,
 Baujahr, Energieausweis, Adresse und Grundbuch. Kritische Felder zählen doppelt. Erst wenn keine kritische Lücke und
@@ -492,7 +503,7 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
 
 ## WEG & Sonderumlagen
 
-Unter **🔁 Prozess & Aufgaben → WEG & Sonderumlagen** trägst du Maßnahmen aus den Eigentümerversammlungen ein
+Unter **Prozess & Aufgaben → WEG & Sonderumlagen** trägst du Maßnahmen aus den Eigentümerversammlungen ein
 (Dach, Fassade, Heizung …) – mit Status (geplant, beschlossen, angefochten, abgelehnt, erledigt), Beschlussdatum,
 Fälligkeit und Beleg (z. B. „Protokoll 12.05.2025, TOP 3“). Das Tool rechnet den Anteil deines Objekts:
 
@@ -523,7 +534,7 @@ Die Antwort wird gegen dasselbe Format geprüft; passt sie nicht, zeigt das Tool
 
 1. **https://www.regionalstatistik.de/genesis/online** öffnen → oben **„Anmeldung“** → **„Registrierung“** →
    Formular ausfüllen → E-Mail bestätigen.
-2. Im Tool unter **⚙️ Einstellungen → Live-Abgleich** einfach **Nutzername und Passwort** eintragen. Das genügt
+2. Im Tool unter **Einstellungen → Live-Abgleich** einfach **Nutzername und Passwort** eintragen. Das genügt
    laut offizieller Anleitung der Statistikämter.
 3. Alternativ der persönliche Token: Er steht nach der Anmeldung auf regionalstatistik.de im Fenster
    „Webservice-Schnittstelle (API)“.

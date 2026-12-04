@@ -1,6 +1,6 @@
 # Laufzeit-Abhängigkeiten (Mindestversionen)
 pydantic>=2.6        # Datenmodell mit Validierung
-streamlit>=1.40      # Oberfläche
+streamlit>=1.50      # Oberfläche; ab 1.50 Theme hell/dunkel und gruppierte Navigation
 plotly>=5.24         # Diagramme und Karten (Scattermap)
 pandas>=2.1          # Tabellen in der Oberfläche
 requests>=2.31       # Inserats-Abruf und öffentliche Datenquellen

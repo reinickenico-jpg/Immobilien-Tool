@@ -1,29 +1,30 @@
-"""UI-Smoke-Test: alle Seiten rendern ohne Exception (Streamlit AppTest)."""
+"""UI-Smoke-Test: alle Seiten der gruppierten Navigation rendern ohne Exception (Streamlit AppTest)."""
 
 from pathlib import Path
 
 import pytest
 
+from realestate import design
+
 st_testing = pytest.importorskip("streamlit.testing.v1")
 
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
-PAGES = [
-    "➕ Objekt erfassen",
-    "🧮 Analyse",
-    "📊 Dashboard",
-    "🗺️ Rendite-Preisatlas",
-    "✅ Checklisten",
-    "✉️ Makleranfrage",
-    "🔁 Prozess & Aufgaben",
-    "⚖️ Vergleich",
-    "🏦 Bankgespräch",
-    "⚙️ Einstellungen",
-    "❓ Hilfe",
-]
+
+
+def seite_oeffnen(at, titel: str):  # noqa: ANN001, ANN201
+    """Seitenwechsel wie ein Klick in der Navigation.
+
+    ``AppTest.switch_page`` kennt nur Seiten aus Dateien; Seiten aus Funktionen identifiziert Streamlit über den
+    Hash ihres URL-Pfads (st.Page._script_hash). Ändert Streamlit das, schlägt dieser Test sichtbar fehl."""
+    from streamlit.util import calc_hash
+
+    at._page_hash = calc_hash(design.seite(titel).pfad)  # noqa: SLF001
+    return at.run()
 
 
 def test_all_pages_render(tmp_path, monkeypatch):
     monkeypatch.setattr("realestate.storage.DEFAULT_DB", tmp_path / "ui.sqlite")
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
     # Live-Abgleich ohne Netz: Datenquellen liefern Fehler, die App muss trotzdem rendern
     import realestate.marktdaten as md
 
@@ -35,11 +36,25 @@ def test_all_pages_render(tmp_path, monkeypatch):
     at = st_testing.AppTest.from_file(APP, default_timeout=120)
     at.run()
     assert not at.exception
-    at.sidebar.radio(key="nav").set_value("➕ Objekt erfassen").run()
+    # ohne Objekt: jede Seite erreichbar
+    for s in design.seiten():
+        seite_oeffnen(at, s.titel)
+        assert not at.exception, f"{s.titel} (leer): {[e.message for e in at.exception]}"
+    seite_oeffnen(at, "Objekt erfassen")
     [b for b in at.button if b.label == "Alle Beispiele in Datenbank übernehmen"][0].click().run()
     assert not at.exception
     [b for b in at.button if b.label == "Beispiel laden"][0].click().run()
     assert not at.exception
-    for page in PAGES:
-        at.sidebar.radio(key="nav").set_value(page).run()
-        assert not at.exception, f"{page}: {[e.message for e in at.exception]}"
+    # mit Objekt: Session-State bleibt über alle Seiten erhalten
+    for s in design.seiten():
+        seite_oeffnen(at, s.titel)
+        assert not at.exception, f"{s.titel}: {[e.message for e in at.exception]}"
+        assert at.session_state["prop"] is not None, f"{s.titel}: aktuelles Objekt verloren"
+
+
+def test_dashboard_knopf_wechselt_zu_erfassen(tmp_path, monkeypatch):
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
+    at = st_testing.AppTest.from_file(APP, default_timeout=60).run()
+    next(b for b in at.button if b.label == "Exposé importieren").click().run()
+    assert not at.exception
+    assert any(t.value == "Objekt erfassen" for t in at.title)

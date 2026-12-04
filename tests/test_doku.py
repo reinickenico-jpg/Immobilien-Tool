@@ -52,11 +52,11 @@ def test_fristen_und_tilgungsmodi_in_hilfe():
 
 
 def test_alle_seiten_in_hilfe():
-    app = (ROOT / "app.py").read_text(encoding="utf-8")
-    start = app.index("SEITEN = [")
-    seiten = [z.strip().strip('",') for z in app[start : app.index("]", start)].splitlines()[1:] if z.strip()]
-    for s in seiten:
-        assert f"| {s} |" in HILFE, f"Seite {s} fehlt in HILFE.md"
+    from realestate import design
+
+    for s in design.seiten():
+        zeile = f"| {design.bereich(s.titel)} | {s.titel} |"
+        assert zeile in HILFE, f"Seite {s.titel} fehlt in HILFE.md (erwartet: {zeile})"
 
 
 def test_marktwert_faustwerte_in_hilfe():

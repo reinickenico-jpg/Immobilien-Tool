@@ -11,4 +11,4 @@ def test_html_nur_fuer_statisches_css():
     treffer = [m.start() for m in re.finditer(r"unsafe_allow_html\s*=\s*True", APP)]
     assert len(treffer) == 1, f"{len(treffer)} Stellen mit unsafe_allow_html"
     aufruf = APP[APP.rfind("st.markdown(", 0, treffer[0]) : treffer[0]]
-    assert "f\"" not in aufruf and ("<style>" in aufruf or "design.CSS" in aufruf), aufruf[:200]
+    assert 'f"' not in aufruf and ("<style>" in aufruf or "design.CSS" in aufruf), aufruf[:200]

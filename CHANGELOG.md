@@ -20,6 +20,15 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Gegenargument und offenen Fragen; Belege werden gegen den Rechenkern geprüft, Widersprüche sichtbar gemacht, die
   regelbasierte Entscheidung hat Vorrang. Kostenlos über claude.ai, optional eine API-Anfrage mit eigenem Schlüssel.
 
+### Geändert
+- **Neues Oberflächen-Design** (Roadmap #23): Navigation in fünf Bereichen (Übersicht, Akquisition, Analyse,
+  Portfolio, Verwaltung) mit eigener Adresse je Seite (Lesezeichen möglich). Seitenleiste zeigt das aktuelle Objekt
+  mit Preis und Ort, fällige Aufgaben und Preis-Meldungen mit direktem Link. Analyse und Entscheidung haben einen
+  Objekt-Kopf mit Adresse, Kaufpreis, Einheiten, Wohnfläche und Datenqualität.
+- Navy/Teal-Theme in hell und dunkel (folgt der Systemeinstellung), Kontrast ≥ 4,5:1 automatisch geprüft;
+  sichtbarer Tastaturfokus; Designsystem zentral in `src/realestate/design.py`.
+- Mindestversion Streamlit 1.50 (hell/dunkel-Theme, gruppierte Navigation).
+
 ### Behoben
 - Risikopunkte aus Dokumenten wurden als HTML ausgegeben; jetzt reiner Text (keine HTML-Interpolation von
   Inseratsdaten).

@@ -1,7 +1,7 @@
 """Browser-Smoke-Test; Screenshots dienen der visuellen Review, nicht als Pixelbaseline.
 
-Phase 1: leeres Dashboard. Phase 2: Beispielobjekte gespeichert – keine Kennzahl darf abgeschnitten sein
-(Roadmap #23: Werte mit „…“ am Kartenrand).
+Phase 1: leeres Dashboard. Phase 2: Beispielobjekte gespeichert – keine Kennzahl und kein Knopf darf abgeschnitten
+sein (Roadmap #23: Werte mit „…“ am Kartenrand). Phase 3: jede Seite der gruppierten Navigation per Klick öffnen.
 """
 
 import json
@@ -17,8 +17,9 @@ from playwright.sync_api import sync_playwright
 URL = "http://127.0.0.1:8501"
 ROOT = Path(__file__).resolve().parents[1]
 
-# Prüft jedes Element einer Kennzahlkarte auf abgeschnittenen Inhalt
-ABGESCHNITTEN_JS = """() => [...document.querySelectorAll('[data-testid="stMetric"]')]
+# Prüft Kennzahlkarten und Knöpfe auf abgeschnittenen Inhalt
+ABGESCHNITTEN_JS = """() => [...document.querySelectorAll(
+        '[data-testid="stMain"] [data-testid="stMetric"], [data-testid="stMain"] [data-testid="stButton"] button')]
     .filter(m => [...m.querySelectorAll('*')].some(e => e.scrollWidth > e.clientWidth + 1))
     .map(m => m.innerText.replace(/\\n+/g, ' | '))"""
 
@@ -39,6 +40,29 @@ def beispiele_speichern() -> int:
         pid = db.save_property(prop)
         db.save_analysis(pid, prop, ass, run(prop, ass, mit_prognose=False).to_dict(), "UI-Test")
     return len(beispiele)
+
+
+def seiten_rundgang(browser, out: Path) -> list[str]:  # noqa: ANN001
+    """Alle Seiten per Klick in der Navigation (Session-State bleibt erhalten); keine Seite versteckt."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from realestate import design
+
+    fehler = []
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.goto(URL)
+    nav = page.locator('[data-testid="stSidebarNav"]')
+    nav.wait_for(timeout=60000)
+    links = nav.locator("a")
+    if links.count() != len(design.seiten()):
+        fehler.append(f"Navigation zeigt {links.count()} statt {len(design.seiten())} Seiten")
+    for s in design.seiten():
+        nav.get_by_role("link", name=s.titel, exact=True).click()
+        page.wait_for_timeout(2500)
+        if page.locator('[data-testid="stException"]').count():
+            fehler.append(f"Seite {s.titel}: Exception")
+        page.screenshot(path=str(out / f"seite-{s.pfad}.png"))
+    page.close()
+    return fehler
 
 
 def main():
@@ -91,8 +115,9 @@ def main():
                     assert page.locator('[data-testid="stException"]').count() == 0
                     fehler += [f"{width}px/{theme}: {t}" for t in page.evaluate(ABGESCHNITTEN_JS)]
                     page.close()
+            fehler += seiten_rundgang(browser, out)
             browser.close()
-            assert not fehler, "Abgeschnittene Kennzahlen:\n" + "\n".join(fehler)
+            assert not fehler, "Fehler:\n" + "\n".join(fehler)
     finally:
         proc.terminate()
         proc.wait(timeout=15)
