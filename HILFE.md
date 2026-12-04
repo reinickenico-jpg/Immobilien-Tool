@@ -231,6 +231,30 @@ Unter **🧮 Analyse → Entwicklung über Jahre**, ganz unten. Mit dem Regler w
   berücksichtigt.
 - Alle Werte stehen in `config/defaults.json → exit`. Vereinfachte Rechnung, keine Steuerberatung.
 
+## Steuerliche Spielräume (AfA, 15-%-Grenze, Verlustvortrag, GmbH)
+
+Unter **🧮 Analyse → Steuern**, ganz unten. Die Angaben dazu trägst du im aufklappbaren Feld „Angaben für die
+Steuerplanung“ ein. Sie werden je Objekt gespeichert. Eine leere Angabe oder 0 bedeutet „nicht vorhanden“.
+
+| Baustein | Was das Tool rechnet |
+|---|---|
+| Aufteilung Gebäude / Boden | Gebäudeanteil = 1 − Bodenwert ÷ Kaufpreis. Der Bodenwert ist Bodenrichtwert × Grundstücksanteil aus dem Reiter *Marktwert*. Per Knopf übernimmst du den Wert in die Rechnung. |
+| AfA regulär (§ 7 Abs. 4 EStG) | nach Baujahr: vor 1925 2,5 %, bis 2022 2 %, ab 2023 3 % |
+| Kürzere Restnutzungsdauer | 1 ÷ Restnutzungsdauer laut Gutachten, nur wenn das mehr ist als regulär. Gutachten ca. 1.500 € (Annahme). Das Finanzamt kann es prüfen. |
+| Degressiv 5 % (§ 7 Abs. 5a EStG) | nur bei Baubeginn 10/2023 bis 09/2029 **und** Erwerb bis Ende des Fertigstellungsjahres, jedes Jahr 5 % vom Restwert |
+| Denkmal (§ 7i EStG) | nur mit Bescheinigung: zusätzlich 9 % × 8 Jahre und 7 % × 4 Jahre auf die begünstigten Maßnahmen nach dem Kaufvertrag |
+| 15-%-Grenze | 15 % der Gebäude-Anschaffungskosten netto (mal 1,19 brutto) für Renovierung in den ersten 3 Jahren. Darüber wird alles über die AfA abgeschrieben. Das Tool zeigt, wie viel noch sofort abziehbar ist. |
+| Verlustvortrag (§ 10d EStG) | Ein Verlust, der größer ist als dein übriges Einkommen, verfällt nicht. Er mindert spätere Jahre: bis 1.000.000 € voll, darüber zu 70 % (bis 2027) bzw. 60 % (ab 2028). Die Methode „progressiv“ in der Entwicklung über Jahre rechnet damit. |
+| Finanzierungsnebenkosten | Notar und Grundbuch für die Grundschuld, Bereitstellungszinsen und Schätzgebühr sind sofort abziehbar und gehören nicht in die AfA. |
+| Privat oder GmbH | grobe Orientierung über 10 Jahre: privat zum Grenzsteuersatz, GmbH mit 15,825 % (Körperschaftsteuer + Soli, erweiterte Kürzung ohne Gewerbesteuer) plus 2.500 € Kosten pro Jahr und 1.500 € Gründung. Bei Ausschüttung kommen 26,375 % Abgeltungsteuer dazu. Verluste bleiben in der GmbH. Ein Verkauf aus der GmbH ist immer steuerpflichtig. |
+
+- Die AfA-Varianten zeigen die Steuerersparnis vereinfacht mit deinem Grenzsteuersatz. Die Entwicklung über
+  Jahre rechnet weiter mit der regulären AfA, damit nichts schöngerechnet wird.
+- Erfüllt ein Objekt die Voraussetzungen einer Variante nicht, steht sie als „– nicht erfüllt“ in der Tabelle,
+  mit Begründung. Gerechnet wird sie dann nicht.
+- Alle Werte stehen in `config/defaults.json → steueroptimierung`. Modellrechnung, keine Steuerberatung.
+  Gestaltung vor dem Kauf mit einem Steuerberater abstimmen.
+
 ## Risikosimulation (Monte Carlo)
 
 Ganz unten in **🧮 Analyse → Stresstests**. Die einzelnen Stresstests verändern immer nur eine Größe. Die

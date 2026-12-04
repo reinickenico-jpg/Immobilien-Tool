@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from .finance import FinanceResult, amortization_schedule, analyze
 from .models import Assumptions, Property
+from .steueroptimierung import verlust_verrechnen
 from .tax import afa_satz, gesamtsteuer, zve_schaetzung
 
 
@@ -89,6 +90,7 @@ def project(
         afa_basis += reno
     afa_rest = afa_basis
     zve = zve_schaetzung(tp)
+    verlustvortrag = 0.0
 
     R0 = fin.miete.R
     b = fin.betrieb
@@ -120,7 +122,9 @@ def project(
         afa_rest -= afa
         steuer_ergebnis = miete - zins - afa - (H - W) - M - U - S - (reno_sofort if y == 1 else 0.0)
         if tp.methode == "progressiv" and zve is not None:
-            wirkung = gesamtsteuer(zve, tp)["gesamt"] - gesamtsteuer(max(zve + steuer_ergebnis, 0.0), tp)["gesamt"]
+            # § 10d EStG: Verlust über dem zvE wird vorgetragen statt zu verfallen
+            zve_eff, verlustvortrag, _ = verlust_verrechnen(zve, steuer_ergebnis, verlustvortrag, pr.startjahr + y - 1)
+            wirkung = gesamtsteuer(zve, tp)["gesamt"] - gesamtsteuer(zve_eff, tp)["gesamt"]
         else:
             wirkung = -steuer_ergebnis * tp.grenzsteuersatz_vereinfacht
         cf_nach = cf_vor + wirkung

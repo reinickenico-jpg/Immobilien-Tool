@@ -93,7 +93,8 @@
     "Einkommensteuertarif": "2026-12-02",
     "AfA-Sätze": "2026-12-02",
     "Mietrecht (Kappung, Fristen)": "2026-12-02",
-    "Checklisten": "2026-12-02"
+    "Checklisten": "2026-12-02",
+    "Steueroptimierung (AfA-Varianten, Verlustvortrag, GmbH)": "2026-12-04"
   },
   "parameter_max_alter_tage": 180,
   "marktdaten": {
@@ -502,5 +503,34 @@
       "abgeltungsteuer": 0.26375,
       "teilfreistellung": 0.3
     }
+  },
+  "steueroptimierung": {
+    "_hinweis": "Rechts- und Steuerparameter, Stand siehe parameter_stand. Keine Steuerberatung.",
+    "rnd_gutachten_kosten": 1500,
+    "degressiv": {
+      "satz": 0.05,
+      "baubeginn_von": "2023-10-01",
+      "baubeginn_bis": "2029-09-30"
+    },
+    "denkmal": {
+      "satz_1": 0.09,
+      "jahre_1": 8,
+      "satz_2": 0.07,
+      "jahre_2": 4
+    },
+    "verlustvortrag": {
+      "sockel": 1000000,
+      "quote_bis_2027": 0.7,
+      "quote_ab_2028": 0.6
+    },
+    "gmbh": {
+      "koerperschaftsteuer_soli": 0.15825,
+      "ausschuettung_abgeltung": 0.26375,
+      "kosten_jahr": 2500,
+      "gruendung": 1500
+    },
+    "anschaffungsnah_quote": 0.15,
+    "umsatzsteuer": 0.19,
+    "vergleich_jahre": 10
   }
 }

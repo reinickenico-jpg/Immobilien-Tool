@@ -131,3 +131,29 @@ def test_exit_parameter_in_hilfe():
     assert f"ETF ({_pct(e['rendite_pa'])} p. a., Kosten {_pct(e['ter'])} p. a.)" in HILFE
     abg = f"{e['abgeltungsteuer'] * 100:.3f}".rstrip("0").rstrip(".").replace(".", ",") + " %"
     assert f"({abg}, davon {_pct(e['teilfreistellung'])} Teilfreistellung)" in HILFE
+
+
+def _eur(x: float) -> str:
+    return f"{x:,.0f}".replace(",", ".") + " €"
+
+
+def test_steueroptimierung_parameter_in_hilfe():
+    c = load_defaults()["steueroptimierung"]
+    assert f"Gutachten ca. {_eur(c['rnd_gutachten_kosten'])}" in HILFE
+    d = c["degressiv"]
+    von, bis = d["baubeginn_von"], d["baubeginn_bis"]
+    assert f"Degressiv {_pct(d['satz'])}" in HILFE
+    assert f"Baubeginn {von[5:7]}/{von[:4]} bis {bis[5:7]}/{bis[:4]}" in HILFE
+    k = c["denkmal"]
+    assert f"{_pct(k['satz_1'])} × {k['jahre_1']} Jahre und {_pct(k['satz_2'])} × {k['jahre_2']} Jahre" in HILFE
+    assert f"{_pct(c['anschaffungsnah_quote'])} der Gebäude-Anschaffungskosten" in HILFE
+    assert f"mal {1 + c['umsatzsteuer']:.2f} brutto".replace(".", ",") in HILFE
+    v = c["verlustvortrag"]
+    assert f"bis {_eur(v['sockel'])} voll, darüber zu {_pct(v['quote_bis_2027'])} (bis 2027)" in HILFE
+    assert f"{_pct(v['quote_ab_2028'])} (ab 2028)" in HILFE
+    g = c["gmbh"]
+    pct3 = lambda x: f"{x * 100:.3f}".rstrip("0").rstrip(".").replace(".", ",") + " %"  # noqa: E731
+    assert f"GmbH mit {pct3(g['koerperschaftsteuer_soli'])}" in HILFE
+    assert f"{_eur(g['kosten_jahr'])} Kosten pro Jahr und {_eur(g['gruendung'])} Gründung" in HILFE
+    assert f"{pct3(g['ausschuettung_abgeltung'])} Abgeltungsteuer" in HILFE
+    assert f"über {c['vergleich_jahre']} Jahre" in HILFE

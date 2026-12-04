@@ -11,10 +11,17 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Verkaufskosten, vereinfachter Vorfälligkeitsentschädigung, Steuer auf den Veräußerungsgewinn innerhalb der
   Spekulationsfrist (Buchwert nach AfA), Nettoerlös (auch negativ), IRR, Kapitalwert, Vermögen in heutiger
   Kaufkraft und Vergleich mit einem ETF bei identischen Ein- und Auszahlungen nach Abgeltungsteuer.
+- **Steuerliche Spielräume** (Roadmap #18) im Reiter *Steuern*: Gebäudeanteil aus dem Bodenwert (übernehmbar),
+  AfA-Varianten mit Prüfung der Voraussetzungen (regulär, Restnutzungsdauer-Gutachten, degressiv nach
+  § 7 Abs. 5a, Denkmal nach § 7i), Restspielraum der 15-%-Grenze, Verlustvortrag nach § 10d mit
+  Mindestbesteuerung, sofort abziehbare Finanzierungsnebenkosten und grober Vergleich privat vs. GmbH. Angaben je
+  Objekt gespeichert; Parameter in `config/defaults.json → steueroptimierung`.
 
 ### Geändert
 - Die Eigenkapitalrendite (IRR) ist jetzt auch bei Vollfinanzierung definiert, wenn zwischendurch Geld
   zugeschossen wird. Sie beginnt mit der ersten echten Einzahlung.
+- Methode „progressiv“: Ein Verlust über dem übrigen Einkommen wird jetzt vorgetragen und mindert spätere Jahre,
+  statt zu verfallen (§ 10d EStG).
 
 ## [0.7.0] – 2026-12-04
 
