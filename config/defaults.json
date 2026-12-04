@@ -487,5 +487,20 @@
         "Familien"
       ]
     ]
+  },
+  "exit": {
+    "_hinweis": "Roadmap #19. Verkaufskosten (Makler, Notar, Löschung), Spekulationsfrist § 23 EStG, Vorfälligkeit vereinfacht (§ 489 BGB: Kündigungsrecht nach 10 Jahren), Diskontsatz für den Kapitalwert, Inflation für reale Werte, ETF-Vergleich. Faustwerte, editierbar.",
+    "verkaufskosten_quote": 0.03,
+    "spekulationsfrist_jahre": 10,
+    "wiederanlagezins": 0.025,
+    "kuendigungsrecht_nach_jahren": 10,
+    "diskontsatz": 0.04,
+    "inflation": 0.02,
+    "etf": {
+      "rendite_pa": 0.06,
+      "ter": 0.002,
+      "abgeltungsteuer": 0.26375,
+      "teilfreistellung": 0.3
+    }
   }
 }

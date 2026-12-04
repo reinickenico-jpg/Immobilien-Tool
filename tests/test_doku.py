@@ -117,3 +117,17 @@ def test_standort_gewichte_in_hilfe():
         f"{gg['makro']:.0%} Makro + {gg['mikro']:.0%} Mikro + {gg['zukunft']:.0%} Zukunft".replace("%", " %") in HILFE
     )
     assert f"mindestens {c['mindest_abdeckung']:.0%}".replace("%", " %") in HILFE
+
+
+def test_exit_parameter_in_hilfe():
+    c = load_defaults()["exit"]
+    assert f"{_pct(c['verkaufskosten_quote'])} des Preises" in HILFE
+    assert f"{_pct(c['wiederanlagezins'])} Wiederanlagezins" in HILFE
+    assert f"vor {c['kuendigungsrecht_nach_jahren']} Jahren" in HILFE
+    assert f"innerhalb von {c['spekulationsfrist_jahre']} Jahren" in HILFE
+    assert f"abgezinst mit {_pct(c['diskontsatz'])} p. a." in HILFE
+    assert f"{_pct(c['inflation'])} Inflation" in HILFE
+    e = c["etf"]
+    assert f"ETF ({_pct(e['rendite_pa'])} p. a., Kosten {_pct(e['ter'])} p. a.)" in HILFE
+    abg = f"{e['abgeltungsteuer'] * 100:.3f}".rstrip("0").rstrip(".").replace(".", ",") + " %"
+    assert f"({abg}, davon {_pct(e['teilfreistellung'])} Teilfreistellung)" in HILFE

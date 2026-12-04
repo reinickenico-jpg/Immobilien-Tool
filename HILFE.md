@@ -208,6 +208,29 @@ Unter **🧮 Analyse → Lage** bewertet das Tool den Standort in drei Teilen, j
   in der Nähe sind.
 - Schwellen und Gewichte: `config/defaults.json → standort`.
 
+## Verkauf und ETF-Vergleich (lohnt sich das wirklich?)
+
+Unter **🧮 Analyse → Entwicklung über Jahre**, ganz unten. Mit dem Regler wählst du das Verkaufsjahr:
+
+| Posten | So wird gerechnet |
+|---|---|
+| Verkaufspreis | Wert laut Prognose (Wertsteigerung aus den Annahmen) |
+| Verkaufskosten | 3 % des Preises (Makler, Notar, Löschung der Grundschuld) |
+| Vorfälligkeitsentschädigung | nur bei Verkauf in der Zinsbindung und vor 10 Jahren: Restschuld × (Sollzins − 2,5 % Wiederanlagezins) × verbleibende Jahre, vereinfacht |
+| Steuer auf den Gewinn | nur innerhalb von 10 Jahren: Gewinn = Preis − Verkaufskosten − (Anschaffungskosten − bisherige AfA), zu deinem Steuersatz; ein Verlust bringt keine Erstattung |
+| Nettoerlös | Preis − Kosten − Restschuld − Vorfälligkeit − Steuer; **negativ** heißt: du musst beim Verkauf Geld nachschießen |
+
+- **Eigenkapitalrendite (IRR):** jährliche Rendite auf dein eingesetztes Geld: Eigenkapital, Zuschüsse bei
+  negativem Cashflow, Rückflüsse und den Nettoerlös. Auch bei Vollfinanzierung berechenbar, sobald du zwischendurch
+  Geld zuschießt.
+- **Kapitalwert (NPV):** alle Zahlungen abgezinst mit 4 % p. a. Positiv heißt: besser als eine Anlage mit 4 %.
+- **Heutige Kaufkraft:** Vermögen abgezinst mit 2 % Inflation p. a.
+- **ETF-Vergleich mit identischen Zahlungen:** Dasselbe Geld geht in einen ETF (6 % p. a., Kosten 0,2 % p. a.).
+  Eigenkapital und jeder Zuschuss werden eingezahlt, jeder Überschuss wird entnommen. Am Ende fällt
+  Abgeltungsteuer an (26,375 %, davon 30 % Teilfreistellung). Vorabpauschale und Sparerpauschbetrag sind nicht
+  berücksichtigt.
+- Alle Werte stehen in `config/defaults.json → exit`. Vereinfachte Rechnung, keine Steuerberatung.
+
 ## Risikosimulation (Monte Carlo)
 
 Ganz unten in **🧮 Analyse → Stresstests**. Die einzelnen Stresstests verändern immer nur eine Größe. Die

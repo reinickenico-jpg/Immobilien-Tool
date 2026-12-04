@@ -62,7 +62,7 @@ python -m pytest
 | Entscheidung | Kauf-Freigabe (Nein / Gesperrt / Nur mit Preisnachlass / Freigabe), harte Ausschlusskriterien, Schnellcheck und Expertenmodus, nächste Schritte, Investmentmemorandum als PDF und Excel mit denselben Zahlen |
 | Kennzahlen | Brutto-/Nettorendite, Faktor, NOI, DSCR, Debt Yield, CoC, Break-even-Miete/-Preis, Zielpreise 7–12 %, Angebotsstrategie |
 | Steuern | AfA nach Baujahr, Gebäudeanteil, 15-%-Grenze, Steuerergebnis ohne Tilgung/Rücklagen, vereinfacht & progressiv (§ 32a EStG, Soli, KiSt), Szenarien 25/30/35/38,5 % |
-| Entwicklung | Prognose bis 50 Jahre: Miete (jährlich/Stufen), Kosten, Wert, Restschuld, Nettovermögen, kumulierter CF, IRR |
+| Entwicklung | Prognose bis 50 Jahre: Miete (jährlich/Stufen), Kosten, Wert, Restschuld, Nettovermögen, kumulierter CF, IRR (auch bei Vollfinanzierung); Verkauf je Jahr mit Kosten, Vorfälligkeit und Spekulationssteuer, NPV, reale Werte, ETF-Vergleich mit identischen Zahlungen |
 | Stresstests | Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins; Monte-Carlo-Risikosimulation mit korrelierten Risiken, Quantilen und Liquiditätsreserve |
 | Lage | Lage-Score 0–100 mit Begründung je Kriterium, Radar, Karte, Recherche-Links; Standortbewertung Makro/Mikro/Zukunft mit Abdeckung, Quelle je Indikator und Zielgruppen – Mikroscore nur mit hausnummerngenauer Adresse |
 | Mieten | Vergleichsmieten mit Quelle/Datum, Statistik, § 558 BGB (Kappung 15/20 %, Fristen), Modernisierungsumlage |
@@ -110,6 +110,7 @@ src/realestate/
   datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
   sanierung.py               Bauteilregister, Sanierungsfahrplan, Rücklagen und Sonderumlagen
   standort.py                Makro-, Mikro-, Zukunftsscore, Zielgruppen, Datenabdeckung
+  verkauf.py                 Exit je Verkaufsjahr (Kosten, Vorfälligkeit, Spekulationssteuer, IRR/NPV) und ETF-Vergleich
   montecarlo.py              Monte-Carlo-Simulation kombinierter Risiken (reproduzierbar per Seed)
   marktwert.py               Vergleichs-, Ertrags-, Sachwert, DCF und Marktwertband
   verhandlung.py             Preisgrenzen, belegte Argumente, Angebotsentwurf

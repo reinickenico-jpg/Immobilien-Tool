@@ -41,6 +41,7 @@ from realestate import (  # noqa: E402
     sanierung,
     standort,
     verhandlung,
+    verkauf,
     weg,
 )
 from realestate import atlas as atlas_mod  # noqa: E402
@@ -1459,6 +1460,7 @@ def page_analysis() -> None:
                 hide_index=True,
             )
             st.caption("Annahmen (Miet-, Kosten-, Wertsteigerung, Anschlusszins) sind Szenarien, keine Prognose.")
+            exit_abschnitt(prop, ass, A, rows)
     with tabs[6]:
         c1, c2 = st.columns(2)
         zs = interest_stress(prop, ass)
@@ -1698,6 +1700,81 @@ def verhandlung_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
 def sanierung_laden(pid: int | None) -> sanierung.SanierungsEingaben:
     raw = db.kv_get(f"sanierung:{pid}") if pid else None
     return sanierung.SanierungsEingaben.model_validate(raw) if raw else sanierung.SanierungsEingaben()
+
+
+def exit_abschnitt(prop: Property, ass: Assumptions, A, rows: list[dict]) -> None:  # noqa: ANN001
+    """Roadmap #19: Verkauf je Jahr und ETF-Vergleich (Logik in realestate.exit)."""
+    st.divider()
+    st.markdown("#### Verkauf und Vergleich mit einem ETF")
+    e = verkauf.berechnen(prop, ass, A.fin, zeilen=rows)
+    if e is None:
+        st.info("Exit-Rechnung nicht möglich: Prognose fehlt.")
+        return
+    jahre = [v.jahr for v in e.verkaeufe]
+    standard = 10 if 10 in jahre else jahre[-1]
+    jahr = st.select_slider("Verkauf nach Jahr", options=jahre, value=standard, key="exit_jahr")
+    v = next(x for x in e.verkaeufe if x.jahr == jahr)
+
+    def minus(x: float) -> str:
+        return eur(-x if x else 0.0, 0)
+
+    k = st.columns(4)
+    k[0].metric(
+        "Nettoerlös beim Verkauf", eur(v.nettoerloes, 0), help="Preis − Kosten − Restschuld − Vorfälligkeit − Steuer"
+    )
+    k[1].metric("Eigenkapitalrendite (IRR)", pct(v.irr) if v.irr is not None else "n. def.")
+    k[2].metric("Kapitalwert (NPV)", eur(v.npv, 0), help=e.annahmen[2])
+    k[3].metric(
+        "Vorteil ggü. ETF",
+        eur(v.vorteil_immobilie, 0),
+        help="Vermögen nach Steuern minus ETF mit identischen Ein- und Auszahlungen",
+    )
+    if v.nettoerloes < 0:
+        st.warning(
+            f"Verkauf in Jahr {jahr}: Der Erlös deckt die Schulden nicht – {eur(-v.nettoerloes, 0)} nachschießen."
+        )
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {"Posten": "Verkaufspreis (Prognosewert)", "Betrag": eur(v.verkaufspreis, 0)},
+                {"Posten": "− Verkaufskosten", "Betrag": minus(v.verkaufskosten)},
+                {"Posten": "− Restschuld", "Betrag": minus(v.restschuld)},
+                {"Posten": "− Vorfälligkeitsentschädigung (vereinfacht)", "Betrag": minus(v.vorfaelligkeit)},
+                {
+                    "Posten": "− Steuer auf Veräußerungsgewinn"
+                    + (" (steuerfrei nach Spekulationsfrist)" if v.steuerfrei else ""),
+                    "Betrag": minus(v.steuer),
+                },
+                {"Posten": "= Nettoerlös", "Betrag": eur(v.nettoerloes, 0)},
+                {"Posten": "+ kumulierter Cashflow nach Steuern", "Betrag": eur(v.kum_cf_nach, 0)},
+                {"Posten": "= Vermögen (nominal)", "Betrag": eur(v.vermoegen, 0)},
+                {"Posten": "Vermögen in heutiger Kaufkraft", "Betrag": eur(v.vermoegen_real, 0)},
+                {"Posten": "ETF mit identischen Zahlungen (nach Steuern)", "Betrag": eur(v.etf_vermoegen, 0)},
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.plotly_chart(
+        charts.line_xy(
+            jahre,
+            {
+                "Immobilie (nach Steuern)": [x.vermoegen for x in e.verkaeufe],
+                "ETF (nach Steuern)": [x.etf_vermoegen for x in e.verkaeufe],
+                "Nettoerlös allein": [x.nettoerloes for x in e.verkaeufe],
+            },
+            "Vermögen bei Verkauf in Jahr …",
+            "Verkaufsjahr",
+            "€",
+        ),
+        width="stretch",
+    )
+    st.caption(
+        f"Höchstes Vermögen bei Verkauf in Jahr {e.bestes_jahr}. Annahmen: "
+        + "; ".join(e.annahmen)
+        + ". "
+        + " ".join(e.hinweise)
+    )
 
 
 def montecarlo_abschnitt(prop: Property, ass: Assumptions, A) -> None:  # noqa: ANN001

@@ -6,6 +6,16 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Verkauf und ETF-Vergleich** (Roadmap #19) unter *Entwicklung über Jahre*: Verkauf in jedem Jahr mit
+  Verkaufskosten, vereinfachter Vorfälligkeitsentschädigung, Steuer auf den Veräußerungsgewinn innerhalb der
+  Spekulationsfrist (Buchwert nach AfA), Nettoerlös (auch negativ), IRR, Kapitalwert, Vermögen in heutiger
+  Kaufkraft und Vergleich mit einem ETF bei identischen Ein- und Auszahlungen nach Abgeltungsteuer.
+
+### Geändert
+- Die Eigenkapitalrendite (IRR) ist jetzt auch bei Vollfinanzierung definiert, wenn zwischendurch Geld
+  zugeschossen wird. Sie beginnt mit der ersten echten Einzahlung.
+
 ## [0.7.0] – 2026-12-04
 
 ### Neu
