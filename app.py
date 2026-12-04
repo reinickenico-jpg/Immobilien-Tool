@@ -35,6 +35,7 @@ from realestate import (  # noqa: E402
     entscheidung,
     household,
     ki,
+    komitee,
     marktdaten,
     marktwert,
     montecarlo,
@@ -3228,6 +3229,81 @@ def page_decision() -> None:
         "Gleiche Zahlen wie in der Analyse (eine Rechenfunktion). Modellrechnung – keine Anlage-, Steuer- oder "
         "Rechtsberatung. Regler-Szenarien aus der Analyse fließen hier nicht ein; es gelten die erfassten Daten."
     )
+    komitee_abschnitt(prop, e)
+
+
+def komitee_abschnitt(prop: Property, e) -> None:  # noqa: ANN001
+    """Roadmap #20: zweite Meinung aus acht Rollen auf Basis derselben Memorandum-Zahlen (Logik in realestate.komitee)."""
+    st.divider()
+    st.markdown("#### Zweite Meinung: KI-Investment-Komitee")
+    st.caption(
+        "Acht Rollen (Makler, Investor, Bank, Steuer, Bau, Recht, Standort, Risiko) bewerten das Objekt mit "
+        "genau den Zahlen oben. Kostenlos über dein Claude-Abo: Auftrag kopieren, auf claude.ai einfügen, Antwort "
+        "hier einfügen. Die Kauf-Freigabe oben bleibt maßgeblich."
+    )
+    f = komitee.fakten(e, prop.name or "")
+    schluessel = f"komitee:{ss.pid}" if ss.pid else None
+    with st.expander("1 · Auftrag für claude.ai kopieren"):
+        st.code(komitee.prompt(f), language=None)
+    antwort = st.text_area("2 · Antwort von Claude einfügen", height=140, key="komitee_antwort")
+    c1, c2 = st.columns(2)
+    k = None
+    if c1.button("Antwort auswerten", type="primary", key="komitee_los"):
+        try:
+            k = ki.antwort_einlesen(antwort, komitee.KiKomitee)
+        except ki.KiFehler as exc:
+            st.warning(str(exc))
+    if ki.verfuegbar(ss.get("api_key")) and c2.button(
+        "Mit eigenem API-Schlüssel anfragen (kostenpflichtig, eine Anfrage)", key="komitee_api"
+    ):
+        with st.spinner("Komitee berät …"):
+            try:
+                k = komitee.per_api(f, ss.get("api_key"))
+            except ki.KiFehler as exc:
+                st.warning(str(exc))
+    if k is not None and schluessel:
+        db.kv_set(schluessel, json.loads(k.model_dump_json()))
+    if k is None and schluessel and db.kv_get(schluessel):
+        k = komitee.KiKomitee.model_validate(db.kv_get(schluessel))
+        st.caption(
+            "Letzte gespeicherte Bewertung (Zahlen können sich seitdem geändert haben – Belege werden neu geprüft)."
+        )
+    if k is None:
+        return
+    erg = komitee.auswerten(k, f)
+    symbol = {
+        komitee.KAUFEN: "✓ kaufen",
+        komitee.NACHLASS: "◐ nur mit Nachlass",
+        komitee.NICHT: "✗ nicht kaufen",
+        komitee.UNKLAR: "? unklar",
+    }
+    st.markdown(" · ".join(f"**{n}** {symbol[v]}" for v, n in erg.verteilung.items() if n))
+    for w in erg.widersprueche:
+        st.warning("Widerspruch: " + w)
+    for h in erg.hinweise:
+        st.caption("ℹ️ " + h)
+    if erg.fehlende_rollen:
+        st.caption("Ohne Antwort: " + ", ".join(erg.fehlende_rollen))
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Rolle": r.name,
+                    "Votum": symbol[r.votum],
+                    "Begründung": r.begruendung,
+                    "Stärkstes Gegenargument": r.gegenargument,
+                    "Belege": "; ".join(r.belege_ok) or "–",
+                    "Beleg falsch": "; ".join(r.belege_falsch) or "–",
+                    "Offene Fragen": "; ".join(r.offene_fragen) or "–",
+                }
+                for r in erg.rollen
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    if erg.zusammenfassung:
+        st.caption("Zusammenfassung der KI: " + erg.zusammenfassung)
 
 
 def page_atlas() -> None:

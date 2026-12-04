@@ -548,5 +548,8 @@
   },
   "preisueberwachung": {
     "flaeche_toleranz_qm": 1.0
+  },
+  "komitee": {
+    "effort": "medium"
   }
 }

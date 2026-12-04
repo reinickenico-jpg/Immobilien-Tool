@@ -70,6 +70,7 @@ python -m pytest
 | Checklisten | ~100 Punkte: Exposé-Prüfung, Unterlagen, Besichtigung, Finanzierung/Bank, Kaufvertrag/Notar, Übergabe/Steuer, je Objekt gespeichert |
 | Kommunikation | Makleranfrage-Baukasten (kurz/ausführlich, nie automatischer Versand) |
 | Preisüberwachung | Suchauftrags-Mails (.eml/Text) und CSV-Listen einlesen, Preisverlauf je Inserat, Meldungen bei Preisänderung und Wiederveröffentlichung, Dubletten über Portale, Filter nach Suchprofil – ohne automatischen Portalabruf |
+| KI-Komitee | Acht Rollen (Makler bis Risikoprüfer) bewerten mit denselben Zahlen wie das Memorandum; Belege werden gegen den Rechenkern geprüft, Widersprüche gezeigt; kostenlos über claude.ai, optional per API – die regelbasierte Freigabe bleibt maßgeblich |
 | Portfolio | Bestand aus der Phase „Bestand“: Darlehen (auch eines für mehrere Objekte) genau einmal gezählt, Cashflow vor/nach gemeinsamer Steuer, Reserve-Reichweite, Klumpenrisiken nach Bank, Zinsbindung, Ort und WEG, Fristen, Kaufwirkung eines Kandidaten |
 | Bank | Bank-Sicht (LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss), Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
@@ -96,6 +97,7 @@ src/realestate/
   finance.py                 Erwerbskosten, Tilgung, Cashflow, Kennzahlen, Break-even
   tax.py                     ESt-Tarif, Soli, KiSt, AfA, Steuerwirkung
   beobachtung.py             Preisüberwachung: Suchauftrags-Mails/CSV, Preisänderung, Wiederveröffentlichung, Dubletten
+  komitee.py                 KI-Investment-Komitee: Auftrag aus dem Rechenkern, Belegprüfung, Widersprüche
   betrieb.py                 Sicherung/Restore-Test, Migration (nur ergänzend), Neuberechnung, sichere Dateinamen/URLs
   portfolio.py               Bestand: Darlehen einmal gezählt, gemeinsame Steuer, Klumpen, Fristen, Kaufwirkung
   steueroptimierung.py       Kaufpreisaufteilung, AfA-Varianten, 15-%-Spielraum, Verlustvortrag, Privat vs. GmbH

@@ -73,7 +73,7 @@ Gut zu wissen:
 | 📊 Dashboard | Alle gespeicherten Objekte mit Ampel, Karte und Phase |
 | ➕ Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
 | 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Marktwert, Diagramme, Live-Regler, Export |
-| 🎯 Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel) |
+| 🎯 Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
 | 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
@@ -430,6 +430,27 @@ Harte Ausschlusskriterien (Standard, änderbar in `config/defaults.json → ents
   (`dscr_min_hart`, `bruttorendite_min_hart`).
 - **Investmentmemorandum:** PDF und Excel enthalten exakt die Zahlen der Seite (eine Rechenfunktion). Regler-Szenarien
   aus der Analyse fließen nicht ein – es gelten die erfassten Daten.
+
+### Zweite Meinung: KI-Investment-Komitee
+
+Unten auf der Seite **🎯 Entscheidung** kannst du das Objekt von acht Rollen bewerten lassen: Makler, Investor,
+Bank, Steuerberater, Bausachverständiger, Rechtsanwalt, Standortanalyst und Risikoprüfer.
+
+1. **Auftrag kopieren** (Feld *1 · Auftrag für claude.ai kopieren*) und in claude.ai einfügen – kostenlos über
+   dein Abo. Der Auftrag enthält nur die Zahlen des Memorandums, die Risiken, Ausschlusskriterien und Datenlücken.
+2. **Antwort einfügen** und **Antwort auswerten** klicken. Mit eigenem API-Schlüssel gibt es zusätzlich einen
+   Knopf für den direkten Weg (kostet pro Anfrage, eine Anfrage je Klick).
+
+Was das Tool mit der Antwort macht:
+
+- Jede Rolle gibt ein Votum (✓ kaufen, nur mit Nachlass, ✗ nicht kaufen, unklar), eine Begründung, das stärkste
+  Gegenargument und offene Fragen.
+- Jeder **Beleg** (Kennzahl und Wert) wird mit dem Rechenkern verglichen. Stimmt ein Wert nicht oder gibt es die
+  Kennzahl nicht, steht ein Hinweis da: diese Aussage nicht übernehmen. Voten ohne Beleg werden markiert.
+- **Widersprüche** werden gezeigt, nicht weggemittelt (z. B. „Kaufen: Investor – nicht kaufen: Bank“).
+- Stimmt die Mehrheit für „kaufen“, obwohl die Regeln „Nicht kaufen“ oder „gesperrt“ sagen, gilt die Regel.
+  Das Komitee ist eine zweite Meinung, keine Freigabe und keine Rechts- oder Steuerberatung.
+- Das Ergebnis wird je Objekt gespeichert. Die KI kontaktiert niemanden und gibt keine Angebote ab.
 
 ## Was bedeuten die Kennzahlen?
 

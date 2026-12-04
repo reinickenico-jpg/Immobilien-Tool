@@ -16,6 +16,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Klick-Weiterleitungslinks) und CSV-Listen einlesen, Preisverlauf je Inserat, Meldungen bei Preissenkung,
   -erhöhung und Wiederveröffentlichung unter neuer ID, Dubletten über Portale, Filter nach Suchprofil, Hinweis in
   der Seitenleiste. Kein automatischer Portalabruf, kein Versand. Neue Tabellen über Schema-Stand 2.
+- **KI-Investment-Komitee** (Roadmap #20) auf der Seite *Entscheidung*: acht Rollen mit Votum, Belegen,
+  Gegenargument und offenen Fragen; Belege werden gegen den Rechenkern geprüft, Widersprüche sichtbar gemacht, die
+  regelbasierte Entscheidung hat Vorrang. Kostenlos über claude.ai, optional eine API-Anfrage mit eigenem Schlüssel.
 
 ### Behoben
 - Webseiten-Abruf: nur http(s), keine Adressen im lokalen Netz (auch nicht nach Weiterleitung), Größengrenze.
