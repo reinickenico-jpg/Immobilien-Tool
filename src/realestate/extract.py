@@ -64,6 +64,9 @@ def parse_de_number(s: str) -> float | None:
 
 
 NUM = r"(\d{1,3}(?:[.\s]\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)"
+# Zwischen Bezeichnung und Wert: Text ohne Ziffern, höchstens ein Zeilenumbruch. Aus Portalen kopierte Daten
+# stehen oft als „Kaufpreis⏎89.000 €“ untereinander.
+SEP = r"[^\d\n]{0,30}(?:\n[^\d\n]{0,15})?"
 
 
 @dataclass
@@ -76,29 +79,43 @@ class Extracted:
 
 
 FIELD_PATTERNS: list[tuple[str, str]] = [
-    ("kaufpreis", rf"Kaufpreis[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)?"),
-    ("wohnflaeche", rf"Wohnfl(?:ä|ae)che[^\d\n]{{0,25}}{NUM}\s*(?:m²|m2|qm)"),
-    ("nutzflaeche", rf"Nutzfl(?:ä|ae)che[^\d\n]{{0,25}}{NUM}\s*(?:m²|m2|qm)"),
-    ("zimmer", rf"Zimmer(?:anzahl)?[^\d\n]{{0,10}}{NUM}"),
-    ("baujahr", r"Baujahr[^\d\n]{0,15}(\d{4})"),
-    ("provision", r"(?:Käuferprovision|Provision|Courtage|Maklerprovision)[^\d\n]{0,40}(\d{1,2}(?:[.,]\d{1,2})?)\s*%"),
+    ("kaufpreis", rf"Kaufpreis(?![\w-]*faktor){SEP}{NUM}\s*(?:€|EUR|Euro)?"),
+    ("wohnflaeche", rf"Wohnfl(?:ä|ae)che{SEP}{NUM}\s*(?:m²|m2|qm)"),
+    ("nutzflaeche", rf"Nutzfl(?:ä|ae)che{SEP}{NUM}\s*(?:m²|m2|qm)"),
+    # Zimmer: Wert direkt hinter der Bezeichnung (sonst greift „2-Zimmer-Wohnung … Straße 12“) oder „2-Zimmer“
+    ("zimmer", rf"\bZimmer(?:anzahl)?[ \t:]*\n?[ \t]*{NUM}"),
+    ("zimmer_vorn", r"\b(\d{1,2}(?:[.,]5)?)[ \t-]*Zimmer"),
+    ("baujahr", rf"Baujahr{SEP}(\d{{4}})"),
+    (
+        "provision",
+        r"(?:Käuferprovision|Provision|Courtage|Maklerprovision)[^\d\n]{0,40}(?:\n[^\d\n]{0,15})?"
+        r"(\d{1,2}(?:[.,]\d{1,2})?)\s*%",
+    ),
     ("provisionsfrei", r"\b(provisionsfrei|keine Käuferprovision|ohne Makler(?:provision)?)\b"),
-    ("mindestprovision", rf"(?:mindestens|Mindestprovision|min\.)[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)"),
-    ("hausgeld", rf"Hausgeld[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)?"),
+    ("mindestprovision", rf"(?:mindestens|Mindestprovision|min\.){SEP}{NUM}\s*(?:€|EUR|Euro)"),
+    ("hausgeld", rf"Hausgeld{SEP}{NUM}\s*(?:€|EUR|Euro)?"),
+    ("hausgeld_nu", rf"nicht[\s-]umlagef(?:ä|ae)hig{SEP}{NUM}\s*(?:€|EUR|Euro)"),
     (
         "mieteinnahmen",
-        rf"(?:Mieteinnahmen|Ist-?Miete|Kaltmiete|Nettokaltmiete)(?:\s*\(?(?:Ist|IST|p\.?\s?M\.?|monatlich|mtl\.?)\)?)?[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)",
+        rf"\b(?:Mieteinnahmen|Ist-?Miete|Kaltmiete|Nettokaltmiete)(?:\s*\(?(?:Ist|IST|p\.?\s?M\.?|monatlich|mtl\.?)\)?)?{SEP}{NUM}\s*(?:€|EUR|Euro)",
     ),
     (
         "mieteinnahmen_jahr",
-        rf"(?:Mieteinnahmen|Jahresnettokaltmiete|Kaltmiete)\s*(?:p\.?\s?a\.?|pro Jahr|jährlich)[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)",
+        rf"(?:Mieteinnahmen|Jahresnettokaltmiete|Kaltmiete)\s*(?:p\.?\s?a\.?|pro Jahr|jährlich){SEP}{NUM}\s*(?:€|EUR|Euro)",
     ),
-    ("soll_miete", rf"(?:Soll-?Miete|Mieteinnahmen\s*\(?Soll\)?)[^\d\n]{{0,25}}{NUM}\s*(?:€|EUR|Euro)"),
-    ("energieklasse", r"(?:Energieeffizienzklasse|Effizienzklasse|Energieklasse)[^\w\n]{0,10}([A-H]\+?)\b"),
-    ("energiekennwert", rf"(?:Endenergie(?:bedarf|verbrauch)|Energiekennwert)[^\d\n]{{0,25}}{NUM}\s*kWh"),
+    ("soll_miete", rf"(?:Soll-?Miete|Mieteinnahmen\s*\(?Soll\)?){SEP}{NUM}\s*(?:€|EUR|Euro)"),
+    (
+        "energieklasse",
+        r"(?:Energieeffizienzklasse|Effizienzklasse|Energieklasse)[^\w\n]{0,10}\n?[^\w\n]{0,5}([A-H]\+?)(?![\w+])",
+    ),
+    ("energiekennwert", rf"(?:Endenergie(?:bedarf|verbrauch)|Energiekennwert){SEP}{NUM}\s*kWh"),
     ("heizung", r"(?:Heizungsart|Heizung|Befeuerung|Energieträger)[:\s]{1,5}([A-Za-zÄÖÜäöüß\-/ ]{3,40})"),
     ("einheiten", r"(\d{1,3})\s*(?:Wohneinheiten|Wohnungen|WE\b)"),
-    ("plz_ort", r"\b(\d{5})\s+([A-ZÄÖÜ][a-zäöüß]+(?:[\s-][A-ZÄÖÜ]?[a-zäöüß]+)*)"),
+    # Ort nur innerhalb der Zeile (früher rutschte die nächste Zeile mit hinein: „Hohenstein-Ernstthal Kaufpreis“)
+    (
+        "plz_ort",
+        r"\b(\d{5})[ \t]+([A-ZÄÖÜ][a-zäöüß]+(?:(?:-|[ \t](?:an[ \t]der[ \t]|am[ \t]|im[ \t]|bei[ \t])?)[A-ZÄÖÜ][a-zäöüß]+)*)",
+    ),
     ("stellplaetze", r"(\d{1,2})\s*(?:Stellpl(?:ä|ae)tze?|Garagen?|Tiefgaragenstellpl(?:ä|ae)tze?)"),
     ("vermietet", r"\b(vollvermietet|voll vermietet|vermietet|bezugsfrei|leerstehend|Leerstand)\b"),
     ("denkmal", r"\b(Denkmal(?:schutz)?|denkmalgeschützt)\b"),
@@ -145,7 +162,7 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         vals = {m.group(1) for m in matches}
         m = matches[0]
         status = Status.BELEGT
-        if len(vals) > 1 and key not in ("vermietet", "plz_ort", "heizung", "denkmal", "erbbaurecht"):
+        if len(vals) > 1 and key not in ("vermietet", "plz_ort", "heizung", "denkmal", "erbbaurecht", "zimmer_vorn"):
             status = Status.WIDERSPRUECHLICH
             hinweise.append(
                 f"{key}: mehrere unterschiedliche Werte gefunden ({', '.join(sorted(vals))[:120]}) – prüfen."
@@ -226,7 +243,6 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         miete = cold[0][0]
     elif cold:
         miete = None
-        hinweise.append("Mehrere Einheiten oder Kaltmietwerte – Gesamt-/Einzelmieten bitte eindeutig zuordnen.")
     vermiet_txt = found.get("vermietet", ("", ""))[0].lower()
     vermietet: bool | None = None
     if vermiet_txt in ("vermietet", "vollvermietet", "voll vermietet"):
@@ -237,7 +253,11 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         vermietet = None
         hinweise.append("Mögliche Teilvermietung – Vermietungsstatus je Einheit prüfen.")
     hg = num("hausgeld")
+    hg_nu = num("hausgeld_nu")
     soll = num("soll_miete")
+    zimmer = num("zimmer") if "zimmer" in found else num("zimmer_vorn")
+    if zimmer is not None and not 0.5 <= zimmer <= 20:
+        zimmer = None
     units = []
     for i in range(n):
         units.append(
@@ -249,6 +269,8 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
                 mietart=RentType.KALT if cold and len(cold_values) == 1 and n == 1 else RentType.UNKLAR,
                 soll_miete=(soll / n) if soll is not None else None,
                 hausgeld_gesamt=(hg / n) if hg is not None else None,
+                hausgeld_nicht_umlagefaehig=hg_nu if n == 1 else None,
+                zimmer=zimmer if n == 1 else None,
             )
         )
     if n > 1:
@@ -258,6 +280,14 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         for j, block in enumerate(blocks):
             part = text[block.end() : blocks[j + 1].start() if j + 1 < len(blocks) else len(text)]
             values = _explicit_cold_rents(part)
+            flaeche = re.search(rf"{NUM}\s*(?:m²|m2|qm)", part)
+            zi = re.search(r"(\d{1,2}(?:[.,]5)?)[ \t-]*(?:Zimmer|Zi\.)", part)
+            nr = int(block.group(1))
+            if 1 <= nr <= n:
+                if flaeche:
+                    units[nr - 1].wohnflaeche = parse_de_number(flaeche.group(1))
+                if zi:
+                    units[nr - 1].zimmer = parse_de_number(zi.group(1))
             if len({round(v, 6) for v, _ in values}) == 1:
                 key = block.group(1)
                 value = values[0][0]
@@ -284,11 +314,22 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
                     )
                 )
             miete = sum(u.ist_miete for u in units)
+            # Einzelmieten sind eindeutig zugeordnet – die „mehrere Werte“-Warnung zur Miete ist dann überholt
+            hinweise[:] = [h for h in hinweise if not h.startswith("mieteinnahmen:")]
+            if miete_jahr is not None:
+                if abs(miete_jahr / 12 - miete) <= 1:
+                    hinweise.append("Jahresmiete passt zur Summe der Einzelmieten.")
+                else:
+                    hinweise.append(
+                        f"Jahresmiete {miete_jahr:,.0f} € ≠ 12 × Summe der Einzelmieten ({miete * 12:,.0f} €) – prüfen."
+                    )
         else:
             hinweise.append("Einzelmieten nicht vollständig eindeutig zugeordnet – bitte ergänzen.")
+    elif len(cold_values) > 1:
+        hinweise.append("Mehrere unterschiedliche Kaltmieten gefunden – Miete bitte prüfen und eintragen.")
     if miete is not None:
         prop.angegebene_miete_gesamt = miete
-        if not (cold and len(cold_values) == 1 and n == 1):
+        if any(u.mietart == RentType.UNKLAR for u in units if u.ist_miete is not None):
             hinweise.append("Mietart (kalt/warm) aus Text nicht sicher bestimmbar – als 'unklar' markiert.")
     prop.units = units
     prop.evidence = {e.feld: e for e in ev}
