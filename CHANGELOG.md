@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.8.0] – 2026-12-04
+
 ### Neu
 - **Verkauf und ETF-Vergleich** (Roadmap #19) unter *Entwicklung über Jahre*: Verkauf in jedem Jahr mit
   Verkaufskosten, vereinfachter Vorfälligkeitsentschädigung, Steuer auf den Veräußerungsgewinn innerhalb der
