@@ -157,3 +157,10 @@ def test_steueroptimierung_parameter_in_hilfe():
     assert f"{_eur(g['kosten_jahr'])} Kosten pro Jahr und {_eur(g['gruendung'])} Gründung" in HILFE
     assert f"{pct3(g['ausschuettung_abgeltung'])} Abgeltungsteuer" in HILFE
     assert f"über {c['vergleich_jahre']} Jahre" in HILFE
+
+
+def test_portfolio_parameter_in_hilfe():
+    c = load_defaults()["portfolio"]
+    assert f"Ab mehr als {_pct(c['klumpen_schwelle'])} in einer Gruppe" in HILFE
+    assert f"die nächsten {c['fristen_monate']} Monate" in HILFE
+    assert f"mindestens {c['reserve_monate_min']} Monatsraten" in HILFE

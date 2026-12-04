@@ -79,6 +79,7 @@ Gut zu wissen:
 | ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
 | 🔁 Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
 | ⚖️ Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
+| 💼 Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Fristen, Kaufwirkung |
 | 🏦 Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank |
 | ⚙️ Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand |
 | ❓ Hilfe | Diese Anleitung |
@@ -254,6 +255,33 @@ Steuerplanung“ ein. Sie werden je Objekt gespeichert. Eine leere Angabe oder 0
   mit Begründung. Gerechnet wird sie dann nicht.
 - Alle Werte stehen in `config/defaults.json → steueroptimierung`. Modellrechnung, keine Steuerberatung.
   Gestaltung vor dem Kauf mit einem Steuerberater abstimmen.
+
+## Portfolio & Bestand (was habe ich, was ändert ein Kauf?)
+
+Auf der Seite **💼 Portfolio & Bestand** erscheinen alle Objekte, die unter *Prozess & Aufgaben → Pipeline* in der
+Phase **„Bestand“** stehen.
+
+1. **Darlehen erfassen:** Kennung, Bank, Restschuld, Sollzins, Rate, Ende der Zinsbindung und die Objekt-IDs.
+   Ein Darlehen, das mehrere Objekte finanziert, trägst du nur **einmal** ein, mit allen IDs (z. B. „3, 5“).
+   Seine Zinsen verteilt das Tool nach Kaufpreis auf die Objekte.
+2. **Reserve und Kaufdaten:** Die Reserve ist das frei verfügbare Geld für alle Objekte. Die Kaufdaten braucht das
+   Tool für die Fristen.
+
+| Bereich | Was du siehst |
+|---|---|
+| Kennzahlen | Miete, Restschuld, Beleihung (Restschuld ÷ Kaufpreise), Cashflow vor und nach Steuern, Reichweite der Reserve |
+| Objekte | je Objekt Miete, Überschuss vor Kredit, anteilige Zinsen, Steuerergebnis |
+| Klumpenrisiken | Anteil je Bank und je Zinsbindungs-Endjahr (an der Restschuld), je PLZ-Bereich (erste 3 Ziffern, Stadtteile zählen zum Ort) und je gemeinsamer WEG (gleiche Adresse, am Kaufpreis). Ab mehr als 50 % in einer Gruppe mit mindestens zwei Objekten bzw. Darlehen: „⚠️ Klumpen“. Ein einzelnes großes Objekt ist kein Klumpen. |
+| Fristen | Ende der Zinsbindung und Forward-Anfrage (3 Jahre vorher) aus den Darlehen, 15-%-Frist, Mieterhöhung, Nebenkostenabrechnung, Steuererklärung – die nächsten 18 Monate |
+| Kaufwirkung | Ist gerade ein Objekt geladen, das noch nicht im Bestand ist: Bestand heute, mit Kauf und die Veränderung. Neue Klumpen werden gewarnt. |
+
+- **Keine Doppelzählung:** Jedes Objekt zählt einmal, auch wenn es doppelt gespeichert ist (gleiche Inserats-ID).
+  Jedes Darlehen zählt einmal. Ein Kandidat, der schon im Bestand ist, wird nicht noch einmal addiert.
+- **Fehlende Angaben:** Ein Objekt ohne Darlehen wird nicht still als schuldenfrei gerechnet. Du bekommst einen
+  Hinweis. Fehlt bei einem Darlehen die Restschuld oder die Rate, zeigt die Summe „–“ statt einer falschen Zahl.
+- Die Reserve sollte mindestens 6 Monatsraten aller Darlehen decken. Sonst erscheint ein Hinweis.
+- Die Zinsen sind eine Näherung: Restschuld × Sollzins.
+- Schwellen stehen in `config/defaults.json → portfolio`.
 
 ## Risikosimulation (Monte Carlo)
 

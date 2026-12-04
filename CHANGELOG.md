@@ -16,6 +16,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   § 7 Abs. 5a, Denkmal nach § 7i), Restspielraum der 15-%-Grenze, Verlustvortrag nach § 10d mit
   Mindestbesteuerung, sofort abziehbare Finanzierungsnebenkosten und grober Vergleich privat vs. GmbH. Angaben je
   Objekt gespeichert; Parameter in `config/defaults.json → steueroptimierung`.
+- **Portfolio & Bestand** (Roadmap #17) als neue Seite: alle Objekte in der Phase „Bestand“ mit erfassten
+  Darlehen (ein Darlehen für mehrere Objekte wird einmal gezählt, Zinsen nach Kaufpreis verteilt), Cashflow vor
+  und nach gemeinsamer Steuer, Reichweite der Reserve, Klumpenrisiken nach Bank, Zinsbindung, Ort und WEG,
+  Fristen der nächsten Monate und Kaufwirkung des geladenen Kandidaten. Doppelt gespeicherte Objekte und
+  Darlehen werden erkannt und nur einmal gezählt.
 
 ### Geändert
 - Die Eigenkapitalrendite (IRR) ist jetzt auch bei Vollfinanzierung definiert, wenn zwischendurch Geld

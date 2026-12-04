@@ -532,5 +532,11 @@
     "anschaffungsnah_quote": 0.15,
     "umsatzsteuer": 0.19,
     "vergleich_jahre": 10
+  },
+  "portfolio": {
+    "_hinweis": "Faustwerte, editierbar.",
+    "klumpen_schwelle": 0.5,
+    "fristen_monate": 18,
+    "reserve_monate_min": 6
   }
 }
