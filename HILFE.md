@@ -73,15 +73,15 @@ Gut zu wissen:
 | 📊 Dashboard | Alle gespeicherten Objekte mit Ampel, Karte und Phase |
 | ➕ Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
 | 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Marktwert, Diagramme, Live-Regler, Export |
-| 🎯 Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel) |
+| 🎯 Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
 | 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | ✉️ Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
-| 🔁 Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
+| 🔁 Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Preisüberwachung, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
 | ⚖️ Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
 | 💼 Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Fristen, Kaufwirkung |
 | 🏦 Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank |
-| ⚙️ Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand |
+| ⚙️ Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Sicherung und Wiederherstellung, Neuberechnung |
 | ❓ Hilfe | Diese Anleitung |
 
 ## Standardannahmen (alle änderbar)
@@ -283,6 +283,54 @@ Phase **„Bestand“** stehen.
 - Die Zinsen sind eine Näherung: Restschuld × Sollzins.
 - Schwellen stehen in `config/defaults.json → portfolio`.
 
+## Preisüberwachung (Suchaufträge, Preisänderungen)
+
+Unter **🔁 Prozess & Aufgaben → Preisüberwachung**. Das Tool ruft **keine Portale automatisch ab** und umgeht keine
+Sperren. Du gibst ihm, was du ohnehin bekommst:
+
+1. **Suchauftrags-E-Mails** der Portale: die Mail als `.eml` speichern (im Mailprogramm „Speichern unter“) und
+   hochladen, oder den Text der Mail kopieren und einfügen.
+2. **Eigene Listen** als CSV mit Kopfzeile `url;preis;titel;ort;plz;flaeche;zimmer;datum` (Datum als JJJJ-MM-TT).
+3. **Gespeicherte Objekte** per Knopf übernehmen.
+
+| Meldung | Bedeutung |
+|---|---|
+| ● neu | Inserat zum ersten Mal gesehen |
+| ▼ Preis gesenkt / ▲ Preis erhöht | gleiche Inserats-ID, anderer Preis (mit Betrag und Prozent) |
+| ↻ wieder eingestellt | neue Inserats-ID, aber gleicher Ort bzw. gleiche PLZ, Fläche ±1 m² und gleiche Zimmerzahl wie ein früher gesehenes Angebot – oft ein Hinweis auf Verhandlungsspielraum |
+| Dublette | dasselbe Angebot doppelt in einer Liste oder auf zwei Portalen – wird nur einmal gezählt, keine Meldung |
+
+- Gemeldet werden nur Angebote, die zu deinem **Suchprofil** passen (Höchstpreis, Orte). Der Preisverlauf wird
+  trotzdem vollständig gespeichert.
+- Ohne Wohnfläche erkennt das Tool keine Wiederveröffentlichung. So entsteht kein falscher Treffer.
+- Ein Angebot ohne erkennbaren Preis bleibt „unbekannt“, nicht 0.
+- Neue Meldungen stehen links in der Seitenleiste. Es werden keine E-Mails oder Nachrichten verschickt.
+- Toleranz: `config/defaults.json → preisueberwachung`.
+
+## Daten sichern und wiederherstellen
+
+Unter **⚙️ Einstellungen → Daten sichern und wiederherstellen**.
+
+- **Automatisch:** Beim Start legt das Tool eine Sicherung an, wenn die letzte älter als 7 Tage ist. Die letzten
+  10 Sicherungen bleiben erhalten, ältere werden gelöscht. Die Sicherungen liegen im Datenordner unter
+  `sicherungen/`.
+- **Jetzt sichern:** Das Tool legt eine ZIP-Datei mit Datenbank, Dokumenten und einem Prüfprotokoll an und prüft
+  sie sofort.
+- **Prüfen (Restore-Test):** Die Sicherung wird probeweise in einen Testordner entpackt. Geprüft werden
+  Prüfsummen, Zustand der Datenbank und Anzahl der Einträge. Deine echten Daten bleiben dabei unberührt.
+- **Wiederherstellen:** Zuerst sichert das Tool automatisch den aktuellen Stand (`…_vor-wiederherstellung.zip`).
+  Erst dann ersetzt es die Daten. Du kannst also jederzeit zurück.
+- **Anderer Rechner:** Sicherung herunterladen, auf dem neuen Rechner hochladen und wiederherstellen.
+- **Updates:** Ändert eine neue Version die Datenbank, sichert das Tool vorher automatisch. Änderungen sind nur
+  ergänzend, eine ältere Version kann die Datenbank also weiter öffnen. Zurück zur alten Version heißt: die alte
+  Version starten.
+- **Neu rechnen:** Gespeicherte Analysen bleiben unverändert, als Nachweis, worauf eine Entscheidung beruhte. Im
+  selben Bereich siehst du, was die aktuellen Regeln mit denselben Eingaben ergeben.
+- **Schutz:** Dateinamen werden bereinigt. Dokumente größer als 25 MB werden nicht gespeichert. Webseiten werden
+  nur über http(s) abgerufen, höchstens 5 MB groß und nie aus dem lokalen Netz (Router, eigener Rechner).
+- Sicherungen enthalten persönliche Daten (Steuerprofil, Dokumente). Lege sie nur an einem geschützten Ort ab.
+- Einstellungen: `config/defaults.json → datensicherung`.
+
 ## Risikosimulation (Monte Carlo)
 
 Ganz unten in **🧮 Analyse → Stresstests**. Die einzelnen Stresstests verändern immer nur eine Größe. Die
@@ -382,6 +430,27 @@ Harte Ausschlusskriterien (Standard, änderbar in `config/defaults.json → ents
   (`dscr_min_hart`, `bruttorendite_min_hart`).
 - **Investmentmemorandum:** PDF und Excel enthalten exakt die Zahlen der Seite (eine Rechenfunktion). Regler-Szenarien
   aus der Analyse fließen nicht ein – es gelten die erfassten Daten.
+
+### Zweite Meinung: KI-Investment-Komitee
+
+Unten auf der Seite **🎯 Entscheidung** kannst du das Objekt von acht Rollen bewerten lassen: Makler, Investor,
+Bank, Steuerberater, Bausachverständiger, Rechtsanwalt, Standortanalyst und Risikoprüfer.
+
+1. **Auftrag kopieren** (Feld *1 · Auftrag für claude.ai kopieren*) und in claude.ai einfügen – kostenlos über
+   dein Abo. Der Auftrag enthält nur die Zahlen des Memorandums, die Risiken, Ausschlusskriterien und Datenlücken.
+2. **Antwort einfügen** und **Antwort auswerten** klicken. Mit eigenem API-Schlüssel gibt es zusätzlich einen
+   Knopf für den direkten Weg (kostet pro Anfrage, eine Anfrage je Klick).
+
+Was das Tool mit der Antwort macht:
+
+- Jede Rolle gibt ein Votum (✓ kaufen, nur mit Nachlass, ✗ nicht kaufen, unklar), eine Begründung, das stärkste
+  Gegenargument und offene Fragen.
+- Jeder **Beleg** (Kennzahl und Wert) wird mit dem Rechenkern verglichen. Stimmt ein Wert nicht oder gibt es die
+  Kennzahl nicht, steht ein Hinweis da: diese Aussage nicht übernehmen. Voten ohne Beleg werden markiert.
+- **Widersprüche** werden gezeigt, nicht weggemittelt (z. B. „Kaufen: Investor – nicht kaufen: Bank“).
+- Stimmt die Mehrheit für „kaufen“, obwohl die Regeln „Nicht kaufen“ oder „gesperrt“ sagen, gilt die Regel.
+  Das Komitee ist eine zweite Meinung, keine Freigabe und keine Rechts- oder Steuerberatung.
+- Das Ergebnis wird je Objekt gespeichert. Die KI kontaktiert niemanden und gibt keine Angebote ab.
 
 ## Was bedeuten die Kennzahlen?
 

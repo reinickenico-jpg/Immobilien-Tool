@@ -24,6 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from realestate import (  # noqa: E402
     __version__,  # noqa: E402
     bank,
+    beobachtung,
+    betrieb,
     broker,
     charts,
     checklists,
@@ -33,6 +35,7 @@ from realestate import (  # noqa: E402
     entscheidung,
     household,
     ki,
+    komitee,
     marktdaten,
     marktwert,
     montecarlo,
@@ -169,6 +172,24 @@ def init_state() -> None:
 init_state()
 ss = st.session_state
 
+
+def auto_sicherung() -> None:
+    """Einmal je Sitzung: Sicherung anlegen, wenn die letzte älter als die eingestellten Tage ist."""
+    if ss.get("auto_sicherung_geprueft"):
+        return
+    ss.auto_sicherung_geprueft = True
+    ordner = db.path.parent / "sicherungen"
+    if db.list_properties() and betrieb.auto_sicherung_faellig(ordner):
+        try:
+            betrieb.sicherung_erstellen(db.conn, db.path.parent, ordner, anlass="automatisch")
+        except OSError as exc:  # Speicherplatz, Rechte – App läuft trotzdem weiter
+            st.warning(f"Automatische Sicherung nicht möglich: {exc}")
+
+
+auto_sicherung()
+if ss.get("wiederhergestellt"):
+    st.toast(ss.pop("wiederhergestellt"))
+
 EXAMPLES_PATH = ROOT / "data" / "examples.json"
 
 
@@ -254,6 +275,12 @@ with st.sidebar:
     if offene:
         # Erinnerung, kein Fehler – deshalb nicht rot
         st.warning(f"{len(offene)} fällige Aufgabe(n) – siehe „Prozess & Aufgaben“", icon=":material/alarm:")
+    meldungen = len(db.ereignisse(nur_ungelesen=True))
+    if meldungen:
+        st.info(
+            f"{meldungen} neue Meldung(en) zur Preisüberwachung – siehe „Prozess & Aufgaben“",
+            icon=":material/notifications:",
+        )
     st.divider()
     if ss.prop:
         st.markdown(f"**Aktuelles Objekt:** {ss.prop.name}")
@@ -410,9 +437,12 @@ def lokalisieren(p: Property, anzeigen: bool = False) -> None:
 
 def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) -> dokumente.DokumentAuswertung:
     """Speichert die Datei lokal, wertet sie aus und hängt die Funde an das Objekt."""
+    sicher = betrieb.sicherer_dateiname(name)
+    zu_gross = betrieb.dokument_zu_gross(daten)
+    if zu_gross:
+        return dokumente.DokumentAuswertung(sicher, "Sonstiges", 0, hinweise=[zu_gross])
     ziel = daten_ordner() / "dokumente" / str(pid)
     ziel.mkdir(parents=True, exist_ok=True)
-    sicher = Path(name).name
     (ziel / sicher).write_bytes(daten)
     try:
         aw = dokumente.auswerten(sicher, daten)
@@ -3199,6 +3229,81 @@ def page_decision() -> None:
         "Gleiche Zahlen wie in der Analyse (eine Rechenfunktion). Modellrechnung – keine Anlage-, Steuer- oder "
         "Rechtsberatung. Regler-Szenarien aus der Analyse fließen hier nicht ein; es gelten die erfassten Daten."
     )
+    komitee_abschnitt(prop, e)
+
+
+def komitee_abschnitt(prop: Property, e) -> None:  # noqa: ANN001
+    """Roadmap #20: zweite Meinung aus acht Rollen auf Basis derselben Memorandum-Zahlen (Logik in realestate.komitee)."""
+    st.divider()
+    st.markdown("#### Zweite Meinung: KI-Investment-Komitee")
+    st.caption(
+        "Acht Rollen (Makler, Investor, Bank, Steuer, Bau, Recht, Standort, Risiko) bewerten das Objekt mit "
+        "genau den Zahlen oben. Kostenlos über dein Claude-Abo: Auftrag kopieren, auf claude.ai einfügen, Antwort "
+        "hier einfügen. Die Kauf-Freigabe oben bleibt maßgeblich."
+    )
+    f = komitee.fakten(e, prop.name or "")
+    schluessel = f"komitee:{ss.pid}" if ss.pid else None
+    with st.expander("1 · Auftrag für claude.ai kopieren"):
+        st.code(komitee.prompt(f), language=None)
+    antwort = st.text_area("2 · Antwort von Claude einfügen", height=140, key="komitee_antwort")
+    c1, c2 = st.columns(2)
+    k = None
+    if c1.button("Antwort auswerten", type="primary", key="komitee_los"):
+        try:
+            k = ki.antwort_einlesen(antwort, komitee.KiKomitee)
+        except ki.KiFehler as exc:
+            st.warning(str(exc))
+    if ki.verfuegbar(ss.get("api_key")) and c2.button(
+        "Mit eigenem API-Schlüssel anfragen (kostenpflichtig, eine Anfrage)", key="komitee_api"
+    ):
+        with st.spinner("Komitee berät …"):
+            try:
+                k = komitee.per_api(f, ss.get("api_key"))
+            except ki.KiFehler as exc:
+                st.warning(str(exc))
+    if k is not None and schluessel:
+        db.kv_set(schluessel, json.loads(k.model_dump_json()))
+    if k is None and schluessel and db.kv_get(schluessel):
+        k = komitee.KiKomitee.model_validate(db.kv_get(schluessel))
+        st.caption(
+            "Letzte gespeicherte Bewertung (Zahlen können sich seitdem geändert haben – Belege werden neu geprüft)."
+        )
+    if k is None:
+        return
+    erg = komitee.auswerten(k, f)
+    symbol = {
+        komitee.KAUFEN: "✓ kaufen",
+        komitee.NACHLASS: "◐ nur mit Nachlass",
+        komitee.NICHT: "✗ nicht kaufen",
+        komitee.UNKLAR: "? unklar",
+    }
+    st.markdown(" · ".join(f"**{n}** {symbol[v]}" for v, n in erg.verteilung.items() if n))
+    for w in erg.widersprueche:
+        st.warning("Widerspruch: " + w)
+    for h in erg.hinweise:
+        st.caption("ℹ️ " + h)
+    if erg.fehlende_rollen:
+        st.caption("Ohne Antwort: " + ", ".join(erg.fehlende_rollen))
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Rolle": r.name,
+                    "Votum": symbol[r.votum],
+                    "Begründung": r.begruendung,
+                    "Stärkstes Gegenargument": r.gegenargument,
+                    "Belege": "; ".join(r.belege_ok) or "–",
+                    "Beleg falsch": "; ".join(r.belege_falsch) or "–",
+                    "Offene Fragen": "; ".join(r.offene_fragen) or "–",
+                }
+                for r in erg.rollen
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    if erg.zusammenfassung:
+        st.caption("Zusammenfassung der KI: " + erg.zusammenfassung)
 
 
 def page_atlas() -> None:
@@ -3486,8 +3591,122 @@ def page_settings() -> None:
         f"Warnung, wenn älter als {d.get('parameter_max_alter_tage', 180)} Tage. Aktualisierung über einen "
         "Pull Request im Repository (wird regelmäßig automatisch geprüft)."
     )
-    st.subheader("Daten")
-    st.write(f"Lokale Datenbank: `{db.path}`")
+    daten_abschnitt()
+
+
+def daten_abschnitt() -> None:
+    """Roadmap #22: Sicherung, Restore-Test, Wiederherstellung, Neuberechnung (Logik in realestate.betrieb)."""
+    st.subheader("Daten sichern und wiederherstellen")
+    ordner = db.path.parent / "sicherungen"
+    cfg = betrieb.einstellungen()
+    st.caption(
+        f"Datenordner: `{db.path.parent}` · Schema-Stand {betrieb.schema_version_von(db.conn)}. Eine Sicherung "
+        f"enthält Datenbank und Dokumente. Automatisch alle {cfg.get('auto_sicherung_tage', 7)} Tage, die "
+        f"letzten {cfg.get('sicherungen_behalten', 10)} bleiben. Sicherungen enthalten persönliche Daten – "
+        "nur an einem geschützten Ort ablegen."
+    )
+    if st.button("Jetzt sichern", type="primary", key="sicherung_jetzt"):
+        z = betrieb.sicherung_erstellen(db.conn, db.path.parent, ordner)
+        b = betrieb.sicherung_pruefen(z)
+        (st.success if b.ok else st.error)(
+            f"Sicherung {z.name} erstellt"
+            + (" und geprüft." if b.ok else " – Prüfung fehlgeschlagen: " + "; ".join(b.fehler))
+        )
+    liste = betrieb.sicherungen(ordner)
+    if not liste:
+        st.info("Noch keine Sicherung vorhanden.")
+    else:
+        wahl = st.selectbox("Vorhandene Sicherungen", liste, format_func=lambda p: p.name, key="sicherung_wahl")
+        c1, c2, c3 = st.columns(3)
+        if c1.button("Prüfen (Restore-Test)", key="sicherung_pruefen"):
+            b = betrieb.sicherung_pruefen(wahl)
+            if b.ok:
+                st.success(
+                    f"In Ordnung: {b.zeilen.get('properties', 0)} Objekte, {b.zeilen.get('analyses', 0)} Analysen, "
+                    f"{sum(1 for n in b.manifest.get('dateien', {}) if n.startswith('dokumente/'))} Dokumente · "
+                    f"App {b.manifest.get('app_version')} vom {b.manifest.get('erstellt', '')[:10]}"
+                )
+            else:
+                st.error("Nicht in Ordnung: " + "; ".join(b.fehler))
+        c2.download_button(
+            "Herunterladen", wahl.read_bytes(), file_name=wahl.name, mime="application/zip", key="sicherung_dl"
+        )
+        bestaetigt = c3.checkbox("Ich will den aktuellen Stand ersetzen", key="sicherung_ok")
+        if c3.button("Wiederherstellen", disabled=not bestaetigt, key="sicherung_restore"):
+            wiederherstellen_aus(wahl)
+    hoch = st.file_uploader("Sicherung von einem anderen Rechner einspielen (ZIP)", type=["zip"], key="sicherung_up")
+    if hoch is not None and st.button("Hochgeladene Sicherung wiederherstellen", key="sicherung_up_ok"):
+        ziel = ordner / betrieb.sicherer_dateiname(hoch.name, "sicherung_import.zip")
+        if not ziel.name.startswith("sicherung_"):
+            ziel = ordner / f"sicherung_import_{ziel.name}"
+        ordner.mkdir(parents=True, exist_ok=True)
+        ziel.write_bytes(hoch.getvalue())
+        wiederherstellen_aus(ziel)
+
+    st.subheader("Gespeicherte Analysen mit aktuellen Regeln neu rechnen")
+    analysen = db.list_analyses()
+    if not analysen:
+        st.caption("Noch keine gespeicherte Analyse.")
+        return
+    st.caption(
+        "Gespeicherte Analysen bleiben unverändert (Nachweis, worauf eine Entscheidung beruhte). Hier siehst du, "
+        f"was die aktuellen Regeln (Modell {model_version()}) mit denselben Eingaben ergeben."
+    )
+    wahl = st.selectbox(
+        "Analyse",
+        analysen,
+        format_func=lambda a: f"{a['name']} · {a['created'][:10]} · Modell {a['model_version']} · {a['label'] or ''}",
+        key="neu_wahl",
+    )
+
+    def rechnen(pj: str, aj: str) -> dict:
+        return run(Property.model_validate_json(pj), Assumptions.model_validate_json(aj), mit_prognose=False).summary()
+
+    try:
+        nb = betrieb.neu_berechnen(wahl, rechnen)
+    except (ValueError, KeyError) as exc:
+        st.warning(f"Neuberechnung nicht möglich (Datenformat einer alten Version): {exc}")
+        return
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Kennzahl": z["kennzahl"],
+                    f"gespeichert (Modell {nb.modell_alt})": fmt_kz(z["key"], z["gespeichert"]),
+                    f"neu (Modell {nb.modell_neu})": fmt_kz(z["key"], z["neu"]),
+                    "Differenz": fmt_kz(z["key"], z["differenz"]),
+                }
+                for z in nb.zeilen
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "Keine Abweichung." if not nb.geaendert else "Abweichungen stammen aus geänderten Regeln oder Parametern."
+    )
+
+
+def fmt_kz(key: str, x: float | None) -> str:
+    if x is None:
+        return "–"
+    if key == "bruttorendite":
+        return pct(x)
+    if key == "dscr_vor":
+        return num(x, 2)
+    return eur(x, 0)
+
+
+def wiederherstellen_aus(zip_pfad: Path) -> None:
+    bericht, vorher = betrieb.wiederherstellen(zip_pfad, db.path.parent, db.conn, db.close)
+    if not bericht.ok:
+        st.error("Nicht wiederhergestellt: " + "; ".join(bericht.fehler))
+        return
+    get_storage.clear()
+    for k in ("prop", "pid", "sicherung_ok"):
+        ss.pop(k, None)
+    ss.wiederhergestellt = f"Wiederhergestellt aus {zip_pfad.name}. Der vorherige Stand liegt in {vorher.name}."
+    st.rerun()
 
 
 # ---------------------------------------------------------------------------
@@ -3615,6 +3834,152 @@ def weg_tab() -> None:
             st.warning(h)
 
 
+def preisueberwachung_tab() -> None:
+    """Roadmap #15: Suchauftrags-Mails, Listen, Preisverlauf, Meldungen (Logik in realestate.beobachtung)."""
+    bo = beobachtung
+    st.caption(
+        "Nur erlaubte Wege: Suchauftrags-E-Mails der Portale (als .eml speichern oder Text kopieren), eigene Listen "
+        "(CSV) und gespeicherte Objekte. Das Tool ruft keine Portale automatisch ab und verschickt nichts."
+    )
+    c1, c2 = st.columns(2)
+    dateien = c1.file_uploader(
+        "Suchauftrags-Mails oder Listen",
+        type=["eml", "txt", "html", "htm", "csv"],
+        accept_multiple_files=True,
+        key="beob_dateien",
+    )
+    text = c2.text_area("… oder Text einer Mail/Ergebnisliste einfügen", height=150, key="beob_text")
+    k1, k2 = st.columns(2)
+    if k1.button("Einlesen und abgleichen", type="primary", key="beob_los"):
+        angebote: list[beobachtung.Angebot] = []
+        meldungen: list[str] = []
+        for f in dateien or []:
+            daten = f.getvalue()
+            zu_gross = betrieb.dokument_zu_gross(daten)
+            if zu_gross:
+                meldungen.append(f"{f.name}: {zu_gross}")
+                continue
+            name = f.name.lower()
+            if name.endswith(".csv"):
+                a, fehler = bo.aus_csv(dokumente._decode(daten), quelle=f.name)
+                angebote += a
+                meldungen += [f"{f.name}: {x}" for x in fehler]
+            elif name.endswith(".eml"):
+                angebote += bo.aus_text(bo.text_aus_email(daten), quelle=f.name)
+            elif name.endswith((".html", ".htm")):
+                angebote += bo.aus_text(bo.html_mit_links(dokumente._decode(daten)), quelle=f.name)
+            else:
+                angebote += bo.aus_text(dokumente._decode(daten), quelle=f.name)
+        if text.strip():
+            angebote += bo.aus_text(text, quelle="eingefügter Text")
+        if not angebote:
+            st.info("Keine Inseratslinks gefunden. In der Mail müssen Links zu den Exposés stehen.")
+        else:
+            ereignisse = bo.verarbeiten(db, angebote, suchprofil_laden())
+            zaehl = {art: sum(e.art == art for e in ereignisse) for art in (bo.NEU, bo.GESENKT, bo.ERHOEHT, bo.WIEDER)}
+            st.success(
+                f"{len(angebote)} Angebote gelesen · "
+                + " · ".join(f"{n} {art}" for art, n in zaehl.items() if n)
+                + (" · keine Änderungen" if not any(zaehl.values()) else "")
+            )
+            ohne_preis = [a.key for a in angebote if a.preis is None]
+            if ohne_preis:
+                meldungen.append(f"{len(ohne_preis)} Angebot(e) ohne erkennbaren Preis – bleibt „unbekannt“.")
+        for m in meldungen:
+            st.caption("ℹ️ " + m)
+    if k2.button("Gespeicherte Objekte in die Beobachtung übernehmen", key="beob_objekte"):
+        objekte = []
+        for p in db.list_properties():
+            prop = db.load_property(p["id"])
+            if prop and prop.kaufpreis and (prop.url or prop.listing_id):
+                objekte.append(
+                    bo.Angebot(
+                        url=prop.url,
+                        key=prop.listing_id or bo.schluessel(prop.url or ""),
+                        preis=prop.kaufpreis,
+                        titel=prop.name or "",
+                        ort=prop.ort,
+                        plz=prop.plz,
+                        wohnflaeche=prop.wohnflaeche or None,
+                        quelle="gespeichertes Objekt",
+                        property_id=p["id"],
+                    )
+                )
+        e = bo.verarbeiten(db, objekte)
+        st.success(f"{len(objekte)} Objekte übernommen, {sum(x.art != bo.NEU for x in e)} Änderung(en).")
+
+    st.markdown("#### Meldungen")
+    neu = db.ereignisse(nur_ungelesen=True)
+    alle = db.ereignisse()
+    if not alle:
+        st.caption("Noch keine Meldungen.")
+    else:
+        zeige = neu if neu else alle[:30]
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Datum": date.fromisoformat(e["datum"][:10]).strftime("%d.%m.%Y"),
+                        "Art": {
+                            "neu": "● neu",
+                            "Preis gesenkt": "▼ Preis gesenkt",
+                            "Preis erhöht": "▲ Preis erhöht",
+                            "wieder eingestellt": "↻ wieder eingestellt",
+                        }.get(e["art"], e["art"]),
+                        "Meldung": e["text"],
+                        "Link": e["url"],
+                    }
+                    for e in zeige
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+            column_config={"Link": st.column_config.LinkColumn(display_text="öffnen")},
+        )
+        st.caption(f"{len(neu)} ungelesen" if neu else "Keine ungelesenen Meldungen – die letzten 30 werden gezeigt.")
+        if neu and st.button("Alle als gelesen markieren", key="beob_gelesen"):
+            db.ereignisse_gelesen()
+            st.rerun()
+
+    st.markdown("#### Preisverlauf")
+    je = bo.verlauf_je_angebot(db.preisverlauf())
+    if not je:
+        st.caption("Noch keine beobachteten Angebote.")
+        return
+    mehrfach = {k: v for k, v in je.items() if len({z["preis"] for z in v}) > 1}
+    st.caption(f"{len(je)} beobachtete Angebote, davon {len(mehrfach)} mit Preisänderung.")
+    auswahl = mehrfach or je
+    key = st.selectbox(
+        "Angebot",
+        list(auswahl),
+        format_func=lambda k: f"{auswahl[k][-1].get('titel') or k} ({auswahl[k][-1].get('ort') or '–'})",
+        key="beob_key",
+    )
+    v = auswahl[key]
+    if len(v) > 1:
+        st.plotly_chart(
+            charts.line_xy(
+                [z["datum"][:10] for z in v], {"Angebotspreis": [z["preis"] for z in v]}, "Preisverlauf", "Datum", "€"
+            ),
+            width="stretch",
+        )
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Datum": date.fromisoformat(z["datum"][:10]).strftime("%d.%m.%Y"),
+                    "Preis": eur(z["preis"], 0),
+                    "Fläche": f"{num(z['wohnflaeche'], 1)} m²" if z["wohnflaeche"] else "–",
+                    "Quelle": z["quelle"],
+                }
+                for z in v
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+
+
 def suchprofil_laden() -> prozess.Suchprofil:
     raw = db.kv_get("suchprofil")
     return prozess.Suchprofil.model_validate(raw) if raw else prozess.Suchprofil()
@@ -3626,11 +3991,12 @@ def page_process() -> None:
         "Vom Suchen bis zum Bestand: Phase je Objekt, automatische Aufgaben mit Fristen, Schnellcheck, "
         "Besichtigung, Bankangebote, Dokumente, Angebot und Erinnerungen."
     )
-    t_pipe, t_tasks, t_check, t_besicht, t_weg, t_bank, t_docs, t_offer, t_rem = st.tabs(
+    t_pipe, t_tasks, t_check, t_preis, t_besicht, t_weg, t_bank, t_docs, t_offer, t_rem = st.tabs(
         [
             "Pipeline",
             "Aufgaben",
             "Suchprofil & Schnellcheck",
+            "Preisüberwachung",
             "Besichtigung",
             "WEG & Sonderumlagen",
             "Bankangebote",
@@ -3917,6 +4283,8 @@ def page_process() -> None:
                 language=None,
             )
             st.caption("Wird nicht automatisch versendet.")
+    with t_preis:
+        preisueberwachung_tab()
     with t_weg:
         weg_tab()
     with t_rem:

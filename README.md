@@ -69,6 +69,8 @@ python -m pytest
 | Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export) |
 | Checklisten | ~100 Punkte: Exposé-Prüfung, Unterlagen, Besichtigung, Finanzierung/Bank, Kaufvertrag/Notar, Übergabe/Steuer, je Objekt gespeichert |
 | Kommunikation | Makleranfrage-Baukasten (kurz/ausführlich, nie automatischer Versand) |
+| Preisüberwachung | Suchauftrags-Mails (.eml/Text) und CSV-Listen einlesen, Preisverlauf je Inserat, Meldungen bei Preisänderung und Wiederveröffentlichung, Dubletten über Portale, Filter nach Suchprofil – ohne automatischen Portalabruf |
+| KI-Komitee | Acht Rollen (Makler bis Risikoprüfer) bewerten mit denselben Zahlen wie das Memorandum; Belege werden gegen den Rechenkern geprüft, Widersprüche gezeigt; kostenlos über claude.ai, optional per API – die regelbasierte Freigabe bleibt maßgeblich |
 | Portfolio | Bestand aus der Phase „Bestand“: Darlehen (auch eines für mehrere Objekte) genau einmal gezählt, Cashflow vor/nach gemeinsamer Steuer, Reserve-Reichweite, Klumpenrisiken nach Bank, Zinsbindung, Ort und WEG, Fristen, Kaufwirkung eines Kandidaten |
 | Bank | Bank-Sicht (LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss), Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
@@ -94,6 +96,9 @@ src/realestate/
   config.py                  Laden von config/defaults.json
   finance.py                 Erwerbskosten, Tilgung, Cashflow, Kennzahlen, Break-even
   tax.py                     ESt-Tarif, Soli, KiSt, AfA, Steuerwirkung
+  beobachtung.py             Preisüberwachung: Suchauftrags-Mails/CSV, Preisänderung, Wiederveröffentlichung, Dubletten
+  komitee.py                 KI-Investment-Komitee: Auftrag aus dem Rechenkern, Belegprüfung, Widersprüche
+  betrieb.py                 Sicherung/Restore-Test, Migration (nur ergänzend), Neuberechnung, sichere Dateinamen/URLs
   portfolio.py               Bestand: Darlehen einmal gezählt, gemeinsame Steuer, Klumpen, Fristen, Kaufwirkung
   steueroptimierung.py       Kaufpreisaufteilung, AfA-Varianten, 15-%-Spielraum, Verlustvortrag, Privat vs. GmbH
   projection.py              Mehrjahresprognose, IRR, max. Anschlusszins
@@ -153,6 +158,7 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
 - Alle Objekt-, Steuer- und Haushaltsdaten bleiben lokal in `data/local/` (git-ignoriert).
 - An Datenquellen gehen nur Ort/Adresse/Koordinaten; an die KI nur Exposé-Unterlagen bzw. Ort – nie das Steuerprofil.
 - API-Schlüssel nur über Umgebungsvariablen oder sitzungsweise Eingabe; sie werden nicht gespeichert.
+- Sicherungen (`sicherungen/` im Datenordner) enthalten alle persönlichen Daten und bleiben lokal; `tests/test_geheimnisse.py` prüft, dass keine Datenbank, Sicherung oder Schlüssel im Repository landet.
 
 ## Bekannte Grenzen
 

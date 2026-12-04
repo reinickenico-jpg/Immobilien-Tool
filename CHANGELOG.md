@@ -6,6 +6,24 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Daten sichern und wiederherstellen** (Roadmap #22) unter *Einstellungen*: Sicherung als ZIP (Datenbank,
+  Dokumente, Manifest mit Prüfsummen), automatisch alle 7 Tage, Restore-Test ohne Eingriff in die echten Daten,
+  Wiederherstellung mit vorheriger Sicherung des aktuellen Stands, Import von einem anderen Rechner.
+- Gespeicherte Analysen mit den aktuellen Regeln neu rechnen und vergleichen (ohne sie zu überschreiben).
+- Schema-Stand der Datenbank (`PRAGMA user_version`); Migrationen nur ergänzend, vorher automatische Sicherung.
+- **Preisüberwachung** (Roadmap #15) unter *Prozess & Aufgaben*: Suchauftrags-Mails (.eml oder Text, auch mit
+  Klick-Weiterleitungslinks) und CSV-Listen einlesen, Preisverlauf je Inserat, Meldungen bei Preissenkung,
+  -erhöhung und Wiederveröffentlichung unter neuer ID, Dubletten über Portale, Filter nach Suchprofil, Hinweis in
+  der Seitenleiste. Kein automatischer Portalabruf, kein Versand. Neue Tabellen über Schema-Stand 2.
+- **KI-Investment-Komitee** (Roadmap #20) auf der Seite *Entscheidung*: acht Rollen mit Votum, Belegen,
+  Gegenargument und offenen Fragen; Belege werden gegen den Rechenkern geprüft, Widersprüche sichtbar gemacht, die
+  regelbasierte Entscheidung hat Vorrang. Kostenlos über claude.ai, optional eine API-Anfrage mit eigenem Schlüssel.
+
+### Behoben
+- Webseiten-Abruf: nur http(s), keine Adressen im lokalen Netz (auch nicht nach Weiterleitung), Größengrenze.
+- Dokumente: Dateinamen wie „..“ oder Windows-Gerätenamen werden bereinigt; zu große Dateien abgelehnt.
+
 ## [0.8.0] – 2026-12-04
 
 ### Neu

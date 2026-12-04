@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .betrieb import migrieren, sicherung_erstellen
 from .config import model_version
 from .models import Assumptions, Property
 from .pfade import daten_ordner
@@ -104,6 +105,19 @@ class Storage:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(SCHEMA)
+        datei = str(self.path) != ":memory:"
+        migrieren(
+            self._conn,
+            (lambda: sicherung_erstellen(self._conn, self.path.parent, anlass="vor-migration")) if datei else None,
+        )
+
+    def close(self) -> None:
+        """Verbindung schließen (z. B. vor dem Wiederherstellen einer Sicherung)."""
+        self._conn.close()
+
+    @property
+    def conn(self) -> sqlite3.Connection:
+        return self._conn
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:
@@ -323,6 +337,51 @@ class Storage:
     def documents(self, property_id: int) -> list[dict]:
         rows = self._conn.execute("SELECT * FROM dokumente WHERE property_id=? ORDER BY id DESC", (property_id,))
         return [dict(r) for r in rows.fetchall()]
+
+    # --- Preisüberwachung (Roadmap #15) ----------------------------------------
+    def preis_speichern(self, a: Any) -> int:
+        """Ein beobachtetes Angebot (beobachtung.Angebot) mit Datum und Preis ablegen."""
+        with self.tx() as c:
+            cur = c.execute(
+                "INSERT INTO preisverlauf (key, datum, preis, url, titel, ort, plz, wohnflaeche, zimmer, quelle, "
+                "property_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    a.key,
+                    a.datum.isoformat(),
+                    a.preis,
+                    a.url,
+                    a.titel,
+                    a.ort,
+                    a.plz,
+                    a.wohnflaeche,
+                    a.zimmer,
+                    a.quelle,
+                    a.property_id,
+                ),
+            )
+            return int(cur.lastrowid)
+
+    def preisverlauf(self, key: str | None = None) -> list[dict]:
+        q, args = "SELECT * FROM preisverlauf", ()
+        if key:
+            q, args = q + " WHERE key=?", (key,)
+        return [dict(r) for r in self._conn.execute(q + " ORDER BY datum, id", args).fetchall()]
+
+    def ereignis_speichern(self, datum: str, art: str, key: str, text: str, url: str | None) -> int:
+        with self.tx() as c:
+            cur = c.execute(
+                "INSERT INTO beobachtung_ereignisse (datum, art, key, text, url) VALUES (?,?,?,?,?)",
+                (datum, art, key, text, url),
+            )
+            return int(cur.lastrowid)
+
+    def ereignisse(self, nur_ungelesen: bool = False) -> list[dict]:
+        q = "SELECT * FROM beobachtung_ereignisse" + (" WHERE gelesen=0" if nur_ungelesen else "")
+        return [dict(r) for r in self._conn.execute(q + " ORDER BY datum DESC, id DESC").fetchall()]
+
+    def ereignisse_gelesen(self) -> None:
+        with self.tx() as c:
+            c.execute("UPDATE beobachtung_ereignisse SET gelesen=1 WHERE gelesen=0")
 
     def kv_get(self, key: str, default: Any = None) -> Any:
         r = self._conn.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()

@@ -164,3 +164,16 @@ def test_portfolio_parameter_in_hilfe():
     assert f"Ab mehr als {_pct(c['klumpen_schwelle'])} in einer Gruppe" in HILFE
     assert f"die nächsten {c['fristen_monate']} Monate" in HILFE
     assert f"mindestens {c['reserve_monate_min']} Monatsraten" in HILFE
+
+
+def test_datensicherung_parameter_in_hilfe():
+    c = load_defaults()["datensicherung"]
+    assert f"älter als {c['auto_sicherung_tage']} Tage" in HILFE
+    assert f"Die letzten\n  {c['sicherungen_behalten']} Sicherungen" in HILFE
+    assert f"größer als {c['max_dokument_mb']} MB" in HILFE
+    assert f"höchstens {c['max_seite_mb']} MB" in HILFE
+
+
+def test_preisueberwachung_parameter_in_hilfe():
+    tol = load_defaults()["preisueberwachung"]["flaeche_toleranz_qm"]
+    assert f"Fläche ±{tol:g} m²" in HILFE
