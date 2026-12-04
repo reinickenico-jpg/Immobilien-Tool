@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.9.0] – 2026-12-04
+
 ### Neu
 - **Daten sichern und wiederherstellen** (Roadmap #22) unter *Einstellungen*: Sicherung als ZIP (Datenbank,
   Dokumente, Manifest mit Prüfsummen), automatisch alle 7 Tage, Restore-Test ohne Eingriff in die echten Daten,
