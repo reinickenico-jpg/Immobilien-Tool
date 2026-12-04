@@ -34,8 +34,11 @@ from realestate import (  # noqa: E402
     ki,
     marktdaten,
     marktwert,
+    montecarlo,
     prozess,
     risiken,
+    sanierung,
+    standort,
     verhandlung,
     weg,
 )
@@ -1053,6 +1056,7 @@ def page_analysis() -> None:
             "Steuern",
             "Entwicklung über Jahre",
             "Stresstests",
+            "Sanierungsfahrplan",
             "Marktwert",
             "Zielpreise & Verhandlung",
             "Lage",
@@ -1433,9 +1437,12 @@ def page_analysis() -> None:
             f"Einmaliger Liquiditätsbedarf: **{eur(si['einmalig_liquiditaet'])}** · Rate: **{eur(si['monatsrate_finanziert'])}**/Monat · "
             f"CF vor Steuern danach: **{eur(si['cf_vor_mit_finanzierung'])}** · {si['hinweis']}"
         )
+        montecarlo_abschnitt(prop, ass, A)
     with tabs[7]:
-        marktwert_tab(prop, A)
+        sanierung_tab(prop, A)
     with tabs[8]:
+        marktwert_tab(prop, A)
+    with tabs[9]:
         st.dataframe(
             pd.DataFrame(
                 [
@@ -1453,11 +1460,11 @@ def page_analysis() -> None:
             width="stretch",
         )
         verhandlung_abschnitt(prop, A)
-    with tabs[9]:
-        location_tab(prop)
     with tabs[10]:
-        rent_tab(prop)
+        location_tab(prop)
     with tabs[11]:
+        rent_tab(prop)
+    with tabs[12]:
         st.markdown(f"### {A.bewertung.fazit}")
         rows = []
         for kk, vv in A.bewertung.kriterien.items():
@@ -1477,7 +1484,7 @@ def page_analysis() -> None:
         st.caption(
             "Qualitative Bewertung – keine statistisch validierte Prognose. Gute Lage kompensiert keinen negativen Cashflow."
         )
-    with tabs[12]:
+    with tabs[13]:
         vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
         md = markdown_report(A, vergleich)
         c = st.columns(4)
@@ -1596,6 +1603,146 @@ def verhandlung_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
         st.caption("ℹ️ " + h)
     st.caption(
         f"Break-even-Miete: {eur(A.fin.break_even_miete)}/Monat. Alle Grenzen numerisch gelöst mit denselben Annahmen."
+    )
+
+
+def sanierung_laden(pid: int | None) -> sanierung.SanierungsEingaben:
+    raw = db.kv_get(f"sanierung:{pid}") if pid else None
+    return sanierung.SanierungsEingaben.model_validate(raw) if raw else sanierung.SanierungsEingaben()
+
+
+def montecarlo_abschnitt(prop: Property, ass: Assumptions, A) -> None:  # noqa: ANN001
+    """Roadmap #14: kombinierte Risiken als Monte-Carlo-Simulation (Logik in realestate.montecarlo)."""
+    st.markdown("**Risikosimulation (Monte Carlo)**")
+    st.caption(
+        "Alle Risiken gleichzeitig: Mietausfall, Miet- und Kostensteigerung, Wertentwicklung, Anschlusszins und "
+        "zufällige Sonderumlagen werden in vielen Pfaden gezogen. Mittelwerte = deine Annahmen, Streuungen aus den "
+        "Einstellungen. Ergebnis ist eine Spannweite, keine Prognose."
+    )
+    cfg = montecarlo.einstellungen()
+    c1, c2, c3 = st.columns(3)
+    pfade = c1.number_input("Pfade", 100, 20_000, int(cfg.get("pfade", 2000)), step=500, key="mc_pfade")
+    jahre = c2.number_input("Jahre", 1, 40, int(cfg.get("jahre", 15)), key="mc_jahre")
+    seed = c3.number_input("Seed (gleich = gleiches Ergebnis)", 0, 10**6, int(cfg.get("seed", 42)), key="mc_seed")
+    r = montecarlo.simulieren(prop, ass, A.fin, int(pfade), int(jahre), int(seed))
+    if r is None:
+        st.info("Simulation nicht möglich: Miete, Kaufpreis oder Finanzierung fehlen.")
+        return
+    k = st.columns(4)
+    k[0].metric("Kum. CF Median", eur(r.cf_kumuliert[0.5]), help=f"nach {r.jahre} Jahren, vor Steuern")
+    k[1].metric("Kum. CF ungünstig (5 %)", eur(r.cf_kumuliert[0.05]), help="in 5 % der Pfade schlechter")
+    k[2].metric(
+        "Liquiditätsreserve (95 %)",
+        eur(r.liquiditaetsbedarf[0.95]),
+        help="größter kumulierter Fehlbetrag, der in 95 % der Pfade reicht",
+    )
+    k[3].metric("Pfade mit Verlust", pct(r.p_cf_negativ), help="kumulierter CF am Ende negativ")
+    st.plotly_chart(charts.montecarlo_faecher(r.faecher), width="stretch")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {"Kennzahl": n, "ungünstig (5 %)": eur(d[0.05]), "Median": eur(d[0.5]), "günstig (95 %)": eur(d[0.95])}
+                for n, d in (
+                    ("Kumulierter CF vor Steuern", r.cf_kumuliert),
+                    ("Vermögen (Wert − Restschuld + CF)", r.vermoegen_ende),
+                )
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        f"Vermögen negativ in {pct(r.p_vermoegen_negativ)} der Pfade. Annahmen: "
+        + "; ".join(r.annahmen)
+        + ". "
+        + " ".join(r.hinweise)
+    )
+
+
+def sanierung_tab(prop: Property, A) -> None:  # noqa: ANN001
+    """Sanierungsfahrplan (Roadmap #10): Bauteilregister, Zeitplan, Finanzierung aus Rücklagen."""
+    e = sanierung_laden(ss.pid)
+    reg = e.bauteile or sanierung.standard_register()
+    with st.expander("Bauteilregister bearbeiten (Erneuerung, Zustand, Kosten)", expanded=not e.bauteile):
+        st.caption(
+            "Kosten anteilig für dein Objekt in heutigen Preisen; leer = Faustwert × Wohnfläche. Leere Lebensdauer = "
+            "Mitte des typischen Bands. Gemeinschaftseigentum zahlt die WEG-Rücklage, Sondereigentum deine private."
+        )
+        df = pd.DataFrame([b.model_dump() for b in reg], columns=list(sanierung.Bauteil.model_fields))
+        neu = st.data_editor(
+            df,
+            num_rows="dynamic",
+            width="stretch",
+            key="san_register",
+            column_config={
+                "name": st.column_config.TextColumn("Bauteil", required=True),
+                "eigentum": st.column_config.SelectboxColumn(
+                    "Eigentum", options=[sanierung.GEMEINSCHAFT, sanierung.SONDER], default=sanierung.GEMEINSCHAFT
+                ),
+                "letzte_erneuerung": st.column_config.NumberColumn("Letzte Erneuerung", min_value=1800, step=1),
+                "zustand": st.column_config.SelectboxColumn("Zustand", options=list(sanierung.ZUSTAENDE)),
+                "lebensdauer": st.column_config.NumberColumn("Lebensdauer J.", min_value=1, step=1),
+                "kosten_von": st.column_config.NumberColumn("Kosten von €", min_value=0.0, step=500.0),
+                "kosten_bis": st.column_config.NumberColumn("Kosten bis €", min_value=0.0, step=500.0),
+                "kostenquelle": st.column_config.TextColumn("Kostenquelle"),
+            },
+        )
+        bauteile = []
+        for r in neu.to_dict("records"):
+            if not none_if_nan(r.get("name")):
+                continue
+            werte = {k: none_if_nan(v) for k, v in r.items()}
+            for k in ("letzte_erneuerung", "lebensdauer"):
+                if werte.get(k) is not None:
+                    werte[k] = int(werte[k])
+            werte["eigentum"] = werte.get("eigentum") or sanierung.GEMEINSCHAFT
+            bauteile.append(sanierung.Bauteil.model_validate(werte))
+        e = sanierung.SanierungsEingaben(bauteile=bauteile)
+        if ss.pid:
+            if st.button("💾 Register speichern", key="san_save"):
+                db.kv_set(f"sanierung:{ss.pid}", json.loads(e.model_dump_json()))
+                st.rerun()
+        else:
+            st.caption("Objekt speichern, um das Register dauerhaft abzulegen.")
+    fp = sanierung.fahrplan(prop, A.fin, e)
+    c = st.columns(4)
+    c[0].metric(
+        "Kosten 30 Jahre (Mitte)", eur(fp.summe_mitte, 0), help=f"Band {eur(fp.summe_von, 0)} – {eur(fp.summe_bis, 0)}"
+    )
+    c[1].metric("Sonderumlagen gesamt", eur(fp.summe_sonderumlage, 0))
+    c[2].metric("Eigenmittel gesamt", eur(fp.summe_eigenmittel, 0))
+    c[3].metric(
+        "Höchste Belastung",
+        eur(fp.max_belastung, 0) if fp.max_belastung_jahr else "keine",
+        help=f"im Jahr {fp.max_belastung_jahr}" if fp.max_belastung_jahr else None,
+    )
+    if fp.jahre:
+        st.plotly_chart(charts.sanierung_chart(fp.jahre), width="stretch")
+    if fp.massnahmen:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Jahr": m.jahr,
+                        "Bauteil": m.bauteil + (" (überfällig)" if m.ueberfaellig else ""),
+                        "Eigentum": m.eigentum,
+                        "Kosten (Mitte)": eur(m.kosten, 0) if m.kosten is not None else "unbekannt",
+                        "Band": f"{eur(m.kosten_von, 0)} – {eur(m.kosten_bis, 0)}" if m.kosten is not None else "",
+                        "Kostenquelle": m.quelle,
+                    }
+                    for m in fp.massnahmen
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    for x in fp.nicht_planbar:
+        st.caption("❔ Nicht planbar: " + x)
+    for h in fp.hinweise:
+        st.caption("ℹ️ " + h)
+    st.caption(
+        "WEG-Zuführung und private Rücklage stecken schon im laufenden Cashflow – zusätzlich belasten ihn nur "
+        "Sonderumlagen und Eigenmittel."
     )
 
 
@@ -2031,8 +2178,95 @@ def live_panel(prop: Property) -> None:
     st.divider()
 
 
+STANDORT_AUSWAHL = {
+    "laerm": ("Lärm (Straße, Bahn, Gewerbe)", ["gering", "mittel", "hoch"]),
+    "hochwasser": ("Hochwasser-/Starkregenrisiko", ["keins", "gering", "mittel", "hoch"]),
+    "marktliquiditaet": ("Marktliquidität (wie schnell verkäuflich)", ["hoch", "mittel", "niedrig"]),
+    "bevoelkerungsprognose": ("Bevölkerungsprognose (z. B. Wegweiser Kommune)", ["wachsend", "stabil", "schrumpfend"]),
+    "neubau_konkurrenz": ("Neubau-Konkurrenz im Umfeld", ["gering", "mittel", "hoch"]),
+}
+
+
+def standort_abschnitt(prop: Property) -> None:
+    """Roadmap #13: Makro-, Mikro-, Zukunftsscore (Logik in realestate.standort)."""
+    st.markdown("#### 🧭 Standortbewertung: Makro, Mikro, Zukunft")
+    key = f"standort:{ss.pid}" if ss.pid else None
+    e = standort.StandortEingaben.model_validate(db.kv_get(key) or {}) if key else standort.StandortEingaben()
+    abg = None
+    if prop.adresse or prop.ort or prop.lat is not None:
+        roh = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
+        abg = json.loads(roh) if roh else None
+    rech = recherche_laden(prop) or {}
+    daten = {**rech.get("daten", {}), "abgerufen": rech.get("abgerufen")} if rech else None
+    with st.expander("Eigene Angaben (Lärm, Hochwasser, Liquidität, Prognose, Neubau)", expanded=False):
+        with st.form(f"standort_form_{ss.pid}"):
+            werte: dict = {}
+            quellen: dict = {}
+            for f, (label, opts) in STANDORT_AUSWAHL.items():
+                c1, c2 = st.columns([2, 3])
+                akt = getattr(e, f)
+                v = c1.selectbox(label, ["unbekannt", *opts], index=(opts.index(akt) + 1) if akt in opts else 0)
+                werte[f] = None if v == "unbekannt" else v
+                quellen[f] = c2.text_input("Quelle", e.quellen.get(f, ""), key=f"sq_{f}", placeholder="Quelle, Stand")
+            for f, label in (("arbeitslosenquote", "Arbeitslosenquote %"), ("leerstandsquote", "Leerstandsquote %")):
+                c1, c2 = st.columns([2, 3])
+                kenn = c1.checkbox(f"{label} bekannt", getattr(e, f) is not None, key=f"sk_{f}")
+                v = c1.number_input(label, 0.0, 100.0, float(getattr(e, f) or 0.0), step=0.1, key=f"sv_{f}")
+                werte[f] = v if kenn else None
+                quellen[f] = c2.text_input("Quelle", e.quellen.get(f, ""), key=f"sq_{f}", placeholder="Quelle, Stand")
+            if st.form_submit_button("Speichern", disabled=not key):
+                e = standort.StandortEingaben(**werte, quellen={k: v for k, v in quellen.items() if v.strip()})
+                db.kv_set(key, e.model_dump())
+                st.rerun()
+        if not key:
+            st.caption("Objekt zuerst speichern, dann lassen sich die Angaben ablegen.")
+    s = standort.bewerten(prop, abg, daten, e)
+    k = st.columns(4)
+    for spalte, t in zip(k, (s.makro, s.mikro, s.zukunft), strict=False):
+        spalte.metric(
+            t.name.split(" (")[0],
+            "unbekannt" if t.score is None else f"{t.score:.0f}/100",
+            help=f"Abdeckung {t.abdeckung:.0%}" + (f" – {t.grund}" if t.grund else ""),
+        )
+    k[3].metric("Gesamt", "unbekannt" if s.gesamt is None else f"{s.gesamt:.0f}/100")
+    for t in (s.makro, s.mikro, s.zukunft):
+        if t.grund:
+            st.caption(f"{t.name}: {t.grund}")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Bereich": t.name.split(" (")[0],
+                    "Indikator": i.name,
+                    "Wert": i.wert,
+                    "Punkte": "–" if i.punkte is None else f"{i.punkte * 100:.0f} %",
+                    "Gewicht": f"{i.gewicht:.0f}",
+                    "Quelle": i.quelle or "–",
+                    "Stand": i.stand or "–",
+                }
+                for t in (s.makro, s.mikro, s.zukunft)
+                for i in t.indikatoren
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    if s.zielgruppen:
+        st.markdown("**Zielgruppen nach Wohnungsgröße**")
+        st.dataframe(
+            pd.DataFrame(
+                [{"Zielgruppe": z.gruppe, "Einheiten": z.einheiten, "Passung": z.passung} for z in s.zielgruppen]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    st.caption(" ".join(s.hinweise) + (" Quellen: " + "; ".join(s.quellen) if s.quellen else ""))
+    st.divider()
+
+
 def location_tab(prop: Property) -> None:
     live_panel(prop)
+    standort_abschnitt(prop)
     c1, c2 = st.columns([3, 2])
     with c1:
         st.markdown("**Lage-Score (0–100)** – jede Teilwertung begründen; ohne Adresse nur vorläufig.")

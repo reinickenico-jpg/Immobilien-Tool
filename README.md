@@ -55,14 +55,15 @@ python -m pytest
 |---|---|
 | Kalkulation | Erwerbskosten je Bundesland, Provision inkl. Mindestbetrag, Vollfinanzierung inkl. tatsächlicher Nebenkosten (kein 110-%-Deckel), Rate, Restschuld, Volltilgung, 2. Darlehen, Sondertilgung, Anschlusszins |
 | Cashflow | Mietausfall 3 %, Hausgeld (n.u. inkl. WEG-Rücklage, keine Doppelzählung), Mietverwaltung 35 €/WE, Leerstandskosten, private Rücklage 1 % KP |
+| Sanierung | Bauteilregister mit Eigentum, Erneuerung, Zustand und Kostenquelle; Zeitplan 30 Jahre mit Kostensteigerung; Finanzierung aus WEG- bzw. privater Rücklage, Sonderumlagen und Eigenmittel ohne Doppelbelastung |
 | Marktwert | Vergleichs-, Ertrags-, Sachwert und DCF getrennt (vereinfacht nach ImmoWertV), Transaktionen vor Angeboten, BORIS-Bodenrichtwert mit Stichtag, Marktwertband getrennt vom Investitionspreis; fehlende Daten = unbekannt |
 | Verhandlung | Rendite-Preise 9/10 %, CF-neutral vor/nach Steuern, maximaler Eigenzuschuss, Erstangebot/Ziel/Abbruchgrenze, belegte Argumente mit Quelle, Angebotsentwurf ohne Versand |
 | Entscheidung | Kauf-Freigabe (Nein / Gesperrt / Nur mit Preisnachlass / Freigabe), harte Ausschlusskriterien, Schnellcheck und Expertenmodus, nächste Schritte, Investmentmemorandum als PDF und Excel mit denselben Zahlen |
 | Kennzahlen | Brutto-/Nettorendite, Faktor, NOI, DSCR, Debt Yield, CoC, Break-even-Miete/-Preis, Zielpreise 7–12 %, Angebotsstrategie |
 | Steuern | AfA nach Baujahr, Gebäudeanteil, 15-%-Grenze, Steuerergebnis ohne Tilgung/Rücklagen, vereinfacht & progressiv (§ 32a EStG, Soli, KiSt), Szenarien 25/30/35/38,5 % |
 | Entwicklung | Prognose bis 50 Jahre: Miete (jährlich/Stufen), Kosten, Wert, Restschuld, Nettovermögen, kumulierter CF, IRR |
-| Stresstests | Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins |
-| Lage | Lage-Score 0–100 mit Begründung je Kriterium, Radar, Karte, Recherche-Links |
+| Stresstests | Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins; Monte-Carlo-Risikosimulation mit korrelierten Risiken, Quantilen und Liquiditätsreserve |
+| Lage | Lage-Score 0–100 mit Begründung je Kriterium, Radar, Karte, Recherche-Links; Standortbewertung Makro/Mikro/Zukunft mit Abdeckung, Quelle je Indikator und Zielgruppen – Mikroscore nur mit hausnummerngenauer Adresse |
 | Mieten | Vergleichsmieten mit Quelle/Datum, Statistik, § 558 BGB (Kappung 15/20 %, Fristen), Modernisierungsumlage |
 | Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export) |
 | Checklisten | ~100 Punkte: Exposé-Prüfung, Unterlagen, Besichtigung, Finanzierung/Bank, Kaufvertrag/Notar, Übergabe/Steuer, je Objekt gespeichert |
@@ -105,6 +106,9 @@ src/realestate/
   weg.py                     WEG-Maßnahmen, Verteilungsschlüssel, Sonderumlagen, Liquiditätslücke
   bank.py                    Bank-Sicht: LTV, Beleihungswert/-auslauf, Haushalt nach Kauf, Anschluss
   datenqualitaet.py          Pflichtfelder, Belegstatus, Konflikte, Qualitätsquote
+  sanierung.py               Bauteilregister, Sanierungsfahrplan, Rücklagen und Sonderumlagen
+  standort.py                Makro-, Mikro-, Zukunftsscore, Zielgruppen, Datenabdeckung
+  montecarlo.py              Monte-Carlo-Simulation kombinierter Risiken (reproduzierbar per Seed)
   marktwert.py               Vergleichs-, Ertrags-, Sachwert, DCF und Marktwertband
   verhandlung.py             Preisgrenzen, belegte Argumente, Angebotsentwurf
   entscheidung.py            Kauf-Freigabe, Ausschlusskriterien, nächste Schritte, Memorandum (PDF/Excel)

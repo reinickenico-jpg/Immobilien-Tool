@@ -27,7 +27,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
    Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
    (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
 2. **🧮 Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter Reiter für **Stärken & Risiken**, Cashflow, Finanzierung, Steuern,
-   Entwicklung über Jahre, Stresstests, Marktwert, Zielpreise & Verhandlung, Lage, Mietvergleich, Bewertung und Export. Links in der
+   Entwicklung über Jahre, Stresstests, Sanierungsfahrplan, Marktwert, Zielpreise & Verhandlung, Lage, Mietvergleich, Bewertung und Export. Links in der
    Seitenleiste verstellst du alle Annahmen live (Kaufpreis, Zins, **Tilgung**, Kosten, Steuer, Prognose).
 3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
    Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
@@ -45,7 +45,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 |---|---|
 | 📊 Dashboard | Alle gespeicherten Objekte mit Ampel, Karte und Phase |
 | ➕ Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
-| 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Marktwert, Diagramme, Live-Regler, Export |
+| 🧮 Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Marktwert, Diagramme, Live-Regler, Export |
 | 🎯 Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel) |
 | 🗺️ Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | ✅ Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
@@ -127,6 +127,83 @@ Ampel Beleihungsauslauf: 🟢 bis 80 % · 🟡 bis 100 % · 🔴 darüber. Vollf
 fast immer über 100 % – dann rechnen Banken mit Zinsaufschlag oder verlangen Eigenkapital. Marktwert und
 Beleihungswert der Bank kannst du eintragen; sie werden je Objekt gespeichert. Die Faustwerte stehen in
 `config/defaults.json → bank`.
+
+## Sanierungsfahrplan (was kommt in 30 Jahren?)
+
+Unter **🧮 Analyse → Sanierungsfahrplan** plant das Tool die großen Bauteile über 30 Jahre:
+
+| Schritt | So wird gerechnet |
+|---|---|
+| Fälligkeit | letzte Erneuerung (sonst Baujahr) + Lebensdauer; Zustand „schlecht“ → spätestens in 2 Jahren, „gut“ → frühestens in 5 Jahren; Überfälliges im nächsten Jahr |
+| Kosten | deine Angabe (z. B. Angebot) – sonst Faustwert je m² × Wohnfläche deines Objekts; steigen jährlich mit der Kostensteigerung |
+| Gemeinschaftseigentum (Dach, Fassade, Fenster, Heizung, Leitungen, Elektrik) | zuerst aus der anteiligen WEG-Rücklage, der Rest ist **Sonderumlage** |
+| Sondereigentum (Bäder, Innenausbau) | zuerst aus deiner privaten Rücklage, der Rest sind **Eigenmittel** |
+
+| Bauteil | Faustwert je m² Wohnfläche |
+|---|---|
+| Dach | 60–130 € |
+| Fassade/Dämmung | 120–250 € |
+| Fenster | 70–140 € |
+| Heizung | 50–120 € |
+| Wasser-/Abwasserleitungen | 60–130 € |
+| Elektrik | 40–90 € |
+| Bäder | 120–250 € |
+| Innenausbau (Böden, Türen) | 60–140 € |
+
+- **Keine Doppelbelastung:** WEG-Zuführung und private Rücklage stecken schon im laufenden Cashflow. Zusätzlich
+  zählen nur Sonderumlagen und Eigenmittel.
+- Ist der Stand der WEG-Rücklage unbekannt, rechnet das Tool vorsichtig mit 0 € und sagt das dazu.
+- Ohne Baujahr und ohne letzte Erneuerung ist ein Bauteil „nicht planbar“.
+- Das Register (Erneuerung, Zustand, Kosten mit Quelle) speicherst du je Objekt. Die Faustwerte stehen in
+  `config/defaults.json → sanierung`, die Lebensdauern unter `risiko.komponenten_zyklus_jahre`.
+
+## Standortbewertung (Makro, Mikro, Zukunft)
+
+Unter **🧮 Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0–100 Punkte:
+
+| Teil | Indikatoren (Gewicht) | Daten |
+|---|---|---|
+| Makrolage | Einwohnerentwicklung 5 Jahre (30), Arbeitslosenquote (25), Leerstandsquote (30), Marktliquidität (Wiederverkauf) (15) | Live-Abgleich, KI-Recherche, eigene Angaben |
+| Mikrolage | ÖPNV (Haltestelle, Bahnhof) (25), Versorgung (Supermarkt, Arzt, Apotheke) (20), Kita und Schule (15), Lärm (20), Hochwasser/Starkregen (20) | OpenStreetMap, eigene Angaben |
+| Zukunft | Einwohnerentwicklung 10 Jahre (40), Bevölkerungsprognose (30), Neubau-Konkurrenz (30) | Live-Abgleich, eigene Angaben |
+
+- **Gesamt** = 40 % Makro + 40 % Mikro + 20 % Zukunft – nur wenn alle drei berechenbar sind.
+- **Abdeckung:** Ein Teilscore entsteht nur, wenn mindestens 50 % des Gewichts mit Daten belegt sind. Fehlende
+  Werte zählen nie als 0, sie stehen als „unbekannt“ in der Tabelle.
+- **Kein Mikroscore ohne genaue Adresse:** Findet der Live-Abgleich keine Hausnummer (nur Straße oder Ort) und
+  hast du keine Koordinaten eingetragen, gibt es keinen Mikroscore. Dann gelten die Umfeldzahlen für den
+  Ortsmittelpunkt, nicht für dein Objekt. Bei älteren Abgleichen: „Jetzt aktualisieren“ klicken.
+- **Quellen:** Jede Zeile zeigt Quelle und Stand. Eigene Arbeitslosen- und Leerstandsquoten haben Vorrang vor der
+  KI-Recherche. Zu Lärm, Hochwasser usw. trägst du die Quelle selbst ein (z. B. Hochwassergefahrenkarte des
+  Landes, Lärmkarte, Wegweiser Kommune).
+- **Zielgruppen:** aus den Wohnungsgrößen – bis 40 m² Singles, Studierende, Pendler; bis 65 m² Singles und Paare;
+  bis 90 m² Paare, kleine Familien; darüber Familien. Mit genauer Adresse prüft das Tool, ob Kita/Schule bzw. ÖPNV
+  in der Nähe sind.
+- Schwellen und Gewichte: `config/defaults.json → standort`.
+
+## Risikosimulation (Monte Carlo)
+
+Ganz unten in **🧮 Analyse → Stresstests**. Die einzelnen Stresstests verändern immer nur eine Größe. Die
+Simulation lässt alle Risiken gleichzeitig wirken und spielt viele mögliche Zukünfte („Pfade“) durch:
+
+| Größe | Mittelwert | Streuung je Jahr |
+|---|---|---|
+| Mietausfall | deine Annahme | 3 % |
+| Mietsteigerung | deine Annahme | 1,5 % |
+| Kostensteigerung | deine Annahme | 1 % |
+| Wertsteigerung | deine Annahme | 4 % |
+| Anschlusszins | deine Annahme | 1,5 % |
+
+- **Sonderumlagen:** in jedem Jahr mit 3 % Wahrscheinlichkeit, 20–80 € je m² Wohnfläche.
+- **Zusammenhänge:** Ein gemeinsamer „Marktfaktor“ sorgt dafür, dass in schlechten Jahren Leerstand und Zinsen
+  steigen, während Mieten und Werte schwächer wachsen – wie in echten Krisen.
+- **Ergebnis:** Median, ungünstiger Fall (5 % der Pfade sind schlechter) und günstiger Fall (95 %) für den
+  kumulierten Cashflow vor Steuern und das Vermögen; dazu die **Liquiditätsreserve**, die in 95 % der Pfade reicht,
+  und der Anteil der Pfade mit Verlust.
+- **Seed:** Gleicher Seed = gleiches Ergebnis. So kannst du Varianten fair vergleichen.
+- Steuern werden nicht simuliert; ein 2. Darlehen läuft vereinfacht mit konstanter Rate. Fehlen Miete, Kaufpreis
+  oder Finanzierung, rechnet die Simulation nicht (keine erfundenen Werte).
+- Streuungen und Zusammenhänge stehen in `config/defaults.json → montecarlo` und sind Faustwerte.
 
 ## Marktwert (was ist das Objekt wert?)
 

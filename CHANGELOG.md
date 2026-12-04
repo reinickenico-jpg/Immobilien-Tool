@@ -6,6 +6,25 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Sanierungsfahrplan** (Roadmap #10): Bauteilregister mit Gemeinschafts-/Sondereigentum, letzter Erneuerung,
+  Zustand, Lebensdauer und Kostenband mit Quelle; Zeitplan über 30 Jahre mit Kostensteigerung; Finanzierung aus
+  anteiliger WEG-Rücklage bzw. privater Rücklage, Fehlbeträge als Sonderumlage bzw. Eigenmittel – ohne doppelte
+  Rücklagenbelastung. Neues Bauteil „Innenausbau (Böden, Türen)“ in der Lebensdauer-Tabelle.
+- **Risikosimulation (Monte Carlo)** (Roadmap #14) im Reiter *Stresstests*: Mietausfall, Miet- und
+  Kostensteigerung, Wertentwicklung, Anschlusszins und Sonderumlagen gleichzeitig, korreliert über einen
+  Marktfaktor; Quantile (5/50/95 %) für kumulierten Cashflow und Vermögen, Liquiditätsreserve, Verlustquote und
+  Fächerdiagramm. Reproduzierbar per Seed; ohne Streuung identisch mit der deterministischen Rechnung.
+- **Standortbewertung** (Roadmap #13) im Reiter *Lage*: Makro-, Mikro- und Zukunftsscore aus Live-Abgleich,
+  KI-Recherche und eigenen Angaben (Lärm, Hochwasser, Marktliquidität, Bevölkerungsprognose, Neubau-Konkurrenz,
+  Quoten), je Indikator mit Quelle und Stand; Datenabdeckung mit Mindestschwelle; Zielgruppen aus den
+  Wohnungsgrößen. Ohne hausnummerngenaue Adresse oder Koordinaten gibt es keinen Mikroscore.
+
+### Geändert
+- Der Live-Abgleich speichert jetzt die Genauigkeit des gefundenen Punkts (Hausnummer, Straße, Ort,
+  Koordinaten). Ältere Abgleiche gelten bis zur Aktualisierung als ungenau.
+- Modell-Version 1.3.0 (neue Rechenregeln: Sanierungsfahrplan, Monte Carlo, Standortbewertung).
+
 ## [0.6.0] – 2026-12-03
 
 ### Neu

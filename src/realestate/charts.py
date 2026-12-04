@@ -285,3 +285,38 @@ def location_map(points: list[dict], color_key: str = "bruttorendite", title: st
     zoom = 12 if len(pts) == 1 else 5
     fig.update_layout(map=dict(style="open-street-map", center=dict(lat=clat, lon=clon), zoom=zoom))
     return _layout(fig, title, height=520, hovermode="closest")
+
+
+def sanierung_chart(jahre: list) -> go.Figure:
+    """Sanierungskosten je Jahr nach Finanzierungsquelle (gestapelt) – Roadmap #10."""
+    x = [j.jahr for j in jahre]
+    fig = go.Figure()
+    for name, werte, farbe in (
+        ("aus WEG-Rücklage", [j.aus_weg_ruecklage for j in jahre], SERIES[0]),
+        ("aus privater Rücklage", [j.aus_privater_ruecklage for j in jahre], SERIES[4]),
+        ("Sonderumlage", [j.sonderumlage for j in jahre], SERIES[3]),
+        ("Eigenmittel", [j.eigenmittel for j in jahre], SERIES[7]),
+    ):
+        fig.add_bar(x=x, y=werte, name=name, marker_color=farbe, hovertemplate="%{y:,.0f} €")
+    fig.update_layout(barmode="stack")
+    return _layout(fig, "Sanierungskosten je Jahr und wer sie zahlt", "€ (inkl. Kostensteigerung)")
+
+
+def montecarlo_faecher(faecher: list[dict]) -> go.Figure:
+    """Fächer des kumulierten Cashflows vor Steuern (5 %/50 %/95 %-Quantil) – Roadmap #14."""
+    x = [r["jahr"] for r in faecher]
+    fig = go.Figure()
+    fig.add_scatter(x=x, y=[r[0.95] for r in faecher], name="günstig (95 %)", line=dict(color=SERIES[4], width=1))
+    fig.add_scatter(
+        x=x,
+        y=[r[0.05] for r in faecher],
+        name="ungünstig (5 %)",
+        line=dict(color=SERIES[4], width=1),
+        fill="tonexty",
+        fillcolor="rgba(130, 152, 178, 0.25)",
+    )
+    fig.add_scatter(x=x, y=[r[0.5] for r in faecher], name="Median", line=dict(color=SERIES[0], width=3))
+    fig.add_hline(y=0, line_color=SERIES[1], line_dash="dot")
+    _layout(fig, "Kumulierter Cashflow vor Steuern – Spannweite der Pfade", "€ kumuliert")
+    fig.update_xaxes(title="Jahr")
+    return fig

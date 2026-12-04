@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.2.0",
+  "model_version": "1.3.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -131,6 +131,10 @@
       "Bäder": [
         25,
         30
+      ],
+      "Innenausbau (Böden, Türen)": [
+        25,
+        35
       ]
     },
     "komponenten_stichworte": {
@@ -164,6 +168,12 @@
       "Bäder": [
         "bad",
         "sanitär"
+      ],
+      "Innenausbau (Böden, Türen)": [
+        "boden",
+        "parkett",
+        "laminat",
+        "türen"
       ]
     },
     "ruecklage_zufuehrung_qm_jahr": {
@@ -220,5 +230,262 @@
     "bruttorendite_min_hart": null,
     "sonderumlage_max_anteil_kaufpreis": 0.1,
     "kaufpreis_max_ueber_marktwert_oben": 0.1
+  },
+  "sanierung": {
+    "_hinweis": "Roadmap #10. Kostenband je m² Wohnfläche deines Objekts (anteilig, brutto, heutige Preise) – Faustwerte, nicht verifiziert. Lebensdauern stehen in risiko.komponenten_zyklus_jahre.",
+    "horizont_jahre": 30,
+    "bauteile": {
+      "Dach": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          60,
+          130
+        ]
+      },
+      "Fassade/Dämmung": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          120,
+          250
+        ]
+      },
+      "Fenster": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          70,
+          140
+        ]
+      },
+      "Heizung": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          50,
+          120
+        ]
+      },
+      "Wasser-/Abwasserleitungen": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          60,
+          130
+        ]
+      },
+      "Elektrik": {
+        "eigentum": "gemeinschaft",
+        "kosten_qm": [
+          40,
+          90
+        ]
+      },
+      "Bäder": {
+        "eigentum": "sonder",
+        "kosten_qm": [
+          120,
+          250
+        ]
+      },
+      "Innenausbau (Böden, Türen)": {
+        "eigentum": "sonder",
+        "kosten_qm": [
+          60,
+          140
+        ]
+      }
+    }
+  },
+  "montecarlo": {
+    "_hinweis": "Roadmap #14. Mittelwerte = Annahmen der Analyse; hier nur Streuung (Standardabweichung p. a.), Grenzen, Sonderumlagen und Ladung auf den Marktfaktor (+ = steigt in schlechten Jahren). Faustwerte, editierbar.",
+    "pfade": 2000,
+    "jahre": 15,
+    "seed": 42,
+    "verteilungen": {
+      "mietausfall": {
+        "sd": 0.03,
+        "min": 0.0,
+        "max": 0.5
+      },
+      "mietsteigerung": {
+        "sd": 0.015
+      },
+      "kostensteigerung": {
+        "sd": 0.01
+      },
+      "wertsteigerung": {
+        "sd": 0.04
+      },
+      "anschlusszins": {
+        "sd": 0.015,
+        "min": 0.005
+      },
+      "sonderumlage": {
+        "wahrscheinlichkeit_pa": 0.03,
+        "qm_von": 20,
+        "qm_bis": 80
+      }
+    },
+    "korrelation_markt": {
+      "mietausfall": 0.5,
+      "mietsteigerung": -0.5,
+      "kostensteigerung": 0.2,
+      "wertsteigerung": -0.6,
+      "anschlusszins": 0.3
+    }
+  },
+  "standort": {
+    "_hinweis": "Roadmap #13. Punkte 0–1 je Indikator, Teilscores 0–100 als gewichteter Mittelwert der vorhandenen Indikatoren. Schwellen: Wert >= Schwelle (Bevölkerung) bzw. <= Schwelle (Quoten in %) ergibt die Punkte. Faustwerte, editierbar.",
+    "mindest_abdeckung": 0.5,
+    "gesamt_gewichte": {
+      "makro": 0.4,
+      "mikro": 0.4,
+      "zukunft": 0.2
+    },
+    "gewichte": {
+      "makro": {
+        "bevoelkerung_5j": 30,
+        "arbeitslosenquote": 25,
+        "leerstandsquote": 30,
+        "marktliquiditaet": 15
+      },
+      "mikro": {
+        "oepnv": 25,
+        "versorgung": 20,
+        "bildung": 15,
+        "laerm": 20,
+        "hochwasser": 20
+      },
+      "zukunft": {
+        "bevoelkerung_10j": 40,
+        "bevoelkerungsprognose": 30,
+        "neubau_konkurrenz": 30
+      }
+    },
+    "schwellen": {
+      "bevoelkerung_5j": [
+        [
+          0.03,
+          1.0
+        ],
+        [
+          0.01,
+          0.8
+        ],
+        [
+          -0.01,
+          0.6
+        ],
+        [
+          -0.03,
+          0.4
+        ],
+        [
+          -0.06,
+          0.2
+        ]
+      ],
+      "bevoelkerung_10j": [
+        [
+          0.06,
+          1.0
+        ],
+        [
+          0.02,
+          0.8
+        ],
+        [
+          -0.02,
+          0.6
+        ],
+        [
+          -0.06,
+          0.4
+        ],
+        [
+          -0.12,
+          0.2
+        ]
+      ],
+      "arbeitslosenquote": [
+        [
+          4,
+          1.0
+        ],
+        [
+          6,
+          0.75
+        ],
+        [
+          8,
+          0.5
+        ],
+        [
+          10,
+          0.25
+        ]
+      ],
+      "leerstandsquote": [
+        [
+          2,
+          1.0
+        ],
+        [
+          4,
+          0.75
+        ],
+        [
+          6,
+          0.5
+        ],
+        [
+          9,
+          0.25
+        ]
+      ]
+    },
+    "stufen": {
+      "laerm": {
+        "gering": 1.0,
+        "mittel": 0.5,
+        "hoch": 0.0
+      },
+      "hochwasser": {
+        "keins": 1.0,
+        "gering": 0.7,
+        "mittel": 0.3,
+        "hoch": 0.0
+      },
+      "marktliquiditaet": {
+        "hoch": 1.0,
+        "mittel": 0.6,
+        "niedrig": 0.2
+      },
+      "bevoelkerungsprognose": {
+        "wachsend": 1.0,
+        "stabil": 0.6,
+        "schrumpfend": 0.2
+      },
+      "neubau_konkurrenz": {
+        "gering": 1.0,
+        "mittel": 0.6,
+        "hoch": 0.2
+      }
+    },
+    "zielgruppen": [
+      [
+        40,
+        "Singles, Studierende, Pendler"
+      ],
+      [
+        65,
+        "Singles und Paare"
+      ],
+      [
+        90,
+        "Paare, kleine Familien"
+      ],
+      [
+        null,
+        "Familien"
+      ]
+    ]
   }
 }
