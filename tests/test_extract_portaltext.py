@@ -61,3 +61,16 @@ def test_paket_flaechen_und_zimmer_je_einheit_ohne_falschwarnung():
     assert [u.wohnflaeche for u in us] == [60, 55, 65] and [u.zimmer for u in us] == [2, None, 3]
     assert [u.ist_miete for u in us] == [520, 500, 600] and ex.property.ort == "Zwickau"
     assert not any("mieteinnahmen" in h or "Mietart" in h for h in ex.hinweise)
+
+
+@pytest.mark.parametrize(
+    ("text", "adresse"),
+    [
+        ("Musterstraße 12, 09337 Hohenstein-Ernstthal", "Musterstraße 12"),
+        ("Lage: Am Schlossplatz 3a\n08056 Zwickau", "Am Schlossplatz 3a"),
+        ("Karl-Marx-Str. 45\nKaufpreis: 99.000 €", "Karl-Marx-Str. 45"),
+        ("Ruhige Lage im Grünen, 12 Wohnungen", None),
+    ],
+)
+def test_adresse_mit_hausnummer(text, adresse):
+    assert extract_from_text(text).property.adresse == adresse

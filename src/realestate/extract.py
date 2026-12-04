@@ -116,6 +116,12 @@ FIELD_PATTERNS: list[tuple[str, str]] = [
         "plz_ort",
         r"\b(\d{5})[ \t]+([A-ZÄÖÜ][a-zäöüß]+(?:(?:-|[ \t](?:an[ \t]der[ \t]|am[ \t]|im[ \t]|bei[ \t])?)[A-ZÄÖÜ][a-zäöüß]+)*)",
     ),
+    (
+        "adresse",
+        r"([A-ZÄÖÜ][\wäöüß.\-]*(?:[ \t-][A-ZÄÖÜa-zäöüß][\wäöüß.\-]*)*?"
+        r"(?i:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|steig|hof|markt)"
+        r"[ \t]+\d{1,4}[ \t]?[a-zA-Z]?)(?=[ \t]*(?:,|\n|$|\d{5}))",
+    ),
     ("stellplaetze", r"(\d{1,2})\s*(?:Stellpl(?:ä|ae)tze?|Garagen?|Tiefgaragenstellpl(?:ä|ae)tze?)"),
     ("vermietet", r"\b(vollvermietet|voll vermietet|vermietet|bezugsfrei|leerstehend|Leerstand)\b"),
     ("denkmal", r"\b(Denkmal(?:schutz)?|denkmalgeschützt)\b"),
@@ -216,6 +222,10 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         m = re.search(FIELD_PATTERNS[[k for k, _ in FIELD_PATTERNS].index("plz_ort")][1], text)
         if m:
             prop.plz, prop.ort = m.group(1), m.group(2)
+    if "adresse" in found:
+        m = re.search(FIELD_PATTERNS[[k for k, _ in FIELD_PATTERNS].index("adresse")][1], text, re.MULTILINE)
+        if m:
+            prop.adresse = m.group(1).strip()
     if "stellplaetze" in found:
         prop.stellplaetze = int(found["stellplaetze"][0])
     if "denkmal" in found:
