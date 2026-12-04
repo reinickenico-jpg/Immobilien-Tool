@@ -21,6 +21,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   regelbasierte Entscheidung hat Vorrang. Kostenlos über claude.ai, optional eine API-Anfrage mit eigenem Schlüssel.
 
 ### Behoben
+- Risikopunkte aus Dokumenten wurden als HTML ausgegeben; jetzt reiner Text (keine HTML-Interpolation von
+  Inseratsdaten).
 - Webseiten-Abruf: nur http(s), keine Adressen im lokalen Netz (auch nicht nach Weiterleitung), Größengrenze.
 - Dokumente: Dateinamen wie „..“ oder Windows-Gerätenamen werden bereinigt; zu große Dateien abgelehnt.
 

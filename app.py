@@ -651,10 +651,9 @@ def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
             expanded=schlecht > 0,
         ):
             for x in sorted(eintraege, key=lambda e: ["schlecht", "unbekannt", "neutral", "gut"].index(e.bewertung)):
-                st.markdown(
-                    f"{risiken.SYMBOL[x.bewertung]} {x.text}  \n<small>Quelle: {x.quelle}</small>",
-                    unsafe_allow_html=True,
-                )
+                # Texte stammen teils aus Dokumenten (untrusted): kein HTML
+                st.markdown(f"{risiken.SYMBOL[x.bewertung]} {x.text}")
+                st.caption(f"Quelle: {x.quelle}")
     if not funde:
         st.caption(
             "Tipp: WEG-Protokolle, Wirtschaftsplan und Abrechnungen unter „Objekt erfassen → Dateien & Links“ hochladen – "
