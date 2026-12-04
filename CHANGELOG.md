@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.7.0] – 2026-12-04
+
 ### Neu
 - **Sanierungsfahrplan** (Roadmap #10): Bauteilregister mit Gemeinschafts-/Sondereigentum, letzter Erneuerung,
   Zustand, Lebensdauer und Kostenband mit Quelle; Zeitplan über 30 Jahre mit Kostensteigerung; Finanzierung aus
