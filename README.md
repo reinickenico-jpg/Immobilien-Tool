@@ -26,12 +26,12 @@ streamlit run app.py
 ```
 
 Dann im Browser `http://localhost:8501` öffnen. Erste Schritte:
-1. **➕ Objekt erfassen** → Inserats-URL eingeben (oder Exposé-Text einfügen, Beispiel laden, leer anlegen).
+1. **Objekt erfassen** → Inserats-URL eingeben (oder Exposé-Text einfügen, Beispiel laden, leer anlegen).
 2. Daten prüfen/ergänzen, v. a. **Einzelmieten mit Mietart**, Hausgeldaufteilung, Provision → *Übernehmen*.
-3. **🧮 Analyse** → Kennzahlen, Diagramme, Regler in der Seitenleiste; unter *Export* versioniert speichern.
-4. **📊 Dashboard** / **🗺️ Rendite-Preisatlas** → Objekte vergleichen, Karte.
+3. **Analyse** → Kennzahlen, Diagramme, Regler in der Seitenleiste; unter *Export* versioniert speichern.
+4. **Dashboard** / **Rendite-Preisatlas** → Objekte vergleichen, Karte.
 
-Bedienung „für Dummies“: [HILFE.md](HILFE.md) (auch in der App unter „❓ Hilfe“).
+Bedienung „für Dummies“: [HILFE.md](HILFE.md) (auch in der App unter „Hilfe“).
 
 Optional für KI-Funktionen und amtliche Statistik (nie ins Repository schreiben):
 
@@ -53,6 +53,7 @@ python -m pytest
 
 | Bereich | Inhalt |
 |---|---|
+| Oberfläche | Navigation in fünf Bereichen (Übersicht, Akquisition, Analyse, Portfolio, Verwaltung) mit eigener Adresse je Seite; aktuelles Objekt, fällige Aufgaben und Preis-Meldungen immer in der Seitenleiste; Objekt-Kopf mit Adresse, Preis und Datenqualität; Navy/Teal-Theme hell und dunkel (Kontrast ≥ 4,5:1, automatisch geprüft) |
 | Erfassung | Import aus URL, Text/PDF (auch Wert in Folgezeile, Straße mit Hausnummer, Fläche/Zimmer/Miete je WE) und claude.ai-Antworten (tolerant); Maske mit Liste „Noch offen“, Plausibilitätshinweisen und kompakter Einheitentabelle |
 | Kalkulation | Erwerbskosten je Bundesland, Provision inkl. Mindestbetrag, Vollfinanzierung inkl. tatsächlicher Nebenkosten (kein 110-%-Deckel), Rate, Restschuld, Volltilgung, 2. Darlehen, Sondertilgung, Anschlusszins |
 | Cashflow | Mietausfall 3 %, Hausgeld (n.u. inkl. WEG-Rücklage, keine Doppelzählung), Mietverwaltung 35 €/WE, Leerstandskosten, private Rücklage 1 % KP |
@@ -124,6 +125,7 @@ src/realestate/
   verhandlung.py             Preisgrenzen, belegte Argumente, Angebotsentwurf
   entscheidung.py            Kauf-Freigabe, Ausschlusskriterien, nächste Schritte, Memorandum (PDF/Excel)
   report.py / charts.py      Export, Diagramme
+  design.py                  Designsystem: Navigationsbereiche, Kontrastprüfung, zentrales CSS (Theme: .streamlit/config.toml)
   pipeline.py                Bündelt eine komplette Analyse (eine Quelle für UI, Report, Speicherung)
   checklists.py / broker.py / household.py / atlas.py
 config/defaults.json         Editierbare Defaults, GrESt-Tabelle, Ziele, Ampel, Modellversion

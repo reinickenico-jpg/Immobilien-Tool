@@ -1,13 +1,42 @@
-# Zentrales Theme (CLAUDE.md: Farben an einer Stelle)
+# Zentrales Theme (CLAUDE.md: Farben an einer Stelle). Navy/Teal, hell und dunkel.
+# Kontraste ≥ 4,5:1 prüft tests/test_design.py. Die App folgt der Systemeinstellung;
+# umschalten lässt sich oben rechts unter ⋮ → Settings.
 [theme]
-primaryColor = "#2563A6"
 font = "sans serif"
+baseRadius = "small"
+showSidebarBorder = true
 
-[theme.sidebar]
-backgroundColor = "#142538"
-secondaryBackgroundColor = "#223B55"
-textColor = "#F1F5F9"
-primaryColor = "#6299D5"
+[theme.light]
+primaryColor = "#0F766E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F4F8"
+textColor = "#0F1B2D"
+linkColor = "#0F766E"
+borderColor = "#D3DBE4"
+
+[theme.light.sidebar]
+backgroundColor = "#10233A"
+secondaryBackgroundColor = "#1B3350"
+textColor = "#EEF3F8"
+primaryColor = "#5EEAD4"
+linkColor = "#5EEAD4"
+borderColor = "#2B4766"
+
+[theme.dark]
+primaryColor = "#0F766E"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#152033"
+textColor = "#E6EDF5"
+linkColor = "#5EEAD4"
+borderColor = "#2A3A52"
+
+[theme.dark.sidebar]
+backgroundColor = "#0E1A2B"
+secondaryBackgroundColor = "#1B2A40"
+textColor = "#E6EDF5"
+primaryColor = "#5EEAD4"
+linkColor = "#5EEAD4"
+borderColor = "#2A3A52"
 
 [browser]
 gatherUsageStats = false

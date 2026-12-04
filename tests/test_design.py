@@ -1,0 +1,65 @@
+"""Designsystem (Roadmap #23): Navigation vollständig, Theme hell/dunkel mit ausreichendem Kontrast."""
+
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from realestate import design
+
+ROOT = Path(__file__).resolve().parents[1]
+THEME = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))["theme"]
+APP = (ROOT / "app.py").read_text(encoding="utf-8")
+
+
+def test_fuenf_bereiche_und_jede_seite_genau_einmal():
+    assert list(design.NAVIGATION) == ["Übersicht", "Akquisition", "Analyse", "Portfolio", "Verwaltung"]
+    titel = [s.titel for s in design.seiten()]
+    pfade = [s.pfad for s in design.seiten()]
+    assert len(titel) == len(set(titel)) == 13
+    assert len(pfade) == len(set(pfade))
+    assert all(re.fullmatch(r"[a-z]+", p) for p in pfade)
+    assert all(s.icon.startswith(":material/") for s in design.seiten())
+
+
+def test_navigation_zeigt_alle_seiten():
+    # Regression: ohne expanded=True versteckt Streamlit Seiten hinter „View more“
+    assert "expanded=True" in APP[APP.index("st.navigation(") :]
+
+
+def test_jede_seite_hat_eine_funktion_in_der_app():
+    start = APP.index("SEITEN_FUNKTIONEN = {")
+    block = APP[start : APP.index("}", start)]
+    zugeordnet = re.findall(r'"([^"]+)": page_\w+', block)
+    assert sorted(zugeordnet) == sorted(s.titel for s in design.seiten())
+
+
+@pytest.mark.parametrize("modus", ["light", "dark"])
+def test_kontrast_hell_und_dunkel(modus):
+    t, sb = THEME[modus], THEME[modus]["sidebar"]
+    paare = {
+        "Text/Hintergrund": (t["textColor"], t["backgroundColor"]),
+        "Text/Fläche": (t["textColor"], t["secondaryBackgroundColor"]),
+        "Link/Hintergrund": (t["linkColor"], t["backgroundColor"]),
+        "Weiß auf Akzent (Hauptknopf)": ("#FFFFFF", t["primaryColor"]),
+        "Seitenleiste Text": (sb["textColor"], sb["backgroundColor"]),
+        "Seitenleiste Akzent": (sb["primaryColor"], sb["backgroundColor"]),
+        "Seitenleiste Link": (sb["linkColor"], sb["backgroundColor"]),
+    }
+    zu_schwach = {
+        k: round(design.kontrast(*v), 2) for k, v in paare.items() if design.kontrast(*v) < design.KONTRAST_MIN
+    }
+    assert not zu_schwach, zu_schwach
+
+
+def test_kontrast_formel():
+    assert design.kontrast("#000000", "#FFFFFF") == pytest.approx(21.0)
+    assert design.kontrast("#777777", "#FFFFFF") == pytest.approx(4.48, abs=0.01)
+
+
+def test_logo_vorhanden_und_im_paket():
+    spec = (ROOT / "packaging" / "immobilien_tool.spec").read_text(encoding="utf-8")
+    for name in ("logo.svg", "logo_icon.svg"):
+        assert (ROOT / "assets" / name).exists()
+        assert name in spec

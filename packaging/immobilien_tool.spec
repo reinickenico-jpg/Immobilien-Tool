@@ -30,6 +30,8 @@ daten += [
     (str(wurzel / "config" / "defaults.json"), "config"),
     (str(wurzel / "data" / "examples.json"), "data"),
     (str(wurzel / ".streamlit" / "config.toml"), ".streamlit"),
+    (str(wurzel / "assets" / "logo.svg"), "assets"),
+    (str(wurzel / "assets" / "logo_icon.svg"), "assets"),
 ]
 
 a = Analysis(
