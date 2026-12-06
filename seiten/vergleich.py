@@ -7,12 +7,12 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from realestate import (
-    charts,
-)
+from realestate import charts, cockpit, datenqualitaet
 from realestate.formatting import eur, num, pct, qm
 from realestate.pipeline import run
-from seiten.basis import badge, db, ss
+from seiten.basis import badge, db, lage_punkte, risiko_punkte, ss
+
+MAX_OBJEKTE = 4  # mehr Spalten sind auf dem Bildschirm nicht mehr lesbar
 
 
 def page_compare() -> None:
@@ -26,14 +26,23 @@ def page_compare() -> None:
         st.info("Noch keine Objekte gespeichert – jedes erfasste Angebot wird automatisch gespeichert.")
         return
     opts = {f"{p['name']} (ID {p['id']})": p["id"] for p in props}
-    sel = st.multiselect("Objekte", list(opts), default=list(opts)[: min(4, len(opts))], placeholder="Bitte auswählen")
+    sel = st.multiselect(
+        f"Objekte (bis zu {MAX_OBJEKTE})",
+        list(opts),
+        default=list(opts)[: min(MAX_OBJEKTE, len(opts))],
+        max_selections=MAX_OBJEKTE,
+        placeholder="Bitte auswählen",
+    )
     if not sel:
+        st.info("Bitte mindestens ein Objekt auswählen.")
         return
     spalten = {}
     items = []
+    gerechnet = []
     for name in sel:
         pr = db.load_property(opts[name])
         a = run(pr, ss.ass, mit_prognose=True)
+        gerechnet.append((opts[name], pr, a))
         s_ = a.summary()
         kz = a.projection.get("kennzahlen", {})
         items.append(s_)
@@ -62,3 +71,73 @@ def page_compare() -> None:
         }
     st.dataframe(pd.DataFrame(spalten).astype(str), width="stretch")
     st.plotly_chart(charts.portfolio_scatter(items), width="stretch")
+
+    bewertung_abschnitt(gerechnet)
+    datenqualitaet_abschnitt(gerechnet)
+
+
+def bewertung_abschnitt(gerechnet: list) -> None:
+    """Gewichtete Gesamtbewertung; Gewichte frei einstellbar, Datenvollständigkeit getrennt ausgewiesen."""
+    st.subheader("Gewichtete Bewertung")
+    standard = cockpit.load_defaults().get("cockpit", {}).get("bewertung", {}).get("gewichte", {})
+    c = st.columns(4)
+    gewichte = {
+        k: float(c[i].slider(f"Gewicht {k}", 0, 100, int(standard.get(k, 25)), 5, key=f"vgl_g_{k}"))
+        for i, k in enumerate(["Wirtschaftlichkeit", "Lage", "Zustand", "Risiken"])
+    }
+    if not any(gewichte.values()):
+        st.warning("Alle Gewichte stehen auf 0 – bitte mindestens ein Kriterium gewichten.")
+        return
+    zeilen, erklaerung = {}, {}
+    for pid, pr, a in gerechnet:
+        akte = cockpit.akte_laden(db, pid)
+        b = cockpit.bewerten(
+            pr,
+            a.fin,
+            akte,
+            lage_punkte(pr, pid),
+            [(p.kategorie, p.bewertung) for p in risiko_punkte(pr, a, pid)],
+            gewichte,
+        )
+        name = pr.name
+        zeilen[name] = {
+            **{k.name: "fehlt" if k.punkte is None else f"{k.punkte:.0f}" for k in b.kriterien},
+            "Gesamt (0–100)": "–" if b.gesamt is None else f"{b.gesamt:.0f}",
+            "Datenvollständigkeit": pct(b.vollstaendigkeit, 0),
+        }
+        erklaerung[name] = b
+    st.dataframe(pd.DataFrame(zeilen).astype(str), width="stretch")
+    bester = max(
+        (n for n, b in erklaerung.items() if b.gesamt is not None), key=lambda n: erklaerung[n].gesamt, default=None
+    )
+    if bester:
+        b = erklaerung[bester]
+        st.markdown(
+            f"**Vorn liegt {bester}** mit {b.gesamt:.0f} Punkten bei {pct(b.vollstaendigkeit, 0)} Datenvollständigkeit."
+        )
+        if b.vollstaendigkeit < 1:
+            st.caption(
+                "Achtung: Kriterien ohne Daten zählen nicht mit – ein Objekt mit Lücken kann dadurch besser "
+                "aussehen, als es ist. Lücken zuerst schließen."
+            )
+    with st.expander("Wie die Punkte entstehen"):
+        for n, b in erklaerung.items():
+            st.markdown(f"**{n}**")
+            for k in b.kriterien:
+                st.markdown(f"- {k.name} (Gewicht {k.gewicht:.0f}): {k.erklaerung}")
+        st.caption(
+            "Wirtschaftlichkeit aus Bruttorendite, Cashflow und DSCR; Lage aus der Standortbewertung; Zustand aus der "
+            "Objektakte und der Energieklasse; Risiken aus „Stärken & Risiken“. Stufen und Standardgewichte: "
+            "`config/defaults.json → cockpit.bewertung`."
+        )
+
+
+def datenqualitaet_abschnitt(gerechnet: list) -> None:
+    st.subheader("Datenlage: belegt, geschätzt oder fehlend")
+    zeilen: dict[str, dict[str, str]] = {}
+    for _pid, pr, a in gerechnet:
+        q = datenqualitaet.bewerten(pr, a.fin)
+        zeilen[pr.name] = {f.bezeichnung: f"{datenqualitaet.SYMBOL[f.status]} {f.status}" for f in q.felder}
+        zeilen[pr.name]["Quote"] = pct(q.quote, 0)
+    st.dataframe(pd.DataFrame(zeilen).fillna("–").astype(str), width="stretch")
+    st.caption("✅ belegt · 🟡 angenommen/geschätzt · ❌ fehlt · ⚠️ widersprüchlich")

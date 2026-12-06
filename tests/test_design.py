@@ -17,7 +17,7 @@ def test_fuenf_bereiche_und_jede_seite_genau_einmal():
     assert list(design.NAVIGATION) == ["Übersicht", "Akquisition", "Analyse", "Portfolio", "Verwaltung"]
     titel = [s.titel for s in design.seiten()]
     pfade = [s.pfad for s in design.seiten()]
-    assert len(titel) == len(set(titel)) == 13
+    assert len(titel) == len(set(titel)) == 15
     assert len(pfade) == len(set(pfade))
     assert all(re.fullmatch(r"[a-z]+", p) for p in pfade)
     assert all(s.icon.startswith(":material/") for s in design.seiten())

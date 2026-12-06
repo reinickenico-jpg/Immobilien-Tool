@@ -13,6 +13,7 @@ import streamlit as st
 from realestate import (
     archiv,
     betrieb,
+    cockpit,
     dokumente,
     eingabe,
     extract,
@@ -768,6 +769,32 @@ def page_capture() -> None:
             links.caption(f"Aktuelles Objekt: **{ss.prop.name}**" + (f" (gespeichert, ID {ss.pid})" if ss.pid else ""))
             if rechts.button("Analyse öffnen", type="primary", icon=":material/calculate:", key="oben_analyse"):
                 st.switch_page(SEITEN_OBJ["Analyse"])
+            duplikat_hinweis()
+            if ss.pid:
+                akte = cockpit.akte_laden(db, ss.pid)
+                fav = st.toggle("Als Favorit merken", value=akte.favorit, key=f"erf_fav_{ss.pid}")
+                if fav != akte.favorit:
+                    akte.favorit = fav
+                    cockpit.akte_speichern(db, ss.pid, akte)
+
+
+def duplikat_hinweis() -> None:
+    """Warnt, wenn das Objekt einem gespeicherten ähnelt (Inserats-ID, Link, Adresse oder Ort+Fläche+Preis)."""
+    vorhandene = []
+    for r in db.list_properties():
+        if r["id"] == ss.pid:
+            continue
+        try:
+            vorhandene.append((r["id"], Property.model_validate_json(r["property_json"])))
+        except ValueError:
+            continue
+    treffer = cockpit.moegliche_duplikate(ss.prop, vorhandene, ss.pid)
+    for pid, name, grund in treffer:
+        st.warning(
+            f"Mögliches Duplikat: **{name}** (ID {pid}) – {grund}. Bitte prüfen, bevor du weiterarbeitest; "
+            "bei Bedarf das doppelte Objekt unter „Weitere Wege“ löschen.",
+            icon=":material/content_copy:",
+        )
 
 
 def laden_und_neu() -> None:
