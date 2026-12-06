@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from . import grundbuch, wegunterlagen
+from . import regionalstatistik as rs
 from .config import load_defaults, ziele
 from .finance import FinanceResult
 from .models import Property, RentType
@@ -478,6 +479,17 @@ def bewerten(
                     GUT if ok == 3 else SCHLECHT if ok <= 1 else NEUTRAL,
                     f"Nahversorgung/ÖPNV: {ok}/3 Kategorien im Umkreis vorhanden",
                     "OpenStreetMap",
+                )
+            )
+        alq = rs.wert(abgleich.get("genesis"), "arbeitslosenquote")
+        if alq and (recherche or {}).get("arbeitslosenquote_prozent") is None:
+            v = alq["wert"]
+            p.append(
+                Punkt(
+                    "Ort & Lage",
+                    GUT if v < 5 else SCHLECHT if v > 8 else NEUTRAL,
+                    f"Arbeitslosenquote {v:.1f} % (Kreis, {alq['jahr']})".replace(".", ","),
+                    "Regionalstatistik",
                 )
             )
     else:

@@ -28,6 +28,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from . import regionalstatistik as rs
 from .config import load_defaults
 from .models import Property
 
@@ -222,10 +223,15 @@ def bewerten(
     def zwert(feld: str) -> float | None:
         return (z.get(feld) or {}).get("wert")
 
-    def quote(key: str, ki_feld: str, zensus_feld: str | None = None) -> Indikator:
+    gen_daten = (a or {}).get("genesis")
+
+    def quote(key: str, ki_feld: str, zensus_feld: str | None = None, genesis_feld: str | None = None) -> Indikator:
         eig = getattr(e, key)
+        gw = rs.wert(gen_daten, genesis_feld) if genesis_feld else None
         if eig is not None:
             v, q, s = eig, e.quellen.get(key) or "eigene Angabe", None
+        elif gw is not None:
+            v, q, s = gw["wert"], f"Regionalstatistik, Kreis {gw['schluessel']} ({gw['jahr']})", gw["jahr"]
         elif zensus_feld and zwert(zensus_feld) is not None:
             k = z[zensus_feld]
             v, q, s = k["wert"], f"Zensus 2022 (Destatis), Umkreis {k['radius_m'] / 1000:.0f} km", stand_z
@@ -252,7 +258,7 @@ def bewerten(
                 q5,
                 stand_a if q5 and q5.startswith("Wikidata") else stand_r if q5 else None,
             ),
-            quote("arbeitslosenquote", "arbeitslosenquote_prozent"),
+            quote("arbeitslosenquote", "arbeitslosenquote_prozent", genesis_feld="arbeitslosenquote"),
             quote("leerstandsquote", "leerstandsquote_prozent", "leerstand_makro"),
             eigen("makro", "marktliquiditaet"),
         ],
@@ -323,7 +329,7 @@ def bewerten(
                 stand_a if t10 is not None else None,
             ),
             eigen("zukunft", "bevoelkerungsprognose"),
-            eigen("zukunft", "neubau_konkurrenz"),
+            _neubau(e, eigen, ind, sw, gen_daten),
         ],
     )
 
@@ -338,9 +344,32 @@ def bewerten(
         quellen.append(f"KI-Standortrecherche vom {stand_r or '–'} (Angaben mit Quelle prüfen)")
     if z and not all(z.get(k) is None for k in ("miete_makro", "leerstand_makro")):
         quellen.append("Zensus 2022, Statistisches Bundesamt (Destatis), dl-de/by-2-0 – Stichtag 15.05.2022")
+    if gen_daten and any(rs.wert(gen_daten, n) for n in gen_daten):
+        quellen.append(rs.QUELLE)
     if any(getattr(e, k) is not None for k in StandortEingaben.model_fields if k != "quellen"):
         quellen.append("eigene Angaben")
     return Standort(makro, mikro, zukunft, gesamt, gen, zielgruppen(prop, nutz), quellen, hinweise)
+
+
+def _neubau(e: StandortEingaben, eigen: Any, ind: Any, sw: dict, genesis: dict | None) -> Indikator:
+    """Neubau-Konkurrenz: eigene Einschätzung hat Vorrang, sonst Neubauquote des Kreises (Regionalstatistik)."""
+    if e.neubau_konkurrenz is not None:
+        return eigen("zukunft", "neubau_konkurrenz")
+    nq = rs.neubauquote(genesis)
+    if nq is None:
+        return eigen("zukunft", "neubau_konkurrenz")
+
+    def tsd(x: float) -> str:
+        return f"{x:,.0f}".replace(",", ".")
+
+    text = (
+        f"{_de(nq['quote'])} % des Bestands pro Jahr neu gebaut (Ø {nq['jahre']}: "
+        f"{tsd(nq['fertig_je_jahr'])} Wohnungen bei {tsd(nq['bestand'])} Bestand, Kreis {nq['schluessel']})"
+    )
+    punkte = _schwelle(nq["quote"], sw.get("neubauquote", []), hoeher_besser=False)
+    return ind(
+        "zukunft", "neubau_konkurrenz", text, punkte, f"Regionalstatistik, Kreis {nq['schluessel']}", nq["jahre"][-4:]
+    )
 
 
 def _de(x: float, stellen: int = 2) -> str:

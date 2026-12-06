@@ -7,6 +7,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Regionalstatistik angebunden:** Mit eigenem kostenlosem Konto bei regionalstatistik.de holt der Live-Abgleich
+  Arbeitslosenquote, Wohnungsbestand und fertiggestellte Wohnungen des Kreises (Tabellen 13211-02-05-4,
+  31231-02-01-4, 31121-01-02-4). Die Arbeitslosenquote fließt in die Makrolage und in *Stärken & Risiken*, die neue
+  **Neubauquote** in *Zukunft → Neubau-Konkurrenz*. Neue Anzeige unter *Analyse → Lage*, Knopf „Zugang testen“ in
+  den Einstellungen. Wird der Zugang später eingetragen, holt das Tool nur die Regionalstatistik nach.
 - **Zensus 2022 – Miete und Leerstand rund um das Objekt:** Amtliche Rasterdaten des Statistischen Bundesamts
   (dl-de/by-2-0, Stichtag 15.05.2022) einmal laden (ca. 26 MB), danach offline. *Analyse → Lage* zeigt Miete je m²
   im Umfeld (100-m-Quadrate, 500 m) und in der Region (1-km-Quadrate, 10 km) sowie den Leerstand; die
@@ -24,6 +29,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Auch über die claude.ai-Auswertung (neue optionale Felder, ebenso Energieklasse und Kennwert).
 
 ### Geändert
+- Standortbewertung: Reihenfolge der Quellen eigene Angaben > Regionalstatistik > Zensus > KI-Recherche;
+  Schwellen der Neubauquote unter `standort.schwellen.neubauquote`. Modell-Version 1.6.0.
 - Standortbewertung: neue Mikro-Indikatoren *Mietniveau Umfeld vs. Region (Zensus)* (20) und *Leerstand im Umfeld
   (Zensus)* (15); eigene Angaben haben Vorrang vor dem Zensus, der Zensus vor der KI-Recherche. Modell-Version 1.5.0.
 
