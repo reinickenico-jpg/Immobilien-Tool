@@ -35,6 +35,7 @@ from realestate import (  # noqa: E402
     eingabe,
     entscheidung,
     household,
+    importabgleich,
     ki,
     komitee,
     marktdaten,
@@ -639,6 +640,151 @@ def nach_import(meldungen: list[tuple[str, str]]) -> None:
     st.rerun()
 
 
+# Beleg-Schlüssel aus extract.FIELD_PATTERNS → Anzeige; fehlt einer, wird er als unbekannt gemeldet
+KERNFELDER = [
+    ("kaufpreis", "Kaufpreis"),
+    ("plz_ort", "PLZ/Ort"),
+    ("baujahr", "Baujahr"),
+    ("wohnflaeche", "Wohnfläche"),
+    ("mieteinnahmen", "Mieteinnahmen"),
+]
+
+
+def url_import(url: str) -> None:
+    """Abruf mit sichtbarem Fortschritt (Roadmap #23); bei bekanntem Inserat Abgleich statt Überschreiben."""
+    dup = db.find_duplicate(listing_id_from_url(url))
+    with st.status("Inserat wird abgerufen …", expanded=True) as status:
+        st.write("1/3 · Adresse prüfen")
+        grund = betrieb.url_pruefen(url)
+        if grund:
+            status.update(label=f"Abruf nicht erlaubt: {grund}", state="error")
+            return
+        st.write("2/3 · Seite abrufen und Felder mit Beleg auslesen")
+        ex = fetch_url(url)
+        for h in ex.hinweise:
+            st.write(f"⚠️ {h}")
+        ss["_import_belege"] = [e.model_dump(mode="json") for e in ex.evidence]
+        if not ex.erfolgreich:
+            status.update(
+                label="Keine verwertbaren Daten – Exposé unter „Dateien & Links“ oder „Text/PDF einfügen“ laden",
+                state="error",
+            )
+            if not dup:
+                set_current(ex.property, None)  # URL bleibt erhalten, nichts erfunden
+            return
+        st.write(f"{len(ex.evidence)} Felder mit Beleg gefunden")
+        st.write("3/3 · Abgleich mit gespeicherten Objekten")
+        if dup:
+            status.update(label=f"Inserat ist schon gespeichert (ID {dup}) – bitte Abgleich prüfen", state="complete")
+            abgleich_vormerken(ex.property, dup, "url")
+            return
+        status.update(label=f"Fertig – {len(ex.evidence)} Felder übernommen", state="complete")
+    set_current(ex.property, None)
+    autosave("Import URL")
+    nach_import([("success", f"{len(ex.evidence)} Felder mit Beleg übernommen – bitte unten prüfen.")])
+
+
+def abgleich_vormerken(neu: Property, pid: int, quelle: str) -> None:
+    ss["_import_abgleich"] = {"pid": pid, "neu": neu.model_dump_json(), "quelle": quelle}
+
+
+def import_abgleich_ui(quelle: str) -> None:
+    """Erneuter Import eines gespeicherten Inserats: Ergänzungen zeigen, Widersprüche je Feld entscheiden."""
+    offen = ss.get("_import_abgleich")
+    if not offen or offen["quelle"] != quelle:
+        return
+    alt = db.load_property(offen["pid"])
+    neu = Property.model_validate_json(offen["neu"])
+    ab = importabgleich.vergleichen(alt, neu)
+    with st.container(border=True):
+        st.markdown(f"**Abgleich mit gespeichertem Objekt „{alt.name}“ (ID {offen['pid']})**")
+        st.caption(
+            "Eigene Korrekturen werden nicht still überschrieben. Neue Werte füllen nur Lücken; bei Widersprüchen "
+            "entscheidest du je Feld (Standard: gespeicherter Wert)."
+        )
+        if ab.ergaenzt:
+            st.markdown("Wird ergänzt (bisher unbekannt):")
+            for u in ab.ergaenzt:
+                st.markdown(f"- {u.bezeichnung}: **{u.neu}**")
+        if ab.nur_gespeichert:
+            st.caption("Im Import nicht gefunden, gespeicherter Wert bleibt: " + ", ".join(ab.nur_gespeichert))
+        wahl: dict[str, str] = {}
+        if ab.widersprueche:
+            df = pd.DataFrame(
+                [
+                    {
+                        "Feld": u.bezeichnung,
+                        "gespeichert": u.alt,
+                        "Import": u.neu,
+                        "Beleg": u.beleg,
+                        "Übernehmen": importabgleich.ALT,
+                    }
+                    for u in ab.widersprueche
+                ]
+            )
+            bearbeitet = st.data_editor(
+                df,
+                hide_index=True,
+                width="stretch",
+                disabled=["Feld", "gespeichert", "Import", "Beleg"],
+                column_config={
+                    "Übernehmen": st.column_config.SelectboxColumn(
+                        options=[importabgleich.ALT, importabgleich.NEU], required=True
+                    )
+                },
+                key=f"abgleich_{quelle}_{offen['pid']}",
+            )
+            wahl = {u.feld: w for u, w in zip(ab.widersprueche, bearbeitet["Übernehmen"], strict=True)}
+        else:
+            st.success("Keine Widersprüche zum gespeicherten Objekt.")
+        c1, c2 = st.columns(2)
+        if c1.button("Abgleich übernehmen", type="primary", key=f"abgleich_ok_{quelle}"):
+            set_current(importabgleich.zusammenfuehren(alt, neu, wahl), offen["pid"])
+            autosave(f"Import {quelle.upper() if quelle == 'url' else 'Text'} (Abgleich)")
+            ss.pop("_import_abgleich", None)
+            n_neu = sum(1 for w in wahl.values() if w == importabgleich.NEU)
+            nach_import(
+                [
+                    (
+                        "success",
+                        f"Abgleich übernommen: {len(ab.ergaenzt)} ergänzt, {n_neu} Widerspruch/Widersprüche mit Importwert.",
+                    )
+                ]
+            )
+        if c2.button("Verwerfen", key=f"abgleich_weg_{quelle}"):
+            ss.pop("_import_abgleich", None)
+            nach_import([("info", "Import verworfen – das gespeicherte Objekt ist unverändert.")])
+
+
+def belege_anzeigen() -> None:
+    """Quellenbelege des letzten Imports und welche Kernwerte unbekannt geblieben sind."""
+    belege = ss.get("_import_belege")
+    if belege is None:
+        return
+    with st.expander(f"Quellenbelege des letzten Imports ({len(belege)})", expanded=False):
+        if belege:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Feld": b["feld"],
+                            "Wert": b.get("wert") or "",
+                            "Beleg": (b.get("auszug") or "")[:200],
+                            "Quelle": b.get("quelle") or "",
+                            "Abruf": b.get("abrufdatum") or "",
+                        }
+                        for b in belege
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+        gefunden = {b["feld"] for b in belege}
+        fehlt = [name for feld, name in KERNFELDER if feld not in gefunden]
+        if fehlt:
+            st.warning("Unbekannt geblieben (bitte unten ergänzen, nie als 0 gerechnet): " + ", ".join(fehlt))
+
+
 def page_capture() -> None:
     st.title("Objekt erfassen")
     for art, text in ss.pop("_import_meldungen", []):
@@ -661,24 +807,9 @@ def page_capture() -> None:
     with t_url:
         url = st.text_input("Inserats-URL", placeholder="https://www.immobilienscout24.de/expose/…")
         if knopf("Inserat abrufen", url, "Bitte zuerst die Inserats-URL einfügen.", type="primary"):
-            dup = db.find_duplicate(listing_id_from_url(url))
-            meldungen = []
-            if dup:
-                meldungen.append(
-                    (
-                        "warning",
-                        f"Dieses Inserat ist bereits gespeichert (ID {dup}). Es wird aktualisiert, nicht dupliziert.",
-                    )
-                )
-            with st.spinner("Rufe Seite ab …"):
-                ex = fetch_url(url)
-            meldungen += [("warning", h) for h in ex.hinweise]
-            if ex.erfolgreich:
-                meldungen.append(("success", f"{len(ex.evidence)} Felder mit Beleg übernommen – bitte unten prüfen."))
-            set_current(ex.property, dup)
-            if ex.erfolgreich:
-                autosave("Import URL")
-            nach_import(meldungen)
+            url_import(url)
+        import_abgleich_ui("url")
+        belege_anzeigen()
     with t_text:
         pdf = st.file_uploader("Exposé-PDF (Text wird lokal gelesen, ohne KI)", type=["pdf"], key="pdf_plain")
         vorlage = ""
@@ -702,11 +833,17 @@ def page_capture() -> None:
                 ex.property.url = quelle
                 ex.property.listing_id = listing_id_from_url(quelle)
             meldungen = [("warning", h) for h in ex.hinweise]
-            meldungen.append(("success", f"{len(ex.evidence)} Felder erkannt – bitte unten prüfen und ergänzen."))
-            set_current(ex.property, db.find_duplicate(ex.property.listing_id))
-            if ex.erfolgreich:
-                autosave("Import Text")
-            nach_import(meldungen)
+            ss["_import_belege"] = [e.model_dump(mode="json") for e in ex.evidence]
+            dup = db.find_duplicate(ex.property.listing_id)
+            if dup and ex.erfolgreich:
+                abgleich_vormerken(ex.property, dup, "text")
+            else:
+                meldungen.append(("success", f"{len(ex.evidence)} Felder erkannt – bitte unten prüfen und ergänzen."))
+                set_current(ex.property, dup)
+                if ex.erfolgreich:
+                    autosave("Import Text")
+                nach_import(meldungen)
+        import_abgleich_ui("text")
     with t_files:
         dateien_und_links_tab()
     with t_ki:

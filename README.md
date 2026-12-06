@@ -55,7 +55,7 @@ python -m pytest
 |---|---|
 | Oberfläche | Navigation in fünf Bereichen (Übersicht, Akquisition, Analyse, Portfolio, Verwaltung) mit eigener Adresse je Seite; aktuelles Objekt, fällige Aufgaben und Preis-Meldungen immer in der Seitenleiste; Objekt-Kopf mit Adresse, Preis und Datenqualität; Navy/Teal-Theme hell und dunkel (Kontrast ≥ 4,5:1, automatisch geprüft) |
 | Dashboard | Kennzahlen mit Filter und Sortierung, nächste Aktionen (fällige Aufgaben, Preis-Meldungen, unbelegte Mieten) mit Link zur Seite, Trends von Kaufpreis und Cashflow je gespeicherter Analyse, Preisverlauf aus der Preisüberwachung |
-| Erfassung | Import aus URL, Text/PDF (auch Wert in Folgezeile, Straße mit Hausnummer, Fläche/Zimmer/Miete je WE) und claude.ai-Antworten (tolerant); Maske mit Liste „Noch offen“, Plausibilitätshinweisen und kompakter Einheitentabelle |
+| Erfassung | Import aus URL mit Fortschritt, Quellenbelegen und Abgleich bei bereits gespeicherten Inseraten (Widersprüche je Feld entscheiden, nichts wird still überschrieben), Text/PDF (auch Wert in Folgezeile, Straße mit Hausnummer, Fläche/Zimmer/Miete je WE) und claude.ai-Antworten (tolerant); Maske mit Liste „Noch offen“, Plausibilitätshinweisen und kompakter Einheitentabelle |
 | Kalkulation | Erwerbskosten je Bundesland, Provision inkl. Mindestbetrag, Vollfinanzierung inkl. tatsächlicher Nebenkosten (kein 110-%-Deckel), Rate, Restschuld, Volltilgung, 2. Darlehen, Sondertilgung, Anschlusszins |
 | Cashflow | Mietausfall 3 %, Hausgeld (n.u. inkl. WEG-Rücklage, keine Doppelzählung), Mietverwaltung 35 €/WE, Leerstandskosten, private Rücklage 1 % KP |
 | Sanierung | Bauteilregister mit Eigentum, Erneuerung, Zustand und Kostenquelle; Zeitplan 30 Jahre mit Kostensteigerung; Finanzierung aus WEG- bzw. privater Rücklage, Sonderumlagen und Eigenmittel ohne Doppelbelastung |
@@ -128,6 +128,7 @@ src/realestate/
   report.py / charts.py      Export, Diagramme
   design.py                  Designsystem: Navigationsbereiche, Kontrastprüfung, zentrales CSS (Theme: .streamlit/config.toml)
   trends.py                  Dashboard-Trends (Analyse-Verlauf, Preisverlauf) und nächste Aktionen
+  importabgleich.py          Erneuter Import: Lücken ergänzen, Widersprüche je Feld, nie still überschreiben
   pipeline.py                Bündelt eine komplette Analyse (eine Quelle für UI, Report, Speicherung)
   checklists.py / broker.py / household.py / atlas.py
 config/defaults.json         Editierbare Defaults, GrESt-Tabelle, Ziele, Ampel, Modellversion

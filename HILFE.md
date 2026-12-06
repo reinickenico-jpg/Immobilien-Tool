@@ -66,6 +66,26 @@ Gut zu wissen:
   („89.000“) oder „ja/nein“ verwendet. Fehlendes gilt als unbekannt, nie als 0.
 - Die Knöpfe „Text auswerten“, „Übernehmen“ usw. sind immer anklickbar. Ist das Feld leer, sagt das Tool Bescheid.
 
+### Import per Link: Fortschritt, Belege, Abgleich
+
+- **Fortschritt:** Beim Abruf zeigt ein Statusfeld die drei Schritte: Adresse prüfen, Seite abrufen und auslesen,
+  Abgleich mit gespeicherten Objekten. Ist die Seite gesperrt oder liefert sie nichts, steht dort, wie es
+  weitergeht (Exposé als PDF oder Text). Sperren werden nie umgangen.
+- **Quellenbelege:** Unter *Quellenbelege des letzten Imports* steht je Feld der gefundene Wert, der Textauszug
+  als Beleg, die Quelle und das Abrufdatum. Darunter eine gelbe Liste der Kernwerte, die **unbekannt** geblieben
+  sind (Kaufpreis, PLZ/Ort, Baujahr, Wohnfläche, Mieteinnahmen). Sie werden nie als 0 gerechnet.
+- **Inserat schon gespeichert?** Dann überschreibt der Import nichts still. Es erscheint ein **Abgleich**:
+  - bisher unbekannte Werte werden ergänzt,
+  - Werte, die der Import nicht findet, bleiben wie gespeichert,
+  - bei **Widersprüchen** (z. B. anderer Kaufpreis nach Preissenkung) wählst du je Feld „gespeichert“ oder
+    „Import“. Standard ist „gespeichert“, weil du den Wert vielleicht schon geprüft hast,
+  - **Einheiten und Mieten** gelten als ein Block: belegte Mieten aus Mietverträgen bleiben, solange du nicht
+    „Import“ wählst.
+
+  **Abgleich übernehmen** speichert eine neue Analyseversion (im Dashboard unter *Trends* sichtbar),
+  **Verwerfen** lässt das gespeicherte Objekt unverändert. Dasselbe gilt für eingefügten Exposé-Text, wenn als
+  Quelle die Inserats-URL angegeben ist.
+
 ## Die Seiten
 
 Die Navigation links ist in fünf Bereiche gegliedert. Jede Seite hat eine eigene Adresse (z. B.
