@@ -12,7 +12,19 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   werden genannt; ihre Ortsmittelpunkte lassen sich auf Knopfdruck über OpenStreetMap nachschlagen (nur PLZ und Ort,
   lokal gespeichert). Ein Hinweis erklärt, dass der Atlas keine Live-Marktpreise abruft und warum.
 
+- **Mietvertrag auswerten:** Nettokaltmiete, Mietbeginn, Vertragsart und Wohnfläche füllen Lücken der passenden
+  Wohnung (bei Paketen nur bei eindeutiger Wohnungsnummer); Abweichungen zur eingetragenen Miete werden gemeldet, nie
+  überschrieben. Betriebs-, Heizkosten und Kaution erscheinen als Info.
+- **Energieausweis:** Der Endenergie-Kennwert wird übernommen, wenn er im Objekt noch fehlt.
+- **Kürzel im Dateinamen** (`MV`, `EV`/`ETV`/`aoETV`, `WP`, `HGA`, `TE`, `EA`) bestimmen den Dokumenttyp mit – wichtig
+  für gescannte PDFs ohne Text.
+
 ### Behoben
+- Einzeln hochgeladene Dateien (ohne Archiv) ergaben ein Objekt mit dem Namen der Datenblatt-Datei, z. B.
+  „Datenblatt WE 122 S 1 - 9 !!“ in allen Auswahllisten. Jetzt heißt es nach Ort, Straße und Zimmern.
+- Gescannte Protokolle („Protokoll EV 2024.pdf“) landeten als „Sonstiges“ und zeigten „0 Funde“, als wären sie
+  geprüft. Jetzt: WEG-Protokoll, „nicht ausgewertet (kein Text)“.
+- „Leerstandszuschlag“ im Energieausweis wurde als Leerstand-Risiko gemeldet.
 - Karten färbten eine fehlende Rendite wie 0 % ein, statt sie als unbekannt zu zeigen. Jetzt grau und als
   „unbekannt“ beschriftet.
 

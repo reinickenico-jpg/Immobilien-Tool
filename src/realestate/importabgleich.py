@@ -156,3 +156,44 @@ def zusammenfuehren(alt: Property, neu: Property, wahl: dict[str, str] | None = 
     for k, ev in neu.evidence.items():
         ergebnis.evidence.setdefault(k, ev)
     return ergebnis
+
+
+def objektname(p: Property, dateiname: str) -> str:
+    """Name für ein aus losen Dateien erfasstes Objekt: aus Ort, Straße und Zimmern statt aus dem Dateinamen.
+
+    Ein Dateiname wie „Datenblatt WE 122 S 1 - 9 !!“ sagt in Auswahllisten nichts. Ohne Ort und Adresse bleibt
+    der Dateiname (ohne Endung) als Rückfall. Archive behalten ihren Namen – der ist meist bewusst vergeben."""
+    from pathlib import Path
+
+    from .models import UnitType
+
+    teile = [x for x in (p.ort, p.adresse) if x]
+    if not teile:
+        return Path(dateiname).stem[:80]
+    wohnungen = [u for u in p.units if u.typ != UnitType.STELLPLATZ]
+    if len(wohnungen) == 1 and wohnungen[0].zimmer:
+        zusatz = f"{wohnungen[0].zimmer:g}-Zimmer".replace(".", ",")
+    elif len(wohnungen) > 1:
+        zusatz = f"{len(wohnungen)} WE"
+    else:
+        zusatz = ""
+    return (", ".join(teile) + (f" – {zusatz}" if zusatz else ""))[:80]
+
+
+KENNWERT_TOLERANZ = 1.0  # kWh/(m²·a); kleinere Abweichungen sind Rundung
+
+
+def energiekennwert_anwenden(p: Property, fund: tuple[float, str] | None) -> tuple[Property, list[str]]:
+    """Energiekennwert aus dem Energieausweis: Lücke füllen, Abweichung melden, nie überschreiben."""
+    if fund is None:
+        return p, []
+    wert, _stelle = fund
+    zahl = f"{wert:g}".replace(".", ",")
+    if p.energiekennwert is None:
+        neu = p.model_copy(deep=True)
+        neu.energiekennwert = wert
+        return neu, [f"Energiekennwert {zahl} kWh/(m²·a) übernommen"]
+    if abs(p.energiekennwert - wert) >= KENNWERT_TOLERANZ:
+        alt = f"{p.energiekennwert:g}".replace(".", ",")
+        return p, [f"Energieausweis: {zahl} kWh/(m²·a), im Objekt {alt} – bitte prüfen (nicht überschrieben)."]
+    return p, []

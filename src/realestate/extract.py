@@ -195,6 +195,10 @@ def _wohnflaeche_ohne_bezeichnung(text: str) -> tuple[float, str] | None:
     return next(iter(werte.items()))
 
 
+# „Adresse Musterweg 7“: die Bezeichnung davor gehört nicht zur Adresse
+_ADRESS_BEZEICHNUNG = re.compile(r"^(?:Adresse|Anschrift|Lage|Standort)\b[ \t:]*(?=\S)")
+
+
 def _adresse_aus_objektzeile(text: str) -> tuple[str, str] | None:
     """Adresse aus „Objekt Ort – Stadtteil, Musterstraße 15“; Schreibweise ohne PDF-Trennung bevorzugen."""
     zeile = re.search(r"(?im)^[ \t]*Objekt(?:adresse|anschrift)?\b[ \t:]*([^\n]+)", text)
@@ -373,7 +377,7 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
     if "adresse" in found:
         m = re.search(FIELD_PATTERNS[[k for k, _ in FIELD_PATTERNS].index("adresse")][1], text, re.MULTILINE)
         if m:
-            prop.adresse = m.group(1).strip()
+            prop.adresse = _ADRESS_BEZEICHNUNG.sub("", m.group(1).strip())
     if "stellplaetze" in found:
         prop.stellplaetze = int(found["stellplaetze"][0])
     if "denkmal" in found:
