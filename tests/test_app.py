@@ -29,6 +29,17 @@ def ohne_ausgeschlossene_pakete(monkeypatch) -> list[str]:  # noqa: ANN001
     return pakete
 
 
+def offline_machen(monkeypatch) -> None:  # noqa: ANN001
+    """Live-Abgleich ohne Netz: Datenquellen liefern Fehler, die App muss trotzdem rendern."""
+    import realestate.marktdaten as md
+
+    def offline(*a, **k):
+        raise md.DatenquelleFehler("offline (Test)")
+
+    monkeypatch.setattr(md, "_nominatim", offline)
+    monkeypatch.setattr(md, "_get", offline)
+
+
 def seite_oeffnen(at, titel: str):  # noqa: ANN001, ANN201
     """Seitenwechsel wie ein Klick in der Navigation.
 

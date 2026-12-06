@@ -62,8 +62,9 @@ je Feld.
    „Miete monatlich“, Provision „4 % zzgl. 19 % MwSt.“ = 4,76 %). Daraus wird **ein Objekt, benannt nach dem Archiv,
    und automatisch gespeichert** – auch wenn der Kaufpreis fehlt.
 3. Alle anderen Dateien hängen an diesem Objekt: WEG-Protokolle und Wirtschaftsplan werden auf Risiken geprüft,
-   Energieausweis erkannt, **Bilder** (Grundriss) und die **eigene Kalkulation** nur abgelegt (deren Werte werden nicht
-   übernommen und nicht als Risiko gewertet).
+   Energieausweis erkannt. **Bilder** (Grundriss, Fotos) erscheinen als Vorschau unter *Analyse → Dokumente*; die
+   **eigene Kalkulation** wird dort neben die Rechnung des Tools gestellt (Werte werden nicht übernommen und nicht als
+   Risiko gewertet).
 4. Die Tabelle zeigt je Datei, was passiert ist; der grüne Kasten **Nächste Schritte** sagt, was noch fehlt – z. B.
    gescannte PDFs ohne Text (dann über **KI über claude.ai** auslesen) und die Liste *Noch offen* im Formular.
 5. Denselben Ordner noch einmal einlesen legt **kein zweites Objekt** an: Lücken werden ergänzt, deine Korrekturen
@@ -610,6 +611,24 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
   Elektrik, Bädern), Energie, Rücklagen & WEG, Hausgeld, Mieten, Ort, Rendite, Recht und den Dokumentfunden.
   Die Faustwerte (z. B. Rücklage unter 7 € je m² und Jahr = schwach) stehen in `config/defaults.json`.
 - Gescannte PDFs ohne Text: über **KI über claude.ai** auslesen lassen.
+- **Bilder und Grundrisse** (unter *Analyse → Dokumente*): Vorschau der ersten 12 Bilder des Objekts (JPG, PNG, WebP,
+  GIF, BMP). HEIC- und TIFF-Dateien zeigt der Browser nicht an – sie werden nur mit Namen genannt.
+- **Vergleich mit deiner Kalkulation** (gleiche Stelle): Liegt eine eigene Excel-Tabelle (`.xlsx`) beim Objekt, liest das
+  Tool die erste Zahl rechts neben bekannten Bezeichnungen und stellt sie der eigenen Rechnung gegenüber – mit Zelle als
+  Beleg. **Nichts wird übernommen.** Bei mehreren Tabellenblättern (z. B. je Wohnung) wählst du das Blatt aus.
+
+  | Bezeichnung in deiner Tabelle (Beispiele) | verglichen mit |
+  |---|---|
+  | Kaufpreis, Kaufpreis + Stellplatz | Kaufpreis im Formular |
+  | Kaltmiete Wohnung · Miete Stellplatz | IST-Kaltmiete der Wohnungen · der Stellplätze (je Monat) |
+  | umlagefähig · NU / nicht umlagefähig | Hausgeld umlagefähig · nicht umlagefähig (je Monat) |
+  | Grunderwerbsteuer · Maklerprovision | Satz des Bundeslandes · Provision |
+  | Zins · Tilgung · Darlehenssumme · Eigenkapital | Annahmen bzw. Ergebnis der Finanzierung |
+  | Cashflow | Cashflow vor Steuern je Monat |
+
+  ⚠️ *abweichend* heißt: ab 1 % Unterschied (Beträge) bzw. 0,1 Prozentpunkten (Sätze). Dann prüfen, welcher Wert
+  stimmt – z. B. alter Kaufpreis, anderer Grunderwerbsteuersatz oder Nebenkosten selbst bezahlt statt finanziert.
+  *offen* heißt: dem Tool fehlt der Wert noch (z. B. Mieten nicht belegt).
 
 ## Erhaltungssatzung und Sanierungsgebiet (Städtebaurecht)
 
