@@ -10,12 +10,12 @@ wurzel = Path(SPECPATH).parent
 sys.path.insert(0, str(wurzel / "src"))  # damit collect_submodules das Paket der App findet
 sys.path.insert(0, str(wurzel))  # Seiten der Oberfläche (seiten/*.py)
 daten, binaries, hidden = [], [], []
-for paket in ("streamlit", "plotly"):  # Oberfläche + Diagramme/Karten mit ihren statischen Dateien
+for paket in ("streamlit", "plotly", "pypdfium2", "pypdfium2_raw"):  # Oberfläche, Karten, PDF-Seiten für Texterkennung
     d, b, h = collect_all(paket)
     daten += d
     binaries += b
     hidden += h
-hidden += ["jinja2", "bs4", "pypdf", "pydantic", "requests", "fpdf", "openpyxl"]
+hidden += ["jinja2", "bs4", "pypdf", "pydantic", "requests", "fpdf", "openpyxl", "PIL"]
 daten += collect_data_files("fpdf")  # Schriftmetriken der PDF-Standardschriften
 # Vorlagen der formatierten Tabellen (pandas Styler), werden erst beim Anzeigen geladen
 daten += collect_data_files("pandas.io.formats", includes=["templates/*"])

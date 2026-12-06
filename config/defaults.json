@@ -102,6 +102,14 @@
     "_hinweis_genesis": "Tabellen nur mit eigenem GENESIS-Token; Format: name -> {tabelle, quelle}. Codes vor Nutzung im GENESIS-Katalog prüfen.",
     "genesis_tabellen": {}
   },
+  "ocr": {
+    "_hinweis": "Texterkennung für gescannte PDFs mit dem kostenlosen Programm Tesseract (lokal, nichts wird hochgeladen). Pfad leer = automatisch suchen.",
+    "tesseract_pfad": "",
+    "sprache": "deu",
+    "dpi": 300,
+    "max_seiten": 40,
+    "zeitlimit_seite_s": 60
+  },
   "risiko": {
     "_hinweis": "Faustwerte aus der Praxis, keine Norm. Editierbar.",
     "komponenten_zyklus_jahre": {

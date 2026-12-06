@@ -77,7 +77,7 @@ python -m pytest
 | Bank | Bank-Sicht (LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss), Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
 | Live-Abgleich | Automatisch: Gemeinde/Bundesland/AGS (OSM Nominatim), Einwohner-Zeitreihe (Wikidata), Umfeld (OSM Overpass); Cache mit automatischer Erneuerung nach 30 Tagen; optional GENESIS mit Token |
-| Dokumente & Risiken | Mehrere Dateien/Links auf einmal; lokale Risikosuche in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen, Exposés und Makler-Mails; Reiter „Stärken & Risiken“ mit Bauteil-Lebensdauer, Rücklagen-, Hausgeld-, Lage- und Mietbewertung; Erhaltungs-/Milieuschutzsatzung und Sanierungsgebiet (§§ 142, 172 BauGB) als Prüfhinweis, aus dem Exposé erkannt; Bildvorschau (Grundrisse, Fotos); eigene Excel-Kalkulation als Vergleich neben der Tool-Rechnung (Zelle als Beleg, nie übernommen); Mietvertrag (Kaltmiete, Mietbeginn, Vertragsart) und Energieausweis (Endenergie-Kennwert) füllen nur Lücken, Abweichungen werden gemeldet; Kürzel im Dateinamen (MV, EV, WP …) auch bei Scans |
+| Dokumente & Risiken | Mehrere Dateien/Links auf einmal; lokale Risikosuche in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen, Exposés und Makler-Mails; Reiter „Stärken & Risiken“ mit Bauteil-Lebensdauer, Rücklagen-, Hausgeld-, Lage- und Mietbewertung; Erhaltungs-/Milieuschutzsatzung und Sanierungsgebiet (§§ 142, 172 BauGB) als Prüfhinweis, aus dem Exposé erkannt; Bildvorschau (Grundrisse, Fotos); eigene Excel-Kalkulation als Vergleich neben der Tool-Rechnung (Zelle als Beleg, nie übernommen); Mietvertrag (Kaltmiete, Mietbeginn, Vertragsart) und Energieausweis (Endenergie-Kennwert) füllen nur Lücken, Abweichungen werden gemeldet; Kürzel im Dateinamen (MV, EV, WP …) auch bei Scans; gescannte PDFs per kostenloser lokaler Texterkennung (Tesseract, optional); Rücklage, Zuführung und geplante Maßnahmen aus WEG-Unterlagen fließen anteilig in *Stärken & Risiken* |
 | KI kostenlos | Auftragstexte für claude.ai (eigenes Abo): Exposé-Auslese, Dokumentprüfung, Standortrecherche; Antwort einfügen → geprüft übernommen |
 | KI per API (optional, kostenpflichtig) | Claude liest Exposé-Text, PDF, Scans und Screenshots inkl. Einzelmieten mit Beleg; Standortrecherche per Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitsmarkt) mit Quellen |
 | Prozess | Phasen von Suche bis Bestand, automatische Aufgaben mit Fristen, Suchprofil-Schnellcheck, Preisüberwachung, Besichtigungsprotokoll. Jede Funktion nur an einem Ort: WEG-Maßnahmen/Sonderumlagen und Dokumente in der Analyse, Kaufpreisangebot unter Zielpreise & Verhandlung, Bankangebote-Vergleich im Bankgespräch, Fristen nach dem Kauf im Portfolio |
@@ -111,6 +111,8 @@ src/realestate/
   scoring.py / validation.py Lage-Score, Gesamtbewertung, Ampel, Red Flags, Plausibilität
   rentcompare.py             Vergleichsmieten, § 558 / § 559 BGB
   extract.py / geocode.py    URL-/Text-Extraktion, optionales Geocoding (OSM Nominatim)
+  ocr.py / wegunterlagen.py  Texterkennung gescannter PDFs (Tesseract), WEG-Kennzahlen aus Protokollen/Wirtschaftsplan
+  mietvertrag.py             Mietvertrag auslesen und mit den Einheiten abgleichen
   storage.py                 SQLite (nur ergänzende Schemaänderungen)
   marktdaten.py              Live-Abgleich öffentlicher Datenquellen mit Cache
   eingabe.py                 Prüfungen der Erfassung: fehlende Angaben, Plausibilität, Wertebereiche
@@ -173,6 +175,9 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
 - **URL-Extraktion**: große Portale (z. B. ImmoScout24) blockieren automatisierte Abrufe häufig. Es werden
   keine Sperren umgangen – dann Exposé-Text einfügen. Die Extraktion ist regelbasiert; Mietart (kalt/warm) wird
   nie automatisch angenommen, Einzelmieten bei Paketen müssen manuell erfasst werden.
+- **Gescannte PDFs** werden nur gelesen, wenn Tesseract (kostenlos) installiert ist; ohne bleibt der Hinweis auf „KI
+  über claude.ai“. Texterkennung kann einzelne Ziffern falsch lesen – Beträge am Original prüfen. WEG-Anteile ohne
+  Miteigentumsanteile werden grob nach Kopfanteil geschätzt.
 - **Karten** laden Kacheln von OpenStreetMap im Browser; **Geocoding** benötigt Internet (Nominatim, 1 Anfrage/s).
 - **Preisatlas**: keine Live-Marktpreise – es gibt keine freie, amtliche, laufend aktualisierte Quelle für ganz
   Deutschland, Portale werden nicht ausgelesen. Befüllung über eigene Analysen und eigene Recherche/CSV. immocation-Standortdaten werden nicht übernommen.

@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from . import wegunterlagen
 from .config import load_defaults, ziele
 from .finance import FinanceResult
 from .models import Property, RentType
@@ -95,6 +96,112 @@ def komponenten_check(baujahr: int | None, sanierung: str | None, heute: date | 
     return out
 
 
+QUELLE_UNTERLAGEN = "WEG-Unterlagen"
+
+
+def _eur0(x: float) -> str:
+    return f"{x:,.0f} €".replace(",", ".")
+
+
+def _ruecklage_aus_unterlagen(p: list[Punkt], prop: Property, kz: dict, c: dict) -> bool:
+    """Rücklagenstand der ganzen WEG aus Protokoll/Wirtschaftsplan, anteilig je m² bewertet. True = Punkt erzeugt."""
+    stand = kz.get("weg_ruecklage_stand")
+    if not stand:
+        return False
+    datum = kz.get("weg_ruecklage_datum", "")
+    stand_text = f"Erhaltungsrücklage der WEG {_eur0(stand)}" + (f" (Stand {_de_datum(datum)})" if datum else "")
+    anteil, wie = wegunterlagen.objektanteil(prop.units, kz)
+    if anteil is None or not prop.wohnflaeche:
+        p.append(Punkt("Rücklagen & WEG", NEUTRAL, stand_text + " – Anteil des Objekts unbekannt.", QUELLE_UNTERLAGEN))
+        return True
+    bq = stand * anteil / prop.wohnflaeche
+    b = c.get("ruecklage_bestand_qm", {})
+    p.append(
+        Punkt(
+            "Rücklagen & WEG",
+            GUT if bq >= b.get("gut", 50) else SCHLECHT if bq < b.get("schwach", 20) else NEUTRAL,
+            f"{stand_text}; anteilig ca. {_eur0(stand * anteil)} = {_eur0(bq)}/m²"
+            + f" ({wie}; unter {b.get('schwach', 20):.0f} € schwach, ab {b.get('gut', 50):.0f} € gut)",
+            QUELLE_UNTERLAGEN,
+        )
+    )
+    return True
+
+
+def _zufuehrung_aus_unterlagen(p: list[Punkt], prop: Property, kz: dict, c: dict) -> bool:
+    jahr = kz.get("weg_zufuehrung_jahr")
+    anteil, wie = wegunterlagen.objektanteil(prop.units, kz)
+    if not jahr or anteil is None or not prop.wohnflaeche:
+        return False
+    zq = jahr * anteil / prop.wohnflaeche
+    b = c.get("ruecklage_zufuehrung_qm_jahr", {})
+    p.append(
+        Punkt(
+            "Rücklagen & WEG",
+            GUT if zq >= b.get("gut", 12) else SCHLECHT if zq < b.get("schwach", 7) else NEUTRAL,
+            f"Zuführung zur Rücklage laut Wirtschaftsplan {_eur0(jahr)}/Jahr, anteilig ca. "
+            + f"{zq:.2f}".replace(".", ",")
+            + " €/m² und Jahr"
+            + f" ({wie}; unter {b.get('schwach', 7):.0f} € schwach, ab {b.get('gut', 12):.0f} € gut)",
+            QUELLE_UNTERLAGEN,
+        )
+    )
+    return True
+
+
+def _massnahmen_aus_unterlagen(p: list[Punkt], prop: Property, kz: dict) -> None:
+    """Geplante Maßnahmen gegen die Rücklage: Lücke = Risiko für Sonderumlage oder höheres Hausgeld."""
+    vol, stand = kz.get("weg_massnahmen_volumen"), kz.get("weg_ruecklage_stand")
+    if kz.get("weg_zufuehrung_erhoeht"):
+        p.append(
+            Punkt(
+                "Rücklagen & WEG",
+                NEUTRAL,
+                "Erhöhung der Zuführung zur Rücklage beschlossen – Hausgeld steigt, die Rücklage wächst schneller.",
+                QUELLE_UNTERLAGEN,
+            )
+        )
+    if not vol:
+        return
+    if not stand:
+        p.append(
+            Punkt(
+                "Rücklagen & WEG",
+                UNBEKANNT,
+                f"Maßnahmen von bis zu {_eur0(vol)} in den Unterlagen genannt – Rücklagenstand unbekannt.",
+                QUELLE_UNTERLAGEN,
+            )
+        )
+        return
+    luecke = vol - stand
+    if luecke <= 0:
+        p.append(
+            Punkt(
+                "Rücklagen & WEG",
+                GUT,
+                f"Rücklage ({_eur0(stand)}) deckt die genannten Maßnahmen ({_eur0(vol)}).",
+                QUELLE_UNTERLAGEN,
+            )
+        )
+        return
+    anteil, wie = wegunterlagen.objektanteil(prop.units, kz)
+    je = f" – anteilig ca. {_eur0(luecke * anteil)} ({wie})" if anteil is not None else ""
+    p.append(
+        Punkt(
+            "Rücklagen & WEG",
+            SCHLECHT,
+            f"Genannte Maßnahmen bis zu {_eur0(vol)}, Rücklage {_eur0(stand)}: Lücke ca. {_eur0(luecke)}{je}. "
+            "Sonderumlage oder höheres Hausgeld wahrscheinlich – Finanzierungsbeschluss und Kaufvertrag prüfen.",
+            QUELLE_UNTERLAGEN,
+        )
+    )
+
+
+def _de_datum(iso: str) -> str:
+    j, m, t = iso.split("-")
+    return f"{t}.{m}.{j}"
+
+
 def bewerten(
     prop: Property,
     fin: FinanceResult,
@@ -104,6 +211,7 @@ def bewerten(
     besichtigung: dict | None = None,
     recherche: dict | None = None,
     weg_auswertung: WegAuswertung | None = None,
+    dok_kennzahlen: dict | None = None,
 ) -> list[Punkt]:
     c = _cfg()
     z = ziele()
@@ -192,7 +300,7 @@ def bewerten(
                 "Hausgeldaufteilung",
             )
         )
-    else:
+    elif not _zufuehrung_aus_unterlagen(p, prop, dok_kennzahlen or {}, c):
         p.append(Punkt("Rücklagen & WEG", UNBEKANNT, "WEG-Zuführung unbekannt – Wirtschaftsplan anfordern."))
     if prop.weg_ruecklage_bestand is not None and wfl:
         bq = prop.weg_ruecklage_bestand / wfl
@@ -206,8 +314,9 @@ def bewerten(
                 "Exposé/Wirtschaftsplan",
             )
         )
-    else:
+    elif not _ruecklage_aus_unterlagen(p, prop, dok_kennzahlen or {}, c):
         p.append(Punkt("Rücklagen & WEG", UNBEKANNT, "Stand der anteiligen Erhaltungsrücklage unbekannt."))
+    _massnahmen_aus_unterlagen(p, prop, dok_kennzahlen or {})
     if prop.sonderumlagen:
         p.append(
             Punkt("Rücklagen & WEG", SCHLECHT, f"{len(prop.sonderumlagen)} Sonderumlage(n) erfasst.", "Objektangaben")

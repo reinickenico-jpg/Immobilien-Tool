@@ -85,8 +85,9 @@ je Feld.
 | `TE` | Teilungserklärung |
 | `EA` | Energieausweis |
 
-Gescannte PDFs stehen in der Tabelle als „abgelegt, nicht ausgewertet (kein Text)“. Den Inhalt liest du kostenlos
-über **KI über claude.ai** aus.
+Gescannte PDFs (z. B. eingescannte Protokolle) liest das Tool mit der kostenlosen **Texterkennung** – siehe
+„Gescannte Unterlagen“ unten. Ist sie nicht eingerichtet, steht in der Tabelle „abgelegt, nicht ausgewertet (kein
+Text)“; dann hilft **KI über claude.ai** (ebenfalls kostenlos mit deinem Claude-Abo).
 
 **Mietvertrag:** Gelesen werden Nettokaltmiete (bzw. Grundmiete), Mietbeginn, Vertragsart (unbefristet, befristet,
 Staffel-, Indexmiete) und Wohnfläche. Das Tool **füllt nur Lücken** der passenden Wohnung: bei einer Wohnung immer
@@ -679,6 +680,46 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
   ⚠️ *abweichend* heißt: ab 1 % Unterschied (Beträge) bzw. 0,1 Prozentpunkten (Sätze). Dann prüfen, welcher Wert
   stimmt – z. B. alter Kaufpreis, anderer Grunderwerbsteuersatz oder Nebenkosten selbst bezahlt statt finanziert.
   *offen* heißt: dem Tool fehlt der Wert noch (z. B. Mieten nicht belegt).
+
+## Gescannte Unterlagen (Texterkennung, kostenlos)
+
+Viele WEG-Protokolle sind eingescannt – darin steht kein Text, nur ein Bild. Damit das Tool sie trotzdem liest,
+nutzt es das freie Programm **Tesseract**. Es läuft **auf deinem Rechner**, es wird nichts hochgeladen und nichts
+bezahlt.
+
+**Einrichten (einmalig, Windows):**
+1. Den Tesseract-Installer der **UB Mannheim** herunterladen (Suche: „Tesseract UB Mannheim“) und installieren.
+2. Im Installer unter *Additional language data* **German** ankreuzen.
+3. Das Tool neu starten. Unter *Einstellungen → Texterkennung* steht dann „Texterkennung bereit“.
+
+Das Tool findet Tesseract im üblichen Ordner `C:\Program Files\Tesseract-OCR` von selbst. Liegt es woanders: Pfad
+in `config/defaults.json → ocr.tesseract_pfad` eintragen oder die Umgebungsvariable `IMMO_TESSERACT` setzen.
+
+**Was passiert beim Einlesen:** Hat ein PDF keinen Text, rendert das Tool die Seiten (höchstens 40, einstellbar unter
+`ocr.max_seiten`) und lässt sie erkennen. Das dauert etwa 3 Sekunden pro Seite. In der Tabelle steht dann „Gescannt –
+Text per Texterkennung gelesen; Zahlen am Original prüfen“ – Texterkennung kann sich bei einzelnen Ziffern irren.
+Danach wird der Text wie jede andere Unterlage ausgewertet (Risiken, Rücklage, Maßnahmen).
+
+## Was das Tool aus WEG-Unterlagen liest (Protokolle, Wirtschaftsplan)
+
+| Angabe | Beispiel im Dokument | Wo es erscheint |
+|---|---|---|
+| Stand der Erhaltungsrücklage (ganze WEG) | „Gesamtrücklage 941.296,00 € per 17.09.2024“ | *Stärken & Risiken*: anteilig je m², bewertet |
+| Zuführung zur Rücklage pro Jahr | Wirtschaftsplan: „Vorschuss zur Erhaltungsrücklage 180.000,00“ | *Stärken & Risiken*: anteilig €/m² und Jahr |
+| Volumen geplanter Maßnahmen | „Gesamtvolumen von ca. 4.400.000,00 €“ | *Stärken & Risiken*: Lücke zur Rücklage |
+| Erhöhung der Zuführung beschlossen | Beschlussantrag „Erhöhung … Zuführung“ + „Annahme“ | Hinweis: Hausgeld steigt |
+| Sonderumlagen, Rechtsstreit, Hausgeldrückstände, Sanierungen | Stichworte im Text | *Stärken & Risiken* und *Risiken → Funde* |
+
+- Liegen mehrere Unterlagen vor, gilt der **jüngste** Rücklagenstand und das **größte** genannte Maßnahmenvolumen
+  (vorsichtig gerechnet).
+- **Anteil deines Objekts:** nach Miteigentumsanteilen, wenn sie für alle Wohnungen eingetragen sind und die
+  Gesamtzahl (z. B. „/100.000stel“) in den Unterlagen steht. Sonst grob nach Kopfanteil (z. B. 1 von 127 Einheiten) –
+  das steht dann dabei.
+- **Lücke** = genannte Maßnahmen minus Rücklage. Ist sie positiv, sind Sonderumlage oder höheres Hausgeld
+  wahrscheinlich: Finanzierungsbeschluss und Kaufvertrag prüfen (wer zahlt beschlossene Umlagen?).
+- Bewertet wird mit denselben Faustwerten wie bei eigenen Angaben (Rücklage je m², Zuführung je m² und Jahr). Was du
+  im Formular selbst einträgst, hat Vorrang.
+- Gesperrt gesetzte Ziffern in Wirtschaftsplänen („1  8  0 . 0 0 0“) werden zusammengeführt.
 
 ## Erhaltungssatzung und Sanierungsgebiet (Städtebaurecht)
 

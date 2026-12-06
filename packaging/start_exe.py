@@ -93,6 +93,12 @@ def funktionstest() -> list[str]:
     except Exception as e:  # noqa: BLE001
         fehler.append(f"PDF lesen ({type(e).__name__}: {e})")
     try:
+        import pypdfium2 as pdfium  # Seiten als Bild für die Texterkennung gescannter PDFs
+
+        pdfium.PdfDocument(buf.getvalue())[0].render(scale=0.5).to_pil()
+    except Exception as e:  # noqa: BLE001
+        fehler.append(f"PDF-Seiten für Texterkennung ({type(e).__name__}: {e})")
+    try:
         from realestate.extract import html_to_text
 
         html_to_text("<html><body><p>Kaufpreis 1 €</p></body></html>")
