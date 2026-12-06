@@ -396,7 +396,9 @@ def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = Non
         return a
     if a.typ == "Kalkulation":
         # eigene Rechnung: abgelegt, aber nicht nach Risiko-Stichworten durchsucht (z. B. „Leerstand 3 %“ ist Annahme)
-        a.hinweise.append("Eigene Kalkulation abgelegt – Vergleich mit dem Tool unter Analyse → Dokumente; Werte werden nicht übernommen.")
+        a.hinweise.append(
+            "Eigene Kalkulation abgelegt – Vergleich mit dem Tool unter Analyse → Dokumente; Werte werden nicht übernommen."
+        )
         return a
     if len(text.strip()) < 50:
         a.hinweise.append("Kaum Text gefunden (gescanntes PDF?). Kostenlos: Text über claude.ai auslesen lassen.")
