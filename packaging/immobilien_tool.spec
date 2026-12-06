@@ -8,6 +8,7 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_sub
 
 wurzel = Path(SPECPATH).parent
 sys.path.insert(0, str(wurzel / "src"))  # damit collect_submodules das Paket der App findet
+sys.path.insert(0, str(wurzel))  # Seiten der Oberfläche (seiten/*.py)
 daten, binaries, hidden = [], [], []
 for paket in ("streamlit", "plotly"):  # Oberfläche + Diagramme/Karten mit ihren statischen Dateien
     d, b, h = collect_all(paket)
@@ -21,6 +22,7 @@ daten += collect_data_files("pandas.io.formats", includes=["templates/*"])
 # Alle Module der App automatisch einpacken – app.py wird von Streamlit als Datei ausgeführt und deshalb von
 # PyInstaller nicht analysiert.
 hidden += collect_submodules("realestate")
+hidden += collect_submodules("seiten")  # von app.py importiert, ebenfalls nicht analysiert
 hidden += collect_submodules("anthropic")  # optionale API-Variante
 daten += copy_metadata("streamlit")
 daten += [

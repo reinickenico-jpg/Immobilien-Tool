@@ -19,6 +19,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Kaufpreisanteil, nicht umlagefähiges Hausgeld auch in der Form „davon ca. 171,00 € nicht umlagefähig“.
 
 ### Geändert
+- Technik: `app.py` (über 5.000 Zeilen) ist in einzelne Seiten-Dateien unter `seiten/` aufgeteilt, gemeinsame
+  Bausteine in `seiten/basis.py`. Die Bedienung bleibt gleich; Änderungen lassen sich so leichter prüfen. Das
+  Windows-Paket nimmt die Seiten ausdrücklich mit auf.
 - **Keine doppelten Bereiche mehr:** *Prozess & Aufgaben* hat nur noch fünf Reiter (Pipeline, Aufgaben, Suchprofil
   & Schnellcheck, Preisüberwachung, Besichtigung). WEG & Sonderumlagen und Dokumente stehen nur noch in der Analyse,
   das schriftliche Kaufpreisangebot unter *Entscheidung → Zielpreise & Verhandlung*, Bankangebote auf der Seite

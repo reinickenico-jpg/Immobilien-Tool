@@ -92,7 +92,10 @@ python -m pytest
 ## Architektur
 
 ```
-app.py                       Streamlit-UI (nur Darstellung, keine eigene Rechenlogik)
+app.py                       Start der Oberfläche: Seite, Navigation, Sitzung
+seiten/                      Streamlit-Seiten (nur Darstellung, keine eigene Rechenlogik)
+  basis.py                   gemeinsamer Zustand (Datenbank, Sitzung), Seitenleiste, Bausteine
+  erfassen.py analyse.py …   eine Datei je Seite bzw. Seitengruppe
 src/realestate/
   models.py                  Pydantic-Datenmodell (nullable, Quellenstatus)
   config.py                  Laden von config/defaults.json

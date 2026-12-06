@@ -32,7 +32,8 @@ Pull Request mit aktualisieren:
 ## Code-Grundsätze
 
 - **Logik von Oberfläche trennen:** Berechnungen, Prüfungen, Datenabrufe in `src/realestate` (ohne Streamlit),
-  die Oberfläche (`app.py`) ruft sie nur auf. Tabellen, Diagramme, Regler und Export nutzen dieselbe Rechenfunktion.
+  die Oberfläche (`app.py` und `seiten/*.py`, gemeinsame Bausteine in `seiten/basis.py`) ruft sie nur auf.
+  Tabellen, Diagramme, Regler und Export nutzen dieselbe Rechenfunktion.
 - **Typ-Hinweise** an öffentlichen Funktionen, `from __future__ import annotations` oben in jedem Modul.
 - **`pathlib.Path`** für Dateipfade; Dateien mit `encoding="utf-8"`.
 - **Fehler nicht verschlucken:** gezielt abfangen, verständlich melden; Netzwerkfehler dürfen die App nie abbrechen.

@@ -115,7 +115,9 @@ def test_workspace_deckt_alle_unterreiter_ab():
         "Risiken",
         "Entscheidung",
     ]
-    app = Path(APP).read_text(encoding="utf-8")
+    from ui_quellen import ui_quelltext
+
+    app = ui_quelltext()
     for u in design.unterreiter():
         assert f'slot.get("{u}")' in app, f"Unterreiter {u} wird nie gerendert"
 
@@ -154,3 +156,17 @@ def test_jede_funktion_nur_an_einem_ort(tmp_path, monkeypatch):
     at.run()
     assert not at.exception
     assert any("Schriftliches Kaufpreisangebot" in m.value for m in at.markdown)
+
+
+def test_datenbank_folgt_dem_datenordner(tmp_path, monkeypatch):
+    """Seitenmodule werden nur einmal importiert; ``db`` muss trotzdem die Datei des aktuellen Datenordners nehmen
+    (in app.py wurde es bei jedem Lauf neu gesetzt, nach der Aufteilung darf es nicht hängen bleiben)."""
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    from seiten.basis import db
+
+    monkeypatch.setattr("realestate.storage.DEFAULT_DB", None)
+    for name in ("a", "b"):
+        monkeypatch.setenv("IMMO_DATEN", str(tmp_path / name))
+        assert db.path == tmp_path / name / "immo.sqlite"

@@ -1,9 +1,10 @@
 """Keine HTML-Interpolation von Inserats- oder Dokumentdaten (Roadmap #23, CLAUDE.md: untrusted data)."""
 
 import re
-from pathlib import Path
 
-APP = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+from ui_quellen import ui_quelltext
+
+APP = ui_quelltext()  # app.py und seiten/*.py
 
 
 def test_html_nur_fuer_statisches_css():
