@@ -79,3 +79,21 @@ def test_keine_altair_diagramme_in_der_app():
     app = ui_quelltext()
     treffer = re.findall(r"\bst\.(bar_chart|line_chart|area_chart|scatter_chart|altair_chart|vega_lite_chart)\(", app)
     assert not treffer, f"Altair-Diagramme in der Oberfläche, im Windows-Paket nicht lauffähig: {treffer}"
+
+
+def test_oberflaeche_ohne_englische_standardtexte():
+    """„Choose options“ (Mehrfachauswahl) und „Deploy“ (Werkzeugleiste) sind englische Streamlit-Vorgaben."""
+    import ast
+    import tomllib
+
+    from ui_quellen import UI_DATEIEN
+
+    ohne = []
+    for datei in UI_DATEIEN:
+        for n in ast.walk(ast.parse(datei.read_text(encoding="utf-8"))):
+            ist_auswahl = isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "multiselect"
+            if ist_auswahl and not any(k.arg == "placeholder" for k in n.keywords):
+                ohne.append(f"{datei.name}:{n.lineno}")
+    assert not ohne, f"Mehrfachauswahl ohne deutschen Platzhalter: {ohne}"
+    cfg = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
+    assert cfg["client"]["toolbarMode"] == "viewer"

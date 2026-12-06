@@ -40,3 +40,7 @@ borderColor = "#2A3A52"
 
 [browser]
 gatherUsageStats = false
+
+[client]
+# Nur Nutzer-Menü: blendet „Deploy“ und Entwickler-Einträge oben rechts aus (wie im Windows-Paket).
+toolbarMode = "viewer"

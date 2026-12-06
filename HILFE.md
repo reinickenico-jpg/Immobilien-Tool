@@ -66,7 +66,8 @@ je Feld.
    **eigene Kalkulation** wird dort neben die Rechnung des Tools gestellt (Werte werden nicht übernommen und nicht als
    Risiko gewertet).
 4. Die Tabelle zeigt je Datei, was passiert ist; der grüne Kasten **Nächste Schritte** sagt, was noch fehlt – z. B.
-   gescannte PDFs ohne Text (dann über **KI über claude.ai** auslesen) und die Liste *Noch offen* im Formular.
+   gescannte PDFs ohne Text (dann über **KI über claude.ai** auslesen) und die Liste *Noch offen* im Formular. Oben auf
+   der Seite steht nach dem Einlesen das aktuelle Objekt mit dem Knopf **Analyse öffnen** – kein Scrollen nötig.
 5. Denselben Ordner noch einmal einlesen legt **kein zweites Objekt** an: Lücken werden ergänzt, deine Korrekturen
    bleiben.
 
@@ -184,8 +185,8 @@ Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
 | Risiken | Stärken & Risiken, Stresstests |
 | Entscheidung | Marktwert, Zielpreise & Verhandlung, Bewertung & Fazit, Export – plus Link zur Kauf-Freigabe |
 
-**Hell oder dunkel:** Das Tool folgt der Einstellung deines Systems. Umschalten oben rechts unter **⋮ → Settings →
-Theme**. Beide Varianten haben einen Kontrast von mindestens 4,5:1.
+**Hell oder dunkel:** Das Tool folgt der Einstellung deines Systems. Umschalten oben rechts unter **⋮** → *System* / *Light* /
+*Dark*. Beide Varianten haben einen Kontrast von mindestens 4,5:1.
 
 ## Dashboard (Überblick, nächste Aktionen, Trends)
 
