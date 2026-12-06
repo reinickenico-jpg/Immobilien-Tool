@@ -19,6 +19,7 @@ from realestate import (
     importabgleich,
     ki,
     marktdaten,
+    mietvertrag,
 )
 from realestate.config import (
     BUNDESLAENDER,
@@ -326,11 +327,14 @@ def dateien_einlesen(files: list, zeilen: list[dict]) -> list[str]:  # noqa: ANN
             if vorher and vorher.url and not ex.property.url:
                 # Link + Exposé-Datei zum selben Inserat: Lücken aus der Datei ergänzen, nichts überschreiben
                 neu = importabgleich.zusammenfuehren(vorher, ex.property)
-                if neu.name == Property.model_fields["name"].default:
-                    neu.name = Path(herkunft or name).stem[:80]  # Platzhalter des gesperrten Links ersetzen
+                if neu.name == Property.model_fields["name"].default:  # Platzhalter des gesperrten Links ersetzen
+                    neu.name = Path(herkunft).stem[:80] if herkunft else importabgleich.objektname(neu, name)
                 set_current(neu, ss.pid)
             else:
-                ex.property.name = Path(herkunft or name).stem[:80]
+                # Archiv: dessen Name; lose Dateien: Ort/Straße statt „Datenblatt …“ als Objektname
+                ex.property.name = (
+                    Path(herkunft).stem[:80] if herkunft else importabgleich.objektname(ex.property, name)
+                )
                 dup = db.find_duplicate(ex.property.listing_id) or gleichnamig(ex.property.name)
                 if dup:
                     # derselbe Ordner noch einmal: nur Lücken ergänzen, eigene Korrekturen bleiben
@@ -349,13 +353,27 @@ def dateien_einlesen(files: list, zeilen: list[dict]) -> list[str]:  # noqa: ANN
             set_current(Property(name=Path(herkunft or name).stem[:80], abrufdatum=date.today()), None)
         pid = ss.pid or save_current()
         aw = dokument_ablegen(pid, name, daten, typ)
+        if typ == "Mietvertrag" and len(text.strip()) >= dokumente.MIN_TEXT:
+            # Ist-Miete belegen: nur Lücken füllen, Abweichungen melden (nie überschreiben)
+            angepasst, mv_meldungen = mietvertrag.anwenden(ss.prop, mietvertrag.auslesen(text, name), name)
+            if angepasst is not ss.prop:
+                set_current(angepasst, pid)
+                save_current()
+            aw.hinweise = mv_meldungen + aw.hinweise
+        elif typ == "Energieausweis":
+            angepasst, ea_meldungen = importabgleich.energiekennwert_anwenden(ss.prop, dokumente.energiekennwert(text))
+            if angepasst is not ss.prop:
+                set_current(angepasst, pid)
+                save_current()
+            aw.hinweise = ea_meldungen + aw.hinweise
         neue_links += [u for u in aw.links if u not in neue_links]
         krit = sum(1 for x in aw.funde if x.schwere >= 3)
-        ergebnis = (
-            f"{len(aw.funde)} Funde, davon {krit} kritisch"
-            if typ not in (dokumente.BILD, "Kalkulation")
-            else "abgelegt"
-        )
+        if typ in (dokumente.BILD, "Kalkulation"):
+            ergebnis = "abgelegt"
+        elif len(text.strip()) < dokumente.MIN_TEXT:
+            ergebnis = "abgelegt, nicht ausgewertet (kein Text)"  # „0 Funde“ wäre bei Scans irreführend
+        else:
+            ergebnis = f"{len(aw.funde)} Funde, davon {krit} kritisch" if aw.funde else "keine Risiko-Stichworte"
         zeilen.append(
             {
                 "Quelle": quelle_text,

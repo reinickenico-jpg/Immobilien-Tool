@@ -147,13 +147,29 @@ DOKUMENTTYPEN: list[tuple[str, list[str]]] = [
 ]
 
 
+# Übliche Kürzel in Dateinamen von Makler-Unterlagen. Zählen doppelt, weil gescannte PDFs oft keinen Text haben
+# und der Dateiname dann der einzige Hinweis ist (z. B. „MV.pdf“, „Protokoll EV 2024.pdf“, „WP 2025.pdf“).
+DATEINAME_TYPEN: list[tuple[str, str]] = [
+    ("Mietvertrag", r"(?:^|[^a-z])mv(?:[^a-z]|$)|mietvertrag"),
+    ("WEG-Protokoll", r"(?:^|[^a-z])(?:ev|etv|aoetv|wev)(?:[^a-z]|$)|eigentümerversammlung"),
+    ("Wirtschaftsplan", r"(?:^|[^a-z])wp(?:[^a-z]|$)|wirtschaftsplan"),
+    ("Jahresabrechnung", r"(?:^|[^a-z])(?:hga|ja|jab)(?:[^a-z]|$)|jahresabrechnung|hausgeldabrechnung"),
+    ("Teilungserklärung", r"(?:^|[^a-z])te(?:[^a-z]|$)|teilungserklärung"),
+    ("Energieausweis", r"energieausweis|(?:^|[^a-z])ea(?:[^a-z]|$)"),
+]
+DATEINAME_PUNKTE = 2
+MIN_TEXT = 50  # Zeichen; darunter gilt ein PDF als gescannt (kein auswertbarer Text)
+
+
 def dokumenttyp(text: str, dateiname: str = "") -> str:
     if ist_bild(dateiname):
         return BILD
     t = (dateiname + "\n" + text[:40_000]).lower()
+    stamm = dateiname.rsplit(".", 1)[0].lower()
     best, punkte = "Sonstiges", 0
     for typ, muster in DOKUMENTTYPEN:
         p = sum(1 for m in muster if re.search(m, t, re.IGNORECASE))
+        p += sum(DATEINAME_PUNKTE for ty, m in DATEINAME_TYPEN if ty == typ and re.search(m, stamm))
         if p > punkte:
             best, punkte = typ, p
     return best if punkte >= 2 else "Sonstiges"
@@ -251,7 +267,13 @@ REGELN: list[tuple[str, int, str, str]] = [
         r"mietrückstand|mietminderung|räumungsklage|fristlose kündigung|mietschulden",
         "Probleme mit Mietern – Ertrag unsicher.",
     ),
-    ("Leerstand", 2, r"leerstand|leer ?stehend|unvermietet", "Leerstand – Ursache und Vermietbarkeit klären."),
+    # „Leerstandszuschlag“ ist ein Fachbegriff im Energieausweis, kein Leerstand
+    (
+        "Leerstand",
+        2,
+        r"leerstand(?!s?zuschl)|leer ?stehend|unvermietet",
+        "Leerstand – Ursache und Vermietbarkeit klären.",
+    ),
     (
         "Erbbaurecht/Lasten",
         3,
@@ -376,6 +398,24 @@ PORTAL_LINK = re.compile(
 )
 
 
+_KENNWERT = re.compile(
+    r"endenergie(?:verbrauch|bedarf)[^\d\n]{0,40}\n?[ \t]*(\d{1,3}(?:,\d{1,2})?)\s*kWh\s*/\s*\(?\s*m\s*[²2]",
+    re.IGNORECASE,
+)
+
+
+def energiekennwert(text: str) -> tuple[float, str] | None:
+    """Endenergie-Kennwert (kWh/(m²·a)) aus einem Energieausweis – nicht der Primärenergiewert.
+
+    Der Wert muss direkt hinter der Bezeichnung „Endenergieverbrauch/-bedarf“ stehen (gleiche oder nächste Zeile).
+    Sonst None – lieber leer als den Primärenergiewert erwischen."""
+    m = _KENNWERT.search(text)
+    if not m:
+        return None
+    wert = parse_de_number(m.group(1))
+    return (wert, re.sub(r"\s+", " ", m.group(0)).strip()) if wert else None
+
+
 def links_suchen(text: str) -> list[str]:
     seen: list[str] = []
     for m in PORTAL_LINK.finditer(text):
@@ -400,7 +440,7 @@ def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = Non
             "Eigene Kalkulation abgelegt – Vergleich mit dem Tool unter Analyse → Dokumente; Werte werden nicht übernommen."
         )
         return a
-    if len(text.strip()) < 50:
+    if len(text.strip()) < MIN_TEXT:
         a.hinweise.append("Kaum Text gefunden (gescanntes PDF?). Kostenlos: Text über claude.ai auslesen lassen.")
         return a
     a.funde = risiken_suchen(text)

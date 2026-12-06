@@ -60,9 +60,12 @@ je Feld.
    **🔗 Link & Dateien** hochladen → **Einlesen**.
 2. Das Tool entpackt das Archiv und sucht das **Exposé bzw. Datenblatt** (erkennt u. a. „Verkaufspreis“, „Wohngeld“,
    „Miete monatlich“, Provision „4 % zzgl. 19 % MwSt.“ = 4,76 %). Daraus wird **ein Objekt, benannt nach dem Archiv,
-   und automatisch gespeichert** – auch wenn der Kaufpreis fehlt.
-3. Alle anderen Dateien hängen an diesem Objekt: WEG-Protokolle und Wirtschaftsplan werden auf Risiken geprüft,
-   Energieausweis erkannt. **Bilder** (Grundriss, Fotos) erscheinen als Vorschau unter *Analyse → Dokumente*; die
+   und automatisch gespeichert** – auch wenn der Kaufpreis fehlt. Lädst du die Dateien **einzeln** (ohne Archiv)
+   hoch, heißt das Objekt nach Ort und Straße, z. B. „Musterstadt, Musterweg 7 – 4-Zimmer“ – nicht nach dem
+   Dateinamen des Datenblatts. Umbenennen kannst du es jederzeit im Formular unter *Bezeichnung*.
+3. Alle anderen Dateien hängen an diesem Objekt: WEG-Protokolle und Wirtschaftsplan werden auf Risiken geprüft.
+   Aus dem **Energieausweis** wird der Endenergie-Kennwert übernommen (nicht der Primärenergiewert), aus dem
+   **Mietvertrag** Kaltmiete, Mietbeginn, Vertragsart und Wohnfläche – siehe unten. **Bilder** (Grundriss, Fotos) erscheinen als Vorschau unter *Analyse → Dokumente*; die
    **eigene Kalkulation** wird dort neben die Rechnung des Tools gestellt (Werte werden nicht übernommen und nicht als
    Risiko gewertet).
 4. Die Tabelle zeigt je Datei, was passiert ist; der grüne Kasten **Nächste Schritte** sagt, was noch fehlt – z. B.
@@ -70,6 +73,27 @@ je Feld.
    der Seite steht nach dem Einlesen das aktuelle Objekt mit dem Knopf **Analyse öffnen** – kein Scrollen nötig.
 5. Denselben Ordner noch einmal einlesen legt **kein zweites Objekt** an: Lücken werden ergänzt, deine Korrekturen
    bleiben.
+
+**Dateinamen mit Kürzeln** werden erkannt, auch wenn ein PDF gescannt ist und keinen Text hat:
+
+| Kürzel im Dateinamen | erkannt als |
+|---|---|
+| `MV` (z. B. `MV.pdf`, `MV WE 3.pdf`) | Mietvertrag |
+| `EV`, `ETV`, `aoETV` (z. B. `Protokoll EV 2024.pdf`) | WEG-Protokoll |
+| `WP` (z. B. `WP 2025.pdf`) | Wirtschaftsplan |
+| `HGA`, `JA` | Jahresabrechnung |
+| `TE` | Teilungserklärung |
+| `EA` | Energieausweis |
+
+Gescannte PDFs stehen in der Tabelle als „abgelegt, nicht ausgewertet (kein Text)“. Den Inhalt liest du kostenlos
+über **KI über claude.ai** aus.
+
+**Mietvertrag:** Gelesen werden Nettokaltmiete (bzw. Grundmiete), Mietbeginn, Vertragsart (unbefristet, befristet,
+Staffel-, Indexmiete) und Wohnfläche. Das Tool **füllt nur Lücken** der passenden Wohnung: bei einer Wohnung immer
+diese, bei Paketen nur, wenn die Wohnungsnummer aus Dateiname oder Vertrag (z. B. „WE 12“, „Wohnung Nr. 12“) genau
+einer Einheit entspricht. Steht schon eine Miete im Objekt und der Vertrag nennt eine andere, wird **nichts
+überschrieben** – die Tabelle meldet die Abweichung. Stimmt die Miete überein, wird die Mietart auf *kalt* gesetzt
+(der Vertrag belegt es). Betriebs- und Heizkostenvorauszahlung sowie Kaution erscheinen nur als Info.
 
 **Was das Tool aus einem Makler-Datenblatt zusätzlich erkennt** (immer mit Beleg, Annahmen gelb markiert):
 
