@@ -16,6 +16,18 @@ from .models import Property, RentType
 from .tax import TaxResult
 from .weg import WegAuswertung
 
+# Städtebaurecht (BauGB): beschränkt Modernisierung, Umwandlung und Verkauf – keine Formel, nur Prüfhinweise
+HINWEIS_ERHALTUNG = (
+    "Erhaltungs-/Milieuschutzsatzung (§ 172 BauGB): Rückbau, Änderung, Nutzungsänderung und Umwandlung in "
+    "Eigentumswohnungen genehmigungspflichtig; aufwendige Modernisierung (z. B. Grundrissänderung, zweites Bad) "
+    "kann versagt werden – Mieterhöhung nach Modernisierung nicht fest einplanen."
+)
+HINWEIS_SANIERUNGSGEBIET = (
+    "Sanierungsgebiet (§ 142 BauGB): Kaufvertrag, Belastung und Bauvorhaben genehmigungspflichtig (§ 144); "
+    "nach Abschluss kann ein Ausgleichsbetrag fällig werden (§ 154) – im Kaufvertrag regeln. Erhöhte "
+    "Abschreibung (§ 7h EStG) nur für begünstigte Maßnahmen mit Bescheinigung der Gemeinde."
+)
+
 GUT, NEUTRAL, SCHLECHT, UNBEKANNT = "gut", "neutral", "schlecht", "unbekannt"
 SYMBOL = {GUT: "✅", NEUTRAL: "➖", SCHLECHT: "⚠️", UNBEKANNT: "❔"}
 KATEGORIEN = [
@@ -425,6 +437,23 @@ def bewerten(
         )
     if prop.erbbaurecht is None:
         p.append(Punkt("Recht & Lasten", UNBEKANNT, "Grundbuch (Abt. II: Rechte/Lasten) noch nicht geprüft."))
+    if prop.erhaltungssatzung:
+        p.append(Punkt("Recht & Lasten", NEUTRAL, HINWEIS_ERHALTUNG))
+    if prop.sanierungsgebiet:
+        p.append(Punkt("Recht & Lasten", NEUTRAL, HINWEIS_SANIERUNGSGEBIET))
+    offen = [
+        n
+        for n, v in (("Erhaltungssatzung", prop.erhaltungssatzung), ("Sanierungsgebiet", prop.sanierungsgebiet))
+        if v is None
+    ]
+    if offen:
+        p.append(
+            Punkt(
+                "Recht & Lasten",
+                UNBEKANNT,
+                f"{' und '.join(offen)} noch nicht geprüft – Auskunft bei Stadtplanungs-/Bauamt der Gemeinde.",
+            )
+        )
 
     # --- Dokumente ------------------------------------------------------------------------------
     for f in dokument_funde or []:

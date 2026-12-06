@@ -103,6 +103,14 @@ CHECKLISTEN: dict[str, dict[str, list[Item]]] = {
                 "Sondernutzungsrechte, Kostenverteilung, Zweckbestimmung (Wohnung vs. Teileigentum).",
             ),
             ("ul_flaeche", "Wohnflächenberechnung und Grundrisse", "hoch", ""),
+            (
+                "ul_baurecht",
+                "Auskunft der Gemeinde: Erhaltungs-/Milieuschutzsatzung, Sanierungsgebiet, Bebauungsplan",
+                "mittel",
+                "Erhaltungssatzung (§ 172 BauGB) begrenzt Modernisierung und Umwandlung; im Sanierungsgebiet "
+                "(§ 142 BauGB) sind Kauf und Vorhaben genehmigungspflichtig, ein Ausgleichsbetrag (§ 154) kann "
+                "fällig werden – Sanierungsvermerk steht in Abt. II des Grundbuchs.",
+            ),
             ("ul_energie", "Energieausweis (Bedarf/Verbrauch, Gültigkeit)", "hoch", ""),
             ("ul_flurkarte", "Flurkarte / Lageplan", "mittel", ""),
             ("ul_baulast", "Baulastenverzeichnis / Altlastenauskunft", "niedrig", ""),

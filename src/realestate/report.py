@@ -60,6 +60,8 @@ def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str
         _row("Energieklasse / Kennwert", f"{p.energieklasse or '–'} / {num(p.energiekennwert, 0)} kWh/(m²a)"),
         _row("Erbbaurecht", {True: "ja", False: "nein", None: "unbekannt"}[p.erbbaurecht]),
         _row("Denkmal", {True: "ja", False: "nein", None: "unbekannt"}[p.denkmal]),
+        _row("Erhaltungs-/Milieuschutzsatzung", {True: "ja", False: "nein", None: "unbekannt"}[p.erhaltungssatzung]),
+        _row("Sanierungsgebiet", {True: "ja", False: "nein", None: "unbekannt"}[p.sanierungsgebiet]),
         "",
     ]
     L += [

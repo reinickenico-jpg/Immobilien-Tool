@@ -264,6 +264,12 @@ REGELN: list[tuple[str, int, str, str]] = [
         "Denkmalschutz – Auflagen und Kosten, Steuervorteile nur für begünstigte Maßnahmen.",
     ),
     (
+        "Erhaltungssatzung/Sanierungsgebiet",
+        1,
+        r"erhaltungssatzung|milieuschutz|erhaltungsgebiet|sanierungsgebiet|sanierungsvermerk|ausgleichsbetrag",
+        "Städtebaurecht – Genehmigungspflichten, ggf. Ausgleichsbetrag (§§ 144, 154, 172 BauGB).",
+    ),
+    (
         "Brandschutz/Auflagen",
         2,
         r"brandschutz|bauaufsicht|auflage der behörde|nutzungsuntersagung",

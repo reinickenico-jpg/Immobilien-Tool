@@ -128,6 +128,9 @@ class Property(BaseModel):
     stellplaetze: int | None = None
     erbbaurecht: bool | None = None
     denkmal: bool | None = None
+    # Städtebaurecht der Gemeinde: Erhaltungs-/Milieuschutzsatzung (§ 172 BauGB), Sanierungsgebiet (§ 142 BauGB)
+    erhaltungssatzung: bool | None = None
+    sanierungsgebiet: bool | None = None
     rechtliche_einheiten: int | None = None
     weg_ruecklage_bestand: float | None = None
     maengel: list[str] = Field(default_factory=list)

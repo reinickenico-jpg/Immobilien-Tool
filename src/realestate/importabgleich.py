@@ -38,6 +38,8 @@ FELDER: list[tuple[str, str, str]] = [
     ("stellplaetze", "Stellplätze", "int"),
     ("erbbaurecht", "Erbbaurecht", "bool"),
     ("denkmal", "Denkmal", "bool"),
+    ("erhaltungssatzung", "Erhaltungs-/Milieuschutzsatzung", "bool"),
+    ("sanierungsgebiet", "Sanierungsgebiet", "bool"),
     ("angegebene_wohnflaeche_gesamt", "Wohnfläche laut Inserat", "num"),
     ("angegebene_miete_gesamt", "Miete laut Inserat / Monat", "eur"),
 ]

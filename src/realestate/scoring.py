@@ -190,6 +190,10 @@ def red_flags(prop: Property, fin: FinanceResult) -> list[str]:
         f.append("Erbbaurecht: Erbbauzins, Restlaufzeit und Heimfall prüfen; eingeschränkte Beleihbarkeit.")
     if prop.denkmal:
         f.append("Denkmalschutz: höhere Sanierungskosten/Auflagen; Steuervorteile nur bei begünstigten Maßnahmen.")
+    if prop.erhaltungssatzung:
+        f.append("Erhaltungs-/Milieuschutzsatzung: Modernisierung und Umwandlung genehmigungspflichtig.")
+    if prop.sanierungsgebiet:
+        f.append("Sanierungsgebiet: Genehmigungspflicht und möglicher Ausgleichsbetrag – im Kaufvertrag regeln.")
     if prop.rechtliche_einheiten is not None and prop.rechtliche_einheiten < prop.anzahl_wohnungen:
         f.append(
             "Weniger rechtliche Einheiten als Wohnungen – keine getrennte Veräußerbarkeit, Finanzierung/Bewertung prüfen."

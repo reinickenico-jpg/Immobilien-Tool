@@ -100,6 +100,8 @@ class KiExpose(BaseModel):
     stellplaetze: KiWert
     erbbaurecht: bool | None
     denkmal: bool | None
+    erhaltungssatzung: bool | None  # Erhaltungs-/Milieuschutzsatzung (§ 172 BauGB)
+    sanierungsgebiet: bool | None  # förmlich festgelegtes Sanierungsgebiet (§ 142 BauGB)
     weg_ruecklage_bestand: KiWert
     sonderumlagen: list[str]
     maengel: list[str]
@@ -335,6 +337,8 @@ def ki_zu_property(ki: KiExpose, quelle: str) -> tuple[Property, list[str]]:
         stellplaetze=int(stellpl) if stellpl is not None else None,
         erbbaurecht=ki.erbbaurecht,
         denkmal=ki.denkmal,
+        erhaltungssatzung=ki.erhaltungssatzung,
+        sanierungsgebiet=ki.sanierungsgebiet,
         weg_ruecklage_bestand=_zahl(ki.weg_ruecklage_bestand),
         angegebene_wohnflaeche_gesamt=_zahl(ki.wohnflaeche_gesamt_qm),
         maengel=list(ki.maengel),
@@ -383,7 +387,8 @@ def standort_recherche(
         + ": 1) qualifizierter/einfacher Mietspiegel und ortsübliche Vergleichsmiete €/m² netto kalt für "
         "vergleichbare Wohnungen, 2) aktuelle Angebotsmieten-Spanne €/m², 3) Zensus-2022-Durchschnittsmiete und "
         "Leerstandsquote der Gemeinde, 4) Bevölkerungsentwicklung der letzten 5 Jahre, 5) Arbeitslosenquote, "
-        "6) ob Kappungsgrenze 15 % oder Mietpreisbremse gilt, 7) besondere Risiken (Strukturwandel, große "
+        "6) ob Kappungsgrenze 15 % oder Mietpreisbremse gilt und ob die Adresse in einem Gebiet mit Erhaltungs- bzw. "
+        "Milieuschutzsatzung oder in einem Sanierungsgebiet liegt, 7) besondere Risiken (Strukturwandel, große "
         "Arbeitgeber, Leerstand). Nenne zu jeder Zahl Quelle (URL) und Stand."
     )
     tools = [

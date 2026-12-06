@@ -210,6 +210,29 @@ def _adresse_aus_objektzeile(text: str) -> tuple[str, str] | None:
     return min(gleich, key=lambda a: (a.count(" "), a)), re.sub(r"\s+", " ", zeile.group(0)).strip()[:160]
 
 
+# Städtebaurecht im Exposé: „liegt im Sanierungsgebiet“, „Milieuschutzgebiet“; Verneinung in derselben Zeile davor
+_BAURECHT_MUSTER = {
+    "erhaltungssatzung": r"Erhaltungs(?:satzung|gebiet)|Milieuschutz\w*|soziale[nm]?\s+Erhaltungs\w*",
+    "sanierungsgebiet": r"Sanierungs(?:gebiet|vermerk|satzung)",
+}
+_VERNEINUNG = re.compile(r"\b(?:kein\w*|nicht|außerhalb)\b", re.IGNORECASE)
+
+
+def _baurecht(text: str) -> dict[str, tuple[bool, str]]:
+    """Erhaltungssatzung/Sanierungsgebiet: (Wert, Beleg). Widersprüchliche Angaben → kein Wert (nicht raten)."""
+    out: dict[str, tuple[bool, str]] = {}
+    for feld, muster in _BAURECHT_MUSTER.items():
+        werte = {}
+        for m in re.finditer(muster, text, re.IGNORECASE):
+            zeilenanfang = text.rfind("\n", 0, m.start()) + 1
+            davor = text[max(zeilenanfang, m.start() - 40) : m.start()]
+            werte.setdefault(not _VERNEINUNG.search(davor), _snippet(text, m))
+        if len(werte) == 1:
+            ((wert, beleg),) = werte.items()
+            out[feld] = (wert, beleg)
+    return out
+
+
 def _stellplatz_trennen(prop, units, n, num, found, ev, hinweise, quelle, abruf) -> None:  # noqa: ANN001, PLR0913
     """Stellplatz getrennt ausweisen: Kaufpreisanteil als Hinweis/Beleg, Miete als eigene Einheit (nur bei 1 WE)."""
     kp_sp = num("kaufpreis_stellplatz")
@@ -490,6 +513,18 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
     elif len(cold_values) > 1:
         hinweise.append("Mehrere unterschiedliche Kaltmieten gefunden – Miete bitte prüfen und eintragen.")
     _stellplatz_trennen(prop, units, n, num, found, ev, hinweise, quelle, abruf)
+    for feld, (wert, beleg) in _baurecht(text).items():
+        setattr(prop, feld, wert)
+        ev.append(
+            SourceEvidence(
+                feld=feld,
+                wert="ja" if wert else "nein",
+                status=Status.BELEGT,
+                quelle=quelle,
+                abrufdatum=abruf,
+                auszug=beleg,
+            )
+        )
     if miete is not None:
         prop.angegebene_miete_gesamt = miete
         if any(u.mietart == RentType.UNKLAR for u in units if u.ist_miete is not None):
