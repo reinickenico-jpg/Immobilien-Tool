@@ -829,6 +829,11 @@ def property_form() -> None:
             with c2:
                 denkmal = opt_bool_select("Denkmal", p.denkmal, "denkmal")
             sanierung = c3.text_input("Sanierungen", p.sanierung or "")
+            c1, c2, _ = st.columns(3)
+            with c1:
+                erhaltung = opt_bool_select("Erhaltungs-/Milieuschutzsatzung", p.erhaltungssatzung, "erhaltung")
+            with c2:
+                sangebiet = opt_bool_select("Sanierungsgebiet", p.sanierungsgebiet, "sanierungsgebiet")
         with st.expander("Angaben laut Inserat (zum Abgleich), Link, Mängel und Notizen"):
             c1, c2, c3 = st.columns(3)
             url = c1.text_input("Inserats-URL", p.url or "")
@@ -872,6 +877,7 @@ def property_form() -> None:
             )
             new.stellplaetze, new.sanierung = stellpl, sanierung or None
             new.erbbaurecht, new.denkmal, new.weg_ruecklage_bestand = erbbau, denkmal, ruecklage
+            new.erhaltungssatzung, new.sanierungsgebiet = erhaltung, sangebiet
             new.angegebene_wohnflaeche_gesamt, new.angegebene_miete_gesamt = wfl_ang, miete_ang
             new.maengel = [m.strip() for m in maengel.splitlines() if m.strip()]
             new.beschreibung = beschr or None

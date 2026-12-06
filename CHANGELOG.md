@@ -7,6 +7,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Erhaltungssatzung und Sanierungsgebiet:** neue Angaben je Objekt (ja/nein/unbekannt), aus dem Exposé erkannt
+  (auch Verneinungen wie „kein Sanierungsgebiet“), im KI-Schema, im Import-Abgleich und im Report. Unter *Stärken &
+  Risiken* erscheinen Prüfhinweise (Genehmigungspflichten, Ausgleichsbetrag § 154 BauGB) bzw. ein offener Punkt,
+  solange es ungeklärt ist; neuer Checklistenpunkt „Auskunft der Gemeinde“. Kein Einfluss auf Rendite und Kauf-Ampel.
 - **Objektordner als ZIP oder RAR einlesen:** Archive werden entpackt (ZIP immer; RAR/7z mit 7-Zip oder dem in
   Windows 10/11 eingebauten `tar`, sonst verständliche Meldung). Das Exposé/Datenblatt wird zuerst gelesen und
   ergibt ein gespeichertes Objekt mit dem Namen des Archivs; alle übrigen Unterlagen hängen daran. Schutz vor

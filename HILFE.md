@@ -611,6 +611,23 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
   Die Faustwerte (z. B. Rücklage unter 7 € je m² und Jahr = schwach) stehen in `config/defaults.json`.
 - Gescannte PDFs ohne Text: über **KI über claude.ai** auslesen lassen.
 
+## Erhaltungssatzung und Sanierungsgebiet (Städtebaurecht)
+
+Zwei Regeln der Gemeinde, die im Exposé selten stehen, aber Modernisierung, Umwandlung und Verkauf einschränken. Im
+Formular unter *Objekt erfassen* je **ja / nein / unbekannt**; steht es im Exposé („liegt im Sanierungsgebiet“,
+„kein Milieuschutzgebiet“), übernimmt das Tool den Wert mit Beleg. Widersprüchliche Angaben bleiben *unbekannt*.
+
+| Regel | Was sie bedeutet | Was das Tool macht |
+|---|---|---|
+| **Erhaltungs-/Milieuschutzsatzung** (§ 172 BauGB) | Rückbau, Umbau, Nutzungsänderung und Umwandlung in Eigentumswohnungen brauchen eine Genehmigung; aufwendige Modernisierung (Grundriss, zweites Bad) kann versagt werden | Hinweis unter *Stärken & Risiken*: Mieterhöhung nach Modernisierung nicht fest einplanen |
+| **Sanierungsgebiet** (§ 142 BauGB) | Kaufvertrag, Grundschuld und Bauvorhaben genehmigungspflichtig (§ 144); nach Abschluss kann ein **Ausgleichsbetrag** fällig werden (§ 154); erhöhte Abschreibung (§ 7h EStG) nur mit Bescheinigung der Gemeinde | Hinweis unter *Stärken & Risiken*: Ausgleichsbetrag im Kaufvertrag regeln |
+| **unbekannt** | noch nicht geklärt | ❔ offener Punkt „… noch nicht geprüft“ und Checklistenpunkt *Auskunft der Gemeinde* |
+
+Auskunft gibt das Stadtplanungs- oder Bauamt der Gemeinde; ein Sanierungsvermerk steht in Abteilung II des
+Grundbuchs. Beides fließt **nicht** in Rendite oder Kauf-Ampel ein – es sind Prüfhinweise, keine Rechenwerte.
+Die Risikosuche in Dokumenten meldet die Stichworte (Erhaltungssatzung, Milieuschutz, Sanierungsvermerk,
+Ausgleichsbetrag) ebenfalls.
+
 ## WEG & Sonderumlagen
 
 Unter **Analyse → Technik & WEG → WEG & Sonderumlagen** trägst du Maßnahmen aus den Eigentümerversammlungen ein
