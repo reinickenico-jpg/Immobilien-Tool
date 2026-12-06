@@ -46,6 +46,7 @@ from realestate import (  # noqa: E402
     sanierung,
     standort,
     steueroptimierung,
+    trends,
     verhandlung,
     verkauf,
     weg,
@@ -62,7 +63,7 @@ from realestate.config import (  # noqa: E402
 )
 from realestate.extract import extract_from_text, fetch_url, listing_id_from_url, pdf_text  # noqa: E402
 from realestate.finance import TILGUNGSMODI  # noqa: E402
-from realestate.formatting import eur, num, pct, qm  # noqa: E402
+from realestate.formatting import eur, num, pct, qm, wert_text  # noqa: E402
 from realestate.models import (  # noqa: E402
     Assumptions,
     LeaseType,
@@ -2985,6 +2986,7 @@ def page_dashboard() -> None:
         f"Rendite: {len(known)}/{len(sel)} · Cashflow: {len(cash)}/{len(sel)} · "
         f"DSCR: {len(dscr)}/{len(sel)} · Unbekannte Werte bleiben leer; Mietdatenstatus beachten."
     )
+    aktionen_box(sel)
     left, middle, right = st.columns([2, 2, 1.5])
     ranked = sorted(known, key=lambda i: i["bruttorendite"], reverse=True)
     names = [f"{i['name']} (#{i['id']})" for i in ranked]
@@ -3100,7 +3102,11 @@ def page_dashboard() -> None:
     if ids:
         comparison = df[df["ID"].isin(ids)].copy()
         comparison["Objekt"] = comparison["Objekt"] + " (#" + comparison["ID"].astype(str) + ")"
-        st.dataframe(comparison.set_index("Objekt")[["Mietdaten", *fields.values()]].T, width="stretch")
+        # Deutsche Zahlenformate, unbekannte Werte als „unbekannt“ statt None (Roadmap #23)
+        tabelle = comparison.set_index("Objekt")[["Mietdaten", *fields.values()]]
+        tabelle = tabelle.apply(lambda spalte: [wert_text(spalte.name, v) for v in spalte])
+        st.dataframe(tabelle.T, width="stretch")
+    trends_abschnitt(sel)
     st.subheader("Rendite, Risiko und Standort")
     c1, c2 = st.columns(2)
     c1.plotly_chart(charts.portfolio_scatter(sel), width="stretch")
@@ -3120,9 +3126,124 @@ def page_dashboard() -> None:
     if c3.button("Setzen"):
         phase_setzen(opts[pick], new_status)
         st.rerun()
-    if st.button("Ausgewähltes Objekt öffnen"):
+    if st.button("Ausgewähltes Objekt öffnen", icon=":material/open_in_new:"):
         set_current(db.load_property(opts[pick]), opts[pick])
-        st.info("Geladen – zur Seite „🧮 Analyse“ wechseln.")
+        st.switch_page(SEITEN_OBJ["Analyse"])
+
+
+def aktionen_box(objekte: list[dict]) -> None:
+    """Nächste Aktionen (Roadmap #23): fällige Aufgaben, Preis-Meldungen, fehlende Mietbelege – mit Link zur Seite."""
+    aktionen = trends.naechste_aktionen(db.tasks(offen=True), db.ereignisse(nur_ungelesen=True), objekte)
+    with st.container(border=True):
+        st.markdown(f"**Nächste Aktionen** ({len(aktionen)})")
+        if not aktionen:
+            st.caption("Nichts fällig: keine überfälligen Aufgaben, keine neuen Preis-Meldungen, alle Mieten belegt.")
+            return
+        for a in aktionen[: trends.MAX_AKTIONEN]:
+            links, rechts = st.columns([5, 1], vertical_alignment="center")
+            links.markdown(f"{a.symbol} **{a.art}:** {a.text}")
+            if a.seite:
+                rechts.page_link(SEITEN_OBJ[a.seite], label="Öffnen", icon=":material/arrow_forward:")
+        if len(aktionen) > trends.MAX_AKTIONEN:
+            st.caption(f"… und {len(aktionen) - trends.MAX_AKTIONEN} weitere unter „Prozess & Aufgaben“.")
+
+
+def trends_abschnitt(objekte: list[dict]) -> None:
+    """Preis- und Cashflow-Trends (Roadmap #23) aus gespeicherten Analysen und der Preisüberwachung."""
+    st.subheader("Trends")
+    t_obj, t_markt = st.tabs(["Objekt über die Zeit", "Preisüberwachung"])
+    with t_obj:
+        analysen = db.list_analyses()
+        mehrfach = trends.mit_verlauf(analysen)
+        kandidaten = {f"{o['name']} (#{o['id']})": o["id"] for o in objekte if o["id"] in mehrfach}
+        if not kandidaten:
+            st.info(
+                "Noch kein Verlauf: ein Objekt braucht mindestens zwei gespeicherte Analysen "
+                "(Analyse → Export → speichern, z. B. nach jeder Preisverhandlung)."
+            )
+        else:
+            wahl = st.selectbox("Objekt", list(kandidaten), key="trend_objekt")
+            punkte = trends.analyse_verlauf(analysen, kandidaten[wahl])
+            x = [f"{n}. {p.label or p.datum}" for n, p in enumerate(punkte, 1)]
+            c1, c2 = st.columns(2)
+            c1.plotly_chart(
+                charts.line_xy(
+                    x, {"Kaufpreis": [p.werte["kaufpreis"] for p in punkte]}, "Kaufpreis je Stand", "Stand", "€"
+                ),
+                width="stretch",
+            )
+            c2.plotly_chart(
+                charts.line_xy(
+                    x,
+                    {"CF vor Steuern": [p.werte["cf_vor_monat"] for p in punkte]},
+                    "Cashflow vor Steuern je Stand",
+                    "Stand",
+                    "€ / Monat",
+                ),
+                width="stretch",
+            )
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Stand": p.datum,
+                            "Bezeichnung": p.label,
+                            "Kaufpreis": eur(p.werte["kaufpreis"], 0)
+                            if p.werte["kaufpreis"] is not None
+                            else "unbekannt",
+                            "CF vor Steuern / Monat": eur(p.werte["cf_vor_monat"], 0)
+                            if p.werte["cf_vor_monat"] is not None
+                            else "unbekannt",
+                            "IST-Bruttorendite": pct(p.werte["bruttorendite"])
+                            if p.werte["bruttorendite"] is not None
+                            else "unbekannt",
+                        }
+                        for p in punkte
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+            st.caption(
+                "Jeder Punkt ist eine gespeicherte Analyse mit den Annahmen und Regeln ihres Zeitpunkts. "
+                "Fehlende Werte bleiben Lücken."
+            )
+    with t_markt:
+        tr = trends.preis_trends(db.preisverlauf())
+        if not tr:
+            st.info(
+                "Noch keine Preisbeobachtungen – Suchauftrags-Mails unter „Prozess & Aufgaben → Preisüberwachung“ einlesen."
+            )
+        else:
+            gesenkt = [x for x in tr if x.aenderung < 0]
+            c = st.columns(3)
+            c[0].metric("Beobachtete Inserate", len(tr))
+            c[1].metric("Mit Preissenkung", len(gesenkt))
+            c[2].metric(
+                "Stärkste Senkung",
+                pct(gesenkt[0].aenderung, 1) if gesenkt else "–",
+                help=gesenkt[0].titel if gesenkt else None,
+            )
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Inserat": x.titel,
+                            "erster Preis": eur(x.erster, 0),
+                            "letzter Preis": eur(x.letzter, 0),
+                            "Änderung": pct(x.aenderung, 1),
+                            "von": x.von,
+                            "bis": x.bis,
+                            "Beobachtungen": x.punkte,
+                            "Link": x.url,
+                        }
+                        for x in tr
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+                column_config={"Link": st.column_config.LinkColumn()},
+            )
 
 
 # ---------------------------------------------------------------------------
