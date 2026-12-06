@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.10.0] – 2026-12-06
+
 ### Neu
 - **Import per Link mit Fortschritt** (Roadmap #23): Statusfeld mit den Schritten Adresse prüfen, Seite abrufen,
   Abgleich; Quellenbelege je Feld (Wert, Auszug, Quelle, Abrufdatum) und Liste der unbekannt gebliebenen Kernwerte.
