@@ -89,9 +89,11 @@ def zusammenfuehren(alt: dict, neu: dict) -> dict:
     for k, v in neu.items():
         if k in ("weg_ruecklage_stand", "weg_ruecklage_datum"):
             continue
-        if k in ("weg_massnahmen_volumen", "einheiten_weg"):  # größte Angabe = ganze WEG
+        if k in ("weg_massnahmen_volumen", "einheiten_weg", "gb_grundschulden_summe"):  # größte Angabe
             out[k] = max(v, out.get(k) or 0)
-        elif k == "weg_zufuehrung_erhoeht":
+        elif isinstance(v, list):  # z. B. Grundbuchlasten aus mehreren Auszügen: vereinigen
+            out[k] = list(dict.fromkeys([*(out.get(k) or []), *v]))
+        elif k in ("weg_zufuehrung_erhoeht", "gb_erbbaurecht", "gb_gelesen"):
             out[k] = bool(v or out.get(k))
         else:
             out[k] = v

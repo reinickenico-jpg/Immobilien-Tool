@@ -16,10 +16,18 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Umkreis von 2 km) um ein Objekt, einen Atlas-Ort oder das aktuelle Objekt.
 - **Umfelddaten mit Ersatzservern:** Antwortet OpenStreetMap Overpass nicht (z. B. HTTP 502), fragt das Tool die
   Server aus `marktdaten.overpass_server` der Reihe nach.
+- **Energieklasse aus dem Kennwert:** Fehlt die Klasse, leitet das Tool sie aus dem Endenergie-Kennwert ab (GEG
+  Anlage 10) und kennzeichnet sie als abgeleitet; eine im Energieausweis genannte Klasse wird übernommen, wenn das
+  Feld leer ist. Neuer Kasten *Objekt* in der Analyse-Übersicht.
+- **Grundbuchauszug lesen:** Erbbaurecht, Lasten in Abteilung II, Vermerke (z. B. Zwangsversteigerung) und
+  Grundschulden in Abteilung III erscheinen in *Stärken & Risiken*; ein belegtes Erbbaurecht füllt das leere Feld.
+  Auch über die claude.ai-Auswertung (neue optionale Felder, ebenso Energieklasse und Kennwert).
 
 ### Geändert
 - Standortbewertung: neue Mikro-Indikatoren *Mietniveau Umfeld vs. Region (Zensus)* (20) und *Leerstand im Umfeld
   (Zensus)* (15); eigene Angaben haben Vorrang vor dem Zensus, der Zensus vor der KI-Recherche. Modell-Version 1.5.0.
+
+## [0.12.0] – 2026-12-06
 
 ### Neu
 - **Unterlagen von Claude auswerten lassen – kostenlos über das eigene Abo:** Unter *KI über claude.ai* erstellt das
@@ -35,13 +43,16 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Ampelstufen nach den Grenzen aus den Einstellungen, mit Stufe und Anzahl in der Legende. Einträge ohne Koordinaten
   werden genannt; ihre Ortsmittelpunkte lassen sich auf Knopfdruck über OpenStreetMap nachschlagen (nur PLZ und Ort,
   lokal gespeichert). Ein Hinweis erklärt, dass der Atlas keine Live-Marktpreise abruft und warum.
-
 - **Mietvertrag auswerten:** Nettokaltmiete, Mietbeginn, Vertragsart und Wohnfläche füllen Lücken der passenden
   Wohnung (bei Paketen nur bei eindeutiger Wohnungsnummer); Abweichungen zur eingetragenen Miete werden gemeldet, nie
   überschrieben. Betriebs-, Heizkosten und Kaution erscheinen als Info.
 - **Energieausweis:** Der Endenergie-Kennwert wird übernommen, wenn er im Objekt noch fehlt.
 - **Kürzel im Dateinamen** (`MV`, `EV`/`ETV`/`aoETV`, `WP`, `HGA`, `TE`, `EA`) bestimmen den Dokumenttyp mit – wichtig
   für gescannte PDFs ohne Text.
+
+### Geändert
+- Der Reiter *KI über claude.ai* startet mit „Unterlagen → Stärken & Risiken“; der Auftrag zur Dokumentprüfung
+  fragt ausführlicher nach Kosten, Rücklage und Positivem. Modell-Version unverändert (1.4.0).
 
 ### Behoben
 - Einzeln hochgeladene Dateien (ohne Archiv) ergaben ein Objekt mit dem Namen der Datenblatt-Datei, z. B.

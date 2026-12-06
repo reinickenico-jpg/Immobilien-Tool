@@ -10,11 +10,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from . import wegunterlagen
+from . import grundbuch, wegunterlagen
 from .config import load_defaults, ziele
 from .finance import FinanceResult
 from .models import Property, RentType
 from .tax import TaxResult
+from .validation import energieklasse
 from .weg import WegAuswertung
 
 # Städtebaurecht (BauGB): beschränkt Modernisierung, Umwandlung und Verkauf – keine Formel, nur Prüfhinweise
@@ -260,13 +261,15 @@ def bewerten(
         p.append(Punkt("Objekt & Zustand", UNBEKANNT, "Noch keine Besichtigung protokolliert."))
 
     # --- Energie ---------------------------------------------------------------
-    ek = (prop.energieklasse or "").upper()
+    ek, abgeleitet = energieklasse(prop)
     if ek:
+        kennwert = f" ({prop.energiekennwert:.0f} kWh/(m²a))" if prop.energiekennwert else ""
         p.append(
             Punkt(
                 "Energie & Heizung",
                 GUT if ek in ("A+", "A", "B", "C") else SCHLECHT if ek in ("F", "G", "H") else NEUTRAL,
-                f"Energieklasse {ek}" + (f" ({prop.energiekennwert:.0f} kWh/m²a)" if prop.energiekennwert else ""),
+                f"Energieklasse {ek}{kennwert}"
+                + (" – aus dem Kennwert abgeleitet (GEG Anlage 10), nicht im Ausweis genannt" if abgeleitet else ""),
                 "Energieausweis/Exposé",
             )
         )
@@ -544,7 +547,38 @@ def bewerten(
         p.append(
             Punkt("Recht & Lasten", NEUTRAL, "Denkmalschutz – Auflagen; Steuervorteile nur für begünstigte Maßnahmen.")
         )
-    if prop.erbbaurecht is None:
+    kz = dok_kennzahlen or {}
+    gb = kz if kz.get("gb_gelesen") else {}
+    for eintrag in gb.get("gb_abt2") or []:
+        if eintrag.startswith("Erbbaurecht") and prop.erbbaurecht:
+            continue  # schon oben genannt
+        gel = "(gelöscht?)" in eintrag
+        p.append(
+            Punkt(
+                "Recht & Lasten",
+                NEUTRAL if gel else SCHLECHT if grundbuch.schwere(eintrag) >= 3 else NEUTRAL,
+                f"Grundbuch Abt. II – {eintrag} – Bedeutung für Nutzung, Wert und Finanzierung klären"
+                + (" (evtl. gelöscht)" if gel else ""),
+                "Grundbuchauszug",
+            )
+        )
+    for v in gb.get("gb_vermerke") or []:
+        kritisch = v.startswith(("Zwangs", "Insolvenz"))
+        p.append(Punkt("Recht & Lasten", SCHLECHT if kritisch else NEUTRAL, f"Grundbuch: {v}", "Grundbuchauszug"))
+    if gb.get("gb_grundschulden_summe"):
+        n = int(gb.get("gb_grundschulden_anzahl") or 1)
+        p.append(
+            Punkt(
+                "Recht & Lasten",
+                NEUTRAL,
+                f"Grundbuch Abt. III: {n} Grundschuld(en), zusammen {_eur0(gb['gb_grundschulden_summe'])} – müssen "
+                "zum Kauf gelöscht oder abgelöst werden (Kaufvertrag/Notar).",
+                "Grundbuchauszug",
+            )
+        )
+    if gb and not gb.get("gb_abt2") and not gb.get("gb_vermerke") and not prop.erbbaurecht:
+        p.append(Punkt("Recht & Lasten", GUT, "Grundbuch gelesen: keine Lasten in Abt. II erkannt.", "Grundbuchauszug"))
+    if prop.erbbaurecht is None and not gb:
         p.append(Punkt("Recht & Lasten", UNBEKANNT, "Grundbuch (Abt. II: Rechte/Lasten) noch nicht geprüft."))
     if prop.erhaltungssatzung:
         p.append(Punkt("Recht & Lasten", NEUTRAL, HINWEIS_ERHALTUNG))

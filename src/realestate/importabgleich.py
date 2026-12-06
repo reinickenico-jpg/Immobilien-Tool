@@ -197,3 +197,43 @@ def energiekennwert_anwenden(p: Property, fund: tuple[float, str] | None) -> tup
         alt = f"{p.energiekennwert:g}".replace(".", ",")
         return p, [f"Energieausweis: {zahl} kWh/(m²·a), im Objekt {alt} – bitte prüfen (nicht überschrieben)."]
     return p, []
+
+
+def energieklasse_anwenden(p: Property, fund: tuple[str, str] | None) -> tuple[Property, list[str]]:
+    """Ausdrücklich genannte Effizienzklasse aus dem Energieausweis: Lücke füllen, Abweichung melden."""
+    if fund is None:
+        return p, []
+    klasse, _stelle = fund
+    if not p.energieklasse:
+        neu = p.model_copy(deep=True)
+        neu.energieklasse = klasse
+        return neu, [f"Energieeffizienzklasse {klasse} übernommen"]
+    if p.energieklasse.upper() != klasse:
+        return p, [
+            f"Energieausweis: Klasse {klasse}, im Objekt {p.energieklasse} – bitte prüfen (nicht überschrieben)."
+        ]
+    return p, []
+
+
+def erbbaurecht_anwenden(p: Property, kennzahlen: dict) -> tuple[Property, list[str]]:
+    """Grundbuchauszug: Erbbaurecht belegt → Lücke füllen; ohne Fund nichts ändern (kein „nein“ aus Schweigen)."""
+    if not kennzahlen.get("gb_gelesen"):
+        return p, []
+    meldungen = []
+    lasten = kennzahlen.get("gb_abt2") or []
+    if lasten:
+        meldungen.append("Grundbuch Abt. II: " + "; ".join(x.split(":", 1)[0] for x in lasten))
+    if kennzahlen.get("gb_vermerke"):
+        meldungen.append("Grundbuch-Vermerk: " + ", ".join(kennzahlen["gb_vermerke"]))
+    if kennzahlen.get("gb_erbbaurecht"):
+        if p.erbbaurecht is None:
+            neu = p.model_copy(deep=True)
+            neu.erbbaurecht = True
+            return neu, ["Erbbaurecht laut Grundbuch übernommen", *meldungen]
+        if p.erbbaurecht is False:
+            meldungen.append(
+                "Grundbuch nennt ein Erbbaurecht, im Objekt steht „nein“ – bitte prüfen (nicht überschrieben)."
+            )
+    elif not lasten and not kennzahlen.get("gb_vermerke"):
+        meldungen.append("Grundbuch gelesen: keine Lasten in Abt. II erkannt – Auszug trotzdem selbst prüfen.")
+    return p, meldungen

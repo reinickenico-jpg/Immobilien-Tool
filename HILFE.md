@@ -84,6 +84,7 @@ je Feld.
 | `HGA`, `JA` | Jahresabrechnung |
 | `TE` | Teilungserklärung |
 | `EA` | Energieausweis |
+| `GB`, „Grundbuch“ | Grundbuchauszug |
 
 Gescannte PDFs (z. B. eingescannte Protokolle) haben keinen Text; in der Tabelle steht dann „abgelegt, nicht
 ausgewertet (kein Text)“. Ausgewertet werden sie kostenlos von Claude über dein Abo – siehe „Unterlagen von Claude
@@ -756,6 +757,30 @@ Das Tool liest diese Angaben selbst aus Unterlagen mit Text. Bei Scans liefert s
 - Bewertet wird mit denselben Faustwerten wie bei eigenen Angaben (Rücklage je m², Zuführung je m² und Jahr). Was du
   im Formular selbst einträgst, hat Vorrang.
 - Gesperrt gesetzte Ziffern in Wirtschaftsplänen („1  8  0 . 0 0 0“) werden zusammengeführt.
+
+## Energieklasse und Grundbuch
+
+**Energieklasse:** Steht im Energieausweis ausdrücklich eine Klasse („Energieeffizienzklasse D“), wird sie
+übernommen. Sonst leitet das Tool sie aus dem Endenergie-Kennwert ab, nach den Grenzen des GEG (Anlage 10):
+
+| Klasse | A+ | A | B | C | D | E | F | G | H |
+|---|---|---|---|---|---|---|---|---|---|
+| kWh/(m²a) unter | 30 | 50 | 75 | 100 | 130 | 160 | 200 | 250 | ab 250 |
+
+Eine abgeleitete Klasse ist so gekennzeichnet („aus dem Kennwert abgeleitet“) – Bedarfs- und Verbrauchsausweis
+können abweichen. Zu sehen unter *Analyse → Übersicht* (Kasten **Objekt**) und in *Stärken & Risiken*.
+
+**Grundbuchauszug:** Aus einem Auszug mit Text liest das Tool, aus Scans Claude über *KI über claude.ai*:
+- **Erbbaurecht** („Erbbaugrundbuch“, „Wohnungserbbaugrundbuch“ oder Erbbaurecht in Abt. II) – füllt das Feld
+  *Erbbaurecht* nur, wenn es leer ist. Findet sich nichts, bleibt es leer (nie automatisch „nein“).
+- **Abteilung II** (Lasten): Nießbrauch und Wohnungsrecht (kritisch), Vorkaufsrecht, Wege- und Leitungsrecht,
+  Dienstbarkeiten, Reallasten, Vormerkungen – jeweils mit der Textzeile. Steht „gelöscht“ in der Zeile, ist der
+  Eintrag als „evtl. gelöscht“ markiert.
+- **Vermerke:** Zwangsversteigerung, Zwangsverwaltung, Insolvenz (kritisch), Sanierung, Umlegung.
+- **Abteilung III:** Summe der Grundschulden – Hinweis, dass sie zum Kauf gelöscht oder abgelöst werden müssen.
+
+Alles erscheint unter *Stärken & Risiken → Recht & Lasten*. Der Auszug selbst bleibt verbindlich; Rechte in Abt. II
+mit dem Notar besprechen.
 
 ## Erhaltungssatzung und Sanierungsgebiet (Städtebaurecht)
 

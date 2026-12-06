@@ -109,3 +109,12 @@ def energy_class_from_value(kwh: float) -> str | None:
         if kwh < g:
             return k
     return "H"
+
+
+def energieklasse(prop: Property) -> tuple[str | None, bool]:
+    """(Klasse, abgeleitet): genannte Klasse, sonst aus dem Endenergie-Kennwert nach GEG Anlage 10 abgeleitet."""
+    if prop.energieklasse:
+        return prop.energieklasse.upper(), False
+    if prop.energiekennwert:
+        return energy_class_from_value(prop.energiekennwert), True
+    return None, False
