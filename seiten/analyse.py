@@ -74,6 +74,8 @@ from seiten.basis import (
     ss,
     staerken_risiken_tab,
     weg_tab,
+    zensus_laden_knopf,
+    zensus_lage,
 )
 
 
@@ -1589,6 +1591,7 @@ def live_panel(prop: Property) -> None:
             hide_index=True,
             width="stretch",
         )
+    zensus_panel(prop)
     if a.vorschlag_lage:
         st.markdown("**Vorschläge für den Lage-Score aus den Daten**")
         for k, (pkt, txt) in a.vorschlag_lage.items():
@@ -1695,6 +1698,48 @@ STANDORT_AUSWAHL = {
 }
 
 
+def _zk(z: dict, feld: str) -> dict:
+    return z.get(feld) or {}
+
+
+def zensus_panel(prop: Property) -> None:
+    """Zensus 2022: Bestandsmiete €/m² und Leerstand im Umfeld und in der Region (amtlich, lokal)."""
+    st.markdown("**Zensus 2022: Miete und Leerstand rund um das Objekt**")
+    z = zensus_lage(prop)
+    if z is None:
+        st.caption(
+            "Amtliche Rasterdaten des Statistischen Bundesamts (Stichtag 15.05.2022): Nettokaltmiete je m² und "
+            "Leerstand je 100-m-/1-km-Quadrat. Einmal laden, danach offline."
+        )
+        zensus_laden_knopf("zensus_laden_lage")
+        return
+    m = st.columns(4)
+    for spalte, feld, titel, einheit in (
+        (m[0], "miete_mikro", "Miete Umfeld", "€/m²"),
+        (m[1], "miete_makro", "Miete Region", "€/m²"),
+        (m[2], "leerstand_mikro", "Leerstand Umfeld", "%"),
+        (m[3], "leerstand_makro", "Leerstand Region", "%"),
+    ):
+        k = _zk(z, feld)
+        if k.get("wert") is None:
+            spalte.metric(titel, "unbekannt", help="; ".join(z.get("hinweise") or []) or "keine Zellen mit Wert")
+            continue
+        wert = num(k["wert"]) + " €/m²" if einheit == "€/m²" else pct(k["wert"] / 100, 1)
+        radius = f"{k['radius_m']} m" if k["radius_m"] < 1000 else f"{k['radius_m'] / 1000:g} km".replace(".", ",")
+        detail = f"{k['zellen']} Quadrate à {k['aufloesung']} im Umkreis von {radius}"
+        detail += (
+            f", {k['wohnungen']:,.0f} Mietwohnungen, gewichtet".replace(",", ".")
+            if k.get("gewichtet")
+            else ", Mittelwert"
+        )
+        spalte.metric(titel, wert, help=detail)
+    st.caption(
+        "Bestandsmieten aller vermieteten Wohnungen am 15.05.2022 – keine Angebotsmieten. "
+        + " ".join(z.get("hinweise") or [])
+        + f" Quelle: {z.get('quelle')}."
+    )
+
+
 def standort_abschnitt(prop: Property) -> None:
     """Roadmap #13: Makro-, Mikro-, Zukunftsscore (Logik in realestate.standort)."""
     st.markdown("#### 🧭 Standortbewertung: Makro, Mikro, Zukunft")
@@ -1728,7 +1773,7 @@ def standort_abschnitt(prop: Property) -> None:
                 st.rerun()
         if not key:
             st.caption("Objekt zuerst speichern, dann lassen sich die Angaben ablegen.")
-    s = standort.bewerten(prop, abg, daten, e)
+    s = standort.bewerten(prop, abg, daten, e, zensus_lage(prop))
     k = st.columns(4)
     for spalte, t in zip(k, (s.makro, s.mikro, s.zukunft), strict=False):
         spalte.metric(
@@ -1817,6 +1862,19 @@ def location_tab(prop: Property) -> None:
 
 
 def rent_tab(prop: Property) -> None:
+    z = zensus_lage(prop)
+    if z:
+        ist = [u.ist_kaltmiete / u.wohnflaeche for u in prop.wohnungen if u.ist_kaltmiete and u.wohnflaeche]
+        mi, ma = _zk(z, "miete_mikro").get("wert"), _zk(z, "miete_makro").get("wert")
+        teile = [f"Umfeld {num(mi)} €/m²" if mi else None, f"Region {num(ma)} €/m²" if ma else None]
+        text = " · ".join(x for x in teile if x)
+        if text:
+            vergleich = f" – deine Ø Ist-Kaltmiete: **{num(sum(ist) / len(ist))} €/m²**" if ist else ""
+            st.info(
+                f"**Zensus 2022 (Bestandsmieten, Stichtag 15.05.2022):** {text}{vergleich}. Kein Neuvertragsniveau – "
+                "für die Marktmiete Mietspiegel und Angebote unten ergänzen.",
+                icon=":material/query_stats:",
+            )
     st.markdown("**Vergleichsmieten** – Angebotsmieten sind keine Vertragsmieten. Quelle und Datum je Eintrag angeben.")
     comps = db.comparables(ss.pid) if ss.pid else ss.get("comps_tmp", [])
     df = pd.DataFrame(

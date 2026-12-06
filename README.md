@@ -68,7 +68,7 @@ python -m pytest
 | Stresstests | Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins; Monte-Carlo-Risikosimulation mit korrelierten Risiken, Quantilen und Liquiditätsreserve |
 | Lage | Lage-Score 0–100 mit Begründung je Kriterium, Radar, Karte, Recherche-Links; Standortbewertung Makro/Mikro/Zukunft mit Abdeckung, Quelle je Indikator und Zielgruppen – Mikroscore nur mit hausnummerngenauer Adresse |
 | Mieten | Vergleichsmieten mit Quelle/Datum, Statistik, § 558 BGB (Kappung 15/20 %, Fristen), Modernisierungsumlage |
-| Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export); Karte wahlweise nach Rendite (Ampelstufen), Kaufpreis oder Miete je m² gefärbt, unbekannte Werte grau; fehlende Ortsmittelpunkte auf Knopfdruck über OpenStreetMap |
+| Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export); Karte wahlweise nach Rendite (Ampelstufen), Kaufpreis oder Miete je m² gefärbt, unbekannte Werte grau; fehlende Ortsmittelpunkte auf Knopfdruck über OpenStreetMap; Flächenkarte der Zensus-2022-Miete je m² (1 km / 100 m) |
 | Checklisten | ~100 Punkte: Exposé-Prüfung, Unterlagen, Besichtigung, Finanzierung/Bank, Kaufvertrag/Notar, Übergabe/Steuer, je Objekt gespeichert |
 | Kommunikation | Makleranfrage-Baukasten (kurz/ausführlich, nie automatischer Versand) |
 | Preisüberwachung | Suchauftrags-Mails (.eml/Text) und CSV-Listen einlesen, Preisverlauf je Inserat, Meldungen bei Preisänderung und Wiederveröffentlichung, Dubletten über Portale, Filter nach Suchprofil – ohne automatischen Portalabruf |
@@ -76,7 +76,7 @@ python -m pytest
 | Portfolio | Bestand aus der Phase „Bestand“: Darlehen (auch eines für mehrere Objekte) genau einmal gezählt, Cashflow vor/nach gemeinsamer Steuer, Reserve-Reichweite, Klumpenrisiken nach Bank, Zinsbindung, Ort und WEG, Fristen, Kaufwirkung eines Kandidaten |
 | Bank | Bank-Sicht (LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss), Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
-| Live-Abgleich | Automatisch: Gemeinde/Bundesland/AGS (OSM Nominatim), Einwohner-Zeitreihe (Wikidata), Umfeld (OSM Overpass); Cache mit automatischer Erneuerung nach 30 Tagen; optional GENESIS mit Token |
+| Live-Abgleich | Automatisch: Gemeinde/Bundesland/AGS (OSM Nominatim), Einwohner-Zeitreihe (Wikidata), Umfeld (OSM Overpass, mit Ersatzservern); Zensus 2022 (Destatis): Miete je m² und Leerstand im 100-m-/1-km-Raster um das Objekt, einmal laden, dann offline; Cache mit automatischer Erneuerung nach 30 Tagen; optional GENESIS mit Token |
 | Dokumente & Risiken | Mehrere Dateien/Links auf einmal; lokale Risikosuche in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen, Exposés und Makler-Mails; Reiter „Stärken & Risiken“ mit Bauteil-Lebensdauer, Rücklagen-, Hausgeld-, Lage- und Mietbewertung; Erhaltungs-/Milieuschutzsatzung und Sanierungsgebiet (§§ 142, 172 BauGB) als Prüfhinweis, aus dem Exposé erkannt; Bildvorschau (Grundrisse, Fotos); eigene Excel-Kalkulation als Vergleich neben der Tool-Rechnung (Zelle als Beleg, nie übernommen); Mietvertrag (Kaltmiete, Mietbeginn, Vertragsart), Energieausweis (Kennwert, Klasse – sonst aus dem Kennwert abgeleitet) und Grundbuchauszug (Erbbaurecht, Abt. II/III, Vermerke) füllen nur Lücken, Abweichungen werden gemeldet; Kürzel im Dateinamen (MV, EV, WP …) auch bei Scans; Rücklage, Zuführung und geplante Maßnahmen aus WEG-Unterlagen fließen anteilig in *Stärken & Risiken* |
 | KI kostenlos | Auftragstexte für claude.ai (eigenes Abo): Exposé-Auslese, Dokumentprüfung, Standortrecherche; Antwort einfügen → geprüft übernommen. Unterlagen-Paket: alle PDFs eines Objekts (auch Scans) als eine Datei zum Hochladen; Rücklage, Maßnahmen und Funde der Antwort fließen in *Stärken & Risiken* |
 | KI per API (optional, kostenpflichtig) | Claude liest Exposé-Text, PDF, Scans und Screenshots inkl. Einzelmieten mit Beleg; Standortrecherche per Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitsmarkt) mit Quellen |
@@ -115,6 +115,7 @@ src/realestate/
   grundbuch.py               Grundbuchauszug: Erbbaurecht, Lasten Abt. II, Grundschulden Abt. III
   unterlagenpaket.py         alle PDFs eines Objekts als Paket für claude.ai
   mietvertrag.py             Mietvertrag auslesen und mit den Einheiten abgleichen
+  zensus.py                  Zensus-2022-Gitterdaten: EPSG:3035-Umrechnung, Miete/Leerstand im Umkreis, Kartenflächen
   storage.py                 SQLite (nur ergänzende Schemaänderungen)
   marktdaten.py              Live-Abgleich öffentlicher Datenquellen mit Cache
   eingabe.py                 Prüfungen der Erfassung: fehlende Angaben, Plausibilität, Wertebereiche
@@ -180,6 +181,8 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
 - **Gescannte PDFs** liest das Tool selbst nicht (keine Texterkennung eingebaut); ausgewertet werden sie über das
   Unterlagen-Paket auf claude.ai (manuell: hochladen, Antwort einfügen). WEG-Anteile ohne Miteigentumsanteile werden
   grob nach Kopfanteil geschätzt.
+- **Zensus 2022**: Bestandsmieten vom 15.05.2022, keine Angebots- oder Neuvertragsmieten; Leerstand als einfacher
+  Mittelwert der 1-km-Quadrate. Kaufpreise je m² gibt es nicht als freie amtliche Daten.
 - **Karten** laden Kacheln von OpenStreetMap im Browser; **Geocoding** benötigt Internet (Nominatim, 1 Anfrage/s).
 - **Preisatlas**: keine Live-Marktpreise – es gibt keine freie, amtliche, laufend aktualisierte Quelle für ganz
   Deutschland, Portale werden nicht ausgelesen. Befüllung über eigene Analysen und eigene Recherche/CSV. immocation-Standortdaten werden nicht übernommen.

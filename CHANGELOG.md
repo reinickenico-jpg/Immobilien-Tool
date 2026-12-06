@@ -7,12 +7,25 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Zensus 2022 – Miete und Leerstand rund um das Objekt:** Amtliche Rasterdaten des Statistischen Bundesamts
+  (dl-de/by-2-0, Stichtag 15.05.2022) einmal laden (ca. 26 MB), danach offline. *Analyse → Lage* zeigt Miete je m²
+  im Umfeld (100-m-Quadrate, 500 m) und in der Region (1-km-Quadrate, 10 km) sowie den Leerstand; die
+  Standortbewertung nutzt sie (Leerstandsquote Makro, neu: Mietniveau und Leerstand im Umfeld in der Mikrolage).
+  Der Mieten-Reiter stellt die Zensus-Miete neben die eigene Ist-Miete. Einstellungen unter `zensus`.
+- **Preisatlas-Flächenkarte:** Zensus-Miete je m² als farbige Quadrate (1 km im Umkreis von 15 km oder 100 m im
+  Umkreis von 2 km) um ein Objekt, einen Atlas-Ort oder das aktuelle Objekt.
+- **Umfelddaten mit Ersatzservern:** Antwortet OpenStreetMap Overpass nicht (z. B. HTTP 502), fragt das Tool die
+  Server aus `marktdaten.overpass_server` der Reihe nach.
 - **Energieklasse aus dem Kennwert:** Fehlt die Klasse, leitet das Tool sie aus dem Endenergie-Kennwert ab (GEG
   Anlage 10) und kennzeichnet sie als abgeleitet; eine im Energieausweis genannte Klasse wird übernommen, wenn das
   Feld leer ist. Neuer Kasten *Objekt* in der Analyse-Übersicht.
 - **Grundbuchauszug lesen:** Erbbaurecht, Lasten in Abteilung II, Vermerke (z. B. Zwangsversteigerung) und
   Grundschulden in Abteilung III erscheinen in *Stärken & Risiken*; ein belegtes Erbbaurecht füllt das leere Feld.
   Auch über die claude.ai-Auswertung (neue optionale Felder, ebenso Energieklasse und Kennwert).
+
+### Geändert
+- Standortbewertung: neue Mikro-Indikatoren *Mietniveau Umfeld vs. Region (Zensus)* (20) und *Leerstand im Umfeld
+  (Zensus)* (15); eigene Angaben haben Vorrang vor dem Zensus, der Zensus vor der KI-Recherche. Modell-Version 1.5.0.
 
 ## [0.12.0] – 2026-12-06
 

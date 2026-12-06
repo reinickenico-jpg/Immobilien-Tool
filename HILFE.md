@@ -216,9 +216,9 @@ Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
 
 ## Rendite-Preisatlas (Karte: wo lohnt es sich?)
 
-**Woher kommen die Zahlen?** Nicht live aus dem Internet. Für Kaufpreise und Mieten je m² gibt es keine freie,
-amtliche und laufend aktualisierte Quelle für ganz Deutschland, und Immobilienportale dürfen nicht automatisch
-ausgelesen werden. Der Atlas zeigt deshalb:
+**Woher kommen die Zahlen?** Für **Kaufpreise** je m² gibt es keine freie, amtliche und laufend aktualisierte
+Quelle für ganz Deutschland, und Immobilienportale dürfen nicht automatisch ausgelesen werden. **Mieten** je m² gibt es
+amtlich aus dem Zensus 2022 (siehe Flächenkarte unten). Die Punkte im Atlas zeigen:
 
 | Quelle | Was | Stand |
 |---|---|---|
@@ -238,6 +238,13 @@ ausgelesen werden. Der Atlas zeigt deshalb:
 **Ortsmittelpunkte über OpenStreetMap nachschlagen** sucht je Ort den ungefähren Mittelpunkt (übertragen werden nur
 PLZ und Ortsname, höchstens eine Anfrage pro Sekunde) und speichert ihn lokal – beim nächsten Mal ohne Internet.
 Findet OpenStreetMap nichts, trägst du `lat`/`lon` unter *Standortdaten pflegen* selbst ein.
+
+**Flächenkarte Zensus 2022:** Unter der Punktekarte färbt das Tool die amtliche **Nettokaltmiete je m²** für jedes
+Quadrat rund um einen gewählten Mittelpunkt (ein Objekt oder ein Ort aus dem Atlas): wahlweise **1-km-Quadrate im
+Umkreis von 15 km** (`config/defaults.json → zensus.karte_radius_m`) oder **100-m-Quadrate im Umkreis von 2 km**.
+Hell = günstiger, dunkel = teurer, der Tooltip nennt Miete und Zahl der Mietwohnungen. Leere Stellen haben keine
+vermieteten Wohnungen oder einen geheim gehaltenen Wert. Es sind Bestandsmieten vom 15.05.2022, keine
+Angebotsmieten. Einmalig vorher **Zensus-2022-Daten laden** (Knopf an derselben Stelle).
 
 ## Dashboard (Überblick, nächste Aktionen, Trends)
 
@@ -364,8 +371,8 @@ Unter **Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0�
 
 | Teil | Indikatoren (Gewicht) | Daten |
 |---|---|---|
-| Makrolage | Einwohnerentwicklung 5 Jahre (30), Arbeitslosenquote (25), Leerstandsquote (30), Marktliquidität (Wiederverkauf) (15) | Live-Abgleich, KI-Recherche, eigene Angaben |
-| Mikrolage | ÖPNV (Haltestelle, Bahnhof) (25), Versorgung (Supermarkt, Arzt, Apotheke) (20), Kita und Schule (15), Lärm (20), Hochwasser/Starkregen (20) | OpenStreetMap, eigene Angaben |
+| Makrolage | Einwohnerentwicklung 5 Jahre (30), Arbeitslosenquote (25), Leerstandsquote (30), Marktliquidität (Wiederverkauf) (15) | Live-Abgleich, Zensus 2022, KI-Recherche, eigene Angaben |
+| Mikrolage | ÖPNV (Haltestelle, Bahnhof) (25), Versorgung (Supermarkt, Arzt, Apotheke) (20), Kita und Schule (15), Lärm (20), Hochwasser/Starkregen (20), Mietniveau Umfeld vs. Region (Zensus) (20), Leerstand im Umfeld (Zensus) (15) | OpenStreetMap, Zensus 2022, eigene Angaben |
 | Zukunft | Einwohnerentwicklung 10 Jahre (40), Bevölkerungsprognose (30), Neubau-Konkurrenz (30) | Live-Abgleich, eigene Angaben |
 
 - **Gesamt** = 40 % Makro + 40 % Mikro + 20 % Zukunft – nur wenn alle drei berechenbar sind.
@@ -374,13 +381,37 @@ Unter **Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0�
 - **Kein Mikroscore ohne genaue Adresse:** Findet der Live-Abgleich keine Hausnummer (nur Straße oder Ort) und
   hast du keine Koordinaten eingetragen, gibt es keinen Mikroscore. Dann gelten die Umfeldzahlen für den
   Ortsmittelpunkt, nicht für dein Objekt. Bei älteren Abgleichen: „Jetzt aktualisieren“ klicken.
-- **Quellen:** Jede Zeile zeigt Quelle und Stand. Eigene Arbeitslosen- und Leerstandsquoten haben Vorrang vor der
-  KI-Recherche. Zu Lärm, Hochwasser usw. trägst du die Quelle selbst ein (z. B. Hochwassergefahrenkarte des
+- **Quellen:** Jede Zeile zeigt Quelle und Stand. Eigene Arbeitslosen- und Leerstandsquoten haben Vorrang vor dem
+  Zensus, der Zensus vor der KI-Recherche. Zu Lärm, Hochwasser usw. trägst du die Quelle selbst ein (z. B. Hochwassergefahrenkarte des
   Landes, Lärmkarte, Wegweiser Kommune).
 - **Zielgruppen:** aus den Wohnungsgrößen – bis 40 m² Singles, Studierende, Pendler; bis 65 m² Singles und Paare;
   bis 90 m² Paare, kleine Familien; darüber Familien. Mit genauer Adresse prüft das Tool, ob Kita/Schule bzw. ÖPNV
   in der Nähe sind.
+- **Umfeld-Ersatzserver:** Antwortet der OpenStreetMap-Dienst (Overpass) nicht, fragt das Tool nacheinander die
+  Ersatzserver aus `config/defaults.json → marktdaten.overpass_server`.
 - Schwellen und Gewichte: `config/defaults.json → standort`.
+
+### Zensus 2022: Miete und Leerstand rund um das Objekt (kostenlos, amtlich)
+
+Das Statistische Bundesamt veröffentlicht zum Zensus 2022 die **durchschnittliche Nettokaltmiete je m²** und die
+**Leerstandsquote** für jedes 100-m- und 1-km-Quadrat in Deutschland (Lizenz dl-de/by-2-0). Einmal unter
+*Analyse → Lage* auf **Zensus-2022-Daten laden** klicken (rund 26 MB, danach offline). Dann zeigt das Tool:
+
+| Angabe | Gebiet | fließt in |
+|---|---|---|
+| Miete €/m² Mikrolage | 100-m-Quadrate im Umkreis von 500 m, gewichtet mit der Zahl der Wohnungen | Mietniveau (Mikro), Mieten-Vergleich |
+| Miete €/m² Region | 1-km-Quadrate im Umkreis von 10 km, gewichtet | Mietniveau (Mikro), Preisatlas-Karte |
+| Leerstand Umfeld | 1-km-Quadrate im Umkreis von 1,5 km (einfacher Mittelwert) | Leerstand im Umfeld (Mikro) |
+| Leerstand Region | 1-km-Quadrate im Umkreis von 10 km (einfacher Mittelwert) | Leerstandsquote (Makro) |
+
+**Mietniveau:** Miete im Umkreis geteilt durch die Miete der Region. Ab 110 % gibt es volle Punkte, ab 100 % 80 %,
+ab 92 % 60 %, ab 85 % 40 %, ab 75 % 20 %, darunter 0.
+
+**Wichtig:** Das sind **Bestandsmieten vom 15.05.2022** (alle vermieteten Wohnungen), keine Angebotsmieten. Sie
+zeigen, ob eine Lage teurer oder günstiger ist als die Umgebung – nicht, welche Miete heute im Neuvertrag möglich ist.
+Für die Mikrolage braucht es eine Adresse mit Hausnummer (sonst wäre es nur der Ortsmittelpunkt). Quadrate mit
+geheim gehaltenen Werten fehlen, sie zählen nie als 0. Kaufpreise je m² gibt es nicht als freie amtliche Daten –
+dafür bleiben eigene Analysen, Gutachterausschuss und Recherche im Preisatlas.
 
 ## Verkauf und ETF-Vergleich (lohnt sich das wirklich?)
 

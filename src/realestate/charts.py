@@ -3,6 +3,8 @@ Status-Farben reserviert). Eine Achse je Diagramm, Hover-Tooltips standardmäßi
 
 from __future__ import annotations
 
+import math
+
 import plotly.graph_objects as go
 
 SERIES = ["#2563A6", "#64748B", "#183B65", "#B77932", "#8298B2", "#46566C", "#7667A8", "#B94C52"]
@@ -415,3 +417,67 @@ def montecarlo_faecher(faecher: list[dict]) -> go.Figure:
     _layout(fig, "Kumulierter Cashflow vor Steuern – Spannweite der Pfade", "€ kumuliert")
     fig.update_xaxes(title="Jahr")
     return fig
+
+
+def raster_karte(
+    flaechen: list[dict],
+    punkte: list[dict],
+    titel: str = "Zensus 2022: Nettokaltmiete je m²",
+    einheit: str = "€/m²",
+) -> go.Figure:
+    """Rasterzellen als Flächen (blaue Skala, hell = niedrig), darüber die Objekte als Punkte.
+
+    ``flaechen``: {id, wert, anzahl, ring[[lon, lat], …]} aus ``zensus.flaechen``. Zellen ohne Wert gibt es hier
+    nicht (sie fehlen in den Rohdaten) – leere Stellen auf der Karte heißen „kein Wert/geheim“."""
+    fig = go.Figure()
+    if flaechen:
+        werte = [f["wert"] for f in flaechen]
+        fig.add_trace(
+            go.Choroplethmap(
+                geojson={
+                    "type": "FeatureCollection",
+                    "features": [
+                        {"type": "Feature", "id": f["id"], "geometry": {"type": "Polygon", "coordinates": [f["ring"]]}}
+                        for f in flaechen
+                    ],
+                },
+                locations=[f["id"] for f in flaechen],
+                z=werte,
+                zmin=min(werte),
+                zmax=max(werte),
+                colorscale=SEQ_BLUE,
+                marker=dict(opacity=0.55, line=dict(width=0)),
+                colorbar=dict(title=einheit, tickformat=",.2f"),
+                name=titel,
+                text=[
+                    f"{_karten_wert(f['wert'], 'eur2')}"
+                    + (f" · {f['anzahl']:,.0f} Mietwohnungen" if f.get("anzahl") else "")
+                    for f in flaechen
+                ],
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
+    pts = [p for p in punkte if p.get("lat") is not None and p.get("lon") is not None]
+    if pts:
+        fig.add_trace(
+            go.Scattermap(
+                lat=[p["lat"] for p in pts],
+                lon=[p["lon"] for p in pts],
+                mode="markers",
+                name="Objekte",
+                marker=dict(size=KARTE_PUNKT, color=SERIES[3]),
+                text=[str(p.get("objekt") or p.get("ort") or "Objekt") for p in pts],
+                hovertemplate="%{text}<extra></extra>",
+            )
+        )
+    alle = [pt for f in flaechen for pt in f["ring"]] or [[p["lon"], p["lat"]] for p in pts]
+    if alle:
+        clon = (min(x for x, _ in alle) + max(x for x, _ in alle)) / 2
+        clat = (min(y for _, y in alle) + max(y for _, y in alle)) / 2
+        breite = max(max(x for x, _ in alle) - min(x for x, _ in alle), 0.01)
+        zoom = max(5, min(14, 9.5 - math.log2(breite / 0.3)))
+        fig.update_layout(map=dict(style="open-street-map", center=dict(lat=clat, lon=clon), zoom=zoom))
+    else:
+        titel += " – keine Daten"
+    fig.update_layout(showlegend=False)
+    return _layout(fig, titel, height=560, hovermode="closest")

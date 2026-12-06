@@ -28,6 +28,7 @@ from realestate import (
     risiken,
     weg,
     wegunterlagen,
+    zensus,
 )
 from realestate.config import (
     ROOT,
@@ -237,6 +238,56 @@ def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) 
     kz = wegunterlagen.zusammenfuehren(kz, aw.kennzahlen)  # jüngster Rücklagenstand, größte Angaben
     db.kv_set(f"dokkennzahlen:{pid}", kz)
     return aw
+
+
+def zensus_punkt(prop: Property) -> tuple[float, float, bool] | None:
+    """(lat, lon, genau) aus eigenen Koordinaten oder dem Live-Abgleich; genau = Hausnummer/Koordinaten."""
+    if prop.lat is not None and prop.lon is not None:
+        return prop.lat, prop.lon, True
+    if not (prop.adresse or prop.ort):
+        return None
+    roh = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
+    g = (json.loads(roh).get("gemeinde") or {}) if roh else {}
+    if g.get("lat") is None:
+        return None
+    return g["lat"], g["lon"], g.get("genauigkeit") in ("adresse", "koordinaten")
+
+
+def zensus_lage(prop: Property) -> dict | None:
+    """Zensus-2022-Kennzahlen um das Objekt (lokal, gecacht); None, wenn Daten oder Punkt fehlen."""
+    if not any(zensus.vorhanden(daten_ordner()).values()):
+        return None
+    punkt = zensus_punkt(prop)
+    if punkt is None:
+        return None
+    lat, lon, genau = punkt
+    key = f"zensus:{lat:.4f},{lon:.4f}:{int(genau)}:{'+'.join(k for k, v in zensus.vorhanden(daten_ordner()).items() if v)}"
+    hit = db.kv_get(key)
+    if hit is None:
+        try:
+            hit = zensus.lagedaten(lat, lon, daten_ordner(), mit_mikro=genau).als_dict()
+        except (OSError, ValueError, KeyError, StopIteration) as exc:
+            st.warning(f"Zensus-Daten nicht lesbar ({type(exc).__name__}) – unter Lage neu laden.")
+            return None
+        db.kv_set(key, hit)
+    return hit
+
+
+def zensus_laden_knopf(key: str) -> None:
+    """Einmaliger Download der Zensus-Gitterdaten (Destatis, ca. 26 MB); Netzfehler brechen nichts ab."""
+    if all(zensus.vorhanden(daten_ordner()).values()):
+        return
+    if st.button(
+        "Zensus-2022-Daten laden (kostenlos, amtlich, ca. 26 MB, einmalig)", key=key, icon=":material/download:"
+    ):
+        with st.spinner("Lade Zensus-Gitterdaten vom Statistischen Bundesamt …"):
+            try:
+                for m in zensus.herunterladen(daten_ordner()):
+                    st.success(m)
+            except Exception as exc:  # noqa: BLE001 – Netzfehler verständlich melden, App läuft weiter
+                st.warning(marktdaten.netzfehler_text("Zensus-Daten", exc))
+                return
+        st.rerun()
 
 
 def objekt_loeschen(pid: int) -> None:
