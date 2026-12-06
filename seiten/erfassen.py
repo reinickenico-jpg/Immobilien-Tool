@@ -364,10 +364,18 @@ def dateien_einlesen(files: list, zeilen: list[dict]) -> list[str]:  # noqa: ANN
             aw.hinweise = mv_meldungen + aw.hinweise
         elif typ == "Energieausweis":
             angepasst, ea_meldungen = importabgleich.energiekennwert_anwenden(ss.prop, dokumente.energiekennwert(text))
+            angepasst, kl_meldungen = importabgleich.energieklasse_anwenden(angepasst, dokumente.energieklasse(text))
+            ea_meldungen += kl_meldungen
             if angepasst is not ss.prop:
                 set_current(angepasst, pid)
                 save_current()
             aw.hinweise = ea_meldungen + aw.hinweise
+        elif typ == "Grundbuchauszug":
+            angepasst, gb_meldungen = importabgleich.erbbaurecht_anwenden(ss.prop, aw.kennzahlen)
+            if angepasst is not ss.prop:
+                set_current(angepasst, pid)
+                save_current()
+            aw.hinweise = gb_meldungen + aw.hinweise
         neue_links += [u for u in aw.links if u not in neue_links]
         krit = sum(1 for x in aw.funde if x.schwere >= 3)
         if typ in (dokumente.BILD, "Kalkulation"):
@@ -452,6 +460,20 @@ def ki_dokumente_uebernehmen(antwort: str) -> None:
     if kz_neu:
         kz = wegunterlagen.zusammenfuehren(db.kv_get(f"dokkennzahlen:{pid}", {}) or {}, kz_neu)
         db.kv_set(f"dokkennzahlen:{pid}", kz)
+    # Objektdaten nur ergänzen, nie überschreiben – Abweichungen melden
+    angepasst, meldungen = importabgleich.erbbaurecht_anwenden(ss.prop, kz_neu)
+    if d.endenergie_kwh_m2a:
+        angepasst, m = importabgleich.energiekennwert_anwenden(angepasst, (d.endenergie_kwh_m2a, "claude.ai"))
+        meldungen += m
+    klasse = (d.energieeffizienzklasse or "").strip().upper()
+    if klasse in ("A+", "A", "B", "C", "D", "E", "F", "G", "H"):
+        angepasst, m = importabgleich.energieklasse_anwenden(angepasst, (klasse, "claude.ai"))
+        meldungen += m
+    if angepasst is not ss.prop:
+        set_current(angepasst, pid)
+        save_current()
+    for m in meldungen:
+        st.info(m, icon=":material/info:")
     positiv = sum(1 for f in d.funde if f.schwere == 0)
     kritisch = sum(1 for f in d.funde if f.schwere >= 2)
     st.success(

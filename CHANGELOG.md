@@ -6,6 +6,14 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Energieklasse aus dem Kennwert:** Fehlt die Klasse, leitet das Tool sie aus dem Endenergie-Kennwert ab (GEG
+  Anlage 10) und kennzeichnet sie als abgeleitet; eine im Energieausweis genannte Klasse wird übernommen, wenn das
+  Feld leer ist. Neuer Kasten *Objekt* in der Analyse-Übersicht.
+- **Grundbuchauszug lesen:** Erbbaurecht, Lasten in Abteilung II, Vermerke (z. B. Zwangsversteigerung) und
+  Grundschulden in Abteilung III erscheinen in *Stärken & Risiken*; ein belegtes Erbbaurecht füllt das leere Feld.
+  Auch über die claude.ai-Auswertung (neue optionale Felder, ebenso Energieklasse und Kennwert).
+
 ## [0.12.0] – 2026-12-06
 
 ### Neu

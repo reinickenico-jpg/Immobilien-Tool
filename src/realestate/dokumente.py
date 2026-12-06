@@ -20,7 +20,7 @@ import zipfile
 from dataclasses import asdict, dataclass, field
 from email import policy
 
-from . import wegunterlagen
+from . import grundbuch, wegunterlagen
 from .extract import parse_de_number
 
 MAX_ZEICHEN = 2_000_000
@@ -145,6 +145,10 @@ DOKUMENTTYPEN: list[tuple[str, list[str]]] = [
     ("Energieausweis", [r"energieausweis", r"kwh/\(?m", r"endenergie"]),
     ("Teilungserklärung", [r"teilungserklärung", r"miteigentumsanteil", r"sondereigentum"]),
     (
+        "Grundbuchauszug",
+        [r"grundbuch\s+von", r"bestandsverzeichnis", r"abteilung\s+(?:ii|2)\b", r"abteilung\s+(?:iii|3)\b", r"blatt"],
+    ),
+    (
         "Exposé",
         [
             r"kaufpreis|verkaufspreis",
@@ -168,6 +172,7 @@ DATEINAME_TYPEN: list[tuple[str, str]] = [
     ("Jahresabrechnung", r"(?:^|[^a-z])(?:hga|ja|jab)(?:[^a-z]|$)|jahresabrechnung|hausgeldabrechnung"),
     ("Teilungserklärung", r"(?:^|[^a-z])te(?:[^a-z]|$)|teilungserklärung"),
     ("Energieausweis", r"energieausweis|(?:^|[^a-z])ea(?:[^a-z]|$)"),
+    ("Grundbuchauszug", r"grundbuch|(?:^|[^a-z])gb(?:[^a-z]|$)"),
 ]
 DATEINAME_PUNKTE = 2
 MIN_TEXT = 50  # Zeichen; darunter gilt ein PDF als gescannt (kein auswertbarer Text)
@@ -346,7 +351,7 @@ class DokumentAuswertung:
     typ: str
     zeichen: int
     funde: list[Fund] = field(default_factory=list)
-    kennzahlen: dict[str, float | str | bool] = field(default_factory=dict)
+    kennzahlen: dict[str, float | str | bool | list[str]] = field(default_factory=dict)
     links: list[str] = field(default_factory=list)
     hinweise: list[str] = field(default_factory=list)
 
@@ -428,6 +433,15 @@ def energiekennwert(text: str) -> tuple[float, str] | None:
     return (wert, re.sub(r"\s+", " ", m.group(0)).strip()) if wert else None
 
 
+_KLASSE = re.compile(r"(?:energie)?effizienzklasse\s*:?\s*(A\+|[A-H])(?![a-zäöü])", re.IGNORECASE)
+
+
+def energieklasse(text: str) -> tuple[str, str] | None:
+    """Effizienzklasse, wenn sie ausdrücklich genannt ist („Energieeffizienzklasse D“); sonst None."""
+    m = _KLASSE.search(text)
+    return (m.group(1).upper(), re.sub(r"\s+", " ", m.group(0)).strip()) if m else None
+
+
 def links_suchen(text: str) -> list[str]:
     seen: list[str] = []
     for m in PORTAL_LINK.finditer(text):
@@ -461,6 +475,7 @@ def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = Non
     a.funde = risiken_suchen(text)
     a.kennzahlen = kennzahlen_suchen(text)
     a.kennzahlen.update(wegunterlagen.auslesen(text))
+    a.kennzahlen.update(grundbuch.auslesen(text))
     a.links = links_suchen(text)
     return a
 
