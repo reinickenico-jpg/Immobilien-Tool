@@ -174,6 +174,24 @@ def line_xy(x: list, ys: dict[str, list], title: str, x_title: str, y_title: str
     return fig
 
 
+def balken(namen: list[str], werte: list[float], title: str, x_title: str) -> go.Figure:
+    """Waagerechte Balken je Objekt (lange Namen bleiben lesbar). Ersetzt ``st.bar_chart``, das Altair braucht –
+    Altair ist im Windows-Paket bewusst nicht enthalten (packaging/immobilien_tool.spec)."""
+    fig = go.Figure(
+        go.Bar(
+            x=werte,
+            y=namen,
+            orientation="h",
+            marker_color=SERIES[0],
+            hovertemplate="%{y}: %{x:,.2f}<extra></extra>",
+        )
+    )
+    fig = _layout(fig, title, height=max(220, 60 + 36 * len(namen)), hovermode="closest")
+    fig.update_xaxes(title=x_title, showgrid=True, gridcolor="rgba(150,150,150,0.2)")
+    fig.update_yaxes(autorange="reversed", automargin=True)
+    return fig
+
+
 def heatmap_grid(prices: list[float], rates: list[float], cf: list[list[float | None]]) -> go.Figure:
     z = [[v if v is not None else float("nan") for v in row] for row in cf]
     absmax = max((abs(v) for row in cf for v in row if v is not None), default=1) or 1
