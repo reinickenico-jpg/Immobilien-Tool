@@ -6,6 +6,16 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Preisatlas-Karte:** Auswahl „Farbe nach“ (Bruttorendite, Kaufpreis €/m², Miete €/m²). Die Rendite erscheint in
+  Ampelstufen nach den Grenzen aus den Einstellungen, mit Stufe und Anzahl in der Legende. Einträge ohne Koordinaten
+  werden genannt; ihre Ortsmittelpunkte lassen sich auf Knopfdruck über OpenStreetMap nachschlagen (nur PLZ und Ort,
+  lokal gespeichert). Ein Hinweis erklärt, dass der Atlas keine Live-Marktpreise abruft und warum.
+
+### Behoben
+- Karten färbten eine fehlende Rendite wie 0 % ein, statt sie als unbekannt zu zeigen. Jetzt grau und als
+  „unbekannt“ beschriftet.
+
 ## [0.11.0] – 2026-12-06
 
 ### Neu
