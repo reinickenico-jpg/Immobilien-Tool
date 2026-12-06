@@ -6,6 +6,19 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Dashboard: nächste Aktionen** (Roadmap #23): überfällige und heute fällige Aufgaben, neue Preis-Meldungen und
+  Objekte mit unbelegten IST-Mieten, dringendste zuerst, mit Link zur passenden Seite.
+- **Dashboard: Trends** – Kaufpreis und Cashflow je gespeicherter Analyse eines Objekts sowie erster/letzter Preis
+  je Inserat aus der Preisüberwachung.
+
+### Geändert
+- Direktvergleich im Dashboard in deutschen Zahlenformaten; fehlende Werte als „unbekannt“ statt „None“.
+- „Ausgewähltes Objekt öffnen“ wechselt direkt zur Analyse.
+
+### Behoben
+- Auf dem Handy verdeckte die ausgeklappte Seitenleiste beim Start den Inhalt; sie startet dort jetzt eingeklappt.
+
 ## [0.9.0] – 2026-12-04
 
 ### Neu

@@ -95,6 +95,23 @@ Wohnfläche und **Datenqualität** (grün mit ✓ = entscheidungsreif, orange mi
 **Hell oder dunkel:** Das Tool folgt der Einstellung deines Systems. Umschalten oben rechts unter **⋮ → Settings →
 Theme**. Beide Varianten haben einen Kontrast von mindestens 4,5:1.
 
+## Dashboard (Überblick, nächste Aktionen, Trends)
+
+Oben stehen die Kennzahlen aller gefilterten Objekte. Darunter:
+
+- **Nächste Aktionen:** was jetzt zu tun ist, dringendste zuerst – ⏰ überfällige Aufgaben, 📅 heute fällige
+  Aufgaben, 🔔 neue Preis-Meldungen und ❓ Objekte, deren IST-Mieten noch nicht belegt sind. **Öffnen** springt
+  zur passenden Seite. Das Tool erledigt nichts selbst und schreibt niemandem.
+- **Objektvergleich und Direktvergleich:** alle Werte in deutschem Format; was fehlt, steht als „unbekannt“ da.
+- **Trends → Objekt über die Zeit:** Kaufpreis und Cashflow vor Steuern je gespeicherter Analyse eines Objekts,
+  z. B. „Angebot“ und „nach Verhandlung“. Dafür braucht das Objekt mindestens zwei gespeicherte Analysen
+  (*Analyse → Export → speichern*). Jeder Stand wurde mit den Annahmen seines Zeitpunkts gerechnet.
+- **Trends → Preisüberwachung:** erster und letzter beobachteter Preis je Inserat aus der Preisüberwachung,
+  stärkste Senkung zuerst.
+- **Ausgewähltes Objekt öffnen** (ganz unten) lädt das Objekt und wechselt direkt zur Analyse.
+
+Auf dem Handy ist die Navigation eingeklappt: oben links auf **»** tippen.
+
 ## Standardannahmen (alle änderbar)
 
 | Annahme | Standard |

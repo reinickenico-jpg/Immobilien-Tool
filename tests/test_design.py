@@ -28,6 +28,11 @@ def test_navigation_zeigt_alle_seiten():
     assert "expanded=True" in APP[APP.index("st.navigation(") :]
 
 
+def test_seitenleiste_auf_dem_handy_eingeklappt():
+    # Regression: „expanded“ ließ die Seitenleiste bei 390 px den Inhalt verdecken
+    assert 'initial_sidebar_state="auto"' in APP
+
+
 def test_jede_seite_hat_eine_funktion_in_der_app():
     start = APP.index("SEITEN_FUNKTIONEN = {")
     block = APP[start : APP.index("}", start)]
