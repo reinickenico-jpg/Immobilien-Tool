@@ -70,6 +70,16 @@ je Feld.
 5. Denselben Ordner noch einmal einlesen legt **kein zweites Objekt** an: Lücken werden ergänzt, deine Korrekturen
    bleiben.
 
+**Was das Tool aus einem Makler-Datenblatt zusätzlich erkennt** (immer mit Beleg, Annahmen gelb markiert):
+
+| Im Datenblatt | Was das Tool daraus macht |
+|---|---|
+| Kein Bundesland genannt | Bundesland aus der **Postleitzahl** abgeleitet – als *Annahme* mit Hinweis „bitte prüfen“, weil davon die Grunderwerbsteuer abhängt. Grenz-PLZ, die zu zwei Ländern gehören können, bleiben leer. Steht das Land im Text, gilt der Text. |
+| Fläche ohne Bezeichnung („ca. 88,5 m²“) | Als Wohnfläche übernommen – als *Annahme*, nur wenn alle solchen Angaben übereinstimmen. Widersprechen sie sich, bleibt das Feld leer. |
+| Zeile „Objekt …“ mit Straße und PLZ | Diese Adresse gilt, **nicht** die Adresse im Briefkopf des Maklers. |
+| „… € für den Stellplatz“ / „SP 40,50 €“ | Stellplatz als **eigene Einheit** mit eigener Miete; der Kaufpreisanteil steht im Hinweis („im Kaufvertrag getrennt ausweisen lassen“). Der Kaufpreis bleibt der Gesamtpreis. |
+| „davon ca. 171,00 € nicht umlagefähig“ | Nicht umlagefähiges Hausgeld – auch wenn die Zahl vor dem Wort steht oder das PDF Wörter zerreißt („nich t“). |
+
 **RAR und 7z** entpackt das Tool mit dem, was auf dem PC vorhanden ist: 7-Zip oder das in Windows 10/11 eingebaute
 `tar`. Klappt es nicht (z. B. ältere Windows-Version), meldet das Tool das. Dann kostenlos 7-Zip installieren oder
 den Ordner per Rechtsklick → *Alle extrahieren* entpacken bzw. als ZIP senden. ZIP funktioniert immer.
