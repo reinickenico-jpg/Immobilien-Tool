@@ -252,7 +252,9 @@ def page_process() -> None:
         prof = suchprofil_laden()
         with st.form("suchprofil"):
             c1, c2, c3 = st.columns(3)
-            prof.bundeslaender = c1.multiselect("Bundesländer (leer = alle)", BUNDESLAENDER, default=prof.bundeslaender)
+            prof.bundeslaender = c1.multiselect(
+                "Bundesländer (leer = alle)", BUNDESLAENDER, default=prof.bundeslaender, placeholder="Bitte auswählen"
+            )
             orte = c2.text_input("Orte (Komma-getrennt, leer = alle)", ", ".join(prof.orte))
             prof.max_kaufpreis = (
                 c3.number_input("max. Kaufpreis €", 0.0, value=prof.max_kaufpreis, step=10000.0) or None
@@ -278,6 +280,7 @@ def page_process() -> None:
                 "Energieklassen ausschließen",
                 ["A+", "A", "B", "C", "D", "E", "F", "G", "H"],
                 default=prof.ausschluss_energieklassen,
+                placeholder="Bitte auswählen",
             )
             prof.ausschluss_erbbaurecht = st.checkbox("Erbbaurecht ausschließen", prof.ausschluss_erbbaurecht)
             if st.form_submit_button("Suchprofil speichern", type="primary"):

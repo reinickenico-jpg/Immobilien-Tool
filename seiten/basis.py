@@ -163,9 +163,12 @@ SEITEN = [s.titel for s in design.seiten()]  # Reihenfolge und Gruppen: realesta
 LOGO, LOGO_ICON = ROOT / "assets" / "logo.svg", ROOT / "assets" / "logo_icon.svg"
 
 
-def seitenleiste() -> None:
-    """Arbeitsbereich unter der Navigation: aktuelles Objekt, fällige Aufgaben, Meldungen, Stand."""
-    with st.sidebar:
+def seitenleiste(ziel=None) -> None:  # noqa: ANN001 – Streamlit-Container
+    """Arbeitsbereich unter der Navigation: aktuelles Objekt, fällige Aufgaben, Meldungen, Stand.
+
+    ``ziel``: vorab reservierter Platz in der Seitenleiste. app.py füllt ihn erst nach der Seite, damit ein im selben
+    Lauf geladenes Objekt sofort erscheint (vorher stand nach „Beispiel laden“ noch „Noch kein Objekt geladen“)."""
+    with ziel if ziel is not None else st.sidebar:
         if ss.prop:
             with st.container(border=True):
                 st.caption("AKTUELLES OBJEKT")
@@ -247,7 +250,7 @@ def objekt_loeschen(pid: int) -> None:
 
 def loeschen_ui(objekte: dict[str, int], key: str) -> None:
     """Auswahl + Bestätigung, damit nichts versehentlich verschwindet."""
-    wahl = st.multiselect("Objekte zum Löschen", list(objekte), key=f"{key}_wahl")
+    wahl = st.multiselect("Objekte zum Löschen", list(objekte), key=f"{key}_wahl", placeholder="Bitte auswählen")
     sicher = st.checkbox("Ja, endgültig löschen – mit Analysen, Aufgaben und hochgeladenen Unterlagen", key=f"{key}_ok")
     if st.button("Ausgewählte Objekte löschen", key=f"{key}_knopf", disabled=not (wahl and sicher)):
         for name in wahl:
@@ -287,6 +290,7 @@ def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
         ["gut", "schlecht", "neutral", "unbekannt"],
         default=["gut", "schlecht", "unbekannt"],
         format_func=lambda b: f"{risiken.SYMBOL[b]} {b}",
+        placeholder="Bitte auswählen",
     )
     for kat in risiken.KATEGORIEN:
         eintraege = [x for x in pts if x.kategorie == kat and x.bewertung in nur]
@@ -756,7 +760,11 @@ def kaufpreisangebot_abschnitt() -> None:
             "Analyse → Zielpreise & Verhandlung)"
         )
         vorb = st.multiselect(
-            "Vorbehalte", broker.STANDARD_VORBEHALTE, default=broker.STANDARD_VORBEHALTE, key="angebot_vorbehalte"
+            "Vorbehalte",
+            broker.STANDARD_VORBEHALTE,
+            default=broker.STANDARD_VORBEHALTE,
+            key="angebot_vorbehalte",
+            placeholder="Bitte auswählen",
         )
         begr = st.text_area("Begründung (optional, z. B. Sanierungsbedarf laut Besichtigung)", key="angebot_begr")
         st.code(

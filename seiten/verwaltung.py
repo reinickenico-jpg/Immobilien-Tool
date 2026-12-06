@@ -96,7 +96,9 @@ def page_broker() -> None:
         "ruecklagen",
         "energie",
     ]
-    module = st.multiselect("Bausteine", keys, default=default, format_func=lambda k: broker.MODULE[k][0])
+    module = st.multiselect(
+        "Bausteine", keys, default=default, format_func=lambda k: broker.MODULE[k][0], placeholder="Bitte auswählen"
+    )
     c1, c2 = st.columns(2)
     ausf = c1.radio("Umfang", ["kurz", "ausführlich"], horizontal=True) == "ausführlich"
     preis = None

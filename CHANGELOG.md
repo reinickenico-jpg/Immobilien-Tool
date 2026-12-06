@@ -29,6 +29,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Kaufpreisanteil, nicht umlagefähiges Hausgeld auch in der Form „davon ca. 171,00 € nicht umlagefähig“.
 
 ### Geändert
+- Bedienung durchgehend deutsch: Auswahlfelder zeigen „Bitte auswählen“ statt „Choose options“; der
+  Entwickler-Knopf „Deploy“ oben rechts ist ausgeblendet (das Menü ⋮ mit Hell/Dunkel bleibt).
+- *Objekt erfassen*: nach dem Einlesen oben das aktuelle Objekt mit Knopf **Analyse öffnen**.
 - Technik: `app.py` (über 5.000 Zeilen) ist in einzelne Seiten-Dateien unter `seiten/` aufgeteilt, gemeinsame
   Bausteine in `seiten/basis.py`. Die Bedienung bleibt gleich; Änderungen lassen sich so leichter prüfen. Das
   Windows-Paket nimmt die Seiten ausdrücklich mit auf.
@@ -46,6 +49,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - Hilfe: neue Tabelle „Welcher Weg beim Erfassen?“.
 
 ### Behoben
+- Die Seitenleiste zeigte direkt nach dem Laden oder Einlesen eines Objekts noch „Noch kein Objekt geladen“ (erst
+  nach dem nächsten Klick stimmte sie). Sie wird jetzt nach der Seite gefüllt.
 - Ein Makler-Datenblatt mit Energiekennwert wurde als „Energieausweis“ eingeordnet und der „Verkaufspreis“ nicht
   erkannt – das Objekt blieb ohne Kaufpreis. Erkannt werden jetzt auch „Wohngeld“ (= Hausgeld), „Miete monatlich“
   und Provision „zzgl. 19 % MwSt.“ (brutto übernommen).

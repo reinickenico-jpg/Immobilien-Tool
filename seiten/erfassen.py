@@ -606,6 +606,8 @@ def page_capture() -> None:
     st.title("Objekt erfassen")
     for art, text in ss.pop("_import_meldungen", []):
         getattr(st, art)(text)
+    # oben reserviert, gefüllt am Ende: so erscheint der Knopf auch direkt nach einem Import in diesem Lauf
+    kopf = st.container()
     st.caption(
         "Ein Link oder ein Exposé genügt als Start. Ist die Seite gesperrt, das Exposé als Datei dazulegen oder den "
         "Text einfügen – es werden keine Zugangssperren umgangen und keine Daten erfunden. Alle Werte bleiben editierbar."
@@ -651,6 +653,12 @@ def page_capture() -> None:
     if ss.prop:
         st.divider()
         property_form()
+    if ss.prop:
+        with kopf:  # nach einem Import direkt weiter – nicht erst bis zu „Nächste Schritte“ scrollen
+            links, rechts = st.columns([4, 1], vertical_alignment="center")
+            links.caption(f"Aktuelles Objekt: **{ss.prop.name}**" + (f" (gespeichert, ID {ss.pid})" if ss.pid else ""))
+            if rechts.button("Analyse öffnen", type="primary", icon=":material/calculate:", key="oben_analyse"):
+                st.switch_page(SEITEN_OBJ["Analyse"])
 
 
 def laden_und_neu() -> None:

@@ -26,7 +26,7 @@ def page_compare() -> None:
         st.info("Noch keine Objekte gespeichert – jedes erfasste Angebot wird automatisch gespeichert.")
         return
     opts = {f"{p['name']} (ID {p['id']})": p["id"] for p in props}
-    sel = st.multiselect("Objekte", list(opts), default=list(opts)[: min(4, len(opts))])
+    sel = st.multiselect("Objekte", list(opts), default=list(opts)[: min(4, len(opts))], placeholder="Bitte auswählen")
     if not sel:
         return
     spalten = {}

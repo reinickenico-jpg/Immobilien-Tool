@@ -127,7 +127,7 @@ def main() -> int:
         "--server.headless=false",  # Browser automatisch öffnen
         "--server.fileWatcherType=none",
         "--server.maxUploadSize=200",
-        "--client.toolbarMode=minimal",
+        "--client.toolbarMode=viewer",
         "--browser.gatherUsageStats=false",
         "--logger.hideWelcomeMessage=true",
     ]

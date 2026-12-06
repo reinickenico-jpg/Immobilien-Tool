@@ -81,8 +81,12 @@ def page_dashboard() -> None:
         return
     z = ziele()
     f1, f2, f3 = st.columns(3)
-    bl = f1.multiselect("Bundesland", sorted({i["bundesland"] for i in items if i["bundesland"]}))
-    status = f2.multiselect("Status", sorted({i["status"] for i in items if i["status"]}))
+    bl = f1.multiselect(
+        "Bundesland", sorted({i["bundesland"] for i in items if i["bundesland"]}), placeholder="Bitte auswählen"
+    )
+    status = f2.multiselect(
+        "Status", sorted({i["status"] for i in items if i["status"]}), placeholder="Bitte auswählen"
+    )
     nur_ist = f3.checkbox("Nur belegte IST-Mieten", False)
     f4, f5, f6 = st.columns(3)
     suche = f4.text_input("Objekt oder Ort suchen").casefold()
@@ -207,7 +211,11 @@ def page_dashboard() -> None:
     }
     group = st.radio("Kennzahlengruppe", list(groups), horizontal=True, label_visibility="collapsed")
     visible = st.multiselect(
-        "Kennzahlen anzeigen", list(fields.values()), default=groups[group], key=f"dash_cols_{group}"
+        "Kennzahlen anzeigen",
+        list(fields.values()),
+        default=groups[group],
+        key=f"dash_cols_{group}",
+        placeholder="Bitte auswählen",
     )
     st.dataframe(df[["ID", "Objekt", "Ort", "Status", "Mietdaten", *visible]], hide_index=True, width="stretch")
     st.download_button(

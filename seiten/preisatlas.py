@@ -60,12 +60,17 @@ def page_atlas() -> None:
             "Datenquellen",
             ["Eigene Analyse", "Historisch (nicht verifiziert)", "Recherche"],
             default=["Eigene Analyse", "Historisch (nicht verifiziert)", "Recherche"],
+            placeholder="Bitte auswählen",
         )
         pts = [p for p in auto if p["typ"] in quellen]
         if "Recherche" in quellen:
             pts += [{**m, "typ": m.get("typ") or "Recherche"} for m in manual]
         c1, c2 = st.columns(2)
-        bl = c1.multiselect("Bundesland", sorted({p.get("bundesland") for p in pts if p.get("bundesland")}))
+        bl = c1.multiselect(
+            "Bundesland",
+            sorted({p.get("bundesland") for p in pts if p.get("bundesland")}),
+            placeholder="Bitte auswählen",
+        )
         min_y = c2.slider("Mindest-Bruttorendite %", 0.0, 15.0, 0.0, 0.5) / 100
         pts = [p for p in pts if (not bl or p.get("bundesland") in bl) and ((p.get("bruttorendite") or 0) >= min_y)]
         st.plotly_chart(charts.location_map(pts, title="Bruttorendite nach Standort"), width="stretch")
