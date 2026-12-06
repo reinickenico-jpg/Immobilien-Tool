@@ -7,6 +7,21 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Zensus 2022 – Miete und Leerstand rund um das Objekt:** Amtliche Rasterdaten des Statistischen Bundesamts
+  (dl-de/by-2-0, Stichtag 15.05.2022) einmal laden (ca. 26 MB), danach offline. *Analyse → Lage* zeigt Miete je m²
+  im Umfeld (100-m-Quadrate, 500 m) und in der Region (1-km-Quadrate, 10 km) sowie den Leerstand; die
+  Standortbewertung nutzt sie (Leerstandsquote Makro, neu: Mietniveau und Leerstand im Umfeld in der Mikrolage).
+  Der Mieten-Reiter stellt die Zensus-Miete neben die eigene Ist-Miete. Einstellungen unter `zensus`.
+- **Preisatlas-Flächenkarte:** Zensus-Miete je m² als farbige Quadrate (1 km im Umkreis von 15 km oder 100 m im
+  Umkreis von 2 km) um ein Objekt, einen Atlas-Ort oder das aktuelle Objekt.
+- **Umfelddaten mit Ersatzservern:** Antwortet OpenStreetMap Overpass nicht (z. B. HTTP 502), fragt das Tool die
+  Server aus `marktdaten.overpass_server` der Reihe nach.
+
+### Geändert
+- Standortbewertung: neue Mikro-Indikatoren *Mietniveau Umfeld vs. Region (Zensus)* (20) und *Leerstand im Umfeld
+  (Zensus)* (15); eigene Angaben haben Vorrang vor dem Zensus, der Zensus vor der KI-Recherche. Modell-Version 1.5.0.
+
+### Neu
 - **Unterlagen von Claude auswerten lassen – kostenlos über das eigene Abo:** Unter *KI über claude.ai* erstellt das
   Tool ein Unterlagen-Paket (alle PDFs des Objekts, auch Scans, in einer Datei mit Lesezeichen; Teile ab 100 Seiten
   oder 30 MB, einstellbar unter `ki_paket`). Der Auftrag fragt gezielt nach Rücklage, Sonderumlagen, Kosten,

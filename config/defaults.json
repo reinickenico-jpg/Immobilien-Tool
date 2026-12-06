@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.4.0",
+  "model_version": "1.5.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -99,8 +99,20 @@
   "parameter_max_alter_tage": 180,
   "marktdaten": {
     "max_alter_tage": 30,
+    "_hinweis_overpass": "Umfelddaten (OpenStreetMap): Server der Reihe nach, der nächste nur, wenn der vorige nicht antwortet. Öffentliche Instanzen mit Fair-Use – höchstens eine Abfrage je Abgleich.",
+    "overpass_server": [
+      "https://overpass-api.de/api/interpreter",
+      "https://overpass.private.coffee/api/interpreter",
+      "https://overpass.kumi.systems/api/interpreter"
+    ],
     "_hinweis_genesis": "Tabellen nur mit eigenem GENESIS-Token; Format: name -> {tabelle, quelle}. Codes vor Nutzung im GENESIS-Katalog prüfen.",
     "genesis_tabellen": {}
+  },
+  "zensus": {
+    "_hinweis": "Zensus 2022 (Destatis, dl-de/by-2-0), Gitterdaten Nettokaltmiete und Leerstand. Mikro = 100-m-Zellen im Umkreis, Makro = 1-km-Zellen im Umkreis; Karte im Preisatlas zeigt 1-km-Zellen im Kartenradius.",
+    "mikro_radius_m": 500,
+    "makro_radius_m": 10000,
+    "karte_radius_m": 15000
   },
   "ki_paket": {
     "_hinweis": "Unterlagen-Paket für claude.ai (kostenlos über das eigene Abo): PDFs eines Objekts werden zu Teilen mit höchstens so vielen Seiten bzw. MB zusammengefasst. claude.ai liest PDFs bis etwa 100 Seiten vollständig samt Scans.",
@@ -357,7 +369,9 @@
         "versorgung": 20,
         "bildung": 15,
         "laerm": 20,
-        "hochwasser": 20
+        "hochwasser": 20,
+        "mietniveau": 20,
+        "leerstand_umfeld": 15
       },
       "zukunft": {
         "bevoelkerung_10j": 40,
@@ -366,6 +380,13 @@
       }
     },
     "schwellen": {
+      "mietniveau": [
+        [1.1, 1.0],
+        [1.0, 0.8],
+        [0.92, 0.6],
+        [0.85, 0.4],
+        [0.75, 0.2]
+      ],
       "bevoelkerung_5j": [
         [
           0.03,

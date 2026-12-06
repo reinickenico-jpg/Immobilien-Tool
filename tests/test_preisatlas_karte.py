@@ -92,7 +92,7 @@ def test_preisatlas_seite_hinweis_farbwahl_und_nachschlagen(tmp_path, monkeypatc
     at = st_testing.AppTest.from_file(APP, default_timeout=120).run()
     seite_oeffnen(at, "Rendite-Preisatlas")
     assert not at.exception
-    assert any("Keine Live-Marktpreise" in i.value for i in at.info)
+    assert any("Keine Live-Kaufpreise" in i.value for i in at.info)
     # Ohne Netz: Knopf meldet verständlich, Seite läuft weiter
     knopf = [b for b in at.button if b.label.startswith("Ortsmittelpunkte")]
     assert knopf and any("Testdorf" in w.value for w in at.warning)

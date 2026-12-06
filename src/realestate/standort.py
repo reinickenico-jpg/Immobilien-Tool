@@ -7,7 +7,9 @@ Datengrundlage, je Indikator mit Quelle und Stand:
 - **KI-Standortrecherche** (gespeichert, untrusted): Arbeitslosen- und Leerstandsquote, Bevölkerungstrend als
   Rückfall.
 - **Eigene Angaben** (``StandortEingaben``): Lärm, Hochwasser, Marktliquidität, Bevölkerungsprognose,
-  Neubau-Konkurrenz; eigene Quoten haben Vorrang vor der KI.
+  Neubau-Konkurrenz; eigene Quoten haben Vorrang vor Zensus und KI.
+- **Zensus 2022** (``zensus.ZensusLage`` als Dict, amtlich): Leerstandsquote der Region (Makro), Mietniveau und
+  Leerstand im Umfeld (Mikro, nur mit genauem Punkt). Vorrang vor der KI-Recherche.
 
 Jeder Indikator bekommt 0–1 Punkte; ein Teilscore (0–100) ist der gewichtete Mittelwert der *vorhandenen*
 Indikatoren. Die **Abdeckung** ist der Anteil des Gewichts mit Daten. Unter ``mindest_abdeckung`` gibt es keinen
@@ -44,6 +46,8 @@ NAMEN = {
     "hochwasser": "Hochwasser/Starkregen",
     "bevoelkerungsprognose": "Bevölkerungsprognose",
     "neubau_konkurrenz": "Neubau-Konkurrenz",
+    "mietniveau": "Mietniveau Umfeld vs. Region (Zensus)",
+    "leerstand_umfeld": "Leerstand im Umfeld (Zensus)",
 }
 OSM = "OpenStreetMap Overpass (ODbL)"
 
@@ -189,6 +193,7 @@ def bewerten(
     abgleich: Any = None,
     recherche: dict | None = None,
     eingaben: StandortEingaben | None = None,
+    zensus: dict | None = None,
 ) -> Standort:
     """``abgleich``: ``marktdaten.Abgleich`` oder dessen JSON-Dict; ``recherche``: ``daten`` der KI-Recherche."""
     c = _cfg()
@@ -211,10 +216,19 @@ def bewerten(
         p = st.get(key, {}).get(v) if v else None
         return ind(bereich, key, v or "unbekannt", p, e.quellen.get(key) or ("eigene Angabe" if v else None))
 
-    def quote(key: str, ki_feld: str) -> Indikator:
+    z = zensus or {}
+    stand_z = z.get("stichtag")
+
+    def zwert(feld: str) -> float | None:
+        return (z.get(feld) or {}).get("wert")
+
+    def quote(key: str, ki_feld: str, zensus_feld: str | None = None) -> Indikator:
         eig = getattr(e, key)
         if eig is not None:
             v, q, s = eig, e.quellen.get(key) or "eigene Angabe", None
+        elif zensus_feld and zwert(zensus_feld) is not None:
+            k = z[zensus_feld]
+            v, q, s = k["wert"], f"Zensus 2022 (Destatis), Umkreis {k['radius_m'] / 1000:.0f} km", stand_z
         elif r.get(ki_feld) is not None:
             v, q, s = r[ki_feld], "KI-Recherche – Quelle prüfen", stand_r
         else:
@@ -239,7 +253,7 @@ def bewerten(
                 stand_a if q5 and q5.startswith("Wikidata") else stand_r if q5 else None,
             ),
             quote("arbeitslosenquote", "arbeitslosenquote_prozent"),
-            quote("leerstandsquote", "leerstandsquote_prozent"),
+            quote("leerstandsquote", "leerstandsquote_prozent", "leerstand_makro"),
             eigen("makro", "marktliquiditaet"),
         ],
     )
@@ -287,6 +301,8 @@ def bewerten(
             ),
             eigen("mikro", "laerm"),
             eigen("mikro", "hochwasser"),
+            _mietniveau(z, genau, ind, sw, stand_z),
+            _leerstand_umfeld(z, genau, ind, sw, stand_z),
         ],
         grund,
     )
@@ -320,9 +336,37 @@ def bewerten(
         hinweise.append("Gesamtscore erst, wenn Makro-, Mikro- und Zukunftsscore berechenbar sind.")
     if r:
         quellen.append(f"KI-Standortrecherche vom {stand_r or '–'} (Angaben mit Quelle prüfen)")
+    if z and not all(z.get(k) is None for k in ("miete_makro", "leerstand_makro")):
+        quellen.append("Zensus 2022, Statistisches Bundesamt (Destatis), dl-de/by-2-0 – Stichtag 15.05.2022")
     if any(getattr(e, k) is not None for k in StandortEingaben.model_fields if k != "quellen"):
         quellen.append("eigene Angaben")
     return Standort(makro, mikro, zukunft, gesamt, gen, zielgruppen(prop, nutz), quellen, hinweise)
+
+
+def _de(x: float, stellen: int = 2) -> str:
+    return f"{x:.{stellen}f}".replace(".", ",")
+
+
+def _mietniveau(z: dict, genau: bool, ind: Any, sw: dict, stand: str | None) -> Indikator:
+    """Durchschnittsmiete im Umkreis (100 m-Raster) im Verhältnis zur Region – höher = gefragtere Lage."""
+    mi, ma = z.get("miete_mikro") or {}, z.get("miete_makro") or {}
+    if not genau or mi.get("wert") is None or not ma.get("wert"):
+        return ind("mikro", "mietniveau", "unbekannt", None, None)
+    v = mi["wert"] / ma["wert"]
+    text = (
+        f"{_de(mi['wert'])} €/m² im Umkreis {mi['radius_m']} m vs. {_de(ma['wert'])} €/m² Region "
+        f"({_de((v - 1) * 100, 0)} %)"
+    )
+    return ind("mikro", "mietniveau", text, _schwelle(v, sw.get("mietniveau", []), True), "Zensus 2022", stand)
+
+
+def _leerstand_umfeld(z: dict, genau: bool, ind: Any, sw: dict, stand: str | None) -> Indikator:
+    lm = z.get("leerstand_mikro") or {}
+    if not genau or lm.get("wert") is None:
+        return ind("mikro", "leerstand_umfeld", "unbekannt", None, None)
+    text = f"{_de(lm['wert'], 1)} % (Mittel der 1-km-Zellen im Umkreis {lm['radius_m'] / 1000:.1f} km)"
+    punkte = _schwelle(lm["wert"], sw.get("leerstandsquote", []), hoeher_besser=False)
+    return ind("mikro", "leerstand_umfeld", text, punkte, "Zensus 2022", stand)
 
 
 def _umfeld_text(u: dict | None, keys: tuple[str, ...]) -> str:

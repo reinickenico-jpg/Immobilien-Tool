@@ -14,15 +14,21 @@ from realestate import atlas as atlas_mod
 from realestate import (
     charts,
     marktdaten,
+    zensus,
 )
+from realestate.config import load_defaults
 from realestate.formatting import num, pct
 from realestate.models import (
     Property,
 )
+from realestate.pfade import daten_ordner
 from seiten.basis import (
     badge,
     db,
     none_if_nan,
+    ss,
+    zensus_laden_knopf,
+    zensus_punkt,
 )
 
 
@@ -38,11 +44,10 @@ def page_atlas() -> None:
         "historische Vergleichsobjekte und eigene Recherche/CSV-Import. Werte werden nicht erfunden – leere Felder bleiben leer."
     )
     st.info(
-        "**Keine Live-Marktpreise:** Für Kaufpreise und Mieten je m² gibt es keine freie, amtliche und laufend "
-        "aktualisierte Quelle für ganz Deutschland; Immobilienportale dürfen nicht automatisch ausgelesen werden. "
-        "Die Zahlen stammen deshalb aus deinen Analysen und deiner Recherche (mit Quelle und Stand). Live abgerufen "
-        "werden nur Ortsmittelpunkte für die Karte (OpenStreetMap, auf Knopfdruck) und – unter *Analyse → Lage* – "
-        "Einwohnerentwicklung und Umfeld.",
+        "**Keine Live-Kaufpreise:** Für Kaufpreise je m² gibt es keine freie, amtliche Quelle für ganz Deutschland; "
+        "Immobilienportale dürfen nicht automatisch ausgelesen werden. Kaufpreise stammen deshalb aus deinen Analysen "
+        "und deiner Recherche (mit Quelle und Stand). **Mieten je m²** gibt es amtlich aus dem **Zensus 2022** "
+        "(Bestandsmieten, Stichtag 15.05.2022) – unten als Flächenkarte je 1-km- oder 100-m-Quadrat.",
         icon=":material/info:",
     )
     t_map, t_data = st.tabs(["Karte & Ranking", "Standortdaten pflegen"])
@@ -151,6 +156,7 @@ def page_atlas() -> None:
             hide_index=True,
             width="stretch",
         )
+        zensus_flaechenkarte(auto + manual)
     with t_data:
         st.markdown(
             "Eigene Standortrecherche (z. B. aus Mietspiegel, Gutachterausschuss, Statistikamt). Quelle und Stand angeben."
@@ -168,3 +174,46 @@ def page_atlas() -> None:
             rows = atlas_mod.from_csv(up.getvalue().decode("utf-8-sig"))
             db.replace_atlas(rows)
             st.success(f"{len(rows)} Zeilen importiert.")
+
+
+def zensus_flaechenkarte(alle: list[dict]) -> None:
+    """Zensus-2022-Miete je m² als Flächen um einen gewählten Standort (lokal, nach einmaligem Download)."""
+    st.markdown("#### Zensus 2022: Miete je m² als Flächenkarte")
+    pfad = zensus.ordner(daten_ordner()) / zensus.DATEIEN["miete"]
+    if not pfad.is_file():
+        st.caption(
+            "Amtliche Nettokaltmiete je m² für jedes 1-km- und 100-m-Quadrat (Statistisches Bundesamt, "
+            "dl-de/by-2-0). Einmal laden, danach offline."
+        )
+        zensus_laden_knopf("zensus_laden_atlas")
+        return
+    orte = {}
+    if ss.get("prop") is not None and (punkt := zensus_punkt(ss.prop)):  # aktuelles Objekt, auch ohne Analyse
+        orte[f"{ss.prop.name} (aktuelles Objekt)"] = {"objekt": ss.prop.name, "lat": punkt[0], "lon": punkt[1]}
+    for p in alle:
+        if p.get("lat") is not None and p.get("lon") is not None:
+            orte.setdefault(str(p.get("objekt") or p.get("ort")), p)
+    if not orte:
+        st.info(
+            "Noch kein Standort mit Koordinaten – oben „Ortsmittelpunkte nachschlagen“ oder ein Objekt analysieren."
+        )
+        return
+    c1, c2 = st.columns([2, 1])
+    wahl = c1.selectbox("Mittelpunkt", sorted(orte), key="zensus_mitte")
+    fein = c2.segmented_control(
+        "Raster", ["1 km", "100 m"], default="1 km", key="zensus_raster", help="100 m: feiner, kleinerer Umkreis"
+    )
+    standard = int(load_defaults().get("zensus", {}).get("karte_radius_m", 15000))
+    radius = 2000 if fein == "100 m" else standard
+    mitte = orte[wahl]
+    flaechen = zensus.flaechen(pfad, mitte["lat"], mitte["lon"], radius, "100m" if fein == "100 m" else "1km")
+    nahe = [p for p in orte.values() if abs(p["lat"] - mitte["lat"]) < 0.3 and abs(p["lon"] - mitte["lon"]) < 0.45]
+    st.plotly_chart(
+        charts.raster_karte(flaechen, nahe, f"Zensus 2022: Nettokaltmiete je m² um {wahl}"), width="stretch"
+    )
+    radius_text = f"{radius / 1000:g} km".replace(".", ",")
+    st.caption(
+        f"{len(flaechen)} Quadrate à {fein} im Umkreis von {radius_text}. Hell = günstiger, dunkel = teurer. "
+        "Leere Stellen: keine vermieteten Wohnungen oder Wert geheim – nie 0. Bestandsmieten vom 15.05.2022, keine "
+        "Angebotsmieten. Quelle: Zensus 2022, Statistisches Bundesamt (Destatis), dl-de/by-2-0."
+    )

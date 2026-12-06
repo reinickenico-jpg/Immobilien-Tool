@@ -227,11 +227,26 @@ def _distanz_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
+def overpass_server() -> list[str]:
+    return list(_cfg().get("overpass_server") or [OVERPASS])
+
+
+def _overpass(abfrage: str) -> Any:
+    """Erster Server, der antwortet; überlastete öffentliche Instanzen (HTTP 429/502/504) werden übersprungen."""
+    server = overpass_server()
+    for url in server:
+        try:
+            return _get(url, data={"data": abfrage}, timeout=40)
+        except Exception:  # noqa: BLE001, S112 – nächster Server; am Ende eine verständliche Meldung
+            continue
+    raise DatenquelleFehler(f"kein Overpass-Server erreichbar ({len(server)} versucht, Limit/Störung)")
+
+
 def umfeld(lat: float, lon: float) -> dict[str, dict]:
     """Anzahl und nächste Entfernung je Kategorie im jeweiligen Radius (Overpass)."""
     teile = "".join(f"nwr{flt}(around:{rad},{lat},{lon});" for _, flt, rad, _ in POI_KATEGORIEN)
     q = f"[out:json][timeout:25];({teile});out center tags;"
-    data = _get(OVERPASS, data={"data": q}, timeout=40)
+    data = _overpass(q)
     erg = {k: {"bezeichnung": b, "radius_m": rad, "anzahl": 0, "naechste_m": None} for k, _, rad, b in POI_KATEGORIEN}
     for el in data.get("elements", []):
         t = el.get("tags", {})
