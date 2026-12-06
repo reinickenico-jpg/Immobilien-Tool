@@ -99,7 +99,7 @@ st.set_page_config(
     page_title="Immobilien | Investment Workspace",
     page_icon="🏠",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",  # Desktop offen, Handy eingeklappt (sonst verdeckt sie den Inhalt)
 )
 
 # Statische Gestaltung aus dem Designsystem; niemals Inseratsdaten in HTML interpolieren.

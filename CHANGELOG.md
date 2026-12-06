@@ -6,6 +6,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- Auf dem Handy verdeckte die ausgeklappte Seitenleiste beim Start den Inhalt; sie startet dort jetzt eingeklappt.
+
 ## [0.9.0] – 2026-12-04
 
 ### Neu
