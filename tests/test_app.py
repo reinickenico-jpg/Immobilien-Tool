@@ -8,7 +8,25 @@ from realestate import design
 
 st_testing = pytest.importorskip("streamlit.testing.v1")
 
-APP = str(Path(__file__).resolve().parents[1] / "app.py")
+ROOT = Path(__file__).resolve().parents[1]
+APP = str(ROOT / "app.py")
+
+
+def ohne_ausgeschlossene_pakete(monkeypatch) -> list[str]:  # noqa: ANN001
+    """Blendet die Pakete aus, die das Windows-Paket nicht enthält (``excludes`` in der Spec).
+
+    Sonst läuft hier alles, weil z. B. Altair lokal installiert ist, und erst die exe bricht ab
+    (Fehler in 0.10.0: ``st.bar_chart`` im Dashboard → ModuleNotFoundError: altair)."""
+    import ast
+    import re
+    import sys
+
+    spec = (ROOT / "packaging" / "immobilien_tool.spec").read_text(encoding="utf-8")
+    pakete = ast.literal_eval(re.search(r"excludes=(\[[^\]]*\])", spec).group(1))
+    pakete = [p for p in pakete if p != "pytest"]  # läuft gerade selbst
+    for p in pakete:
+        monkeypatch.setitem(sys.modules, p, None)  # import p → ModuleNotFoundError wie in der exe
+    return pakete
 
 
 def seite_oeffnen(at, titel: str):  # noqa: ANN001, ANN201
@@ -33,6 +51,7 @@ def test_all_pages_render(tmp_path, monkeypatch):
 
     monkeypatch.setattr(md, "_nominatim", offline)
     monkeypatch.setattr(md, "_get", offline)
+    assert "altair" in ohne_ausgeschlossene_pakete(monkeypatch)
     at = st_testing.AppTest.from_file(APP, default_timeout=120)
     at.run()
     assert not at.exception

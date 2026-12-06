@@ -3259,7 +3259,7 @@ def page_dashboard() -> None:
     plot = df[["ID", "Objekt", metric]].dropna(subset=[metric]).copy()
     if not plot.empty:
         plot["Objekt"] = plot["Objekt"] + " (#" + plot["ID"].astype(str) + ")"
-        st.bar_chart(plot.set_index("Objekt")[metric])
+        st.plotly_chart(charts.balken(plot["Objekt"].tolist(), plot[metric].tolist(), metric, metric), width="stretch")
     st.subheader("Direktvergleich")
     ids = st.multiselect(
         "Objekte nebeneinander vergleichen",

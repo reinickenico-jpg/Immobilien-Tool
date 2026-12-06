@@ -6,6 +6,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- Windows-Version: Das Dashboard brach mit „ModuleNotFoundError: No module named 'altair'“ ab, sobald ein Objekt
+  gespeichert war. Das Diagramm „Diagramm-Kennzahl“ nutzt jetzt Plotly wie alle anderen Diagramme. Die Tests
+  laufen die Seiten nun ohne die Pakete durch, die das Windows-Paket nicht enthält.
+
 ## [0.10.0] – 2026-12-06
 
 ### Neu
