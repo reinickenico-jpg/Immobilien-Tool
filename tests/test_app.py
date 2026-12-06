@@ -58,3 +58,44 @@ def test_dashboard_knopf_wechselt_zu_erfassen(tmp_path, monkeypatch):
     next(b for b in at.button if b.label == "Exposé importieren").click().run()
     assert not at.exception
     assert any(t.value == "Objekt erfassen" for t in at.title)
+
+
+def test_objekt_workspace_alle_bereiche(tmp_path, monkeypatch):
+    """Jeder Bereich des Objekt-Workspace rendert allein (keine Abhängigkeit von anderen Reitern)."""
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
+    import realestate.marktdaten as md
+
+    def offline(*a, **k):
+        raise md.DatenquelleFehler("offline (Test)")
+
+    monkeypatch.setattr(md, "_nominatim", offline)
+    monkeypatch.setattr(md, "_get", offline)
+    at = st_testing.AppTest.from_file(APP, default_timeout=120).run()
+    seite_oeffnen(at, "Objekt erfassen")
+    [b for b in at.button if b.label == "Beispiel laden"][0].click().run()
+    seite_oeffnen(at, "Analyse")
+    assert not at.exception
+    for bereich, unter in design.WORKSPACE.items():
+        at.session_state["workspace_bereich"] = bereich
+        at.run()
+        assert not at.exception, f"{bereich}: {[e.message for e in at.exception]}"
+        if len(unter) > 1:
+            assert [t.label for t in at.tabs][-len(unter) :] == unter, bereich
+
+
+def test_workspace_deckt_alle_unterreiter_ab():
+    assert len(design.unterreiter()) == len(set(design.unterreiter())) == 16
+    assert list(design.WORKSPACE) == [
+        "Übersicht",
+        "Mieten",
+        "Finanzierung",
+        "Steuern",
+        "Lage",
+        "Technik & WEG",
+        "Dokumente",
+        "Risiken",
+        "Entscheidung",
+    ]
+    app = Path(APP).read_text(encoding="utf-8")
+    for u in design.unterreiter():
+        assert f'slot.get("{u}")' in app, f"Unterreiter {u} wird nie gerendert"

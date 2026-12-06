@@ -177,3 +177,12 @@ def test_datensicherung_parameter_in_hilfe():
 def test_preisueberwachung_parameter_in_hilfe():
     tol = load_defaults()["preisueberwachung"]["flaeche_toleranz_qm"]
     assert f"Fläche ±{tol:g} m²" in HILFE
+
+
+def test_workspace_bereiche_in_hilfe():
+    from realestate import design
+
+    for bereich, reiter in design.WORKSPACE.items():
+        zeilen = [z for z in HILFE.splitlines() if z.startswith(f"| {bereich} |")]
+        # Zeile der Workspace-Tabelle: Bereich und alle seine Reiter (Übersicht steht auch in der Seitentabelle)
+        assert any(all(r in z.split("|", 2)[2] for r in reiter) for z in zeilen), f"Bereich {bereich} unvollständig"

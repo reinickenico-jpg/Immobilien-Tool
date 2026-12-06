@@ -26,9 +26,10 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
    (kostenlos)** auslesen lassen. Große Portale sperren automatische Abrufe oft – dann das Exposé als PDF hochladen.
    Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
    (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
-2. **Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter Reiter für **Stärken & Risiken**, Cashflow, Finanzierung, Steuern,
-   Entwicklung über Jahre, Stresstests, Sanierungsfahrplan, Marktwert, Zielpreise & Verhandlung, Lage, Mietvergleich, Bewertung und Export. Links in der
-   Seitenleiste verstellst du alle Annahmen live (Kaufpreis, Zins, **Tilgung**, Kosten, Steuer, Prognose).
+2. **Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter der **Objekt-Arbeitsbereich** mit neun Bereichen
+   (Übersicht, Mieten, Finanzierung, Steuern, Lage, Technik & WEG, Dokumente, Risiken, Entscheidung; Tabelle
+   unter *Die Seiten*). Links in der Seitenleiste verstellst du alle Annahmen live (Kaufpreis, Zins, **Tilgung**,
+   Kosten, Steuer, Prognose).
 3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
    Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
    Leerstand und Arbeitsmarkt mit Quellen. „Vorschläge übernehmen“ setzt Punkte im Lage-Score.
@@ -111,6 +112,22 @@ Link direkt zur passenden Seite.
 
 Auf **Analyse** und **Entscheidung** zeigt der Kopfbereich das Objekt mit Adresse, Kaufpreis, Zahl der Einheiten,
 Wohnfläche und **Datenqualität** (grün mit ✓ = entscheidungsreif, orange mit ⚠ = kritische Lücken).
+
+**Objekt-Arbeitsbereich (Seite Analyse):** Über der Auswahlleiste wählst du einen Bereich; darin liegen die
+Reiter. Es wird nur der gewählte Bereich gerechnet, die Seite bleibt deshalb schnell. Angaben wie „Analyse →
+Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
+
+| Bereich | Reiter |
+|---|---|
+| Übersicht | Übersicht (Datenqualität, Risiken & Hinweise, Kennzahlen) |
+| Mieten | Mietvergleich, Cashflow |
+| Finanzierung | Finanzierung, Entwicklung über Jahre |
+| Steuern | Steuern |
+| Lage | Lage |
+| Technik & WEG | Sanierungsfahrplan, WEG & Sonderumlagen |
+| Dokumente | Dokumente (hochladen, Checklistenpunkt abhaken) |
+| Risiken | Stärken & Risiken, Stresstests |
+| Entscheidung | Marktwert, Zielpreise & Verhandlung, Bewertung & Fazit, Export – plus Link zur Kauf-Freigabe |
 
 **Hell oder dunkel:** Das Tool folgt der Einstellung deines Systems. Umschalten oben rechts unter **⋮ → Settings →
 Theme**. Beide Varianten haben einen Kontrast von mindestens 4,5:1.
