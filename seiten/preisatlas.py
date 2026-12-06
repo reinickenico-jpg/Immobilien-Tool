@@ -5,6 +5,7 @@ Aus app.py ausgelagert; Logik und Rechnungen liegen in src/realestate (ohne Stre
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import pandas as pd
 import streamlit as st
@@ -12,6 +13,7 @@ import streamlit as st
 from realestate import atlas as atlas_mod
 from realestate import (
     charts,
+    marktdaten,
 )
 from realestate.formatting import num, pct
 from realestate.models import (
@@ -24,11 +26,24 @@ from seiten.basis import (
 )
 
 
+def _ortsmittelpunkt(plz: str | None, ort: str | None) -> tuple[float, float] | None:
+    g = marktdaten.adresse_aufloesen(None, plz, ort)
+    return (g.lat, g.lon) if g and g.lat is not None and g.lon is not None else None
+
+
 def page_atlas() -> None:
     st.title("Rendite-Preisatlas")
     st.caption(
         "Kaufpreis/m², Miete/m² und Bruttorendite je Standort. Datenbasis: eigene Analysen (Inseratsdaten), "
         "historische Vergleichsobjekte und eigene Recherche/CSV-Import. Werte werden nicht erfunden – leere Felder bleiben leer."
+    )
+    st.info(
+        "**Keine Live-Marktpreise:** Für Kaufpreise und Mieten je m² gibt es keine freie, amtliche und laufend "
+        "aktualisierte Quelle für ganz Deutschland; Immobilienportale dürfen nicht automatisch ausgelesen werden. "
+        "Die Zahlen stammen deshalb aus deinen Analysen und deiner Recherche (mit Quelle und Stand). Live abgerufen "
+        "werden nur Ortsmittelpunkte für die Karte (OpenStreetMap, auf Knopfdruck) und – unter *Analyse → Lage* – "
+        "Einwohnerentwicklung und Umfeld.",
+        icon=":material/info:",
     )
     t_map, t_data = st.tabs(["Karte & Ranking", "Standortdaten pflegen"])
     manual = atlas_mod.enrich(db.atlas())
@@ -54,7 +69,9 @@ def page_atlas() -> None:
             typ,
         )
         pt["bruttorendite"] = pt["bruttorendite_objekt"]
+        pt["plz"] = p.plz
         auto.append(pt)
+    atlas_mod.ortspunkte_anwenden(auto + manual, db.marktdaten_get)
     with t_map:
         quellen = st.multiselect(
             "Datenquellen",
@@ -73,7 +90,45 @@ def page_atlas() -> None:
         )
         min_y = c2.slider("Mindest-Bruttorendite %", 0.0, 15.0, 0.0, 0.5) / 100
         pts = [p for p in pts if (not bl or p.get("bundesland") in bl) and ((p.get("bruttorendite") or 0) >= min_y)]
-        st.plotly_chart(charts.location_map(pts, title="Bruttorendite nach Standort"), width="stretch")
+        farbe = st.segmented_control(
+            "Farbe nach",
+            list(charts.KARTEN_KENNZAHLEN),
+            default="bruttorendite",
+            format_func=lambda k: charts.KARTEN_KENNZAHLEN[k][0],
+            key="atlas_farbe",
+        )
+        farbe = farbe or "bruttorendite"
+        titel = charts.KARTEN_KENNZAHLEN[farbe][0]
+        st.plotly_chart(charts.location_map(pts, color_key=farbe, title=f"{titel} nach Standort"), width="stretch")
+        st.caption(
+            (
+                "Farben nach den Ampel-Grenzen aus den Einstellungen; die Legende nennt Stufe und Anzahl. "
+                if farbe == "bruttorendite"
+                else "Hell = niedrig, dunkel = hoch. "
+            )
+            + "Grau = Wert unbekannt. Mehrere Objekte am selben Ort liegen übereinander – Details im Ranking."
+        )
+        fehlen = atlas_mod.ohne_koordinaten(pts)
+        if fehlen:
+            namen = ", ".join(sorted({str(p.get("objekt") or p.get("ort") or "ohne Ort") for p in fehlen}))
+            wort = "Eintrag ohne Koordinaten fehlt" if len(fehlen) == 1 else "Einträge ohne Koordinaten fehlen"
+            st.warning(f"{len(fehlen)} {wort} auf der Karte: {namen}", icon=":material/location_off:")
+            if st.button(
+                "Ortsmittelpunkte über OpenStreetMap nachschlagen",
+                icon=":material/travel_explore:",
+                help="Überträgt nur PLZ und Ortsnamen an OpenStreetMap Nominatim (höchstens 1 Anfrage/Sekunde). "
+                "Ergebnis wird lokal gespeichert.",
+            ):
+                with st.spinner("Frage OpenStreetMap …"):
+                    gefunden, meldungen = atlas_mod.ortspunkte_nachschlagen(
+                        auto + manual, db.marktdaten_get, db.marktdaten_put, _ortsmittelpunkt, date.today().isoformat()
+                    )
+                if gefunden:
+                    st.success(f"{gefunden} Orte gefunden.")
+                for m in meldungen:
+                    st.warning(m)
+                if gefunden:
+                    st.rerun()
         rk = sorted([p for p in pts if p.get("bruttorendite") is not None], key=lambda p: -p["bruttorendite"])
         st.dataframe(
             pd.DataFrame(

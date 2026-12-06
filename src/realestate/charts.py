@@ -262,47 +262,124 @@ def portfolio_scatter(items: list[dict]) -> go.Figure:
     return fig
 
 
+# Kennzahlen, nach denen die Karte färben kann: Schlüssel → (Anzeige, Hover-/Legendenformat)
+KARTEN_KENNZAHLEN: dict[str, tuple[str, str]] = {
+    "bruttorendite": ("Bruttorendite", "pct"),
+    "kaufpreis_qm": ("Kaufpreis €/m²", "eur0"),
+    "miete_qm": ("Miete €/m²", "eur2"),
+}
+# Ampelstufe (scoring.ampel) → Statusfarbe und Text; Farbe nie ohne Text (Legende und Hover)
+AMPEL_KARTE: list[tuple[str, str, str]] = [
+    ("gruen", STATUS["gut"], "gut"),
+    ("gelb", STATUS["warnung"], "knapp"),
+    ("orange", STATUS["ernst"], "schwach"),
+    ("rot", STATUS["kritisch"], "kritisch"),
+    ("grau", NEUTRAL, "unbekannt"),
+]
+KARTE_PUNKT = 15  # Markergröße in px
+
+
+def _karten_wert(v: float, art: str) -> str:
+    if art == "pct":
+        return f"{v * 100:.2f} %".replace(".", ",")
+    if art == "eur0":
+        return f"{v:,.0f} €".replace(",", ".")
+    return f"{v:.2f} €".replace(".", ",")
+
+
+def _schwellen_text(key: str, stufe: str) -> str:
+    """Legendentext aus den Ampel-Grenzen in config/defaults.json, z. B. „ab 10,0 %“."""
+    from .config import ampel_thresholds
+
+    t = ampel_thresholds().get(key) or {}
+    f = lambda x: f"{x * 100:.1f} %".replace(".", ",")  # noqa: E731
+    if stufe == "gruen" and "gruen" in t:
+        return f"ab {f(t['gruen'])}"
+    if stufe == "gelb" and {"gelb", "gruen"} <= t.keys():
+        return f"{f(t['gelb'])} bis unter {f(t['gruen'])}"
+    if stufe == "orange" and {"rot", "gelb"} <= t.keys():
+        return f"{f(t['rot'])} bis unter {f(t['gelb'])}"
+    if stufe == "rot" and "rot" in t:
+        return f"unter {f(t['rot'])}"
+    return "kein Wert"
+
+
 def location_map(points: list[dict], color_key: str = "bruttorendite", title: str = "Karte") -> go.Figure:
+    """Punkte auf OpenStreetMap, gefärbt nach ``color_key``.
+
+    Bruttorendite: Ampelstufen aus config/defaults.json (Farbe + Text in der Legende). Beträge je m²: blaue
+    Skala. Fehlende Werte sind grau und heißen „unbekannt“ – sie werden nie als 0 eingefärbt."""
+    from .config import ampel_thresholds
+    from .scoring import ampel
+
     pts = [p for p in points if p.get("lat") is not None and p.get("lon") is not None]
     if not pts:
         return _layout(go.Figure(), title + " – keine Koordinaten vorhanden")
-    vals = [p.get(color_key) for p in pts]
-    known = [v for v in vals if v is not None]
-    hover = []
-    for p in pts:
+    anzeige_key, art_key = KARTEN_KENNZAHLEN.get(color_key, (color_key, "eur2"))
+
+    def hover(p: dict) -> str:
         parts = [f"<b>{p.get('objekt') or p.get('ort')}</b>"]
-        if p.get("bruttorendite") is not None:
-            parts.append(f"Bruttorendite: {p['bruttorendite'] * 100:.2f} %".replace(".", ","))
-        if p.get("kaufpreis_qm"):
-            parts.append(f"Kaufpreis: {p['kaufpreis_qm']:,.0f} €/m²".replace(",", "."))
-        if p.get("miete_qm"):
-            parts.append(f"Miete: {p['miete_qm']:.2f} €/m²".replace(".", ","))
+        for k, (a, art) in KARTEN_KENNZAHLEN.items():
+            v = p.get(k)
+            if v is not None and (k == "bruttorendite" or v):
+                stufe = f" ({dict((s, t) for s, _f, t in AMPEL_KARTE)[ampel(v, k)]})" if k in ampel_thresholds() else ""
+                parts.append(f"{a}: {_karten_wert(v, art)}{stufe}")
+            elif k == color_key:
+                parts.append(f"{a}: unbekannt")
+        if p.get("koordinaten_hinweis"):
+            parts.append(f"Lage: {p['koordinaten_hinweis']}")
         if p.get("typ"):
-            parts.append(f"Quelle: {p['typ']}")
-        hover.append("<br>".join(parts))
-    fig = go.Figure(
-        go.Scattermap(
-            lat=[p["lat"] for p in pts],
-            lon=[p["lon"] for p in pts],
+            parts.append(f"Quelle: {p['typ']}" + (f", Stand {p['stand']}" if p.get("stand") else ""))
+        return "<br>".join(parts)
+
+    def spur(auswahl: list[dict], name: str, **marker) -> go.Scattermap:
+        return go.Scattermap(
+            lat=[p["lat"] for p in auswahl],
+            lon=[p["lon"] for p in auswahl],
             mode="markers",
-            marker=dict(
-                size=14,
-                color=[v if v is not None else 0 for v in vals],
-                colorscale=SEQ_BLUE,
-                cmin=min(known) if known else 0,
-                cmax=max(known) if known else 1,
-                showscale=bool(known),
-                colorbar=dict(title="Rendite", tickformat=".0%"),
-            ),
-            text=hover,
+            name=name,
+            marker=dict(size=KARTE_PUNKT, **marker),
+            text=[hover(p) for p in auswahl],
             hovertemplate="%{text}<extra></extra>",
         )
-    )
+
+    fig = go.Figure()
+    werte = [p.get(color_key) for p in pts]
+    if all(v is None for v in werte) and len(pts) == 1:
+        fig.add_trace(spur(pts, pts[0].get("objekt") or "Objekt", color=SERIES[0]))  # reine Lagekarte
+    elif color_key in ampel_thresholds():
+        for stufe, farbe, text in AMPEL_KARTE:
+            auswahl = [p for p in pts if ampel(p.get(color_key), color_key) == stufe]
+            if auswahl:
+                name = f"{text}: {_schwellen_text(color_key, stufe)} ({len(auswahl)})"
+                fig.add_trace(spur(auswahl, name, color=farbe))
+    else:
+        bekannt = [p for p in pts if p.get(color_key) is not None]
+        if bekannt:
+            vals = [p[color_key] for p in bekannt]
+            fig.add_trace(
+                spur(
+                    bekannt,
+                    f"{anzeige_key} ({len(bekannt)})",
+                    color=vals,
+                    colorscale=SEQ_BLUE[1:],  # hellster Ton ist auf der Karte kaum sichtbar
+                    cmin=min(vals),
+                    cmax=max(vals),
+                    showscale=True,
+                    colorbar=dict(title=anzeige_key, tickformat=",.0f" if art_key == "eur0" else ",.2f"),
+                )
+            )
+        unbekannt = [p for p in pts if p.get(color_key) is None]
+        if unbekannt:
+            fig.add_trace(spur(unbekannt, f"unbekannt: kein Wert ({len(unbekannt)})", color=NEUTRAL))
     clat = sum(p["lat"] for p in pts) / len(pts)
     clon = sum(p["lon"] for p in pts) / len(pts)
     zoom = 12 if len(pts) == 1 else 5
-    fig.update_layout(map=dict(style="open-street-map", center=dict(lat=clat, lon=clon), zoom=zoom))
-    return _layout(fig, title, height=520, hovermode="closest")
+    fig.update_layout(
+        map=dict(style="open-street-map", center=dict(lat=clat, lon=clon), zoom=zoom),
+        showlegend=len(fig.data) > 1 or color_key in ampel_thresholds(),
+    )
+    return _layout(fig, title, height=560, hovermode="closest")
 
 
 def sanierung_chart(jahre: list) -> go.Figure:

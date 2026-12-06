@@ -188,6 +188,31 @@ Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
 **Hell oder dunkel:** Das Tool folgt der Einstellung deines Systems. Umschalten oben rechts unter **⋮** → *System* / *Light* /
 *Dark*. Beide Varianten haben einen Kontrast von mindestens 4,5:1.
 
+## Rendite-Preisatlas (Karte: wo lohnt es sich?)
+
+**Woher kommen die Zahlen?** Nicht live aus dem Internet. Für Kaufpreise und Mieten je m² gibt es keine freie,
+amtliche und laufend aktualisierte Quelle für ganz Deutschland, und Immobilienportale dürfen nicht automatisch
+ausgelesen werden. Der Atlas zeigt deshalb:
+
+| Quelle | Was | Stand |
+|---|---|---|
+| Eigene Analyse | Kaufpreis, Ist-Kaltmiete und Fläche deiner gespeicherten Objekte | Datum der Analyse |
+| Historisch (nicht verifiziert) | alte Vergleichsobjekte | nicht erneut geprüft |
+| Recherche | was du unter *Standortdaten pflegen* einträgst oder per CSV importierst (z. B. Mietspiegel, Gutachterausschuss, Statistikamt) | deine Angabe in „stand“ |
+
+**Die Karte:** Oben wählst du **Farbe nach** – *Bruttorendite*, *Kaufpreis €/m²* oder *Miete €/m²*.
+- Bruttorendite in Ampelstufen nach den Grenzen aus den Einstellungen: **gut** ab 10,0 %, **knapp** 9,0 % bis unter
+  10,0 %, **schwach** 7,0 % bis unter 9,0 %, **kritisch** unter 7,0 %. Die Legende nennt Stufe und Anzahl, der Tooltip
+  zeigt alle Werte, Quelle und Stand.
+- Kaufpreis und Miete je m² als blaue Skala (hell = niedrig, dunkel = hoch).
+- **Grau = unbekannt.** Fehlende Werte werden nie als 0 eingefärbt.
+- Liegen mehrere Objekte im selben Ort, überdecken sich die Punkte – die genauen Zahlen stehen im Ranking darunter.
+
+**Punkt fehlt auf der Karte?** Dann fehlen Koordinaten. Die gelbe Meldung nennt die Einträge; der Knopf
+**Ortsmittelpunkte über OpenStreetMap nachschlagen** sucht je Ort den ungefähren Mittelpunkt (übertragen werden nur
+PLZ und Ortsname, höchstens eine Anfrage pro Sekunde) und speichert ihn lokal – beim nächsten Mal ohne Internet.
+Findet OpenStreetMap nichts, trägst du `lat`/`lon` unter *Standortdaten pflegen* selbst ein.
+
 ## Dashboard (Überblick, nächste Aktionen, Trends)
 
 Oben stehen die Kennzahlen aller gefilterten Objekte. Darunter:

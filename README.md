@@ -68,7 +68,7 @@ python -m pytest
 | Stresstests | Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins; Monte-Carlo-Risikosimulation mit korrelierten Risiken, Quantilen und Liquiditätsreserve |
 | Lage | Lage-Score 0–100 mit Begründung je Kriterium, Radar, Karte, Recherche-Links; Standortbewertung Makro/Mikro/Zukunft mit Abdeckung, Quelle je Indikator und Zielgruppen – Mikroscore nur mit hausnummerngenauer Adresse |
 | Mieten | Vergleichsmieten mit Quelle/Datum, Statistik, § 558 BGB (Kappung 15/20 %, Fristen), Modernisierungsumlage |
-| Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export) |
+| Preisatlas | Karte & Ranking €/m², Miete/m², Rendite aus eigenen Analysen, historischen Daten und eigener Recherche (CSV-Import/-Export); Karte wahlweise nach Rendite (Ampelstufen), Kaufpreis oder Miete je m² gefärbt, unbekannte Werte grau; fehlende Ortsmittelpunkte auf Knopfdruck über OpenStreetMap |
 | Checklisten | ~100 Punkte: Exposé-Prüfung, Unterlagen, Besichtigung, Finanzierung/Bank, Kaufvertrag/Notar, Übergabe/Steuer, je Objekt gespeichert |
 | Kommunikation | Makleranfrage-Baukasten (kurz/ausführlich, nie automatischer Versand) |
 | Preisüberwachung | Suchauftrags-Mails (.eml/Text) und CSV-Listen einlesen, Preisverlauf je Inserat, Meldungen bei Preisänderung und Wiederveröffentlichung, Dubletten über Portale, Filter nach Suchprofil – ohne automatischen Portalabruf |
@@ -174,8 +174,8 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
   keine Sperren umgangen – dann Exposé-Text einfügen. Die Extraktion ist regelbasiert; Mietart (kalt/warm) wird
   nie automatisch angenommen, Einzelmieten bei Paketen müssen manuell erfasst werden.
 - **Karten** laden Kacheln von OpenStreetMap im Browser; **Geocoding** benötigt Internet (Nominatim, 1 Anfrage/s).
-- **Preisatlas**: keine eingebauten Marktdaten (keine erfundenen Werte). Befüllung über eigene Analysen und
-  eigene Recherche/CSV. immocation-Standortdaten werden nicht übernommen.
+- **Preisatlas**: keine Live-Marktpreise – es gibt keine freie, amtliche, laufend aktualisierte Quelle für ganz
+  Deutschland, Portale werden nicht ausgelesen. Befüllung über eigene Analysen und eigene Recherche/CSV. immocation-Standortdaten werden nicht übernommen.
 - **Steuer**: vereinfachte Modellrechnung; zvE-Schätzung aus Brutto ist eine Näherung. Verlustvortrag nur in der
   Methode „progressiv“. AfA-Varianten (Gutachten, degressiv, Denkmal) und Finanzierungsnebenkosten nur als
   Vergleich im Reiter *Steuern*, nicht in der Prognose. Inventar-AfA, Sonder-AfA § 7b und Verlustrücktrag nicht
