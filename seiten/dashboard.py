@@ -191,9 +191,9 @@ def objektkarte(k: cockpit.Karte, prop: Property, akte: cockpit.Akte) -> None:
         bild = titelbild(k.id)
         if bild is not None:
             st.image(str(bild), width="stretch")
-        kopf, stern = st.columns([5, 1], vertical_alignment="center")
-        kopf.markdown(f"**{k.name.removeprefix(cockpit.BEISPIEL_PRAEFIX)}**")
-        if stern.button("★" if k.favorit else "☆", key=f"fav_{k.id}", help="Favorit an/aus"):
+        st.markdown(f"**{k.name.removeprefix(cockpit.BEISPIEL_PRAEFIX)}**")
+        # Schalter statt schmalem Stern-Knopf: bleibt auch in drei schmalen Spalten (1024 px) lesbar
+        if st.toggle("★ Favorit", value=k.favorit, key=f"fav_{k.id}") != k.favorit:
             akte.favorit = not akte.favorit
             cockpit.akte_speichern(db, k.id, akte)
             st.rerun()
@@ -214,6 +214,7 @@ def objektkarte(k: cockpit.Karte, prop: Property, akte: cockpit.Akte) -> None:
             f"| Gesamtinvestition | {_wert(k.gesamtinvestition, lambda v: eur(v, 0))} |\n"
             f"| Eigenkapitalbedarf | {_wert(k.eigenkapitalbedarf, lambda v: eur(v, 0))} |\n"
             f"| Mietrendite brutto | {_wert(k.bruttorendite, pct)} |\n"
+            f"| Mietrendite netto | {_wert(k.nettorendite, pct)} |\n"
             f"| Cashflow / Monat | {f':{cf_farbe}[{cf_text}]' if cf_farbe else cf_text} |"
         )
         if k.miete_status != "belegt":

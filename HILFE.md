@@ -259,7 +259,7 @@ Auf einen Blick: Welche Objekte passen, wie wirtschaftlich sind sie, was ist zu 
   Objekt (Exposé, Energieausweis, Mietvertrag, Grundbuchauszug; bei Eigentumswohnungen zusätzlich
   Teilungserklärung, WEG-Protokoll, Wirtschaftsplan, Jahresabrechnung).
 - **Objektkarten** mit Titelbild (erstes hochgeladenes Foto), Kaufpreis, Gesamtinvestition, Eigenkapitalbedarf,
-  Brutto- und Nettorendite, Cashflow vor Steuern und Status. ☆/★ setzt den Favoriten, die Statusauswahl ändert die
+  Brutto- und Nettorendite, Cashflow vor Steuern und Status. Der Schalter **★ Favorit** merkt das Objekt vor, die Statusauswahl ändert die
   Phase sofort (Standardaufgaben entstehen automatisch). **Analyse** und **Akte** öffnen das Objekt.
 - **Filter:** Ort/Bundesland, Budget (Gesamtinvestition), Eigenkapital, Mindestrendite, Mindest-Cashflow, Zustand,
   Status, nur Favoriten. Objekte, bei denen der gefilterte Wert **fehlt**, fallen heraus – wie viele, steht unter den
