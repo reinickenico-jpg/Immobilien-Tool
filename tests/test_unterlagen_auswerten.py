@@ -1,17 +1,14 @@
-"""Unterlagen vollständig auswerten: Texterkennung für Scans, gesperrte Ziffern, WEG-Kennzahlen → Stärken & Risiken.
+"""Unterlagen vollständig auswerten: gesperrte Ziffern, WEG-Kennzahlen, Unterlagen-Paket und claude.ai-Antwort.
 
 Alle Texte sind erfunden (keine echten Personen, Adressen oder Beschlüsse)."""
 
 from __future__ import annotations
 
 import io
-import shutil
-import subprocess
 
-import pytest
-from PIL import Image, ImageDraw
+from pypdf import PdfReader, PdfWriter
 
-from realestate import dokumente, ocr, risiken, wegunterlagen
+from realestate import dokumente, ki, risiken, unterlagenpaket, wegunterlagen
 from realestate.models import Assumptions, Property, Unit, UnitType
 from realestate.pipeline import run
 
@@ -102,57 +99,114 @@ def test_ruecklage_deckt_massnahmen_ist_staerke():
     assert any(p.bewertung == risiken.GUT and "deckt die genannten Maßnahmen" in p.text for p in pts)
 
 
-def _scan_pdf() -> bytes:
-    """Ein „gescanntes“ PDF: nur ein Bild, kein Text."""
-    bild = Image.new("RGB", (1200, 400), "white")
-    ImageDraw.Draw(bild).text((40, 150), "Gesamtruecklage 500.000,00 EUR", fill="black")
+def _pdf(seiten: int) -> bytes:
+    """Ein PDF ohne Text – wie ein Scan."""
+    w = PdfWriter()
+    for _ in range(seiten):
+        w.add_blank_page(width=595, height=842)
     puffer = io.BytesIO()
-    bild.save(puffer, format="PDF")
+    w.write(puffer)
     return puffer.getvalue()
 
 
-def test_ohne_tesseract_bleibt_hinweis(monkeypatch):
-    monkeypatch.setattr(ocr, "tesseract_pfad", lambda: None)
-    ocr._cache.clear()  # noqa: SLF001
-    daten = _scan_pdf()
-    assert dokumente.text_aus_datei("Protokoll EV.pdf", daten).strip() == ""
-    a = dokumente.auswerten("Protokoll EV.pdf", daten)
-    assert any("Tesseract" in h for h in a.hinweise)
-    assert ocr.status()[0] is False
+def test_scan_ohne_text_verweist_auf_claude_paket():
+    a = dokumente.auswerten("Protokoll EV.pdf", _pdf(2))
+    assert a.typ == "WEG-Protokoll" and not a.funde and not a.kennzahlen
+    assert any("Unterlagen-Paket" in h for h in a.hinweise)
 
 
-def test_ocr_wird_genutzt_und_gecacht(monkeypatch, tmp_path):
-    aufrufe = []
-    fake = tmp_path / "tesseract"
-    fake.write_text("")
-
-    def lauf(args, **kw):  # noqa: ANN001, ANN003, ANN202
-        aufrufe.append(args)
-        if "--list-langs" in args:
-            return subprocess.CompletedProcess(args, 0, "List of available languages:\ndeu\neng\n", "")
-        return subprocess.CompletedProcess(args, 0, PROTOKOLL, "")
-
-    monkeypatch.setattr(ocr, "tesseract_pfad", lambda: fake)
-    monkeypatch.setattr(ocr.subprocess, "run", lauf)
-    ocr._cache.clear()  # noqa: SLF001
-    daten = _scan_pdf()
-    text = dokumente.text_aus_datei("Protokoll EV 2024.pdf", daten)
-    assert text.startswith(ocr.MARKER) and "Gesamtrücklage 900.000,00" in text
-    seiten_aufrufe = len([a for a in aufrufe if "--list-langs" not in a])
-    a = dokumente.auswerten("Protokoll EV 2024.pdf", daten)  # zweites Mal: aus dem Cache
-    assert len([a for a in aufrufe if "--list-langs" not in a]) == seiten_aufrufe == 1
-    assert a.typ == "WEG-Protokoll" and a.kennzahlen["weg_ruecklage_stand"] == 900000.0
-    assert any("Texterkennung" in h for h in a.hinweise)
+def test_paket_fasst_pdfs_zusammen_mit_lesezeichen(monkeypatch):
+    monkeypatch.setattr(unterlagenpaket, "_grenzen", lambda: (100, 30))
+    p = unterlagenpaket.erstellen(
+        [("EV 2024.pdf", _pdf(8)), ("WP 2025.pdf", _pdf(3)), ("Grundriss.jpg", b"x"), ("kaputt.pdf", b"kein pdf")],
+        "Unterlagen Test",
+    )
+    assert [n for n, _ in p.teile] == ["Unterlagen Test.pdf"] and p.seiten == 11
+    r = PdfReader(io.BytesIO(p.teile[0][1]))
+    assert len(r.pages) == 11 and [o.title for o in r.outline] == ["EV 2024.pdf", "WP 2025.pdf"]
+    assert p.zusaetzlich == ["Grundriss.jpg"] and "kaputt.pdf" in p.fehler[0]
 
 
-@pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract nicht installiert")
-def test_echte_texterkennung_wenn_installiert():
-    ocr._cache.clear()  # noqa: SLF001
-    if not ocr.status()[0]:
-        pytest.skip("Sprachpaket deu fehlt")
-    bild = Image.new("RGB", (1600, 300), "white")
-    ImageDraw.Draw(bild).text((40, 120), "Gesamtruecklage 500.000,00 EUR", fill="black", font_size=48)
-    puffer = io.BytesIO()
-    bild.save(puffer, format="PDF")
-    text = ocr.pdf_erkennen(puffer.getvalue()) or ""
-    assert "500.000,00" in text
+def test_paket_teilt_nach_seitengrenze_ohne_dateien_zu_zerreissen(monkeypatch):
+    monkeypatch.setattr(unterlagenpaket, "_grenzen", lambda: (10, 30))
+    p = unterlagenpaket.erstellen([("a.pdf", _pdf(6)), ("b.pdf", _pdf(6)), ("lang.pdf", _pdf(15))], "U")
+    seiten = [len(PdfReader(io.BytesIO(d)).pages) for _, d in p.teile]
+    assert seiten == [6, 6, 10, 5] and p.teile[0][0] == "U Teil 1 von 4.pdf"
+    titel = [o.title for o in PdfReader(io.BytesIO(p.teile[3][1])).outline]
+    assert titel == ["lang.pdf (Seiten 11–15)"]
+    assert unterlagenpaket.erstellen([], "U").teile == []
+
+
+ANTWORT = """```json
+{"dokumenttypen": ["WEG-Protokoll"], "ruecklage_stand_eur": "1.000.000,00", "ruecklage_stand_datum": "10.11.2025",
+ "ruecklage_zufuehrung_eur_jahr": 120000, "hausgeld_monat_eur": null, "sonderumlagen": [],
+ "geplante_massnahmen": ["Fassade"], "massnahmen_volumen_eur": 3000000, "zufuehrung_erhoehung_beschlossen": "ja",
+ "einheiten_weg": 100, "mea_gesamt": null,
+ "funde": [{"kategorie": "Sanierung", "schwere": 3, "beschreibung": "Fassade", "zitat": "Fassade", "betrag_eur": null},
+           {"kategorie": "Verwaltung", "schwere": 0, "beschreibung": "geordnet", "zitat": "x", "betrag_eur": null}],
+ "fazit": "Rücklage reicht nicht."}
+```"""
+
+
+def test_claude_antwort_liefert_kennzahlen_fuer_staerken_und_risiken():
+    d = ki.antwort_einlesen(ANTWORT, ki.KiDokumente)
+    kz = ki.dokumente_kennzahlen(d)
+    assert kz == {
+        "weg_ruecklage_stand": 1000000.0,
+        "weg_ruecklage_datum": "2025-11-10",
+        "weg_zufuehrung_jahr": 120000.0,
+        "weg_massnahmen_volumen": 3000000.0,
+        "einheiten_weg": 100.0,
+        "weg_zufuehrung_erhoeht": True,
+    }
+    prop = Property(kaufpreis=100000, wohnflaeche=80, units=[Unit(bezeichnung="WE 1", wohnflaeche=80, ist_miete=500)])
+    assert any("Lücke ca. 2.000.000 €" in p.text for p in _weg_punkte(prop, kz))
+
+
+def test_alte_claude_antwort_ohne_neue_felder_bleibt_gueltig():
+    alt = (
+        '{"dokumenttypen": [], "ruecklage_stand_eur": null, "ruecklage_zufuehrung_eur_jahr": null, '
+        '"hausgeld_monat_eur": null, "sonderumlagen": [], "geplante_massnahmen": [], "funde": [], "fazit": ""}'
+    )
+    assert ki.dokumente_kennzahlen(ki.antwort_einlesen(alt, ki.KiDokumente)) == {}  # nichts erfinden, nie 0
+
+
+def _ki_tab_skript() -> None:
+    import os
+    from pathlib import Path
+
+    from seiten.basis import dokument_ablegen, init_state, save_current, set_current, ss
+    from seiten.erfassen import ki_kostenlos_tab
+
+    from realestate.models import Property, Unit
+
+    init_state()
+    if not ss.get("pid"):
+        set_current(Property(name="Testobjekt", wohnflaeche=80, units=[Unit(bezeichnung="WE 1", wohnflaeche=80)]), None)
+        pid = save_current()
+        dokument_ablegen(pid, "EV 2024.pdf", Path(os.environ["TEST_PDF"]).read_bytes())
+    ki_kostenlos_tab()
+
+
+def test_ki_tab_paket_und_antwort_fliessen_in_risiken(tmp_path, monkeypatch):
+    from seiten.basis import db
+    from streamlit.testing.v1 import AppTest
+
+    pdf = tmp_path / "scan.pdf"
+    pdf.write_bytes(_pdf(3))
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path / "daten"))
+    monkeypatch.setenv("TEST_PDF", str(pdf))
+    at = AppTest.from_function(_ki_tab_skript, default_timeout=60).run()
+    assert not at.exception
+    assert at.radio[0].value.startswith("Unterlagen")  # Standard: Unterlagen auswerten
+    [b for b in at.button if b.label == "Unterlagen-Paket erstellen"][0].click().run()
+    assert not at.exception
+    assert any("1 PDF(s) mit 3 Seiten" in s.value for s in at.success)
+    at.text_area(key="ki_antwort").set_value(ANTWORT)
+    [b for b in at.button if b.label == "Übernehmen"][0].click().run()
+    assert not at.exception
+    pid = db.list_properties()[0]["id"]
+    assert db.kv_get(f"dokkennzahlen:{pid}")["weg_massnahmen_volumen"] == 3000000.0
+    funde = db.kv_get(f"dokfunde:{pid}")
+    assert {f["schwere"] for f in funde if f["datei"] == "claude.ai"} == {0, 3}
+    assert any("2 Funde übernommen (1 positiv, 1 zu prüfen" in s.value for s in at.success)

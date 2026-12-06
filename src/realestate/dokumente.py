@@ -2,7 +2,8 @@
 
 Unterstützt: PDF (Text), DOCX, XLSX (Zellinhalte), TXT/MD/CSV, HTML, E-Mail (.eml). Bilder (Grundrisse, Fotos)
 werden nur abgelegt (kein Text, keine Texterkennung). Gescannte PDFs ohne Textebene liefern
-keinen Text; dafür gibt es die kostenlose Auslese über das eigene Claude-Abo (siehe ``ki.prompt_*``).
+keinen Text; dafür gibt es die kostenlose Auslese über das eigene Claude-Abo (``ki.prompt_dokumente``,
+Paket aus ``unterlagenpaket``).
 
 Die Risikosuche ist ein Stichwort-Scanner mit Beleg (Textauszug). Er ersetzt nicht das Lesen der
 Unterlagen, findet aber typische Warnsignale in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen,
@@ -43,12 +44,7 @@ def text_aus_datei(dateiname: str, daten: bytes) -> str:
     if endung == "pdf":
         from .extract import pdf_text
 
-        text = gesperrte_ziffern_zusammenfuehren(pdf_text(daten, max_seiten=300))
-        if len(text.strip()) < MIN_TEXT:  # gescannt: kostenlose lokale Texterkennung, falls Tesseract installiert
-            from . import ocr
-
-            text = ocr.pdf_erkennen(daten) or text
-        return text[:MAX_ZEICHEN]
+        return gesperrte_ziffern_zusammenfuehren(pdf_text(daten, max_seiten=300))[:MAX_ZEICHEN]
     if endung == "docx":
         return _docx_text(daten)[:MAX_ZEICHEN]
     if endung in ("html", "htm"):
@@ -74,12 +70,6 @@ def gesperrte_ziffern_zusammenfuehren(text: str) -> str:
 
     Nur Ziffernfolgen mit genau zwei Leerzeichen dazwischen – normale Tabellen („1 2 3“) bleiben unverändert."""
     return _GESPERRT.sub(lambda m: m.group(0).replace("  ", ""), text)
-
-
-def ocr_marker() -> str:
-    from .ocr import MARKER
-
-    return MARKER
 
 
 def ist_bild(dateiname: str) -> bool:
@@ -464,12 +454,10 @@ def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = Non
         return a
     if len(text.strip()) < MIN_TEXT:
         a.hinweise.append(
-            "Kaum Text gefunden (gescanntes PDF). Kostenlos: Tesseract installieren (siehe Hilfe → Gescannte "
-            "Unterlagen) oder den Text über „KI über claude.ai“ auslesen lassen."
+            "Kaum Text gefunden (gescanntes PDF). Kostenlos auswerten: unter „KI über claude.ai“ das "
+            "Unterlagen-Paket bei claude.ai hochladen und die Antwort einfügen."
         )
         return a
-    if text.startswith(ocr_marker()):
-        a.hinweise.append("Gescannt – Text per Texterkennung gelesen; Zahlen am Original prüfen.")
     a.funde = risiken_suchen(text)
     a.kennzahlen = kennzahlen_suchen(text)
     a.kennzahlen.update(wegunterlagen.auslesen(text))

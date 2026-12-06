@@ -16,7 +16,6 @@ from realestate import (
     checklists,
     household,
     ki,
-    ocr,
 )
 from realestate.config import (
     ROOT,
@@ -212,15 +211,6 @@ def page_settings() -> None:
     key = st.text_input("API-Schlüssel (nur Sitzung)", value=ss.get("api_key", ""), type="password")
     ss.api_key = key or None
     st.write("Status: " + ("✅ verfügbar" if ki.verfuegbar(ss.get("api_key")) else "⚪ kein Schlüssel"))
-    st.subheader("Texterkennung für gescannte Unterlagen")
-    bereit, text = ocr.status()
-    (st.success if bereit else st.info)(text, icon=":material/document_scanner:")
-    if not bereit:
-        st.caption(
-            "Kostenlos: Tesseract installieren (Windows: Installer der UB Mannheim, dabei „German“ auswählen) und "
-            "das Tool neu starten. Eigener Pfad: config/defaults.json → ocr.tesseract_pfad oder Umgebungsvariable "
-            "IMMO_TESSERACT. Alles läuft lokal, nichts wird hochgeladen."
-        )
     st.subheader("Live-Abgleich öffentlicher Daten")
     auto = st.checkbox(
         "Standortdaten automatisch abrufen und nach Ablauf erneuern", value=db.kv_get("auto_abgleich", True)

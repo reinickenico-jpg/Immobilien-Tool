@@ -7,9 +7,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
-- **Gescannte Unterlagen lesen – kostenlos und lokal:** Hat ein PDF keinen Text, nutzt das Tool die freie
-  Texterkennung Tesseract, falls installiert (Status unter *Einstellungen*). Nichts wird hochgeladen. Neue Einstellungen
-  unter `ocr` in `config/defaults.json`.
+- **Unterlagen von Claude auswerten lassen – kostenlos über das eigene Abo:** Unter *KI über claude.ai* erstellt das
+  Tool ein Unterlagen-Paket (alle PDFs des Objekts, auch Scans, in einer Datei mit Lesezeichen; Teile ab 100 Seiten
+  oder 30 MB, einstellbar unter `ki_paket`). Der Auftrag fragt gezielt nach Rücklage, Sonderumlagen, Kosten,
+  Sanierungen und Positivem; Funde und Kennzahlen der Antwort fließen in *Stärken & Risiken*. Ältere Antworten ohne
+  die neuen Felder bleiben gültig.
 - **WEG-Unterlagen in Stärken & Risiken:** Rücklagenstand (jüngster), Zuführung laut Wirtschaftsplan, Volumen geplanter
   Maßnahmen und beschlossene Erhöhungen werden gelesen und anteilig bewertet; eine Lücke zwischen Maßnahmen und
   Rücklage erscheint als Risiko (Sonderumlage/höheres Hausgeld wahrscheinlich), eine ausreichende Rücklage als Stärke.

@@ -48,7 +48,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 |---|---|---|
 | 🔗 Link & Dateien | fast immer | Ein oder mehrere Links und/oder beliebig viele Dateien (PDF, Word, Excel, TXT, HTML, E-Mail, Bilder) – auch ein **ganzer Objektordner als ZIP oder RAR**, auch gemischt. Ein einzelner Link läuft mit Fortschritt und Quellenbelegen. Das Tool erkennt selbst, ob eine Datei ein Exposé (→ Objektdaten) oder eine Unterlage ist (→ Risikoprüfung beim Objekt). Link plus Dateien: Die Dateien landen beim Objekt aus dem Link; ein Exposé-PDF ergänzt nur fehlende Werte. |
 | 📋 Text einfügen | Seite gesperrt, keine Datei zur Hand | Inserats- oder Exposé-Text kopieren und einfügen; mit dem Link als Quelle wird er dem gespeicherten Inserat zugeordnet. |
-| 🤖 KI über claude.ai | eingescanntes PDF, Fotos, Screenshots, unübersichtliche Mietlisten | Das Tool gibt dir einen Auftragstext. Du fügst ihn auf claude.ai in einen neuen Chat ein, hängst das Exposé an und kopierst Claudes Antwort zurück. Läuft über dein Claude-Abo, ohne Zusatzkosten; das Tool selbst schickt nichts an eine KI. |
+| 🤖 KI über claude.ai | eingescannte Unterlagen, alle Unterlagen auf Risiken prüfen, Fotos, Screenshots, unübersichtliche Mietlisten | Das Tool gibt dir einen Auftragstext. Du fügst ihn auf claude.ai in einen neuen Chat ein, hängst das Exposé an und kopierst Claudes Antwort zurück. Läuft über dein Claude-Abo, ohne Zusatzkosten; das Tool selbst schickt nichts an eine KI. |
 | 💾 Laden & Neu | selten | gespeichertes Objekt laden oder löschen, leeres Objekt von Hand anlegen, historische Beispiele laden |
 
 Ist ein Inserat schon gespeichert, wird nie still überschrieben: Lücken werden ergänzt, Widersprüche entscheidest du
@@ -85,9 +85,9 @@ je Feld.
 | `TE` | Teilungserklärung |
 | `EA` | Energieausweis |
 
-Gescannte PDFs (z. B. eingescannte Protokolle) liest das Tool mit der kostenlosen **Texterkennung** – siehe
-„Gescannte Unterlagen“ unten. Ist sie nicht eingerichtet, steht in der Tabelle „abgelegt, nicht ausgewertet (kein
-Text)“; dann hilft **KI über claude.ai** (ebenfalls kostenlos mit deinem Claude-Abo).
+Gescannte PDFs (z. B. eingescannte Protokolle) haben keinen Text; in der Tabelle steht dann „abgelegt, nicht
+ausgewertet (kein Text)“. Ausgewertet werden sie kostenlos von Claude über dein Abo – siehe „Unterlagen von Claude
+auswerten lassen“ unten.
 
 **Mietvertrag:** Gelesen werden Nettokaltmiete (bzw. Grundmiete), Mietbeginn, Vertragsart (unbefristet, befristet,
 Staffel-, Indexmiete) und Wohnfläche. Das Tool **füllt nur Lücken** der passenden Wohnung: bei einer Wohnung immer
@@ -681,24 +681,26 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
   stimmt – z. B. alter Kaufpreis, anderer Grunderwerbsteuersatz oder Nebenkosten selbst bezahlt statt finanziert.
   *offen* heißt: dem Tool fehlt der Wert noch (z. B. Mieten nicht belegt).
 
-## Gescannte Unterlagen (Texterkennung, kostenlos)
+## Unterlagen von Claude auswerten lassen (kostenlos)
 
-Viele WEG-Protokolle sind eingescannt – darin steht kein Text, nur ein Bild. Damit das Tool sie trotzdem liest,
-nutzt es das freie Programm **Tesseract**. Es läuft **auf deinem Rechner**, es wird nichts hochgeladen und nichts
-bezahlt.
+Claude liest **alle** Unterlagen – auch eingescannte Protokolle – und meldet, was Geld kostet oder gut ist:
+Rücklage hoch oder gering, Sonderumlagen und Sonderzahlungen, Hausgelderhöhungen, hohe Kosten, geplante
+Sanierungen, Rechtsstreit, Leerstand, aber auch erledigte Sanierungen oder eine solide Rücklage. Das läuft über
+**dein Claude-Abo auf claude.ai – ohne Zusatzkosten**. Das Tool selbst schickt nichts an eine KI.
 
-**Einrichten (einmalig, Windows):**
-1. Den Tesseract-Installer der **UB Mannheim** herunterladen (Suche: „Tesseract UB Mannheim“) und installieren.
-2. Im Installer unter *Additional language data* **German** ankreuzen.
-3. Das Tool neu starten. Unter *Einstellungen → Texterkennung* steht dann „Texterkennung bereit“.
+**So geht’s** (*Objekt erfassen → KI über claude.ai → Unterlagen → Stärken & Risiken*):
+1. Unterlagen zuerst unter **Link & Dateien** hochladen (z. B. das ganze Archiv).
+2. **Unterlagen-Paket erstellen** und herunterladen: alle PDFs des Objekts in einer Datei, mit einem Lesezeichen je
+   Originaldatei. Mehr als 100 Seiten oder 30 MB werden auf mehrere Teile verteilt (einstellbar unter
+   `config/defaults.json → ki_paket`) – claude.ai liest PDFs bis etwa 100 Seiten vollständig, auch Scans. Bilder,
+   Word- und Excel-Dateien nennt das Tool; hänge sie zusätzlich an.
+3. Den Auftragstext kopieren, auf **claude.ai** in einen neuen Chat einfügen und das Paket anhängen.
+4. Claudes Antwort komplett kopieren, einfügen → **Übernehmen**.
 
-Das Tool findet Tesseract im üblichen Ordner `C:\Program Files\Tesseract-OCR` von selbst. Liegt es woanders: Pfad
-in `config/defaults.json → ocr.tesseract_pfad` eintragen oder die Umgebungsvariable `IMMO_TESSERACT` setzen.
-
-**Was passiert beim Einlesen:** Hat ein PDF keinen Text, rendert das Tool die Seiten (höchstens 40, einstellbar unter
-`ocr.max_seiten`) und lässt sie erkennen. Das dauert etwa 3 Sekunden pro Seite. In der Tabelle steht dann „Gescannt –
-Text per Texterkennung gelesen; Zahlen am Original prüfen“ – Texterkennung kann sich bei einzelnen Ziffern irren.
-Danach wird der Text wie jede andere Unterlage ausgewertet (Risiken, Rücklage, Maßnahmen).
+**Was danach passiert:** Jeder Fund erscheint unter *Analyse → Risiken → Stärken & Risiken* – positive als ✅,
+kritische als ⚠️, jeweils mit Zitat aus den Unterlagen. Rücklagenstand, Zuführung, Volumen der Maßnahmen und eine
+beschlossene Erhöhung fließen in die Rücklagen-Bewertung (siehe nächster Abschnitt). Was Claude nicht findet, bleibt
+„unbekannt“ – nie 0. Zahlen von Claude sind gelesen, nicht geprüft: wichtige Beträge am Original nachsehen.
 
 ## Was das Tool aus WEG-Unterlagen liest (Protokolle, Wirtschaftsplan)
 
@@ -709,6 +711,9 @@ Danach wird der Text wie jede andere Unterlage ausgewertet (Risiken, Rücklage, 
 | Volumen geplanter Maßnahmen | „Gesamtvolumen von ca. 4.400.000,00 €“ | *Stärken & Risiken*: Lücke zur Rücklage |
 | Erhöhung der Zuführung beschlossen | Beschlussantrag „Erhöhung … Zuführung“ + „Annahme“ | Hinweis: Hausgeld steigt |
 | Sonderumlagen, Rechtsstreit, Hausgeldrückstände, Sanierungen | Stichworte im Text | *Stärken & Risiken* und *Risiken → Funde* |
+
+Das Tool liest diese Angaben selbst aus Unterlagen mit Text. Bei Scans liefert sie die Auswertung über claude.ai
+(Abschnitt oben).
 
 - Liegen mehrere Unterlagen vor, gilt der **jüngste** Rücklagenstand und das **größte** genannte Maßnahmenvolumen
   (vorsichtig gerechnet).
