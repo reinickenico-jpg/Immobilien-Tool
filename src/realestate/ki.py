@@ -490,6 +490,13 @@ class KiDokumente(BaseModel):
     zufuehrung_erhoehung_beschlossen: bool | None = None
     einheiten_weg: float | None = None
     mea_gesamt: float | None = None  # z. B. 1000, 10000, 100000
+    # Grundbuch und Energieausweis (fehlt etwas, wird nichts geändert)
+    erbbaurecht: bool | None = None
+    grundbuch_lasten_abt2: list[str] = []  # je Recht: „Art: Kurzbeschreibung“, z. B. „Wohnungsrecht: für …“
+    grundbuch_vermerke: list[str] = []  # z. B. Zwangsversteigerungsvermerk, Sanierungsvermerk
+    grundschulden_summe_eur: float | None = None
+    energieeffizienzklasse: str | None = None  # A+ … H, nur wenn genannt
+    endenergie_kwh_m2a: float | None = None
 
 
 def _schema_text(schema: type[BaseModel]) -> str:
@@ -532,6 +539,10 @@ def prompt_dokumente() -> str:
         "Verwalterwechsel, Leerstand, Mietrückstände und Mieterprobleme. Bewerte die Erhaltungsrücklage: Stand mit "
         "Datum, Entwicklung, jährliche Zuführung, reicht sie für die geplanten Maßnahmen? Nenne ebenso alles Positive "
         "(erledigte Sanierungen, solide Rücklage, geordnete Verwaltung, stabile Vermietung) mit schwere 0.\n"
+        "Grundbuchauszug: Erbbaurecht ja/nein, jedes Recht in Abteilung II (Nießbrauch, Wohnungsrecht, Vorkaufsrecht, "
+        "Wege-/Leitungsrecht, Dienstbarkeiten, Vormerkungen – gelöschte Eintragungen weglassen), Vermerke "
+        "(Zwangsversteigerung, Insolvenz, Sanierung) und die Summe der Grundschulden in Abteilung III. "
+        "Energieausweis: Effizienzklasse und Endenergie-Kennwert in kWh/(m²a).\n"
         "schwere: 0 = positiv, 1 = Hinweis, 2 = prüfen, 3 = kritisch. Zitiere zu jedem Fund die Textstelle und nenne "
         "Beträge in Euro. Beträge der Kennzahlen gelten für die gesamte WEG; was nicht in den Unterlagen steht, ist "
         "null – nichts schätzen.\nAntworte AUSSCHLIESSLICH mit einem JSON-Objekt nach diesem Schema:\n"
@@ -560,6 +571,17 @@ def dokumente_kennzahlen(d: KiDokumente) -> dict:
     kz.update({k: float(v) for k, v in werte.items() if v})
     if d.zufuehrung_erhoehung_beschlossen:
         kz["weg_zufuehrung_erhoeht"] = True
+    lasten = [x for x in d.grundbuch_lasten_abt2 if x and x.strip()]
+    if d.erbbaurecht is not None or lasten or d.grundbuch_vermerke or d.grundschulden_summe_eur:
+        kz["gb_gelesen"] = True
+        if d.erbbaurecht:
+            kz["gb_erbbaurecht"] = True
+        if lasten:
+            kz["gb_abt2"] = lasten
+        if d.grundbuch_vermerke:
+            kz["gb_vermerke"] = list(d.grundbuch_vermerke)
+        if d.grundschulden_summe_eur:
+            kz["gb_grundschulden_summe"] = float(d.grundschulden_summe_eur)
     return kz
 
 

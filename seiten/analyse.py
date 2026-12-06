@@ -213,6 +213,29 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
     return p, a, miet_delta
 
 
+def objekt_fakten(prop: Property) -> None:
+    """Energieklasse (genannt oder aus dem Kennwert abgeleitet) und Grundbuch auf einen Blick."""
+    from realestate.validation import energieklasse
+
+    ek, abgeleitet = energieklasse(prop)
+    if ek:
+        kw = f", {num(prop.energiekennwert, 0)} kWh/(m²a)" if prop.energiekennwert else ""
+        energie = f"Klasse **{ek}**{kw}" + (" – aus dem Kennwert abgeleitet (GEG Anlage 10)" if abgeleitet else "")
+    else:
+        energie = "unbekannt – Energieausweis anfordern"
+    kz = (db.kv_get(f"dokkennzahlen:{ss.pid}", {}) or {}) if ss.pid else {}
+    erbbau = {True: "**ja**", False: "nein", None: "unbekannt"}[prop.erbbaurecht]
+    if kz.get("gb_gelesen"):
+        lasten = [x.split(":", 1)[0] for x in kz.get("gb_abt2") or []] + list(kz.get("gb_vermerke") or [])
+        gb = "gelesen – " + (", ".join(lasten) if lasten else "keine Lasten in Abt. II erkannt")
+    else:
+        gb = "nicht gelesen – Grundbuchauszug hochladen"
+    st.markdown(
+        f"**Objekt**\n- Energie: {energie}\n- Erbbaurecht: {erbbau}\n- Grundbuch: {gb}"
+        "\n\nDetails mit Bewertung unter *Risiken → Stärken & Risiken*."
+    )
+
+
 def kpi(col, label: str, value: str, help_: str | None = None) -> None:
     col.metric(label, value, help=help_)
 
@@ -268,6 +291,7 @@ def page_analysis() -> None:
                         icon = {"fehler": "❌", "warnung": "⚠️", "info": "ℹ️"}[x["schwere"]]
                         st.markdown(f"- {icon} **{x['feld']}**: {x['text']}")
             with c2:
+                objekt_fakten(prop)
                 st.markdown("**Einheiten**")
                 st.dataframe(
                     pd.DataFrame(

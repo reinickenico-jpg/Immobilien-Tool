@@ -67,6 +67,18 @@ def _wert(prop: Property, vorhanden: bool, *ev: str, default_belegt: bool = True
     return BELEGT if default_belegt else ANGENOMMEN
 
 
+def _energie(prop: Property) -> tuple[str, str]:
+    """Klasse genannt → belegt; nur Kennwert → belegt mit abgeleiteter Klasse (GEG Anlage 10)."""
+    if prop.energieklasse:
+        return _wert(prop, True, "energieklasse"), prop.energieklasse
+    if prop.energiekennwert:
+        from .validation import energy_class_from_value
+
+        klasse = energy_class_from_value(prop.energiekennwert)
+        return _wert(prop, True, "energiekennwert"), f"{klasse} (aus {prop.energiekennwert:.0f} kWh/(m²a) abgeleitet)"
+    return FEHLT, "fehlt"
+
+
 def _mieten(prop: Property, fin: FinanceResult) -> tuple[str, str]:
     wohnungen = prop.wohnungen
     if not wohnungen:
@@ -169,7 +181,7 @@ def bewerten(prop: Property, fin: FinanceResult) -> Qualitaet:
             "energie",
             "Energieausweis/-klasse",
             False,
-            lambda: (_wert(prop, bool(prop.energieklasse), "energieklasse"), prop.energieklasse or "fehlt"),
+            lambda: _energie(prop),
         ),
         (
             "lage",
