@@ -62,7 +62,7 @@ from realestate.config import (  # noqa: E402
     model_version,
     ziele,
 )
-from realestate.extract import extract_from_text, fetch_url, listing_id_from_url, pdf_text  # noqa: E402
+from realestate.extract import extract_from_text, fetch_url, links_aus_text, listing_id_from_url  # noqa: E402
 from realestate.finance import TILGUNGSMODI  # noqa: E402
 from realestate.formatting import eur, num, pct, qm, wert_text  # noqa: E402
 from realestate.models import (  # noqa: E402
@@ -427,81 +427,122 @@ def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) 
     return aw
 
 
-def dateien_und_links_tab() -> None:
+DATEITYPEN = ["pdf", "docx", "txt", "md", "html", "htm", "eml"]
+
+
+def link_und_dateien_tab() -> None:
+    """Ein Weg für Links und Dateien (Roadmap #23): einzeln oder gemischt, Unterlagen landen beim Objekt des Links."""
     st.caption(
-        "Mehrere Dateien auf einmal: Exposés, WEG-Protokolle, Wirtschaftspläne, Jahresabrechnungen, Mietverträge, "
-        "Makler-Mails (PDF, DOCX, TXT, HTML, EML). Exposés werden als Objekt angelegt; alle anderen Unterlagen werden "
-        "dem aktuellen Objekt zugeordnet und automatisch auf Risiken geprüft – lokal und kostenlos."
+        "Link(s) und/oder Dateien einfügen, dann **Einlesen** – auch beides zusammen. Unterlagen landen beim "
+        "Objekt aus dem Link und werden auf Risiken geprüft. Lokal und kostenlos."
     )
-    st.markdown("**1. Links zu Angeboten** (einer pro Zeile)")
-    links = st.text_area(
-        "Links",
-        height=110,
-        label_visibility="collapsed",
+    links_text = st.text_area(
+        "Inserats-Links (einer pro Zeile)",
+        height=90,
         placeholder="https://www.immobilienscout24.de/expose/…\nhttps://www.kleinanzeigen.de/s-anzeige/…",
     )
-    if knopf("Alle Links abrufen", links, "Bitte zuerst mindestens einen Link einfügen."):
-        ergebnisse = []
-        for url in [u.strip() for u in links.splitlines() if u.strip().startswith("http")]:
-            with st.spinner(f"Rufe {url[:60]} …"):
-                ex = fetch_url(url)
-            dup = db.find_duplicate(ex.property.listing_id)
-            if ex.erfolgreich:
-                pid = db.save_property(ex.property, dup)
-                a = run(ex.property, ss.ass, mit_prognose=False)
-                db.save_analysis(pid, ex.property, ss.ass, a.to_dict(), "Import Link")
-                status = "aktualisiert" if dup else "neu angelegt"
-            else:
-                status = "nicht lesbar – " + (ex.hinweise[0] if ex.hinweise else "Text einfügen")
-            ergebnisse.append({"Link": url, "Ergebnis": status, "Kaufpreis": eur(ex.property.kaufpreis, 0)})
-        st.dataframe(pd.DataFrame(ergebnisse), hide_index=True, width="stretch")
-        st.caption("Gesperrte Seiten (häufig bei großen Portalen): Exposé als PDF speichern und unten hochladen.")
-
-    st.markdown("**2. Dateien hochladen**")
     files = st.file_uploader(
-        "Dateien",
-        type=["pdf", "docx", "txt", "md", "html", "htm", "eml"],
+        "Dateien (PDF, Word, TXT, HTML, E-Mail) – Exposé und Unterlagen, mehrere auf einmal",
+        type=DATEITYPEN,
         accept_multiple_files=True,
-        label_visibility="collapsed",
         key="bulk_files",
     )
-    ziel = "aktuelles Objekt" if ss.prop else "neues Objekt"
-    st.caption(f"Unterlagen werden zugeordnet: **{ziel}**" + (f" ({ss.prop.name})" if ss.prop else ""))
-    if files and st.button("Dateien auswerten", type="primary"):
-        zeilen = []
-        neue_links: list[str] = []
-        for f in files:
-            daten = f.getvalue()
-            try:
-                text = dokumente.text_aus_datei(f.name, daten)
-            except dokumente.DokumentFehler as exc:
-                zeilen.append({"Datei": f.name, "Typ": "–", "Ergebnis": str(exc)})
-                continue
-            typ = dokumente.dokumenttyp(text, f.name)
-            if typ == "Exposé":
-                ex = extract_from_text(text, quelle=f.name)
-                if ex.erfolgreich:
+    if ss.prop:
+        st.caption(f"Unterlagen ohne Link werden dem aktuellen Objekt zugeordnet: **{ss.prop.name}**")
+    if st.button("Einlesen", type="primary"):
+        links = links_aus_text(links_text)
+        if not links and not files:
+            st.info("Bitte einen Link einfügen oder Dateien auswählen.")
+        elif len(links) == 1 and not files:
+            url_import(links[0])
+        else:
+            ergebnis: list[dict] = []
+            if len(links) == 1:
+                ergebnis.append({"Quelle": links[0], "Typ": "Link", "Ergebnis": url_import(links[0], neu_laden=False)})
+                dup = db.find_duplicate(listing_id_from_url(links[0]))
+                if dup and ss.pid != dup:  # Inserat schon gespeichert: Unterlagen gehören zu diesem Objekt
+                    set_current(db.load_property(dup), dup)
+            elif links:
+                ergebnis += links_einlesen(links)
+            neue_links = dateien_einlesen(files, ergebnis) if files else []
+            ss["_einlese_ergebnis"] = {"zeilen": ergebnis, "links": neue_links}
+            nach_import(ss.pop("_import_meldungen_vorgemerkt", []))
+    erg = ss.pop("_einlese_ergebnis", None)
+    if erg:
+        if erg["zeilen"]:
+            st.dataframe(pd.DataFrame(erg["zeilen"]), hide_index=True, width="stretch")
+        if erg["links"]:
+            st.info(
+                "In den Dokumenten gefundene Angebots-Links (oben einfügen zum Abrufen):\n" + "\n".join(erg["links"])
+            )
+        if any(z.get("Typ") not in ("Link", "–") for z in erg["zeilen"]):
+            st.success("Unterlagen ausgewertet – Ergebnisse unter „Analyse → Risiken → Stärken & Risiken“.")
+    import_abgleich_ui("url")
+    belege_anzeigen()
+
+
+def links_einlesen(links: list[str]) -> list[dict]:
+    """Mehrere Inserate nacheinander abrufen und speichern (ohne Abgleich je Feld: Lücken bleiben Lücken)."""
+    zeilen = []
+    for url in links:
+        grund = betrieb.url_pruefen(url)
+        if grund:
+            zeilen.append({"Quelle": url, "Typ": "Link", "Ergebnis": f"nicht erlaubt – {grund}"})
+            continue
+        with st.spinner(f"Rufe {url[:60]} …"):
+            ex = fetch_url(url)
+        dup = db.find_duplicate(ex.property.listing_id)
+        if ex.erfolgreich:
+            pid = db.save_property(ex.property, dup)
+            a = run(ex.property, ss.ass, mit_prognose=False)
+            db.save_analysis(pid, ex.property, ss.ass, a.to_dict(), "Import Link")
+            status = ("aktualisiert" if dup else "neu angelegt") + f", Kaufpreis {eur(ex.property.kaufpreis, 0)}"
+        else:
+            status = "nicht lesbar – " + (ex.hinweise[0] if ex.hinweise else "Exposé als Datei oder Text einfügen")
+        zeilen.append({"Quelle": url, "Typ": "Link", "Ergebnis": status})
+    return zeilen
+
+
+def dateien_einlesen(files: list, zeilen: list[dict]) -> list[str]:  # noqa: ANN001
+    """Dateien auswerten: Exposés werden Objektdaten, Unterlagen dem aktuellen Objekt zugeordnet."""
+    neue_links: list[str] = []
+    for f in files:
+        daten = f.getvalue()
+        try:
+            text = dokumente.text_aus_datei(f.name, daten)
+        except dokumente.DokumentFehler as exc:
+            zeilen.append({"Quelle": f.name, "Typ": "–", "Ergebnis": str(exc)})
+            continue
+        typ = dokumente.dokumenttyp(text, f.name)
+        if typ == "Exposé":
+            ex = extract_from_text(text, quelle=f.name)
+            if ex.erfolgreich:
+                vorher = ss.prop
+                if vorher and vorher.url and not ex.property.url:
+                    # Link + Exposé-Datei zum selben Inserat: Lücken aus der Datei ergänzen, nichts überschreiben
+                    neu = importabgleich.zusammenfuehren(vorher, ex.property)
+                    if neu.name == Property.model_fields["name"].default:
+                        neu.name = Path(f.name).stem[:80]  # Platzhalter des gesperrten Links ersetzen
+                    set_current(neu, ss.pid)
+                else:
                     ex.property.name = Path(f.name).stem[:80]
                     set_current(ex.property, db.find_duplicate(ex.property.listing_id))
-                    autosave("Import Datei")
-            if not ss.prop:
-                set_current(Property(name=Path(f.name).stem[:80], abrufdatum=date.today()), None)
-            pid = ss.pid or save_current()
-            aw = dokument_ablegen(pid, f.name, daten, typ)
-            neue_links += [u for u in aw.links if u not in neue_links]
-            krit = sum(1 for x in aw.funde if x.schwere >= 3)
-            zeilen.append(
-                {
-                    "Datei": f.name,
-                    "Typ": typ,
-                    "Ergebnis": f"{len(aw.funde)} Funde, davon {krit} kritisch"
-                    + ("; " + "; ".join(aw.hinweise) if aw.hinweise else ""),
-                }
-            )
-        st.dataframe(pd.DataFrame(zeilen), hide_index=True, width="stretch")
-        if neue_links:
-            st.info("In den Dokumenten gefundene Angebots-Links (oben einfügen zum Abrufen):\n" + "\n".join(neue_links))
-        st.success("Fertig – Ergebnisse unter „🧮 Analyse → Stärken & Risiken“.")
+                autosave("Import Datei")
+        if not ss.prop:
+            set_current(Property(name=Path(f.name).stem[:80], abrufdatum=date.today()), None)
+        pid = ss.pid or save_current()
+        aw = dokument_ablegen(pid, f.name, daten, typ)
+        neue_links += [u for u in aw.links if u not in neue_links]
+        krit = sum(1 for x in aw.funde if x.schwere >= 3)
+        zeilen.append(
+            {
+                "Quelle": f.name,
+                "Typ": typ,
+                "Ergebnis": f"{len(aw.funde)} Funde, davon {krit} kritisch"
+                + ("; " + "; ".join(aw.hinweise) if aw.hinweise else ""),
+            }
+        )
+    return neue_links
 
 
 def ki_kostenlos_tab() -> None:
@@ -624,7 +665,7 @@ def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
                 st.caption(f"Quelle: {x.quelle}")
     if not funde:
         st.caption(
-            "Tipp: WEG-Protokolle, Wirtschaftsplan und Abrechnungen unter „Objekt erfassen → Dateien & Links“ hochladen – "
+            "Tipp: WEG-Protokolle, Wirtschaftsplan und Abrechnungen unter „Objekt erfassen → Link & Dateien“ hochladen – "
             "sie werden automatisch auf Sonderumlagen, Sanierungen, Rechtsstreit, Rückstände usw. geprüft."
         )
     st.caption("Faustwerte (Lebensdauer, Rücklage, Hausgeld) in config/defaults.json → risiko. Keine Begutachtung.")
@@ -650,15 +691,18 @@ KERNFELDER = [
 ]
 
 
-def url_import(url: str) -> None:
-    """Abruf mit sichtbarem Fortschritt (Roadmap #23); bei bekanntem Inserat Abgleich statt Überschreiben."""
+def url_import(url: str, neu_laden: bool = True) -> str:
+    """Abruf mit sichtbarem Fortschritt (Roadmap #23); bei bekanntem Inserat Abgleich statt Überschreiben.
+
+    ``neu_laden=False``: nicht sofort neu laden, weil danach noch Dateien zum selben Objekt eingelesen werden.
+    Rückgabe: Ergebnis in einem Satz (für die Ergebnistabelle bei Link plus Dateien)."""
     dup = db.find_duplicate(listing_id_from_url(url))
     with st.status("Inserat wird abgerufen …", expanded=True) as status:
         st.write("1/3 · Adresse prüfen")
         grund = betrieb.url_pruefen(url)
         if grund:
             status.update(label=f"Abruf nicht erlaubt: {grund}", state="error")
-            return
+            return f"nicht erlaubt – {grund}"
         st.write("2/3 · Seite abrufen und Felder mit Beleg auslesen")
         ex = fetch_url(url)
         for h in ex.hinweise:
@@ -666,22 +710,27 @@ def url_import(url: str) -> None:
         ss["_import_belege"] = [e.model_dump(mode="json") for e in ex.evidence]
         if not ex.erfolgreich:
             status.update(
-                label="Keine verwertbaren Daten – Exposé unter „Dateien & Links“ oder „Text/PDF einfügen“ laden",
+                label="Keine verwertbaren Daten – Exposé als Datei hochladen, Text einfügen oder KI über claude.ai nutzen",
                 state="error",
             )
             if not dup:
                 set_current(ex.property, None)  # URL bleibt erhalten, nichts erfunden
-            return
+            return "Seite nicht lesbar (oft gesperrt) – Werte aus den Dateien übernommen, falls vorhanden"
         st.write(f"{len(ex.evidence)} Felder mit Beleg gefunden")
         st.write("3/3 · Abgleich mit gespeicherten Objekten")
         if dup:
             status.update(label=f"Inserat ist schon gespeichert (ID {dup}) – bitte Abgleich prüfen", state="complete")
             abgleich_vormerken(ex.property, dup, "url")
-            return
+            return f"schon gespeichert (ID {dup}) – Abgleich unten prüfen"
         status.update(label=f"Fertig – {len(ex.evidence)} Felder übernommen", state="complete")
     set_current(ex.property, None)
     autosave("Import URL")
-    nach_import([("success", f"{len(ex.evidence)} Felder mit Beleg übernommen – bitte unten prüfen.")])
+    meldungen = [("success", f"{len(ex.evidence)} Felder mit Beleg übernommen – bitte unten prüfen.")]
+    if not neu_laden:
+        ss["_import_meldungen_vorgemerkt"] = meldungen
+        return f"{len(ex.evidence)} Felder mit Beleg übernommen"
+    nach_import(meldungen)
+    return ""
 
 
 def abgleich_vormerken(neu: Property, pid: int, quelle: str) -> None:
@@ -790,41 +839,23 @@ def page_capture() -> None:
     for art, text in ss.pop("_import_meldungen", []):
         getattr(st, art)(text)
     st.caption(
-        "Eine Inserats-URL genügt als Start. Ist die Seite gesperrt, Exposé-Text einfügen – es werden keine "
-        "Zugangssperren umgangen und keine Daten erfunden. Alle Werte bleiben editierbar."
+        "Ein Link oder ein Exposé genügt als Start. Ist die Seite gesperrt, das Exposé als Datei dazulegen oder den "
+        "Text einfügen – es werden keine Zugangssperren umgangen und keine Daten erfunden. Alle Werte bleiben editierbar."
     )
-    t_url, t_files, t_text, t_ki, t_ex, t_saved, t_new = st.tabs(
-        [
-            "🔗 URL",
-            "📂 Dateien & Links",
-            "📋 Text/PDF einfügen",
-            "🤖 KI über claude.ai (kostenlos)",
-            "📚 Historische Beispiele",
-            "💾 Gespeicherte Objekte",
-            "✏️ Leer anlegen",
-        ]
+    t_link, t_text, t_ki, t_mehr = st.tabs(
+        ["🔗 Link & Dateien", "📋 Text einfügen", "🤖 KI über claude.ai (kostenlos)", "💾 Laden & Neu"]
     )
-    with t_url:
-        url = st.text_input("Inserats-URL", placeholder="https://www.immobilienscout24.de/expose/…")
-        if knopf("Inserat abrufen", url, "Bitte zuerst die Inserats-URL einfügen.", type="primary"):
-            url_import(url)
-        import_abgleich_ui("url")
-        belege_anzeigen()
+    with t_link:
+        link_und_dateien_tab()
     with t_text:
-        pdf = st.file_uploader("Exposé-PDF (Text wird lokal gelesen, ohne KI)", type=["pdf"], key="pdf_plain")
-        vorlage = ""
-        if pdf is not None:
-            try:
-                vorlage = pdf_text(pdf.getvalue())
-                if not vorlage.strip():
-                    st.warning("Kein Text im PDF (gescannt?) – bitte KI-Auslese verwenden.")
-            except Exception as exc:  # noqa: BLE001 – defekte PDFs verständlich melden
-                st.error(f"PDF nicht lesbar: {exc}")
+        st.caption(
+            "Für gesperrte Seiten: Inserats- oder Exposé-Text markieren, kopieren und hier einfügen. "
+            "PDF-Dateien lieber unter „Link & Dateien“ hochladen."
+        )
         txt = st.text_area(
             "Exposé-/Inseratstext",
-            value=vorlage,
             height=220,
-            help="Text aus Inserat oder PDF kopieren. Wird nur lokal geparst.",
+            help="Text aus Inserat oder PDF kopieren. Wird nur lokal ausgewertet.",
         )
         quelle = st.text_input("Quelle (URL oder Bezeichnung)", value="Exposé (Text eingefügt)")
         if knopf("Text auswerten", txt, "Bitte zuerst den Exposé-Text einfügen.", type="primary"):
@@ -844,59 +875,62 @@ def page_capture() -> None:
                     autosave("Import Text")
                 nach_import(meldungen)
         import_abgleich_ui("text")
-    with t_files:
-        dateien_und_links_tab()
     with t_ki:
         ki_kostenlos_tab()
-    with t_ex:
-        exs = load_examples()
-        st.caption(
-            "Historische Vergleichsdaten – NICHT erneut verifiziert, nur als Startdaten. Gesamtmieten sind "
-            "gleichmäßig auf Einheiten verteilt (Platzhalter)."
-        )
-        names = [e.name for e in exs]
-        sel = st.selectbox("Beispiel", names)
-        c1, c2 = st.columns(2)
-        if c1.button("Beispiel laden"):
-            set_current(next(e for e in exs if e.name == sel).model_copy(deep=True), None)
-        if c2.button("Alle Beispiele in Datenbank übernehmen"):
-            ass = ss.ass
-            for e in exs:
-                e.listing_id = f"beispiel:{e.name}"
-                pid = db.save_property(e)
-                a = run(e, ass, mit_prognose=False)
-                db.save_analysis(pid, e, ass, a.to_dict(), label="Import historisch")
-            st.success(f"{len(exs)} Beispiele gespeichert und analysiert.")
-    with t_saved:
-        rows = db.list_properties()
-        if not rows:
-            st.info("Noch keine Objekte gespeichert.")
-        else:
-            opts = {f"{r['name']} (ID {r['id']}, {r['status']})": r["id"] for r in rows}
-            pick = st.selectbox("Objekt", list(opts))
-            c1, c2 = st.columns(2)
-            if c1.button("Laden"):
-                set_current(db.load_property(opts[pick]), opts[pick])
-            if c2.button("Löschen", type="secondary"):
-                db.delete_property(opts[pick])
-                if ss.pid == opts[pick]:
-                    ss.prop, ss.pid = None, None
-                st.rerun()
-    with t_new:
-        n = st.number_input("Anzahl Wohnungen", 1, 50, 2)
-        if st.button("Leeres Objekt anlegen"):
-            set_current(
-                Property(
-                    name="Neues Objekt",
-                    abrufdatum=date.today(),
-                    units=[Unit(bezeichnung=f"WE {i + 1}") for i in range(int(n))],
-                ),
-                None,
-            )
+    with t_mehr:
+        laden_und_neu()
 
     if ss.prop:
         st.divider()
         property_form()
+
+
+def laden_und_neu() -> None:
+    """Seltener gebrauchte Wege: gespeichertes Objekt laden, leer anlegen, historische Beispiele."""
+    st.markdown("**Gespeichertes Objekt laden**")
+    rows = db.list_properties()
+    if not rows:
+        st.info("Noch keine Objekte gespeichert.")
+    else:
+        opts = {f"{r['name']} (ID {r['id']}, {r['status']})": r["id"] for r in rows}
+        pick = st.selectbox("Objekt", list(opts))
+        c1, c2 = st.columns(2)
+        if c1.button("Laden"):
+            set_current(db.load_property(opts[pick]), opts[pick])
+        if c2.button("Löschen", type="secondary"):
+            db.delete_property(opts[pick])
+            if ss.pid == opts[pick]:
+                ss.prop, ss.pid = None, None
+            st.rerun()
+    st.markdown("**Leeres Objekt anlegen** (alles von Hand eintragen)")
+    n = st.number_input("Anzahl Wohnungen", 1, 50, 2)
+    if st.button("Leeres Objekt anlegen"):
+        set_current(
+            Property(
+                name="Neues Objekt",
+                abrufdatum=date.today(),
+                units=[Unit(bezeichnung=f"WE {i + 1}") for i in range(int(n))],
+            ),
+            None,
+        )
+    st.markdown("**Historische Beispiele**")
+    exs = load_examples()
+    st.caption(
+        "Historische Vergleichsdaten – NICHT erneut verifiziert, nur als Startdaten. Gesamtmieten sind "
+        "gleichmäßig auf Einheiten verteilt (Platzhalter)."
+    )
+    sel = st.selectbox("Beispiel", [e.name for e in exs])
+    c1, c2 = st.columns(2)
+    if c1.button("Beispiel laden"):
+        set_current(next(e for e in exs if e.name == sel).model_copy(deep=True), None)
+    if c2.button("Alle Beispiele in Datenbank übernehmen"):
+        ass = ss.ass
+        for e in exs:
+            e.listing_id = f"beispiel:{e.name}"
+            pid = db.save_property(e)
+            a = run(e, ass, mit_prognose=False)
+            db.save_analysis(pid, e, ass, a.to_dict(), label="Import historisch")
+        st.success(f"{len(exs)} Beispiele gespeichert und analysiert.")
 
 
 def property_form() -> None:
@@ -1785,7 +1819,7 @@ def page_analysis() -> None:
         with box:
             dokumente_abschnitt()
             st.caption(
-                "Exposés, Links und Mails mit automatischer Auswertung: Seite „Objekt erfassen → Dateien & Links“."
+                "Exposés, Links und Mails mit automatischer Auswertung: Seite „Objekt erfassen → Link & Dateien“."
             )
     if "Entscheidung" in slot.get("_bereich", ""):
         st.page_link(

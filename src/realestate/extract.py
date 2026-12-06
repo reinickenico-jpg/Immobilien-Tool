@@ -29,6 +29,16 @@ PORTAL_ID_PATTERNS = [
 ]
 
 
+def links_aus_text(text: str | None) -> list[str]:
+    """Links aus einem Eingabefeld (einer pro Zeile, auch mit Leerzeichen getrennt), ohne Dubletten."""
+    links: list[str] = []
+    for teil in (text or "").split():
+        teil = teil.strip().strip(",;<>\"'")
+        if teil.lower().startswith(("http://", "https://")) and teil not in links:
+            links.append(teil)
+    return links
+
+
 def listing_id_from_url(url: str) -> str | None:
     try:
         u = urlparse(url)

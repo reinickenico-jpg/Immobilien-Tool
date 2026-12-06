@@ -21,9 +21,10 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 
 ## In 6 Schritten zur Entscheidung
 
-1. **Objekt erfassen** – Inserats-URL einfügen, unter **📂 Dateien & Links** mehrere Links und Dateien auf einmal
-   laden (Exposé, WEG-Protokolle, Wirtschaftsplan, Abrechnungen, Makler-Mails) oder über **🤖 KI über claude.ai
-   (kostenlos)** auslesen lassen. Große Portale sperren automatische Abrufe oft – dann das Exposé als PDF hochladen.
+1. **Objekt erfassen** – unter **🔗 Link & Dateien** den Inserats-Link einfügen und/oder Dateien hochladen
+   (Exposé, WEG-Protokolle, Wirtschaftsplan, Abrechnungen, Makler-Mails) → **Einlesen**. Welcher Weg wann passt,
+   steht in der Tabelle unten. Große Portale sperren automatische Abrufe oft – dann Link **und** Exposé-PDF
+   zusammen einlesen.
    Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
    (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
 2. **Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter der **Objekt-Arbeitsbereich** mit neun Bereichen
@@ -42,7 +43,19 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 
 ## Objekt erfassen – so ist die Maske aufgebaut
 
-Nach dem Import (oder „Leer anlegen“) siehst du unter den Reitern die Objektdaten:
+### Welcher Weg beim Erfassen?
+
+| Reiter | Wann | Was passiert |
+|---|---|---|
+| 🔗 Link & Dateien | fast immer | Ein oder mehrere Links und/oder beliebig viele Dateien (PDF, Word, TXT, HTML, E-Mail), auch gemischt. Ein einzelner Link läuft mit Fortschritt und Quellenbelegen. Das Tool erkennt selbst, ob eine Datei ein Exposé (→ Objektdaten) oder eine Unterlage ist (→ Risikoprüfung beim Objekt). Link plus Dateien: Die Dateien landen beim Objekt aus dem Link; ein Exposé-PDF ergänzt nur fehlende Werte. |
+| 📋 Text einfügen | Seite gesperrt, keine Datei zur Hand | Inserats- oder Exposé-Text kopieren und einfügen; mit dem Link als Quelle wird er dem gespeicherten Inserat zugeordnet. |
+| 🤖 KI über claude.ai | eingescanntes PDF, Fotos, Screenshots, unübersichtliche Mietlisten | Das Tool gibt dir einen Auftragstext. Du fügst ihn auf claude.ai in einen neuen Chat ein, hängst das Exposé an und kopierst Claudes Antwort zurück. Läuft über dein Claude-Abo, ohne Zusatzkosten; das Tool selbst schickt nichts an eine KI. |
+| 💾 Laden & Neu | selten | gespeichertes Objekt laden oder löschen, leeres Objekt von Hand anlegen, historische Beispiele laden |
+
+Ist ein Inserat schon gespeichert, wird nie still überschrieben: Lücken werden ergänzt, Widersprüche entscheidest du
+je Feld.
+
+Nach dem Import (oder „Leeres Objekt anlegen“) siehst du unter den Reitern die Objektdaten:
 
 1. **Noch offen** – eine Liste, was für eine belastbare Rechnung fehlt. **Fett** = wichtig (Kaufpreis, Bundesland,
    Wohnfläche, IST-Miete), normal = sinnvoll (Mietart, nicht umlagefähiges Hausgeld, Baujahr, Adresse mit
@@ -97,7 +110,7 @@ Link direkt zur passenden Seite.
 | Bereich | Seite | Wofür |
 |---|---|---|
 | Übersicht | Dashboard | Alle gespeicherten Objekte mit Kennzahlen, Filter, Sortierung, Ampel, Karte und Phase |
-| Akquisition | Objekt erfassen | URL, Dateien & Links (mehrere auf einmal), Text/PDF, KI über claude.ai, Beispiele, Formular |
+| Akquisition | Objekt erfassen | Link & Dateien (einzeln oder gemischt), Text einfügen, KI über claude.ai, Laden & Neu, Formular |
 | Akquisition | Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Preisüberwachung, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
 | Akquisition | Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
 | Akquisition | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
@@ -543,8 +556,8 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
 
 ## Dateien, Links und Risiken
 
-- **📂 Dateien & Links** (unter *Objekt erfassen*): beliebig viele Dateien (PDF, Word .docx, TXT, HTML, E-Mail .eml)
-  und Angebots-Links auf einmal. Exposés werden als Objekt angelegt; WEG-Protokolle, Wirtschaftspläne,
+- **🔗 Link & Dateien** (unter *Objekt erfassen*): beliebig viele Dateien (PDF, Word .docx, TXT, HTML, E-Mail .eml)
+  und Angebots-Links auf einmal, auch gemischt. Exposés werden als Objekt angelegt; WEG-Protokolle, Wirtschaftspläne,
   Abrechnungen und Makler-Mails werden dem aktuellen Objekt zugeordnet und **automatisch und kostenlos** nach
   Warnsignalen durchsucht: Sonderumlagen (mit Betrag), Dach/Fassade/Fenster/Heizung/Leitungen, Feuchte/Schimmel,
   Schadstoffe, Rechtsstreit, Hausgeldrückstände, Verwalterwechsel, Hausgelderhöhung, WEG-Kredit, Leerstand,

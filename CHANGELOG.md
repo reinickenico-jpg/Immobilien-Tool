@@ -6,6 +6,14 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Objekt erfassen übersichtlicher:** vier Reiter statt sieben. *Link & Dateien* fasst „URL“ und „Dateien & Links“
+  zusammen: Links und Dateien lassen sich einzeln oder gemischt mit einem Klick auf **Einlesen** laden. Bei Link
+  plus Dateien landen die Unterlagen beim Objekt aus dem Link, ein Exposé-PDF ergänzt dort nur Lücken. *Text
+  einfügen* ist nur noch für kopierten Text (PDFs unter *Link & Dateien*). Gespeicherte Objekte, leeres Objekt und
+  Beispiele stehen gesammelt unter *Laden & Neu*.
+- Hilfe: neue Tabelle „Welcher Weg beim Erfassen?“.
+
 ### Behoben
 - Windows-Version: Das Dashboard brach mit „ModuleNotFoundError: No module named 'altair'“ ab, sobald ein Objekt
   gespeichert war. Das Diagramm „Diagramm-Kennzahl“ nutzt jetzt Plotly wie alle anderen Diagramme. Die Tests
