@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.12.0] – 2026-12-06
+
 ### Neu
 - **Unterlagen von Claude auswerten lassen – kostenlos über das eigene Abo:** Unter *KI über claude.ai* erstellt das
   Tool ein Unterlagen-Paket (alle PDFs des Objekts, auch Scans, in einer Datei mit Lesezeichen; Teile ab 100 Seiten
@@ -20,13 +22,16 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Ampelstufen nach den Grenzen aus den Einstellungen, mit Stufe und Anzahl in der Legende. Einträge ohne Koordinaten
   werden genannt; ihre Ortsmittelpunkte lassen sich auf Knopfdruck über OpenStreetMap nachschlagen (nur PLZ und Ort,
   lokal gespeichert). Ein Hinweis erklärt, dass der Atlas keine Live-Marktpreise abruft und warum.
-
 - **Mietvertrag auswerten:** Nettokaltmiete, Mietbeginn, Vertragsart und Wohnfläche füllen Lücken der passenden
   Wohnung (bei Paketen nur bei eindeutiger Wohnungsnummer); Abweichungen zur eingetragenen Miete werden gemeldet, nie
   überschrieben. Betriebs-, Heizkosten und Kaution erscheinen als Info.
 - **Energieausweis:** Der Endenergie-Kennwert wird übernommen, wenn er im Objekt noch fehlt.
 - **Kürzel im Dateinamen** (`MV`, `EV`/`ETV`/`aoETV`, `WP`, `HGA`, `TE`, `EA`) bestimmen den Dokumenttyp mit – wichtig
   für gescannte PDFs ohne Text.
+
+### Geändert
+- Der Reiter *KI über claude.ai* startet mit „Unterlagen → Stärken & Risiken“; der Auftrag zur Dokumentprüfung
+  fragt ausführlicher nach Kosten, Rücklage und Positivem. Modell-Version unverändert (1.4.0).
 
 ### Behoben
 - Einzeln hochgeladene Dateien (ohne Archiv) ergaben ein Objekt mit dem Namen der Datenblatt-Datei, z. B.
