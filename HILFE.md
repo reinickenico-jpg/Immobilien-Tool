@@ -35,8 +35,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
    Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
    Leerstand und Arbeitsmarkt mit Quellen. „Vorschläge übernehmen“ setzt Punkte im Lage-Score.
 4. **Prozess & Aufgaben** – Phase setzen (z. B. „Besichtigung“); passende Aufgaben mit Fristen entstehen
-   automatisch. Dort auch Suchprofil/Schnellcheck, Besichtigungsprotokoll, Bankangebote, Dokumente,
-   Kaufpreisangebot und Fristen im Bestand.
+   automatisch. Dort auch Suchprofil/Schnellcheck, Preisüberwachung und Besichtigungsprotokoll.
 5. **Vergleich** – mehrere Angebote nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
 6. **Entscheidung** – Ampel zur Kauf-Freigabe, Abbruchgrenze, nächste Schritte und das Investmentmemorandum
    als PDF oder Excel.
@@ -147,17 +146,23 @@ Link direkt zur passenden Seite.
 |---|---|---|
 | Übersicht | Dashboard | Alle gespeicherten Objekte mit Kennzahlen, Filter, Sortierung, Ampel, Karte und Phase |
 | Akquisition | Objekt erfassen | Link & Dateien (einzeln oder gemischt), Text einfügen, KI über claude.ai, Laden & Neu, Formular |
-| Akquisition | Prozess & Aufgaben | Phasen, Aufgaben, Schnellcheck, Preisüberwachung, Besichtigung, WEG & Sonderumlagen, Bankangebote, Dokumente, Angebot, Fristen |
+| Akquisition | Prozess & Aufgaben | Pipeline (Phasen), Aufgaben, Suchprofil & Schnellcheck, Preisüberwachung, Besichtigungsprotokoll |
 | Akquisition | Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
 | Akquisition | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Marktwert, Diagramme, Live-Regler, Export |
 | Analyse | Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
 | Analyse | Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
 | Analyse | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
-| Portfolio | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Fristen, Kaufwirkung |
-| Portfolio | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank |
+| Portfolio | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Kaufwirkung, Fristen nach dem Kauf |
+| Portfolio | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank, Bankangebote vergleichen |
 | Verwaltung | Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Sicherung und Wiederherstellung, Neuberechnung |
 | Verwaltung | Hilfe | Diese Anleitung |
+
+**Jede Funktion gibt es nur an einem Ort.** Früher standen einige Bereiche doppelt unter *Prozess & Aufgaben*.
+Seit dieser Version: *WEG & Sonderumlagen* und *Dokumente* → **Analyse** (Technik & WEG bzw. Dokumente);
+*Kaufpreisangebot* → **Analyse → Entscheidung → Zielpreise & Verhandlung**; *Bankangebote* → **Bankgespräch**;
+*Fristen nach dem Kauf* → **Portfolio & Bestand**; der Direktvergleich im Dashboard → Seite **Vergleich**.
+Unter *Prozess & Aufgaben → Weitere Bereiche zum Objekt* stehen die Links dorthin.
 
 Auf **Analyse** und **Entscheidung** zeigt der Kopfbereich das Objekt mit Adresse, Kaufpreis, Zahl der Einheiten,
 Wohnfläche und **Datenqualität** (grün mit ✓ = entscheidungsreif, orange mit ⚠ = kritische Lücken).
@@ -188,7 +193,8 @@ Oben stehen die Kennzahlen aller gefilterten Objekte. Darunter:
 - **Nächste Aktionen:** was jetzt zu tun ist, dringendste zuerst – ⏰ überfällige Aufgaben, 📅 heute fällige
   Aufgaben, 🔔 neue Preis-Meldungen und ❓ Objekte, deren IST-Mieten noch nicht belegt sind. **Öffnen** springt
   zur passenden Seite. Das Tool erledigt nichts selbst und schreibt niemandem.
-- **Objektvergleich und Direktvergleich:** alle Werte in deutschem Format; was fehlt, steht als „unbekannt“ da.
+- **Objekte nebeneinander vergleichen** führt zur Seite *Vergleich* (alle mit denselben, aktuellen Annahmen neu
+  gerechnet). Alle Werte in deutschem Format; was fehlt, steht als „unbekannt“ da.
 - **Trends → Objekt über die Zeit:** Kaufpreis und Cashflow vor Steuern je gespeicherter Analyse eines Objekts,
   z. B. „Angebot“ und „nach Verhandlung“. Dafür braucht das Objekt mindestens zwei gespeicherte Analysen
   (*Analyse → Export → speichern*). Jeder Stand wurde mit den Annahmen seines Zeitpunkts gerechnet.
@@ -514,7 +520,8 @@ Unter **Analyse → Zielpreise & Verhandlung** stehen deine Preisgrenzen – all
 - **Belegte Argumente** entstehen nur aus vorhandenen Daten (Marktwert, IST-Mieten, Leerstand, WEG-Sonderumlage,
   Renovierung, Mängel, Energieklasse, DSCR) und nennen jeweils ihre Quelle.
 - Der **Angebotsentwurf** ist nur Text zum Kopieren. Das Tool versendet nichts; verbindlich wird ein Kauf erst beim Notar.
-- Dieselben Werte stehen im Report, im Reiter *Angebot* unter **Prozess & Aufgaben** und in der Makleranfrage.
+- Dieselben Werte stehen im Report, im Abschnitt **Schriftliches Kaufpreisangebot** (gleicher Reiter, darunter: Angebot
+  mit Vorbehalten und Bindungsfrist zum Kopieren) und in der Makleranfrage.
 
 ## Entscheidung (kaufen oder nicht?)
 
@@ -606,7 +613,7 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
 
 ## WEG & Sonderumlagen
 
-Unter **Prozess & Aufgaben → WEG & Sonderumlagen** trägst du Maßnahmen aus den Eigentümerversammlungen ein
+Unter **Analyse → Technik & WEG → WEG & Sonderumlagen** trägst du Maßnahmen aus den Eigentümerversammlungen ein
 (Dach, Fassade, Heizung …) – mit Status (geplant, beschlossen, angefochten, abgelehnt, erledigt), Beschlussdatum,
 Fälligkeit und Beleg (z. B. „Protokoll 12.05.2025, TOP 3“). Das Tool rechnet den Anteil deines Objekts:
 
