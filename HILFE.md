@@ -34,7 +34,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
    Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
    Leerstand und Arbeitsmarkt mit Quellen. „Vorschläge übernehmen“ setzt Punkte im Lage-Score.
-4. **Prozess & Aufgaben** – Phase setzen (z. B. „Besichtigung“); passende Aufgaben mit Fristen entstehen
+4. **Objektakte** oder **Prozess & Aufgaben** – Phase setzen (z. B. „Besichtigung“); passende Aufgaben mit Fristen entstehen
    automatisch. Dort auch Suchprofil/Schnellcheck, Preisüberwachung und Besichtigungsprotokoll.
 5. **Vergleich** – mehrere Angebote nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
 6. **Entscheidung** – Ampel zur Kauf-Freigabe, Abbruchgrenze, nächste Schritte und das Investmentmemorandum
@@ -172,18 +172,20 @@ Link direkt zur passenden Seite.
 
 | Bereich | Seite | Wofür |
 |---|---|---|
-| Übersicht | Dashboard | Alle gespeicherten Objekte mit Kennzahlen, Filter, Sortierung, Ampel, Karte und Phase |
+| Übersicht | Dashboard | Anlage-Cockpit: Kennzahlen, heute fällige Aufgaben, Fristen, fehlende Unterlagen, Objektkarten mit Filtern und Favoriten; darunter Auswertung gespeicherter Analysen |
 | Akquisition | Objekt erfassen | Link & Dateien (einzeln oder gemischt), Text einfügen, KI über claude.ai, Laden & Neu, Formular |
+| Akquisition | Objektakte | Alles zu einem Objekt: Kaufprozess mit Verantwortlichen und Fristen, Aufgaben, Kontakte, Notizen, Unterlagen, Preisverlauf |
 | Akquisition | Prozess & Aufgaben | Pipeline (Phasen), Aufgaben, Suchprofil & Schnellcheck, Preisüberwachung, Besichtigungsprotokoll |
 | Akquisition | Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
 | Akquisition | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
+| Analyse | Investmentrechner | Schnellrechnung mit offenen Formeln, Szenarien (optimistisch/Basis/vorsichtig), Stresstest, maximaler Kaufpreis |
 | Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Marktwert, Diagramme, Live-Regler, Export |
 | Analyse | Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
-| Analyse | Vergleich | Objekte nebeneinander auf gleicher Rechenbasis |
+| Analyse | Vergleich | Bis zu 4 Objekte nebeneinander auf gleicher Rechenbasis, gewichtete Bewertung, Datenlage belegt/geschätzt/fehlt |
 | Analyse | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | Portfolio | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Kaufwirkung, Fristen nach dem Kauf |
 | Portfolio | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank, Bankangebote vergleichen |
-| Verwaltung | Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Sicherung und Wiederherstellung, Neuberechnung |
+| Verwaltung | Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Beispieldaten, externe Anbindungen, Sicherung und Wiederherstellung, Neuberechnung |
 | Verwaltung | Hilfe | Diese Anleitung |
 
 **Jede Funktion gibt es nur an einem Ort.** Früher standen einige Bereiche doppelt unter *Prozess & Aufgaben*.
@@ -246,9 +248,25 @@ Hell = günstiger, dunkel = teurer, der Tooltip nennt Miete und Zahl der Mietwoh
 vermieteten Wohnungen oder einen geheim gehaltenen Wert. Es sind Bestandsmieten vom 15.05.2022, keine
 Angebotsmieten. Einmalig vorher **Zensus-2022-Daten laden** (Knopf an derselben Stelle).
 
-## Dashboard (Überblick, nächste Aktionen, Trends)
+## Dashboard (Anlage-Cockpit)
 
-Oben stehen die Kennzahlen aller gefilterten Objekte. Darunter:
+Auf einen Blick: Welche Objekte passen, wie wirtschaftlich sind sie, was ist zu tun?
+
+- **Kennzahlen oben:** gespeicherte Objekte, Favoriten, laufende Prüfungen (Phasen Vorauswahl, Besichtigung,
+  Prüfung) und geplante Käufe (Angebot, Finanzierung, Notartermin).
+- **Heute zu tun:** offene Aufgaben, überfällige zuerst (⏰ überfällig, 📅 heute, 🗓️ diese Woche). Haken setzen =
+  erledigt. Daneben **Termine & Fristen** der nächsten 30 Tage aus der Objektakte und **fehlende Unterlagen** je
+  Objekt (Exposé, Energieausweis, Mietvertrag, Grundbuchauszug; bei Eigentumswohnungen zusätzlich
+  Teilungserklärung, WEG-Protokoll, Wirtschaftsplan, Jahresabrechnung).
+- **Objektkarten** mit Titelbild (erstes hochgeladenes Foto), Kaufpreis, Gesamtinvestition, Eigenkapitalbedarf,
+  Brutto- und Nettorendite, Cashflow vor Steuern und Status. ☆/★ setzt den Favoriten, die Statusauswahl ändert die
+  Phase sofort (Standardaufgaben entstehen automatisch). **Analyse** und **Akte** öffnen das Objekt.
+- **Filter:** Ort/Bundesland, Budget (Gesamtinvestition), Eigenkapital, Mindestrendite, Mindest-Cashflow, Zustand,
+  Status, nur Favoriten. Objekte, bei denen der gefilterte Wert **fehlt**, fallen heraus – wie viele, steht unter den
+  Filtern (fehlende Werte gelten nie als 0).
+- Ohne Objekte bietet das Dashboard **Beispieldaten** an (siehe unten).
+
+Darunter folgt die **Auswertung gespeicherter Analysen**:
 
 - **Nächste Aktionen:** was jetzt zu tun ist, dringendste zuerst – ⏰ überfällige Aufgaben, 📅 heute fällige
   Aufgaben, 🔔 neue Preis-Meldungen und ❓ Objekte, deren IST-Mieten noch nicht belegt sind. **Öffnen** springt
@@ -263,6 +281,87 @@ Oben stehen die Kennzahlen aller gefilterten Objekte. Darunter:
 - **Ausgewähltes Objekt öffnen** (ganz unten) lädt das Objekt und wechselt direkt zur Analyse.
 
 Auf dem Handy ist die Navigation eingeklappt: oben links auf **»** tippen.
+
+## Investmentrechner
+
+Schnell rechnen, ohne ein Objekt anzulegen – oder ein gespeichertes Objekt mit anderen Annahmen prüfen
+(**Werte übernehmen aus** → **Übernehmen**). Jede Eingabe aktualisiert das Ergebnis sofort; gespeichert wird hier
+nichts.
+
+| Ergebnis | Formel |
+|---|---|
+| Gesamtinvestition | Kaufpreis + Erwerbsnebenkosten (Grunderwerbsteuer des Bundeslands, Notar/Grundbuch, Provision) + Renovierung |
+| Darlehen | Gesamtinvestition − Eigenkapital (Renovierung nicht mitfinanziert: zusätzlich − Renovierung) |
+| Eigenkapitalbedarf | Gesamtinvestition − Darlehen |
+| Bruttomietrendite | Ist-Kaltmiete × 12 / Kaufpreis |
+| Nettomietrendite | (Jahresmiete nach Leerstand − Eigentümerkosten inkl. Rücklagen) / Gesamtinvestition |
+| Cashflow vor Steuern | Miete × (1 − Leerstand) − nicht umlagefähiges Hausgeld (inkl. WEG-Zuführung) − Verwaltung − sonstige Kosten − eigene Rücklage − Kreditrate |
+
+- **Keine Doppelzählung:** Die Zuführung zur WEG-Rücklage ist *Teil* des nicht umlagefähigen Hausgelds und wird nicht
+  noch einmal abgezogen. Die Renovierung zählt einmal.
+- **Zielmiete** ist eine Annahme und erscheint in einer eigenen Spalte – gerechnet wird mit der Ist-Miete.
+- **Steuern separat:** Cashflow nach Steuern und Steuereffekt (AfA, Zinsen, Werbungskosten, dein Steuerprofil) stehen
+  neben dem Cashflow, nie darin.
+- **Szenarien:** optimistisch (Miete +5 %, Leerstand 1 %, Rücklage ×0,8, Zins −0,5 Pp., Anschlusszins −1 Pp.), Basis
+  (deine Eingaben) und vorsichtig (Miete −5 %, Leerstand 8 %, Rücklage ×1,5, Zins +0,5 Pp., Anschlusszins +2 Pp.,
+  Reparatur 50 €/m²). Jeweils mit Rate und Cashflow **nach der Zinsbindung** (Restschuld mit Anschlusszins).
+- **Stresstest:** eigene Regler für Mietänderung, Leerstand, einmalige Reparatur und Anschlusszins.
+- **Maximaler Kaufpreis:** gewünschten Cashflow und verfügbares Eigenkapital eingeben – das Tool sucht den höchsten
+  Preis, bei dem der Cashflow genau erreicht wird (Miete, Kosten, Finanzierung unverändert). Deckt das Eigenkapital
+  nicht einmal die Nebenkosten, steht ein Hinweis dabei.
+
+## Objektakte und Kaufprozess
+
+Alles zu einem Objekt an einer Stelle. Der Kaufprozess hat diese Schritte:
+
+**Neu → Vorauswahl → Besichtigung → Prüfung → Angebot → Finanzierung → Notartermin → Gekauft**
+(außerdem *Bestand* für gekaufte, verwaltete Objekte und *Abgelehnt*).
+
+- **Statusleiste:** ✓ erledigt, ● aktuell, ○ offen. **Weiter** setzt den nächsten Schritt und legt dessen
+  Standardaufgaben an; **Zurück** oder **Status direkt setzen** korrigiert.
+- **Tabelle Kaufprozess:** je Schritt Verantwortliche (vorbelegt, z. B. Finanzierung → Bank), Frist und offene
+  Punkte. Fristen erscheinen im Dashboard unter *Termine & Fristen*.
+- **Favorit, Zustand, Objektart:** Zustand (gut/mittel/renovierungsbedürftig) fließt in Filter und Bewertung ein.
+  Objektart „unbekannt“ = aus den Daten ableiten (Hausgeld/WEG-Angaben → Eigentumswohnung).
+- **Reiter:** Aufgaben (abhaken, neue anlegen), Kontakte (Makler, Verwaltung, Bank, Notar … – nur lokal, es wird nie
+  etwas verschickt), Notizen, Unterlagen (Pflichtliste ✅/❌ plus Hochladen), Preisverlauf (automatisch bei jeder
+  Preisänderung, zusätzlich von Hand), Checklisten.
+- Ältere Phasennamen werden automatisch übersetzt: Suche/Eingang → Neu, Vorprüfung → Vorauswahl, Unterlagen
+  angefragt → Prüfung, Angebot abgegeben/Verhandlung → Angebot, Übergabe → Gekauft. Die Datenbank bleibt dabei
+  unverändert.
+
+## Vergleich mit Gewichtung
+
+Bis zu **4 Objekte** nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
+
+- **Gewichtete Bewertung** (Regler, Standard 40/25/15/20): Wirtschaftlichkeit (Bruttorendite, Cashflow, DSCR), Lage
+  (Standortbewertung), Zustand (Objektakte + Energieklasse), Risiken (Durchschnitt der Punkte aus *Stärken &
+  Risiken*: Stärke 100, neutral 60, Risiko 0 – ohne Rendite/Finanzierung, die schon in der Wirtschaftlichkeit
+  steckt). Je Kriterium 0–100 Punkte, Gesamt = gewichteter Durchschnitt.
+- **Datenvollständigkeit** steht getrennt daneben: Kriterien ohne Daten zählen nicht mit („fehlt“) – ein Objekt mit
+  Lücken kann dadurch besser aussehen. Erst Lücken schließen, dann entscheiden.
+- **Datenlage** je Feld: ✅ belegt · 🟡 angenommen/geschätzt · ❌ fehlt · ⚠️ widersprüchlich.
+- Stufen und Gewichte: `config/defaults.json → cockpit.bewertung`.
+
+## Beispieldaten
+
+Zum Ausprobieren gibt es fünf **fiktive** Objekte (Leipzig, Chemnitz, Magdeburg, Dortmund, Halle) mit Aufgaben,
+Fristen, erfundenen Kontakten (example.org) und einem Preisverlauf. Ihre Namen beginnen mit **„BEISPIEL –“**, die
+Objektakte zeigt einen gelben Hinweis. Laden im leeren Dashboard oder unter *Einstellungen → Beispieldaten*; dort
+lassen sie sich mit einem Klick wieder entfernen (nur die Beispielobjekte).
+
+## Was eine externe Anbindung braucht
+
+| Funktion | Anbindung | Ohne Anbindung |
+|---|---|---|
+| Inseratslink einlesen | öffentliche Webseite, wenn das Portal den Abruf zulässt | Text oder PDF einfügen |
+| Neue Inserate automatisch finden | keine – Portale bieten keine freie Schnittstelle | Suchprofil + Schnellcheck je Inserat |
+| KI-Auslese automatisch | eigener Anthropic-API-Schlüssel (kostenpflichtig) | kostenlos über claude.ai kopieren/einfügen |
+| Standort, Mikrolage, Zensus | OpenStreetMap/Overpass, Zensus-Atlas (frei) | manuelle Standortbewertung |
+| Regionalstatistik | kostenloses Konto bei regionalstatistik.de | Werte manuell eintragen |
+| Termine/Kalender, E-Mail | nicht angebunden | Fristen in der Objektakte, Anfragetexte zum Kopieren |
+
+Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 
 ## Standardannahmen (alle änderbar)
 
