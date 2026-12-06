@@ -17,6 +17,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   je Inserat aus der Preisüberwachung.
 
 ### Geändert
+- **Objekt-Arbeitsbereich** auf der Seite *Analyse* (Roadmap #23): die 14 Reiter sind in neun Bereiche gegliedert
+  (Übersicht, Mieten, Finanzierung, Steuern, Lage, Technik & WEG, Dokumente, Risiken, Entscheidung). Neu im
+  Arbeitsbereich: WEG & Sonderumlagen und Dokumente. Nur der gewählte Bereich wird gerechnet (schneller).
 - Direktvergleich im Dashboard in deutschen Zahlenformaten; fehlende Werte als „unbekannt“ statt „None“.
 - „Ausgewähltes Objekt öffnen“ wechselt direkt zur Analyse.
 

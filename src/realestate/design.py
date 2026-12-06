@@ -50,6 +50,35 @@ NAVIGATION: dict[str, list[Seite]] = {
 }
 
 
+# Objekt-Workspace (Seite „Analyse“): Bereich → Unterreiter. Nur der gewählte Bereich wird gerechnet und gezeigt.
+WORKSPACE: dict[str, list[str]] = {
+    "Übersicht": ["Übersicht"],
+    "Mieten": ["Mietvergleich", "Cashflow"],
+    "Finanzierung": ["Finanzierung", "Entwicklung über Jahre"],
+    "Steuern": ["Steuern"],
+    "Lage": ["Lage"],
+    "Technik & WEG": ["Sanierungsfahrplan", "WEG & Sonderumlagen"],
+    "Dokumente": ["Dokumente"],
+    "Risiken": ["Stärken & Risiken", "Stresstests"],
+    "Entscheidung": ["Marktwert", "Zielpreise & Verhandlung", "Bewertung & Fazit", "Export"],
+}
+WORKSPACE_ICONS: dict[str, str] = {
+    "Übersicht": ":material/space_dashboard:",
+    "Mieten": ":material/payments:",
+    "Finanzierung": ":material/account_balance:",
+    "Steuern": ":material/receipt_long:",
+    "Lage": ":material/location_on:",
+    "Technik & WEG": ":material/construction:",
+    "Dokumente": ":material/folder_open:",
+    "Risiken": ":material/warning:",
+    "Entscheidung": ":material/gavel:",
+}
+
+
+def unterreiter() -> list[str]:
+    return [u for liste in WORKSPACE.values() for u in liste]
+
+
 def seiten() -> list[Seite]:
     return [s for gruppe in NAVIGATION.values() for s in gruppe]
 
