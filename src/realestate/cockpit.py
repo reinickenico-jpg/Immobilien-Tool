@@ -1,0 +1,900 @@
+"""Anlage-Cockpit: Objektakte, Objektkarten, Filter, Kennzahlen, Szenarien, maximaler Kaufpreis und gewichtete
+Bewertung – reine Logik ohne Oberfläche (Dashboard, Investmentrechner, Vergleich und Objektakte rufen sie auf).
+
+Grundsätze:
+- Alle Rechnungen laufen über denselben Rechenkern (``finance.analyze``/``tax.tax_analysis``) wie die Analyse.
+- Fehlende Werte bleiben ``None`` und werden nie als 0 gerechnet; Filter schließen sie aus und zählen sie.
+- Objektakte (Favorit, Zustand, Kontakte, Notizen, Schritte, Preisverlauf) liegt ergänzend im kv-Speicher
+  (``akte:<id>``) – keine Änderung am Datenbankschema.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from .config import load_defaults
+from .finance import FinanceResult, analyze, annuity_payment, solve_monotone
+from .models import Assumptions, Property, RentType, Unit
+from .prozess import KAUFPROZESS, phase_normalisieren
+from .tax import tax_analysis
+from .validation import energieklasse
+
+BEISPIEL_PRAEFIX = "BEISPIEL – "
+ZUSTAENDE = ["gut", "mittel", "renovierungsbedürftig"]
+OBJEKTARTEN = ["Eigentumswohnung", "Mehrfamilienhaus/Paket", "unbekannt"]
+UNBEKANNT = "unbekannt"
+
+
+def _cfg() -> dict:
+    return load_defaults().get("cockpit", {})
+
+
+# ---------------------------------------------------------------------------
+# Objektakte
+# ---------------------------------------------------------------------------
+
+
+class Kontakt(BaseModel):
+    rolle: str = ""
+    name: str = ""
+    telefon: str = ""
+    email: str = ""
+    notiz: str = ""
+
+
+class Notiz(BaseModel):
+    datum: str
+    text: str
+
+
+class Schritt(BaseModel):
+    verantwortlich: str = ""
+    frist: str | None = None  # ISO-Datum
+    offen: str = ""  # offene Punkte, frei
+
+
+class Preis(BaseModel):
+    datum: str
+    preis: float
+    notiz: str = ""
+
+
+class Akte(BaseModel):
+    favorit: bool = False
+    zustand: str | None = None  # gut / mittel / renovierungsbedürftig / None = unbekannt
+    objektart: str | None = None  # Eigentumswohnung / Mehrfamilienhaus/Paket / None = aus Daten ableiten
+    beispiel: bool = False
+    kontakte: list[Kontakt] = Field(default_factory=list)
+    notizen: list[Notiz] = Field(default_factory=list)
+    schritte: dict[str, Schritt] = Field(default_factory=dict)
+    preise: list[Preis] = Field(default_factory=list)
+
+
+def akte_laden(db: Any, pid: int) -> Akte:
+    raw = db.kv_get(f"akte:{pid}")
+    return Akte.model_validate(raw) if raw else Akte()
+
+
+def akte_speichern(db: Any, pid: int, akte: Akte) -> None:
+    db.kv_set(f"akte:{pid}", akte.model_dump())
+
+
+def preis_erfassen(akte: Akte, preis: float | None, datum: str | None = None, notiz: str = "") -> bool:
+    """Neuen Kaufpreis protokollieren, wenn er vom letzten abweicht. True = Änderung festgehalten."""
+    if preis is None:
+        return False
+    if akte.preise and abs(akte.preise[-1].preis - preis) < 0.5:
+        return False
+    akte.preise.append(Preis(datum=datum or date.today().isoformat(), preis=float(preis), notiz=notiz))
+    return True
+
+
+def ist_wohnungseigentum(prop: Property, akte: Akte | None = None) -> bool:
+    if akte and akte.objektart:
+        return akte.objektart == "Eigentumswohnung"
+    return any(u.hausgeld_gesamt is not None or u.hausgeld_nicht_umlagefaehig is not None for u in prop.units) or (
+        prop.weg_ruecklage_bestand is not None
+    )
+
+
+def standard_verantwortlich(phase: str) -> str:
+    return _cfg().get("verantwortliche", {}).get(phase, "ich")
+
+
+# ---------------------------------------------------------------------------
+# Objektkarten, Filter, Kennzahlen
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Karte:
+    id: int
+    name: str
+    ort: str | None
+    bundesland: str | None
+    status: str
+    favorit: bool
+    zustand: str | None
+    beispiel: bool
+    kaufpreis: float | None
+    gesamtinvestition: float | None  # Kaufpreis + Erwerbsnebenkosten + Renovierung
+    eigenkapitalbedarf: float | None  # Gesamtinvestition − Darlehen
+    bruttorendite: float | None
+    nettorendite: float | None
+    cf_monat: float | None  # vor Steuern, nach laufenden Kosten, Rücklage und Rate
+    miete_status: str
+    wohnflaeche: float | None
+    preis_aenderung: float | None = None  # letzter Preis ggü. erstem protokollierten (Anteil)
+
+
+def kennzahlen(prop: Property, fin: FinanceResult) -> dict[str, float | None]:
+    """Gesamtinvestition und Eigenkapitalbedarf ohne Doppelzählung: Renovierung zählt einmal, egal ob finanziert."""
+    k = fin.kosten.gesamt
+    gesamt = None if k is None else k + float(prop.renovierung_sofort or 0.0)
+    darlehen = None if fin.darlehen is None else fin.darlehen + fin.darlehen2
+    ek = None if gesamt is None or darlehen is None else max(gesamt - darlehen, 0.0)
+    return {"gesamtinvestition": gesamt, "eigenkapitalbedarf": ek, "darlehen": darlehen}
+
+
+def karte(pid: int, status: str | None, prop: Property, fin: FinanceResult, akte: Akte) -> Karte:
+    kz = kennzahlen(prop, fin)
+    aenderung = None
+    if len(akte.preise) >= 2 and akte.preise[0].preis:
+        aenderung = akte.preise[-1].preis / akte.preise[0].preis - 1
+    return Karte(
+        id=pid,
+        name=prop.name,
+        ort=prop.ort,
+        bundesland=prop.bundesland,
+        status=phase_normalisieren(status),
+        favorit=akte.favorit,
+        zustand=akte.zustand,
+        beispiel=akte.beispiel or prop.name.startswith(BEISPIEL_PRAEFIX),
+        kaufpreis=fin.kosten.kaufpreis,
+        gesamtinvestition=kz["gesamtinvestition"],
+        eigenkapitalbedarf=kz["eigenkapitalbedarf"],
+        bruttorendite=fin.bruttorendite,
+        nettorendite=fin.nettorendite_nach_ruecklagen,
+        cf_monat=fin.cf_vor_steuern_monat,
+        miete_status=fin.miete.status,
+        wohnflaeche=prop.wohnflaeche,
+        preis_aenderung=aenderung,
+    )
+
+
+@dataclass
+class Filter:
+    orte: list[str] = field(default_factory=list)  # Ort oder Bundesland, leer = alle
+    max_budget: float | None = None  # Gesamtinvestition
+    max_eigenkapital: float | None = None
+    min_rendite: float | None = None  # Bruttorendite, Anteil
+    min_cf: float | None = None  # €/Monat vor Steuern
+    zustaende: list[str] = field(default_factory=list)  # inkl. "unbekannt"
+    status: list[str] = field(default_factory=list)
+    nur_favoriten: bool = False
+
+
+def filtern(karten: list[Karte], f: Filter) -> tuple[list[Karte], dict[str, int]]:
+    """Gefilterte Karten und je Filter die Zahl der Objekte, die wegen *fehlender* Werte herausfallen."""
+    ohne: dict[str, int] = {}
+    out = []
+
+    def fehlt(name: str) -> bool:
+        ohne[name] = ohne.get(name, 0) + 1
+        return False
+
+    for k in karten:
+        ok = True
+        if f.orte:
+            ok = any(o in (k.ort, k.bundesland) for o in f.orte)
+        if ok and f.status:
+            ok = k.status in f.status
+        if ok and f.nur_favoriten:
+            ok = k.favorit
+        if ok and f.zustaende:
+            ok = (k.zustand or UNBEKANNT) in f.zustaende
+        if ok and f.max_budget is not None:
+            ok = k.gesamtinvestition <= f.max_budget if k.gesamtinvestition is not None else fehlt("Budget")
+        if ok and f.max_eigenkapital is not None:
+            ok = (
+                k.eigenkapitalbedarf <= f.max_eigenkapital
+                if k.eigenkapitalbedarf is not None
+                else fehlt("Eigenkapital")
+            )
+        if ok and f.min_rendite is not None:
+            ok = k.bruttorendite >= f.min_rendite if k.bruttorendite is not None else fehlt("Rendite")
+        if ok and f.min_cf is not None:
+            ok = k.cf_monat >= f.min_cf if k.cf_monat is not None else fehlt("Cashflow")
+        if ok:
+            out.append(k)
+    return out, ohne
+
+
+def aktive_phasen() -> set[str]:
+    """Phasen, in denen Unterlagen vollständig sein sollten (Prüfung und Kauf)."""
+    c = _cfg()
+    return set(c.get("phasen_pruefung", [])) | set(c.get("phasen_kauf", []))
+
+
+def uebersicht(karten: list[Karte]) -> dict[str, int]:
+    c = _cfg()
+    pruefung, kauf = set(c.get("phasen_pruefung", [])), set(c.get("phasen_kauf", []))
+    return {
+        "gespeichert": len(karten),
+        "favoriten": sum(k.favorit for k in karten),
+        "pruefung": sum(k.status in pruefung for k in karten),
+        "kauf": sum(k.status in kauf for k in karten),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Aufgaben, Termine, fehlende Unterlagen
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Eintrag:
+    prio: int  # 0 überfällig, 1 heute, 2 diese Woche, 3 später, 4 ohne Frist
+    art: str  # Aufgabe / Frist / Unterlage
+    text: str
+    objekt: str | None
+    datum: str | None
+    pid: int | None = None
+    task_id: int | None = None
+
+
+PRIO_TEXT = {0: "überfällig", 1: "heute", 2: "diese Woche", 3: "später", 4: "ohne Frist"}
+PRIO_SYMBOL = {0: "🔴", 1: "🟠", 2: "🟡", 3: "⚪", 4: "⚪"}
+
+
+def _prio(datum: str | None, heute: date) -> int:
+    if not datum:
+        return 4
+    d = date.fromisoformat(datum[:10])
+    if d < heute:
+        return 0
+    if d == heute:
+        return 1
+    if d <= heute + timedelta(days=7):
+        return 2
+    return 3
+
+
+def aufgaben_priorisiert(tasks: list[dict], heute: date | None = None) -> list[Eintrag]:
+    heute = heute or date.today()
+    out = [
+        Eintrag(
+            _prio(t.get("faellig"), heute),
+            "Aufgabe",
+            t["titel"],
+            t.get("name"),
+            t.get("faellig"),
+            t.get("property_id"),
+            t.get("id"),
+        )
+        for t in tasks
+        if not t.get("erledigt")
+    ]
+    return sorted(out, key=lambda e: (e.prio, e.datum or "9999"))
+
+
+def fristen(akten: dict[int, tuple[str, str, Akte]], heute: date | None = None, tage: int = 30) -> list[Eintrag]:
+    """Fristen der Prozessschritte (z. B. Notartermin) der nächsten ``tage`` Tage und überfällige."""
+    heute = heute or date.today()
+    out = []
+    for pid, (name, status, akte) in akten.items():
+        for phase, s in akte.schritte.items():
+            if not s.frist or date.fromisoformat(s.frist) > heute + timedelta(days=tage):
+                continue
+            # erledigte Schritte (vor der aktuellen Phase) melden keine Frist mehr
+            if phase in KAUFPROZESS and status in KAUFPROZESS and KAUFPROZESS.index(phase) < KAUFPROZESS.index(status):
+                continue
+            wer = f" – {s.verantwortlich}" if s.verantwortlich else ""
+            out.append(Eintrag(_prio(s.frist, heute), "Frist", f"{phase}{wer}", name, s.frist, pid))
+    return sorted(out, key=lambda e: (e.prio, e.datum or "9999"))
+
+
+def pflicht_unterlagen(prop: Property, akte: Akte | None = None) -> list[str]:
+    c = _cfg().get("unterlagen", {})
+    liste = list(c.get("alle", []))
+    if ist_wohnungseigentum(prop, akte):
+        liste += c.get("wohnungseigentum", [])
+    return liste
+
+
+def fehlende_unterlagen(prop: Property, dokumente: list[dict], akte: Akte | None = None) -> list[str]:
+    vorhanden = {d.get("typ") for d in dokumente}
+    return [u for u in pflicht_unterlagen(prop, akte) if u not in vorhanden]
+
+
+# ---------------------------------------------------------------------------
+# Duplikate
+# ---------------------------------------------------------------------------
+
+
+def _norm(s: str | None) -> str:
+    return "".join(ch for ch in (s or "").casefold() if ch.isalnum())
+
+
+def moegliche_duplikate(
+    prop: Property, vorhandene: list[tuple[int, Property]], eigene_id: int | None = None
+) -> list[tuple[int, str, str]]:
+    """(id, Name, Grund) gespeicherter Objekte, die dasselbe Inserat oder dieselbe Wohnung sein könnten."""
+    tol = float(_cfg().get("duplikat_toleranz", 0.03))
+    out = []
+    for pid, p in vorhandene:
+        if pid == eigene_id:
+            continue
+        grund = None
+        if prop.listing_id and prop.listing_id == p.listing_id:
+            grund = "gleiche Inserats-ID"
+        elif prop.url and p.url and prop.url.split("?")[0] == p.url.split("?")[0]:
+            grund = "gleicher Inseratslink"
+        elif (
+            prop.adresse
+            and _norm(prop.adresse) == _norm(p.adresse)
+            and _norm(prop.plz or prop.ort) == _norm(p.plz or p.ort)
+        ):
+            grund = "gleiche Adresse"
+        elif (
+            prop.ort
+            and _norm(prop.ort) == _norm(p.ort)
+            and prop.wohnflaeche
+            and p.wohnflaeche
+            and abs(prop.wohnflaeche - p.wohnflaeche) <= tol * p.wohnflaeche
+            and prop.kaufpreis
+            and p.kaufpreis
+            and abs(prop.kaufpreis - p.kaufpreis) <= max(tol, 0.15) * p.kaufpreis
+        ):
+            grund = "gleicher Ort, fast gleiche Wohnfläche und ähnlicher Preis"
+        if grund:
+            out.append((pid, p.name, grund))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Investmentrechner, Szenarien, maximaler Kaufpreis
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class RechnerEingaben:
+    kaufpreis: float
+    wohnflaeche: float | None
+    ist_miete: float | None  # Kaltmiete €/Monat
+    ziel_miete: float | None  # Annahme
+    bundesland: str | None
+    provision_quote: float  # Anteil, 0 = provisionsfrei
+    notar_quote: float
+    renovierung: float
+    renovierung_finanziert: bool
+    hausgeld_nicht_umlagefaehig: float | None  # €/Monat inkl. Zuführung WEG-Rücklage
+    weg_zufuehrung: float | None  # davon €/Monat
+    verwaltung: float  # zusätzliche Mietverwaltung €/Monat
+    ruecklage_quote: float  # private Instandhaltungsrücklage p.a. vom Kaufpreis
+    leerstand_quote: float  # Mietausfall
+    sonstige: float  # sonstige nicht umlagefähige Kosten €/Monat
+    eigenkapital: float
+    zins: float
+    tilgung: float
+    zinsbindung: int = 10
+    anschlusszins: float = 0.05
+
+
+def rechner_objekt(e: RechnerEingaben, miete: float | None = None) -> Property:
+    m = e.ist_miete if miete is None else miete
+    u = Unit(
+        bezeichnung="WE 1",
+        wohnflaeche=e.wohnflaeche,
+        vermietet=None if m is None else m > 0,
+        ist_miete=m,
+        mietart=RentType.KALT,
+        soll_miete=e.ziel_miete,
+        hausgeld_nicht_umlagefaehig=e.hausgeld_nicht_umlagefaehig,
+        weg_zufuehrung=e.weg_zufuehrung,
+    )
+    return Property(
+        name="Investmentrechner",
+        kaufpreis=e.kaufpreis,
+        bundesland=e.bundesland,
+        provisionsfrei=e.provision_quote == 0,
+        provision_quote=e.provision_quote or None,
+        renovierung_sofort=e.renovierung,
+        renovierung_finanziert=e.renovierung_finanziert,
+        units=[u],
+    )
+
+
+def rechner_annahmen(e: RechnerEingaben, basis: Assumptions) -> Assumptions:
+    a = basis.model_copy(deep=True)
+    a.financing.eigenkapital = e.eigenkapital
+    a.financing.sollzins = e.zins
+    a.financing.tilgungsmodus = "prozent"
+    a.financing.anfangstilgung = e.tilgung
+    a.financing.zinsbindung_jahre = e.zinsbindung
+    a.financing.anschlusszins = e.anschlusszins
+    o = a.operating
+    o.notar_grundbuch_quote = e.notar_quote
+    o.verwaltung_je_we = e.verwaltung
+    o.verwaltung_im_hausgeld_enthalten = False
+    o.private_ruecklage_quote = e.ruecklage_quote
+    o.mietausfall_quote = e.leerstand_quote
+    o.sonstige_kosten_monat = e.sonstige
+    return a
+
+
+@dataclass
+class Ergebnis:
+    name: str
+    gesamtinvestition: float | None
+    eigenkapitalbedarf: float | None
+    darlehen: float | None
+    bruttorendite: float | None
+    nettorendite: float | None
+    miete_monat: float | None
+    effektive_miete: float | None
+    nicht_umlagefaehig: float
+    verwaltung: float
+    ruecklage: float | None  # private Rücklage €/Monat
+    weg_zufuehrung: float
+    sonstige: float
+    rate: float | None
+    cf_monat: float | None
+    cf_jahr: float | None
+    cf_nach_steuern_monat: float | None
+    steuer_effekt_monat: float | None  # positiv = Erstattung
+    restschuld_zinsbindung: float | None
+    rate_anschluss: float | None
+    cf_nach_zinsbindung_monat: float | None
+    nebenkosten: float | None
+    annahmen: dict[str, Any] = field(default_factory=dict)
+    warnungen: list[str] = field(default_factory=list)
+
+
+def rechnen(prop: Property, ass: Assumptions, name: str = "Basis") -> Ergebnis:
+    fin = analyze(prop, ass)
+    tax = tax_analysis(prop, fin, ass.tax)
+    kz = kennzahlen(prop, fin)
+    b = fin.betrieb
+    rate_neu = cf_danach = None
+    if fin.restschuld_zinsbindung is not None and fin.rate is not None:
+        f = ass.financing
+        # Anschlussrate auf die Restschuld mit Anschlusszins und Anschlusstilgung (unabhängig davon, ob in der
+        # Langfristprognose die alte Rate beibehalten wird – hier zählt, was die Bank dann verlangen würde)
+        rate_neu = annuity_payment(fin.restschuld_zinsbindung, f.anschlusszins, f.anschluss_tilgung) + fin.rate_d2
+        if fin.cf_vor_steuern_monat is not None:
+            cf_danach = fin.cf_vor_steuern_monat + fin.rate - rate_neu
+    cf_n = tax.cf_nach_steuern_monat
+    return Ergebnis(
+        name=name,
+        gesamtinvestition=kz["gesamtinvestition"],
+        eigenkapitalbedarf=kz["eigenkapitalbedarf"],
+        darlehen=kz["darlehen"],
+        bruttorendite=fin.bruttorendite,
+        nettorendite=fin.nettorendite_nach_ruecklagen,
+        miete_monat=fin.miete.R,
+        effektive_miete=fin.effektive_miete,
+        nicht_umlagefaehig=b.H - b.W,
+        verwaltung=b.M,
+        ruecklage=b.F,
+        weg_zufuehrung=b.W,
+        sonstige=b.S + b.U,
+        rate=fin.rate,
+        cf_monat=fin.cf_vor_steuern_monat,
+        cf_jahr=None if fin.cf_vor_steuern_monat is None else fin.cf_vor_steuern_monat * 12,
+        cf_nach_steuern_monat=cf_n,
+        steuer_effekt_monat=None
+        if cf_n is None or fin.cf_vor_steuern_monat is None
+        else cf_n - fin.cf_vor_steuern_monat,
+        restschuld_zinsbindung=fin.restschuld_zinsbindung,
+        rate_anschluss=rate_neu,
+        cf_nach_zinsbindung_monat=cf_danach,
+        nebenkosten=fin.kosten.nebenkosten,
+        annahmen={
+            "Zins": ass.financing.sollzins,
+            "Anschlusszins": ass.financing.anschlusszins,
+            "Leerstand": ass.operating.mietausfall_quote,
+            "Rücklage p.a.": ass.operating.private_ruecklage_quote,
+            "Renovierung/Reparatur": float(prop.renovierung_sofort or 0.0),
+        },
+        warnungen=list(fin.warnungen),
+    )
+
+
+def szenario_anwenden(prop: Property, ass: Assumptions, spec: dict) -> tuple[Property, Assumptions, list[str]]:
+    """Szenario aus der Konfiguration: Mietfaktor, Leerstand, Rücklage, Zins, Anschlusszins, Reparatur je m²."""
+    p, a = prop.model_copy(deep=True), ass.model_copy(deep=True)
+    hinweise = []
+    faktor = float(spec.get("miete_faktor", 1.0))
+    for u in p.units:
+        if u.ist_miete is not None:
+            u.ist_miete = u.ist_miete * faktor
+    if "mietausfall_quote" in spec:
+        a.operating.mietausfall_quote = float(spec["mietausfall_quote"])
+    a.operating.private_ruecklage_quote *= float(spec.get("ruecklage_faktor", 1.0))
+    a.financing.sollzins = max(a.financing.sollzins + float(spec.get("zins_delta", 0.0)), 0.0)
+    a.financing.anschlusszins = max(a.financing.anschlusszins + float(spec.get("anschlusszins_delta", 0.0)), 0.0)
+    rep = float(spec.get("reparatur_je_qm", 0.0))
+    if rep:
+        if p.wohnflaeche:
+            p.renovierung_sofort = float(p.renovierung_sofort or 0.0) + rep * p.wohnflaeche
+        else:
+            hinweise.append("Reparaturpuffer nicht angesetzt: Wohnfläche fehlt.")
+    return p, a, hinweise
+
+
+def szenarien(prop: Property, ass: Assumptions) -> list[Ergebnis]:
+    out = []
+    for name, spec in _cfg().get("szenarien", {}).items():
+        if name.startswith("_"):
+            continue
+        p, a, hinweise = szenario_anwenden(prop, ass, spec)
+        e = rechnen(p, a, name)
+        e.warnungen += hinweise
+        out.append(e)
+    return out
+
+
+@dataclass
+class MaxPreis:
+    preis: float | None
+    gesamtinvestition: float | None
+    darlehen: float | None
+    nebenkosten: float | None
+    ek_deckt_nebenkosten: bool | None
+    hinweis: str
+
+
+def max_kaufpreis(prop: Property, ass: Assumptions, ziel_cf: float, eigenkapital: float) -> MaxPreis:
+    """Höchster Kaufpreis, bei dem der Cashflow vor Steuern mit dem verfügbaren Eigenkapital ≥ ``ziel_cf`` bleibt."""
+    a = ass.model_copy(deep=True)
+    a.financing.eigenkapital = eigenkapital
+
+    def fn(preis: float) -> float | None:
+        cf = analyze(prop, a, price=preis).cf_vor_steuern_monat
+        return None if cf is None else cf - ziel_cf
+
+    if fn(1.0) is None:
+        return MaxPreis(None, None, None, None, None, "Miete oder Kosten fehlen – kein Höchstpreis berechenbar.")
+    obergrenze = max(prop.kaufpreis or 100_000.0, 1.0) * 4
+    if fn(1.0) < 0:
+        return MaxPreis(
+            None, None, None, None, None, "Ziel-Cashflow ist selbst bei sehr niedrigem Preis nicht erreichbar."
+        )
+    if fn(obergrenze) >= 0:
+        return MaxPreis(None, None, None, None, None, "Ziel-Cashflow wird bei jedem plausiblen Preis erreicht.")
+    preis = solve_monotone(fn, 1.0, obergrenze)
+    if preis is None:
+        return MaxPreis(None, None, None, None, None, "Keine Lösung gefunden.")
+    fin = analyze(prop, a, price=preis)
+    kz = kennzahlen(prop, fin)
+    nk = fin.kosten.nebenkosten
+    deckt = None if nk is None else eigenkapital >= nk
+    hinweis = (
+        ""
+        if deckt is not False
+        else "Das Eigenkapital deckt die Erwerbsnebenkosten nicht – viele Banken verlangen das."
+    )
+    return MaxPreis(preis, kz["gesamtinvestition"], kz["darlehen"], nk, deckt, hinweis)
+
+
+# ---------------------------------------------------------------------------
+# Gewichtete Bewertung
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Kriterium:
+    name: str
+    punkte: float | None  # 0..100, None = keine Daten
+    gewicht: float
+    erklaerung: str
+
+
+@dataclass
+class Bewertung:
+    gesamt: float | None
+    vollstaendigkeit: float  # Anteil des Gewichts mit Daten
+    kriterien: list[Kriterium]
+
+
+def _stufe(wert: float | None, stufen: list[list[float]]) -> float | None:
+    if wert is None:
+        return None
+    for grenze, pkt in stufen:
+        if wert >= grenze:
+            return float(pkt)
+    return 0.0
+
+
+def _mittel(werte: list[float | None]) -> float | None:
+    da = [w for w in werte if w is not None]
+    return sum(da) / len(da) if da else None
+
+
+def bewerten(
+    prop: Property,
+    fin: FinanceResult,
+    akte: Akte,
+    lage_punkte: float | None,
+    risiko_punkte: list[tuple[str, str]],
+    gewichte: dict[str, float] | None = None,
+) -> Bewertung:
+    """Wirtschaftlichkeit, Lage, Zustand, Risiken (je 0–100) gewichtet; ohne Daten zählt ein Kriterium nicht mit.
+
+    ``risiko_punkte`` sind die Punkte aus *Stärken & Risiken* als (Kategorie, Bewertung) mit Bewertung
+    gut/neutral/schlecht/unbekannt. Kategorien aus ``risiko_ohne_kategorien`` (Rendite & Finanzierung) zählen nicht,
+    weil sie schon in der Wirtschaftlichkeit stecken – keine Doppelzählung."""
+    c = _cfg().get("bewertung", {})
+    g = {**c.get("gewichte", {}), **(gewichte or {})}
+    st = c.get("stufen", {})
+    br, cf, dscr = fin.bruttorendite, fin.cf_vor_steuern_monat, fin.dscr_vor
+    w_teile = [
+        _stufe(br, st.get("bruttorendite", [])),
+        _stufe(cf, st.get("cf_monat", [])),
+        _stufe(dscr, st.get("dscr", [])),
+    ]
+    fmt = lambda x, f: "fehlt" if x is None else f(x)  # noqa: E731
+    w_text = (
+        (
+            f"Bruttorendite {fmt(br, lambda v: f'{v * 100:.1f} %')}, Cashflow {fmt(cf, lambda v: f'{v:,.0f} €/Monat')}, "
+            f"DSCR {fmt(dscr, lambda v: f'{v:.2f}')}"
+        )
+        .replace(",", "X")
+        .replace(".", ",")
+        .replace("X", ".")
+    )
+    zk = c.get("zustand", {})
+    klasse, abgeleitet = energieklasse(prop)
+    z_teile = [zk.get(akte.zustand) if akte.zustand else None, c.get("energie", {}).get(klasse) if klasse else None]
+    z_text = f"Zustand {akte.zustand or 'unbekannt'}, Energieklasse {klasse or 'unbekannt'}" + (
+        " (aus Kennwert)" if abgeleitet else ""
+    )
+    ohne = set(c.get("risiko_ohne_kategorien", []))
+    werte = c.get("risiko_werte", {"gut": 100, "neutral": 60, "schlecht": 0})
+    bekannt = [b for k, b in risiko_punkte if k not in ohne and b in werte]
+    schlecht, gut = bekannt.count("schlecht"), bekannt.count("gut")
+    # Anteil statt Abzug je Punkt: viele Einzelhinweise (z. B. je Bauteil) drücken den Wert nicht automatisch auf 0
+    r_punkte = sum(float(werte[b]) for b in bekannt) / len(bekannt) if bekannt else None
+    kriterien = [
+        Kriterium("Wirtschaftlichkeit", _mittel(w_teile), float(g.get("Wirtschaftlichkeit", 40)), w_text),
+        Kriterium(
+            "Lage",
+            lage_punkte,
+            float(g.get("Lage", 25)),
+            "Standortbewertung (Makro, Mikro, Zukunft)" if lage_punkte is not None else "keine Standortbewertung",
+        ),
+        Kriterium("Zustand", _mittel(z_teile), float(g.get("Zustand", 15)), z_text),
+        Kriterium(
+            "Risiken",
+            r_punkte,
+            float(g.get("Risiken", 20)),
+            f"{schlecht} Risiko(s), {gut} Stärke(n), {len(bekannt) - schlecht - gut} neutral aus Stärken & Risiken "
+            "(ohne Rendite/Finanzierung)"
+            if bekannt
+            else "keine Risikoprüfung",
+        ),
+    ]
+    summe = sum(k.gewicht for k in kriterien)
+    mit = [k for k in kriterien if k.punkte is not None and k.gewicht > 0]
+    gm = sum(k.gewicht for k in mit)
+    gesamt = sum(k.punkte * k.gewicht for k in mit) / gm if gm else None  # type: ignore[operator]
+    return Bewertung(gesamt, gm / summe if summe else 0.0, kriterien)
+
+
+# ---------------------------------------------------------------------------
+# Beispieldaten (fiktiv, eindeutig gekennzeichnet)
+# ---------------------------------------------------------------------------
+
+
+def _we(
+    nr: int,
+    qm: float,
+    miete: float | None,
+    soll: float,
+    hg: float | None = None,
+    hg_nu: float | None = None,
+    zuf: float | None = None,
+) -> Unit:
+    return Unit(
+        bezeichnung=f"WE {nr}",
+        wohnflaeche=qm,
+        vermietet=miete is not None,
+        ist_miete=miete,
+        mietart=RentType.KALT,
+        soll_miete=soll,
+        hausgeld_gesamt=hg,
+        hausgeld_nicht_umlagefaehig=hg_nu,
+        weg_zufuehrung=zuf,
+    )
+
+
+def beispiel_objekte() -> list[tuple[Property, str, Akte, list[tuple[str, int]]]]:
+    """(Objekt, Phase, Akte, Aufgaben (Titel, fällig in Tagen)) – alle Angaben frei erfunden."""
+    hinweis = "Fiktive Beispieldaten zum Ausprobieren – keine echten Inserate, Personen oder Preise."
+    makler = Kontakt(
+        rolle="Makler", name="Beispiel-Makler GmbH (fiktiv)", telefon="0000 000000", email="makler@example.org"
+    )
+    bank = Kontakt(rolle="Bank", name="Musterbank (fiktiv)", telefon="0000 000001", email="kredit@example.org")
+    heute = date.today()
+
+    def tage(n: int) -> str:
+        return (heute + timedelta(days=n)).isoformat()
+
+    return [
+        (
+            Property(
+                name=BEISPIEL_PRAEFIX + "ETW Leipzig-Gohlis",
+                ort="Leipzig",
+                plz="04155",
+                bundesland="Sachsen",
+                kaufpreis=189_000,
+                provision_quote=0.0357,
+                baujahr=1910,
+                sanierung="2015 saniert",
+                energieklasse="C",
+                erbbaurecht=False,
+                weg_ruecklage_bestand=48_000,
+                beschreibung=hinweis,
+                units=[_we(1, 62, 590, 680, 260, 95, 45)],
+            ),
+            "Besichtigung",
+            Akte(
+                favorit=True,
+                zustand="gut",
+                objektart="Eigentumswohnung",
+                beispiel=True,
+                kontakte=[makler],
+                notizen=[Notiz(datum=tage(-6), text="Altbau mit Balkon, Treppenhaus frisch gestrichen.")],
+                schritte={
+                    "Besichtigung": Schritt(
+                        verantwortlich="ich + Makler", frist=tage(3), offen="Feuchte im Keller ansehen"
+                    )
+                },
+                preise=[Preis(datum=tage(-30), preis=199_000), Preis(datum=tage(-5), preis=189_000, notiz="gesenkt")],
+            ),
+            [("Besichtigungstermin bestätigen", 1), ("WEG-Protokolle der letzten 3 Jahre anfordern", 4)],
+        ),
+        (
+            Property(
+                name=BEISPIEL_PRAEFIX + "MFH-Paket Chemnitz (6 WE)",
+                ort="Chemnitz",
+                plz="09130",
+                bundesland="Sachsen",
+                kaufpreis=280_000,
+                provisionsfrei=True,
+                baujahr=1928,
+                energieklasse="E",
+                erbbaurecht=False,
+                beschreibung=hinweis,
+                units=[
+                    _we(i, q, m, s)
+                    for i, (q, m, s) in enumerate(
+                        [
+                            (58, 330, 380),
+                            (58, 325, 380),
+                            (62, 350, 400),
+                            (62, None, 400),
+                            (71, 410, 460),
+                            (71, 400, 460),
+                        ],
+                        start=1,
+                    )
+                ],
+            ),
+            "Prüfung",
+            Akte(
+                favorit=True,
+                zustand="mittel",
+                objektart="Mehrfamilienhaus/Paket",
+                beispiel=True,
+                kontakte=[makler, bank],
+                schritte={
+                    "Prüfung": Schritt(verantwortlich="ich", frist=tage(-1), offen="Mieterliste mit Mietbeginn fehlt"),
+                    "Finanzierung": Schritt(verantwortlich="Bank", frist=tage(21)),
+                },
+            ),
+            [
+                ("Mieterliste mit Mietbeginn und Kaution anfordern", -1),
+                ("Dach und Heizung vom Gutachter prüfen lassen", 6),
+            ],
+        ),
+        (
+            Property(
+                name=BEISPIEL_PRAEFIX + "ETW Magdeburg-Stadtfeld",
+                ort="Magdeburg",
+                plz="39108",
+                bundesland="Sachsen-Anhalt",
+                kaufpreis=69_000,
+                provision_quote=0.0595,
+                baujahr=1965,
+                energiekennwert=182,
+                renovierung_sofort=12_000,
+                beschreibung=hinweis,
+                units=[_we(1, 48, 360, 430, 210, 80, 35)],
+            ),
+            "Neu",
+            Akte(
+                zustand="renovierungsbedürftig",
+                objektart="Eigentumswohnung",
+                beispiel=True,
+                notizen=[Notiz(datum=tage(-1), text="Bad und Böden laut Exposé erneuerungsbedürftig.")],
+            ),
+            [],
+        ),
+        (
+            Property(
+                name=BEISPIEL_PRAEFIX + "ETW Dortmund-Kreuzviertel",
+                ort="Dortmund",
+                plz="44139",
+                bundesland="Nordrhein-Westfalen",
+                kaufpreis=239_000,
+                provision_quote=0.0357,
+                baujahr=1958,
+                energieklasse="D",
+                erbbaurecht=False,
+                weg_ruecklage_bestand=95_000,
+                beschreibung=hinweis,
+                units=[_we(1, 71, 690, 780, 310, 120, 55)],
+            ),
+            "Angebot",
+            Akte(
+                zustand="gut",
+                objektart="Eigentumswohnung",
+                beispiel=True,
+                kontakte=[makler],
+                schritte={
+                    "Angebot": Schritt(
+                        verantwortlich="ich", frist=tage(2), offen="Angebot 225.000 € mit Finanzierungsvorbehalt"
+                    )
+                },
+            ),
+            [("Kaufpreisangebot schriftlich senden", 2)],
+        ),
+        (
+            Property(
+                name=BEISPIEL_PRAEFIX + "ETW Halle Paulusviertel (leer)",
+                ort="Halle (Saale)",
+                plz="06114",
+                bundesland="Sachsen-Anhalt",
+                kaufpreis=129_000,
+                provision_quote=0.0595,
+                baujahr=1905,
+                beschreibung=hinweis,
+                units=[_we(1, 55, None, 520, 230, 85, None)],
+            ),
+            "Vorauswahl",
+            Akte(objektart="Eigentumswohnung", beispiel=True),
+            [("Vergleichsmieten für 55 m² im Paulusviertel prüfen", 5)],
+        ),
+    ]
+
+
+def beispieldaten_laden(db: Any) -> int:
+    """Legt die Beispielobjekte an (ohne Dubletten nach Namen). Gibt die Zahl neu angelegter Objekte zurück."""
+    vorhanden = {p["name"] for p in db.list_properties()}
+    n = 0
+    for prop, phase, akte, aufgaben in beispiel_objekte():
+        if prop.name in vorhanden:
+            continue
+        pid = db.save_property(prop)
+        db.set_status(pid, phase)
+        if not akte.preise:
+            preis_erfassen(akte, prop.kaufpreis)
+        akte_speichern(db, pid, akte)
+        for titel, tage in aufgaben:
+            db.add_task(pid, titel, (date.today() + timedelta(days=tage)).isoformat(), phase, "beispiel")
+        n += 1
+    return n
+
+
+def beispieldaten_ids(db: Any) -> list[int]:
+    return [
+        p["id"]
+        for p in db.list_properties()
+        if p["name"].startswith(BEISPIEL_PRAEFIX) or akte_laden(db, p["id"]).beispiel
+    ]

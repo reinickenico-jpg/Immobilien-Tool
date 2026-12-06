@@ -207,7 +207,7 @@ def page_process() -> None:
         if not props:
             st.info("Noch keine Objekte gespeichert.")
         else:
-            counts = {ph: [p["name"] for p in props if (p["status"] or "Suche/Eingang") == ph] for ph in prozess.PHASEN}
+            counts = {ph: [p["name"] for p in props if p["status"] == ph] for ph in prozess.PHASEN}
             st.dataframe(
                 pd.DataFrame([{"Phase": ph, "Anzahl": len(n), "Objekte": ", ".join(n)} for ph, n in counts.items()]),
                 hide_index=True,
