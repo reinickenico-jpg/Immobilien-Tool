@@ -66,7 +66,7 @@ from realestate.config import (  # noqa: E402
 )
 from realestate.extract import extract_from_text, fetch_url, links_aus_text, listing_id_from_url  # noqa: E402
 from realestate.finance import TILGUNGSMODI  # noqa: E402
-from realestate.formatting import eur, num, pct, qm, wert_text  # noqa: E402
+from realestate.formatting import eur, num, pct, qm  # noqa: E402
 from realestate.models import (  # noqa: E402
     Assumptions,
     LeaseType,
@@ -1838,6 +1838,8 @@ def page_analysis() -> None:
                 width="stretch",
             )
             verhandlung_abschnitt(prop, A)
+            st.markdown("#### Schriftliches Kaufpreisangebot")
+            kaufpreisangebot_abschnitt()
     if (box := slot.get("Lage")) is not None:
         with box:
             location_tab(prop)
@@ -3386,20 +3388,11 @@ def page_dashboard() -> None:
     if not plot.empty:
         plot["Objekt"] = plot["Objekt"] + " (#" + plot["ID"].astype(str) + ")"
         st.plotly_chart(charts.balken(plot["Objekt"].tolist(), plot[metric].tolist(), metric, metric), width="stretch")
-    st.subheader("Direktvergleich")
-    ids = st.multiselect(
-        "Objekte nebeneinander vergleichen",
-        df["ID"].tolist(),
-        default=df["ID"].tolist()[: min(3, len(df))],
-        format_func=lambda pid: str(df.loc[df["ID"] == pid, "Objekt"].iloc[0]) + f" (#{pid})",
+    st.page_link(
+        SEITEN_OBJ["Vergleich"],
+        label="Objekte nebeneinander vergleichen (gleiche, aktuelle Annahmen)",
+        icon=":material/compare_arrows:",
     )
-    if ids:
-        comparison = df[df["ID"].isin(ids)].copy()
-        comparison["Objekt"] = comparison["Objekt"] + " (#" + comparison["ID"].astype(str) + ")"
-        # Deutsche Zahlenformate, unbekannte Werte als „unbekannt“ statt None (Roadmap #23)
-        tabelle = comparison.set_index("Objekt")[["Mietdaten", *fields.values()]]
-        tabelle = tabelle.apply(lambda spalte: [wert_text(spalte.name, v) for v in spalte])
-        st.dataframe(tabelle.T, width="stretch")
     trends_abschnitt(sel)
     st.subheader("Rendite, Risiko und Standort")
     c1, c2 = st.columns(2)
@@ -3556,6 +3549,11 @@ def page_decision() -> None:
     aufgaben = [t["titel"] for t in db.tasks(ss.pid, offen=True)] if ss.pid else []
     e = entscheidung.entscheiden(A, risiko_punkte(prop, A), kontext.get("weg_auswertung"), aufgaben)
     objekt_kopf(prop, A, "Entscheidung")
+    st.page_link(
+        SEITEN_OBJ["Analyse"],
+        label="Details: Analyse → Entscheidung (Marktwert, Zielpreise, Kaufpreisangebot, Fazit)",
+        icon=":material/calculate:",
+    )
     modus = st.segmented_control(
         "Ansicht", ["Schnellcheck", "Expertenmodus"], default="Schnellcheck", key="entscheidung_modus"
     )
@@ -3818,6 +3816,11 @@ def page_checklists() -> None:
     for col, (phase, (a, b)) in zip(cols, prog.items(), strict=True):
         col.metric(phase.split("·")[1].strip(), f"{a}/{b}")
         col.progress(a / b if b else 0)
+    st.page_link(
+        SEITEN_OBJ["Prozess & Aufgaben"],
+        label="Besichtigungsprotokoll mit Noten und Kosten: Prozess & Aufgaben → Besichtigung",
+        icon=":material/home_work:",
+    )
     only_high = st.checkbox("Nur wichtige Punkte anzeigen")
     for phase, cats in checklists.CHECKLISTEN.items():
         with st.expander(phase, expanded=False):
@@ -3870,7 +3873,15 @@ def page_broker() -> None:
 
 def page_bank() -> None:
     st.title("Bankgespräch")
-    st.caption("Haushaltsrechnung und Vermögensaufstellung werden nur lokal gespeichert.")
+    st.caption("Haushaltsrechnung, Vermögensaufstellung und Bankangebote werden nur lokal gespeichert.")
+    t_haushalt, t_angebote = st.tabs(["Haushalt & Vermögen", "Bankangebote"])
+    with t_angebote:
+        bankangebote_abschnitt()
+    with t_haushalt:
+        haushalt_abschnitt()
+
+
+def haushalt_abschnitt() -> None:
     data = db.kv_get("bank", {"einnahmen": {}, "ausgaben": {}, "aktiva": {}, "passiva": {}})
     c1, c2 = st.columns(2)
     with c1:
@@ -4428,26 +4439,154 @@ def suchprofil_laden() -> prozess.Suchprofil:
     return prozess.Suchprofil.model_validate(raw) if raw else prozess.Suchprofil()
 
 
+def weiter_links() -> None:
+    """Wohin die früheren Reiter von „Prozess & Aufgaben“ gezogen sind – je ein Ort pro Funktion."""
+    with st.expander("Weitere Bereiche zum Objekt"):
+        c1, c2, c3 = st.columns(3)
+        c1.page_link(
+            SEITEN_OBJ["Analyse"], label="WEG, Dokumente, Kaufpreisangebot: Analyse", icon=":material/calculate:"
+        )
+        c2.page_link(SEITEN_OBJ["Bankgespräch"], label="Bankangebote: Bankgespräch", icon=":material/account_balance:")
+        c3.page_link(
+            SEITEN_OBJ["Portfolio & Bestand"], label="Fristen nach dem Kauf: Portfolio", icon=":material/event:"
+        )
+
+
+def bankangebote_abschnitt() -> None:
+    """Bankangebote erfassen und vergleichen (vorher doppelt unter Prozess & Aufgaben)."""
+    if not ss.prop:
+        st.info("Bitte ein Objekt laden.")
+    else:
+        fin_now = run(ss.prop, ss.ass, mit_prognose=False).fin
+        bedarf = fin_now.darlehen or 0.0
+        st.caption(f"Darlehensbedarf laut Analyse: **{eur(bedarf, 0)}** (Kaufpreis + Nebenkosten − Eigenkapital).")
+        key = f"angebote:{ss.pid or 'neu'}"
+        df = pd.DataFrame(db.kv_get(key, []) or [], columns=list(prozess.Bankangebot.model_fields))
+        for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
+            df[c_] = pd.to_numeric(df[c_], errors="coerce") * 100
+        ed = st.data_editor(
+            df,
+            num_rows="dynamic",
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "bank": st.column_config.TextColumn("Bank", required=True),
+                "sollzins": st.column_config.NumberColumn("Sollzins %", format="%.2f", required=True),
+                "effektivzins": st.column_config.NumberColumn("Effektivzins %", format="%.2f"),
+                "anfangstilgung": st.column_config.NumberColumn("Tilgung %", format="%.2f"),
+                "zinsbindung_jahre": st.column_config.NumberColumn("Zinsbindung J.", format="%d"),
+                "darlehen": st.column_config.NumberColumn("Darlehen € (leer = Bedarf)", format="%.0f"),
+                "gebuehren": st.column_config.NumberColumn("Gebühren €", format="%.0f"),
+                "sondertilgung_pct": st.column_config.NumberColumn("Sondertilg. %", format="%.1f"),
+                "bereitstellungszinsfrei_monate": st.column_config.NumberColumn("bereitst.-frei Mon.", format="%d"),
+                "vollfinanzierung_moeglich": st.column_config.CheckboxColumn("Vollfin."),
+            },
+            key="bank_ed",
+        )
+        angebote = []
+        for _, r in ed.iterrows():
+            d = {k: none_if_nan(v) for k, v in r.items()}
+            if not d.get("bank") or d.get("sollzins") is None:
+                continue
+            for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
+                if d.get(c_) is not None:
+                    d[c_] = d[c_] / 100
+            d["anfangstilgung"] = d.get("anfangstilgung") or 0.02
+            d["zinsbindung_jahre"] = int(d.get("zinsbindung_jahre") or 10)
+            d["gebuehren"] = d.get("gebuehren") or 0.0
+            angebote.append(prozess.Bankangebot(**d))
+        if st.button("Angebote speichern"):
+            db.kv_set(key, [json.loads(a.model_dump_json()) for a in angebote])
+            st.success("Gespeichert.")
+        if angebote and bedarf:
+            erg = prozess.angebote_vergleichen(angebote, bedarf)
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Rang": i + 1,
+                            "Bank": e["bank"],
+                            "deckt Bedarf": "ja" if e["deckt_bedarf"] else "NEIN",
+                            "Rate/M": eur(e["rate"]),
+                            "Zinsen bis Ende ZB": eur(e["zinsen_zinsbindung"], 0),
+                            "Kosten/Jahr": eur(e["kosten_pro_jahr"], 0),
+                            "Restschuld Ende ZB": eur(e["restschuld_ende"], 0),
+                            "Sollzins": pct(e["sollzins"]),
+                            "Effektiv": pct(e["effektivzins"]),
+                            "ZB": e["zinsbindung"],
+                        }
+                        for i, e in enumerate(erg)
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+            best = next((a for a in angebote if a.bank == erg[0]["bank"]), None)
+            if best and st.button(f"Bestes Angebot ({best.bank}) in die Analyse übernehmen"):
+                ss.ass.financing.sollzins = best.sollzins
+                ss.ass.financing.tilgungsmodus = "prozent"
+                ss.ass.financing.anfangstilgung = best.anfangstilgung
+                ss.ass.financing.zinsbindung_jahre = best.zinsbindung_jahre
+                st.success("Übernommen – Analyse rechnet mit diesen Konditionen.")
+
+
+def kaufpreisangebot_abschnitt() -> None:
+    """Schriftliches Angebot mit Vorbehalten und Bindungsfrist – nie automatischer Versand."""
+    if not ss.prop:
+        st.info("Bitte ein Objekt laden.")
+    else:
+        sp = run(ss.prop, ss.ass, mit_prognose=False, **objekt_kontext(ss.pid)).strategie
+        c1, c2 = st.columns(2)
+        preis = c1.number_input(
+            "Angebotspreis €", 0.0, value=float(sp["erstangebot"] or 0.0), step=500.0, key="angebot_preis"
+        )
+        gueltig = c2.date_input("Bindung bis", value=None, format="DD.MM.YYYY", key="angebot_bindung")
+        st.caption(
+            f"Analyse: Erstangebot {eur(sp['erstangebot'], 0)} · Ziel {eur(sp['ziel'], 0)} · "
+            f"Abbruchgrenze {eur(sp['obergrenze'], 0)} (strategisch, keine Marktwertschätzung; Details unter "
+            "Analyse → Zielpreise & Verhandlung)"
+        )
+        vorb = st.multiselect(
+            "Vorbehalte", broker.STANDARD_VORBEHALTE, default=broker.STANDARD_VORBEHALTE, key="angebot_vorbehalte"
+        )
+        begr = st.text_area("Begründung (optional, z. B. Sanierungsbedarf laut Besichtigung)", key="angebot_begr")
+        st.code(
+            broker.build_offer(
+                ss.prop.name, eur(preis, 0), vorb, f"{gueltig:%d.%m.%Y}" if gueltig else None, begr or None
+            ),
+            language=None,
+        )
+        st.caption("Wird nicht automatisch versendet.")
+
+
+def fristen_abschnitt() -> None:
+    """Termine nach dem Kauf (Abrechnung, Zinsbindung …) – vorher unter Prozess & Aufgaben."""
+    if not ss.prop:
+        st.info("Bitte ein Objekt laden.")
+    else:
+        kd = st.date_input("Kaufdatum / Besitzübergang", value=None, format="DD.MM.YYYY", key="kaufdatum")
+        rem = prozess.erinnerungen(ss.prop, kd, ss.ass.financing.zinsbindung_jahre)
+        st.dataframe(
+            pd.DataFrame([{"Termin": d.strftime("%d.%m.%Y"), "Was": t} for t, d in rem]),
+            hide_index=True,
+            width="stretch",
+        )
+        if ss.pid and st.button("Als Aufgaben übernehmen"):
+            for t, d in rem:
+                db.add_task(ss.pid, t, d.isoformat(), "Bestand", "erinnerung")
+            st.success("Übernommen.")
+
+
 def page_process() -> None:
     st.title("Prozess & Aufgaben")
     st.caption(
-        "Vom Suchen bis zum Bestand: Phase je Objekt, automatische Aufgaben mit Fristen, Schnellcheck, "
-        "Besichtigung, Bankangebote, Dokumente, Angebot und Erinnerungen."
+        "Vom Suchen bis zum Kauf: Phase je Objekt, automatische Aufgaben mit Fristen, Suchprofil, "
+        "Preisüberwachung und Besichtigungsprotokoll."
     )
-    t_pipe, t_tasks, t_check, t_preis, t_besicht, t_weg, t_bank, t_docs, t_offer, t_rem = st.tabs(
-        [
-            "Pipeline",
-            "Aufgaben",
-            "Suchprofil & Schnellcheck",
-            "Preisüberwachung",
-            "Besichtigung",
-            "WEG & Sonderumlagen",
-            "Bankangebote",
-            "Dokumente",
-            "Kaufpreisangebot",
-            "Bestand & Fristen",
-        ]
+    t_pipe, t_tasks, t_check, t_preis, t_besicht = st.tabs(
+        ["Pipeline", "Aufgaben", "Suchprofil & Schnellcheck", "Preisüberwachung", "Besichtigung"]
     )
+    weiter_links()
     props = db.list_properties()
     with t_pipe:
         if not props:
@@ -4553,6 +4692,11 @@ def page_process() -> None:
         else:
             raw = db.kv_get(f"besichtigung:{ss.pid}")
             b = prozess.Besichtigung.model_validate(raw) if raw else prozess.Besichtigung()
+            st.page_link(
+                SEITEN_OBJ["Checklisten"],
+                label="Was bei der Besichtigung abfragen: Checklisten",
+                icon=":material/checklist:",
+            )
             with st.form("besichtigung"):
                 c1, c2 = st.columns(2)
                 b.datum = c1.date_input("Datum", value=b.datum, format="DD.MM.YYYY")
@@ -4595,124 +4739,8 @@ def page_process() -> None:
                 ss.prop.renovierung_sofort = float(ausw["kosten_sofort"])
                 autosave("Besichtigung übernommen")
                 st.success("Übernommen und gespeichert.")
-    with t_bank:
-        if not ss.prop:
-            st.info("Bitte ein Objekt laden.")
-        else:
-            fin_now = run(ss.prop, ss.ass, mit_prognose=False).fin
-            bedarf = fin_now.darlehen or 0.0
-            st.caption(f"Darlehensbedarf laut Analyse: **{eur(bedarf, 0)}** (Kaufpreis + Nebenkosten − Eigenkapital).")
-            key = f"angebote:{ss.pid or 'neu'}"
-            df = pd.DataFrame(db.kv_get(key, []) or [], columns=list(prozess.Bankangebot.model_fields))
-            for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
-                df[c_] = pd.to_numeric(df[c_], errors="coerce") * 100
-            ed = st.data_editor(
-                df,
-                num_rows="dynamic",
-                hide_index=True,
-                width="stretch",
-                column_config={
-                    "bank": st.column_config.TextColumn("Bank", required=True),
-                    "sollzins": st.column_config.NumberColumn("Sollzins %", format="%.2f", required=True),
-                    "effektivzins": st.column_config.NumberColumn("Effektivzins %", format="%.2f"),
-                    "anfangstilgung": st.column_config.NumberColumn("Tilgung %", format="%.2f"),
-                    "zinsbindung_jahre": st.column_config.NumberColumn("Zinsbindung J.", format="%d"),
-                    "darlehen": st.column_config.NumberColumn("Darlehen € (leer = Bedarf)", format="%.0f"),
-                    "gebuehren": st.column_config.NumberColumn("Gebühren €", format="%.0f"),
-                    "sondertilgung_pct": st.column_config.NumberColumn("Sondertilg. %", format="%.1f"),
-                    "bereitstellungszinsfrei_monate": st.column_config.NumberColumn("bereitst.-frei Mon.", format="%d"),
-                    "vollfinanzierung_moeglich": st.column_config.CheckboxColumn("Vollfin."),
-                },
-                key="bank_ed",
-            )
-            angebote = []
-            for _, r in ed.iterrows():
-                d = {k: none_if_nan(v) for k, v in r.items()}
-                if not d.get("bank") or d.get("sollzins") is None:
-                    continue
-                for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
-                    if d.get(c_) is not None:
-                        d[c_] = d[c_] / 100
-                d["anfangstilgung"] = d.get("anfangstilgung") or 0.02
-                d["zinsbindung_jahre"] = int(d.get("zinsbindung_jahre") or 10)
-                d["gebuehren"] = d.get("gebuehren") or 0.0
-                angebote.append(prozess.Bankangebot(**d))
-            if st.button("Angebote speichern"):
-                db.kv_set(key, [json.loads(a.model_dump_json()) for a in angebote])
-                st.success("Gespeichert.")
-            if angebote and bedarf:
-                erg = prozess.angebote_vergleichen(angebote, bedarf)
-                st.dataframe(
-                    pd.DataFrame(
-                        [
-                            {
-                                "Rang": i + 1,
-                                "Bank": e["bank"],
-                                "deckt Bedarf": "ja" if e["deckt_bedarf"] else "NEIN",
-                                "Rate/M": eur(e["rate"]),
-                                "Zinsen bis Ende ZB": eur(e["zinsen_zinsbindung"], 0),
-                                "Kosten/Jahr": eur(e["kosten_pro_jahr"], 0),
-                                "Restschuld Ende ZB": eur(e["restschuld_ende"], 0),
-                                "Sollzins": pct(e["sollzins"]),
-                                "Effektiv": pct(e["effektivzins"]),
-                                "ZB": e["zinsbindung"],
-                            }
-                            for i, e in enumerate(erg)
-                        ]
-                    ),
-                    hide_index=True,
-                    width="stretch",
-                )
-                best = next((a for a in angebote if a.bank == erg[0]["bank"]), None)
-                if best and st.button(f"Bestes Angebot ({best.bank}) in die Analyse übernehmen"):
-                    ss.ass.financing.sollzins = best.sollzins
-                    ss.ass.financing.tilgungsmodus = "prozent"
-                    ss.ass.financing.anfangstilgung = best.anfangstilgung
-                    ss.ass.financing.zinsbindung_jahre = best.zinsbindung_jahre
-                    st.success("Übernommen – Analyse rechnet mit diesen Konditionen.")
-    with t_docs:
-        dokumente_abschnitt()
-    with t_offer:
-        if not ss.prop:
-            st.info("Bitte ein Objekt laden.")
-        else:
-            sp = run(ss.prop, ss.ass, mit_prognose=False, **objekt_kontext(ss.pid)).strategie
-            c1, c2 = st.columns(2)
-            preis = c1.number_input("Angebotspreis €", 0.0, value=float(sp["erstangebot"] or 0.0), step=500.0)
-            gueltig = c2.date_input("Bindung bis", value=None, format="DD.MM.YYYY")
-            st.caption(
-                f"Analyse: Erstangebot {eur(sp['erstangebot'], 0)} · Ziel {eur(sp['ziel'], 0)} · "
-                f"Abbruchgrenze {eur(sp['obergrenze'], 0)} (strategisch, keine Marktwertschätzung; Details unter "
-                "Analyse → Zielpreise & Verhandlung)"
-            )
-            vorb = st.multiselect("Vorbehalte", broker.STANDARD_VORBEHALTE, default=broker.STANDARD_VORBEHALTE)
-            begr = st.text_area("Begründung (optional, z. B. Sanierungsbedarf laut Besichtigung)")
-            st.code(
-                broker.build_offer(
-                    ss.prop.name, eur(preis, 0), vorb, f"{gueltig:%d.%m.%Y}" if gueltig else None, begr or None
-                ),
-                language=None,
-            )
-            st.caption("Wird nicht automatisch versendet.")
     with t_preis:
         preisueberwachung_tab()
-    with t_weg:
-        weg_tab()
-    with t_rem:
-        if not ss.prop:
-            st.info("Bitte ein Objekt laden.")
-        else:
-            kd = st.date_input("Kaufdatum / Besitzübergang", value=None, format="DD.MM.YYYY", key="kaufdatum")
-            rem = prozess.erinnerungen(ss.prop, kd, ss.ass.financing.zinsbindung_jahre)
-            st.dataframe(
-                pd.DataFrame([{"Termin": d.strftime("%d.%m.%Y"), "Was": t} for t, d in rem]),
-                hide_index=True,
-                width="stretch",
-            )
-            if ss.pid and st.button("Als Aufgaben übernehmen"):
-                for t, d in rem:
-                    db.add_task(ss.pid, t, d.isoformat(), "Bestand", "erinnerung")
-                st.success("Übernommen.")
 
 
 # ---------------------------------------------------------------------------
@@ -4929,6 +4957,10 @@ def page_portfolio() -> None:
         st.caption("ℹ️ " + h)
     for h in [h for h in (kw.mit.hinweise if kw else []) if h not in pf.hinweise]:
         st.caption("ℹ️ Mit Kauf: " + h)
+
+    st.subheader("Fristen nach dem Kauf")
+    st.caption("Termine für das aktuell geladene Objekt (Nebenkostenabrechnung, Zinsbindung, Spekulationsfrist …).")
+    fristen_abschnitt()
 
 
 # ---------------------------------------------------------------------------

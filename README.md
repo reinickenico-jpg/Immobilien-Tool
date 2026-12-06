@@ -80,7 +80,7 @@ python -m pytest
 | Dokumente & Risiken | Mehrere Dateien/Links auf einmal; lokale Risikosuche in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen, Exposés und Makler-Mails; Reiter „Stärken & Risiken“ mit Bauteil-Lebensdauer, Rücklagen-, Hausgeld-, Lage- und Mietbewertung |
 | KI kostenlos | Auftragstexte für claude.ai (eigenes Abo): Exposé-Auslese, Dokumentprüfung, Standortrecherche; Antwort einfügen → geprüft übernommen |
 | KI per API (optional, kostenpflichtig) | Claude liest Exposé-Text, PDF, Scans und Screenshots inkl. Einzelmieten mit Beleg; Standortrecherche per Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitsmarkt) mit Quellen |
-| Prozess | WEG-Maßnahmen und Sonderumlagen nach Verteilungsschlüssel, Phasen von Suche bis Bestand, automatische Aufgaben mit Fristen, Suchprofil-Schnellcheck, Besichtigungsprotokoll, Bankangebote-Vergleich, Dokumentablage, Kaufpreisangebot, Fristen im Bestand |
+| Prozess | Phasen von Suche bis Bestand, automatische Aufgaben mit Fristen, Suchprofil-Schnellcheck, Preisüberwachung, Besichtigungsprotokoll. Jede Funktion nur an einem Ort: WEG-Maßnahmen/Sonderumlagen und Dokumente in der Analyse, Kaufpreisangebot unter Zielpreise & Verhandlung, Bankangebote-Vergleich im Bankgespräch, Fristen nach dem Kauf im Portfolio |
 | Vergleich | Alle Objekte nebeneinander mit denselben aktuellen Annahmen; jedes erfasste Angebot wird automatisch gespeichert |
 | Tilgung | frei wählbar: Anfangstilgung %, Wunschrate €/Monat oder schuldenfrei in n Jahren |
 

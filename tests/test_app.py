@@ -118,3 +118,39 @@ def test_workspace_deckt_alle_unterreiter_ab():
     app = Path(APP).read_text(encoding="utf-8")
     for u in design.unterreiter():
         assert f'slot.get("{u}")' in app, f"Unterreiter {u} wird nie gerendert"
+
+
+def test_jede_funktion_nur_an_einem_ort(tmp_path, monkeypatch):
+    """Früher doppelte Bereiche (WEG, Dokumente, Bankangebote, Kaufpreisangebot, Fristen) stehen genau einmal."""
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
+    import realestate.marktdaten as md
+
+    def offline(*a, **k):
+        raise md.DatenquelleFehler("offline (Test)")
+
+    monkeypatch.setattr(md, "_nominatim", offline)
+    monkeypatch.setattr(md, "_get", offline)
+    at = st_testing.AppTest.from_file(APP, default_timeout=120).run()
+    seite_oeffnen(at, "Objekt erfassen")
+    [b for b in at.button if b.label == "Beispiel laden"][0].click().run()
+
+    seite_oeffnen(at, "Prozess & Aufgaben")
+    assert [t.label for t in at.tabs] == [
+        "Pipeline",
+        "Aufgaben",
+        "Suchprofil & Schnellcheck",
+        "Preisüberwachung",
+        "Besichtigung",
+    ]
+    seite_oeffnen(at, "Bankgespräch")
+    assert [t.label for t in at.tabs] == ["Haushalt & Vermögen", "Bankangebote"]
+    assert not at.exception
+    seite_oeffnen(at, "Portfolio & Bestand")
+    assert any(s.value == "Fristen nach dem Kauf" for s in at.subheader)
+    seite_oeffnen(at, "Dashboard")
+    assert not any(s.value == "Direktvergleich" for s in at.subheader)
+    seite_oeffnen(at, "Analyse")
+    at.session_state["workspace_bereich"] = "Entscheidung"
+    at.run()
+    assert not at.exception
+    assert any("Schriftliches Kaufpreisangebot" in m.value for m in at.markdown)

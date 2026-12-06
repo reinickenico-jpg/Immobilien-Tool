@@ -19,6 +19,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Kaufpreisanteil, nicht umlagefähiges Hausgeld auch in der Form „davon ca. 171,00 € nicht umlagefähig“.
 
 ### Geändert
+- **Keine doppelten Bereiche mehr:** *Prozess & Aufgaben* hat nur noch fünf Reiter (Pipeline, Aufgaben, Suchprofil
+  & Schnellcheck, Preisüberwachung, Besichtigung). WEG & Sonderumlagen und Dokumente stehen nur noch in der Analyse,
+  das schriftliche Kaufpreisangebot unter *Entscheidung → Zielpreise & Verhandlung*, Bankangebote auf der Seite
+  *Bankgespräch*, Fristen nach dem Kauf unter *Portfolio & Bestand*. Der Direktvergleich im Dashboard verweist auf die
+  Seite *Vergleich* (rechnet alle Objekte mit denselben aktuellen Annahmen). Checklisten und Besichtigungsprotokoll
+  sowie Entscheidung und Analyse sind gegenseitig verlinkt.
 - **Objekt erfassen übersichtlicher:** vier Reiter statt sieben. *Link & Dateien* fasst „URL“ und „Dateien & Links“
   zusammen: Links und Dateien lassen sich einzeln oder gemischt mit einem Klick auf **Einlesen** laden. Bei Link
   plus Dateien landen die Unterlagen beim Objekt aus dem Link, ein Exposé-PDF ergänzt dort nur Lücken. *Text
