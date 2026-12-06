@@ -1,6 +1,7 @@
 """Dokumente aus Dateien lesen und regelbasiert auswerten – kostenlos, lokal, ohne KI.
 
-Unterstützt: PDF (Text), DOCX, TXT/MD/CSV, HTML, E-Mail (.eml). Gescannte PDFs ohne Textebene liefern
+Unterstützt: PDF (Text), DOCX, XLSX (Zellinhalte), TXT/MD/CSV, HTML, E-Mail (.eml). Bilder (Grundrisse, Fotos)
+werden nur abgelegt (kein Text, keine Texterkennung). Gescannte PDFs ohne Textebene liefern
 keinen Text; dafür gibt es die kostenlose Auslese über das eigene Claude-Abo (siehe ``ki.prompt_*``).
 
 Die Risikosuche ist ein Stichwort-Scanner mit Beleg (Textauszug). Er ersetzt nicht das Lesen der
@@ -21,6 +22,9 @@ from email import policy
 from .extract import parse_de_number
 
 MAX_ZEICHEN = 2_000_000
+BILD_ENDUNGEN = ("jpg", "jpeg", "png", "webp", "gif", "heic", "tif", "tiff", "bmp")
+DATEI_ENDUNGEN = ("pdf", "docx", "xlsx", "txt", "md", "csv", "html", "htm", "eml", *BILD_ENDUNGEN)
+BILD = "Bild/Grundriss"
 
 
 class DokumentFehler(ValueError):
@@ -46,9 +50,38 @@ def text_aus_datei(dateiname: str, daten: bytes) -> str:
         return html_to_text(_decode(daten))[0][:MAX_ZEICHEN]
     if endung == "eml":
         return _eml_text(daten)[:MAX_ZEICHEN]
+    if endung == "xlsx":
+        return _xlsx_text(daten)[:MAX_ZEICHEN]
+    if endung in BILD_ENDUNGEN:
+        return ""  # Bilder werden abgelegt; Inhalt bei Bedarf über claude.ai auslesen
     if endung in ("txt", "md", "csv", "json", "xml", ""):
         return _decode(daten)[:MAX_ZEICHEN]
-    raise DokumentFehler(f"Dateityp .{endung} wird nicht unterstützt (PDF, DOCX, TXT, HTML, EML).")
+    raise DokumentFehler(f"Dateityp .{endung} wird nicht unterstützt (PDF, Word, Excel, TXT, HTML, E-Mail, Bilder).")
+
+
+def ist_bild(dateiname: str) -> bool:
+    return "." in dateiname and dateiname.rsplit(".", 1)[-1].lower() in BILD_ENDUNGEN
+
+
+def _xlsx_text(daten: bytes) -> str:
+    """Zellinhalte zeilenweise (berechnete Werte, keine Formeln) – z. B. eigene Kalkulationen."""
+    import openpyxl
+
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(daten), read_only=True, data_only=True)
+    except Exception as exc:  # noqa: BLE001 – openpyxl wirft je nach Defekt verschiedene Fehler
+        raise DokumentFehler("Excel-Datei nicht lesbar (nur .xlsx, nicht .xls).") from exc
+    zeilen = []
+    try:
+        for ws in wb.worksheets:
+            zeilen.append(f"== {ws.title} ==")
+            for row in ws.iter_rows(values_only=True):
+                werte = [str(v) for v in row if v not in (None, "")]
+                if werte:
+                    zeilen.append("\t".join(werte))
+    finally:
+        wb.close()
+    return "\n".join(zeilen)
 
 
 def _decode(daten: bytes) -> str:
@@ -98,12 +131,24 @@ DOKUMENTTYPEN: list[tuple[str, list[str]]] = [
     ("Mietvertrag", [r"mietvertrag", r"mieter", r"vermieter", r"kaution"]),
     ("Energieausweis", [r"energieausweis", r"kwh/\(?m", r"endenergie"]),
     ("Teilungserklärung", [r"teilungserklärung", r"miteigentumsanteil", r"sondereigentum"]),
-    ("Exposé", [r"kaufpreis", r"provision|courtage", r"wohnfläche", r"objektbeschreibung|lage"]),
+    (
+        "Exposé",
+        [
+            r"kaufpreis|verkaufspreis",
+            r"provision|courtage",
+            r"wohnfläche|\d\s*(?:m²|qm)",
+            r"objektbeschreibung|lage",
+            r"expos[ée]|datenblatt",
+        ],
+    ),
+    ("Kalkulation", [r"kaufnebenkosten", r"\bafa\b", r"tilgung|zins", r"kaltmiete|noi\b", r"grunderwerbsteuer"]),
     ("Makler-Nachricht", [r"betreff:|von:", r"sehr geehrte|hallo", r"anbei|im anhang|unterlagen"]),
 ]
 
 
 def dokumenttyp(text: str, dateiname: str = "") -> str:
+    if ist_bild(dateiname):
+        return BILD
     t = (dateiname + "\n" + text[:40_000]).lower()
     best, punkte = "Sonstiges", 0
     for typ, muster in DOKUMENTTYPEN:
@@ -339,6 +384,13 @@ def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = Non
             raise DokumentFehler("Weder Datei noch Text übergeben.")
         text = text_aus_datei(dateiname, daten)
     a = DokumentAuswertung(dateiname=dateiname, typ=dokumenttyp(text, dateiname), zeichen=len(text))
+    if a.typ == BILD:
+        a.hinweise.append("Bild abgelegt. Inhalt bei Bedarf über „KI über claude.ai“ auslesen lassen.")
+        return a
+    if a.typ == "Kalkulation":
+        # eigene Rechnung: abgelegt, aber nicht nach Risiko-Stichworten durchsucht (z. B. „Leerstand 3 %“ ist Annahme)
+        a.hinweise.append("Eigene Kalkulation abgelegt – Werte bitte im Formular prüfen, sie werden nicht übernommen.")
+        return a
     if len(text.strip()) < 50:
         a.hinweise.append("Kaum Text gefunden (gescanntes PDF?). Kostenlos: Text über claude.ai auslesen lassen.")
         return a

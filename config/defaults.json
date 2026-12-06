@@ -544,7 +544,9 @@
     "auto_sicherung_tage": 7,
     "sicherung_max_mb": 2000,
     "max_dokument_mb": 25,
-    "max_seite_mb": 5
+    "max_seite_mb": 5,
+    "archiv_max_dateien": 200,
+    "archiv_max_entpackt_mb": 500
   },
   "preisueberwachung": {
     "flaeche_toleranz_qm": 1.0

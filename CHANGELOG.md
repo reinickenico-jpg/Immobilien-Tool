@@ -6,6 +6,15 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Objektordner als ZIP oder RAR einlesen:** Archive werden entpackt (ZIP immer; RAR/7z mit 7-Zip oder dem in
+  Windows 10/11 eingebauten `tar`, sonst verständliche Meldung). Das Exposé/Datenblatt wird zuerst gelesen und
+  ergibt ein gespeichertes Objekt mit dem Namen des Archivs; alle übrigen Unterlagen hängen daran. Schutz vor
+  Zip-Bomben (`archiv_max_dateien`, `archiv_max_entpackt_mb` in `config/defaults.json`).
+- Bilder (Grundriss, Fotos) und Excel-Dateien (`.xlsx`, z. B. eigene Kalkulation) werden angenommen und abgelegt.
+- **Nächste Schritte** nach dem Einlesen: gespeichertes Objekt, gescannte PDFs für claude.ai, Link zur Analyse.
+- **Objekte löschen** im Dashboard und unter *Laden & Neu* – mehrere auf einmal, nur mit Bestätigungshäkchen.
+
 ### Geändert
 - **Objekt erfassen übersichtlicher:** vier Reiter statt sieben. *Link & Dateien* fasst „URL“ und „Dateien & Links“
   zusammen: Links und Dateien lassen sich einzeln oder gemischt mit einem Klick auf **Einlesen** laden. Bei Link
@@ -15,6 +24,13 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - Hilfe: neue Tabelle „Welcher Weg beim Erfassen?“.
 
 ### Behoben
+- Ein Makler-Datenblatt mit Energiekennwert wurde als „Energieausweis“ eingeordnet und der „Verkaufspreis“ nicht
+  erkannt – das Objekt blieb ohne Kaufpreis. Erkannt werden jetzt auch „Wohngeld“ (= Hausgeld), „Miete monatlich“
+  und Provision „zzgl. 19 % MwSt.“ (brutto übernommen).
+- Mehrere Dateien auf einmal: Kam eine Unterlage vor dem Exposé, landete sie beim vorherigen Objekt.
+- Löschen entfernte nur das Objekt; Analysen, Aufgaben, Dokument-Einträge und Notizen blieben verwaist zurück.
+- Dieselbe Datei erneut hochgeladen erzeugte doppelte Dokument-Einträge; derselbe Ordner erneut eingelesen ein
+  zweites Objekt.
 - Windows-Version: Das Dashboard brach mit „ModuleNotFoundError: No module named 'altair'“ ab, sobald ein Objekt
   gespeichert war. Das Diagramm „Diagramm-Kennzahl“ nutzt jetzt Plotly wie alle anderen Diagramme. Die Tests
   laufen die Seiten nun ohne die Pakete durch, die das Windows-Paket nicht enthält.

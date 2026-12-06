@@ -73,6 +73,7 @@ def parse_de_number(s: str) -> float | None:
         return None
 
 
+MWST = 0.19  # Umsatzsteuer auf Maklerprovision (§ 12 UStG)
 NUM = r"(\d{1,3}(?:[.\s]\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)"
 # Zwischen Bezeichnung und Wert: Text ohne Ziffern, höchstens ein Zeilenumbruch. Aus Portalen kopierte Daten
 # stehen oft als „Kaufpreis⏎89.000 €“ untereinander.
@@ -89,7 +90,7 @@ class Extracted:
 
 
 FIELD_PATTERNS: list[tuple[str, str]] = [
-    ("kaufpreis", rf"Kaufpreis(?![\w-]*faktor){SEP}{NUM}\s*(?:€|EUR|Euro)?"),
+    ("kaufpreis", rf"(?:Ver)?Kaufs?preis(?![\w-]*faktor){SEP}{NUM}\s*(?:€|EUR|Euro)?"),
     ("wohnflaeche", rf"Wohnfl(?:ä|ae)che{SEP}{NUM}\s*(?:m²|m2|qm)"),
     ("nutzflaeche", rf"Nutzfl(?:ä|ae)che{SEP}{NUM}\s*(?:m²|m2|qm)"),
     # Zimmer: Wert direkt hinter der Bezeichnung (sonst greift „2-Zimmer-Wohnung … Straße 12“) oder „2-Zimmer“
@@ -103,15 +104,15 @@ FIELD_PATTERNS: list[tuple[str, str]] = [
     ),
     ("provisionsfrei", r"\b(provisionsfrei|keine Käuferprovision|ohne Makler(?:provision)?)\b"),
     ("mindestprovision", rf"(?:mindestens|Mindestprovision|min\.){SEP}{NUM}\s*(?:€|EUR|Euro)"),
-    ("hausgeld", rf"Hausgeld{SEP}{NUM}\s*(?:€|EUR|Euro)?"),
+    ("hausgeld", rf"(?:Hausgeld|Wohngeld){SEP}{NUM}\s*(?:€|EUR|Euro)?"),  # Wohngeld = Hausgeld (WEG-Sprache)
     ("hausgeld_nu", rf"nicht[\s-]umlagef(?:ä|ae)hig{SEP}{NUM}\s*(?:€|EUR|Euro)"),
     (
         "mieteinnahmen",
-        rf"\b(?:Mieteinnahmen|Ist-?Miete|Kaltmiete|Nettokaltmiete)(?:\s*\(?(?:Ist|IST|p\.?\s?M\.?|monatlich|mtl\.?)\)?)?{SEP}{NUM}\s*(?:€|EUR|Euro)",
+        rf"\b(?:Mieteinnahmen|Ist-?Miete|Kaltmiete|Nettokaltmiete|Miete(?=\s+(?:monatlich|mtl)))(?:\s*\(?(?:Ist|IST|p\.?\s?M\.?|monatlich|mtl\.?)\)?)?{SEP}{NUM}\s*(?:€|EUR|Euro)",
     ),
     (
         "mieteinnahmen_jahr",
-        rf"(?:Mieteinnahmen|Jahresnettokaltmiete|Kaltmiete)\s*(?:p\.?\s?a\.?|pro Jahr|jährlich){SEP}{NUM}\s*(?:€|EUR|Euro)",
+        rf"(?:Mieteinnahmen|Jahresnettokaltmiete|Kaltmiete|Miete)\s*(?:p\.?\s?a\.?|pro Jahr|jährlich){SEP}{NUM}\s*(?:€|EUR|Euro)",
     ),
     ("soll_miete", rf"(?:Soll-?Miete|Mieteinnahmen\s*\(?Soll\)?){SEP}{NUM}\s*(?:€|EUR|Euro)"),
     (
@@ -219,6 +220,12 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         prop.provisionsfrei = True
     elif "provision" in found:
         q = num("provision")
+        if q is not None and re.search(
+            r"zzgl\.?\s*(?:der\s+)?(?:gesetzl\w*\s+)?(?:19\s*%\s*)?(?:MwSt|USt)", found["provision"][1]
+        ):
+            q = round(q * (1 + MWST), 2)  # „4 % zzgl. 19 % MwSt.“ → 4,76 % brutto, so zahlt es der Käufer
+            brutto = f"{q:.2f}".replace(".", ",")
+            hinweise.append(f"Provision netto zzgl. MwSt. erkannt – brutto {brutto} % übernommen.")
         prop.provision_quote = q / 100 if q is not None else None
     prop.provision_mindestbetrag = num("mindestprovision")
     if "baujahr" in found:
