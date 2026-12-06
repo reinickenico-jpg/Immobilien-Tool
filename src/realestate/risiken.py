@@ -480,6 +480,18 @@ def bewerten(
                     "OpenStreetMap",
                 )
             )
+            stoer = [u[k] for k in ("spielhalle", "rotlicht") if u.get(k, {}).get("anzahl")]
+            if stoer:
+                p.append(
+                    Punkt(
+                        "Ort & Lage",
+                        SCHLECHT,
+                        "Störfaktoren in der Nähe: "
+                        + ", ".join(f"{v['bezeichnung']} {v['anzahl']}× (≤{v['naechste_m']} m)" for v in stoer)
+                        + " – Wohnwert und Mieterklientel vor Ort prüfen",
+                        "OpenStreetMap",
+                    )
+                )
     else:
         p.append(Punkt("Ort & Lage", UNBEKANNT, "Live-Abgleich noch nicht ausgeführt (Ort/Adresse erfassen)."))
     if recherche:

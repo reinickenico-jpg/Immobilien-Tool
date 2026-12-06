@@ -29,6 +29,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from .config import load_defaults
+from .marktdaten import STOERFAKTOREN
 from .models import Property
 
 GENAU = ("adresse", "koordinaten")
@@ -40,7 +41,9 @@ NAMEN = {
     "leerstandsquote": "Leerstandsquote",
     "marktliquiditaet": "Marktliquidität (Wiederverkauf)",
     "oepnv": "ÖPNV (Haltestelle, Bahnhof)",
-    "versorgung": "Versorgung (Supermarkt, Arzt, Apotheke)",
+    "versorgung": "Versorgung (Supermarkt, Arzt, Apotheke, Krankenhaus)",
+    "gruen": "Grün und Spielplatz",
+    "stoerfaktoren": "Störfaktoren (Spielhalle, Casino, Wettbüro, Rotlicht)",
     "bildung": "Kita und Schule",
     "laerm": "Lärm",
     "hochwasser": "Hochwasser/Starkregen",
@@ -146,9 +149,33 @@ def _oepnv(u: dict) -> float:
     return max(1.0 if h >= 2 else 0.6 if h == 1 else 0.0, 1.0 if b is not None and b <= 1000 else 0.6 if b else 0.0)
 
 
+def _anzahl(u: dict, k: str) -> int | None:
+    """Anzahl im Radius; None, wenn die Kategorie im (älteren) Abgleich noch nicht abgefragt wurde."""
+    v = u.get(k)
+    return None if v is None else int(v["anzahl"])
+
+
 def _versorgung(u: dict) -> float:
     gesund = u["arzt"]["anzahl"] + u["apotheke"]["anzahl"]
-    return min(u["supermarkt"]["anzahl"], 2) / 2 * 0.6 + min(gesund, 2) / 2 * 0.4
+    basis = min(u["supermarkt"]["anzahl"], 2) / 2 * 0.6 + min(gesund, 2) / 2 * 0.4
+    kh = _anzahl(u, "krankenhaus")
+    if kh is None:  # älterer Abgleich ohne Krankenhaus – bisherige Formel
+        return basis
+    return basis * 0.85 + (0.15 if kh else 0.0)
+
+
+def _gruen(u: dict) -> float | None:
+    n = _anzahl(u, "gruen")
+    return None if n is None else 1.0 if n >= 2 else 0.6 if n == 1 else 0.2
+
+
+def _stoerfaktoren(u: dict) -> float | None:
+    """Spielhallen, Casinos, Wettbüros, Rotlicht im Nahbereich drücken Wohnwert und Mieterqualität."""
+    werte = [_anzahl(u, k) for k in STOERFAKTOREN]
+    if any(w is None for w in werte):
+        return None
+    n = sum(w or 0 for w in werte)
+    return 1.0 if n == 0 else 0.4 if n == 1 else 0.0
 
 
 def _bildung(u: dict) -> float:
@@ -286,7 +313,7 @@ def bewerten(
             ind(
                 "mikro",
                 "versorgung",
-                _umfeld_text(u, ("supermarkt", "arzt", "apotheke")),
+                _umfeld_text(u, ("supermarkt", "arzt", "apotheke", "krankenhaus")),
                 _versorgung(nutz) if nutz else None,
                 OSM if u else None,
                 stand_a if u else None,
@@ -297,6 +324,22 @@ def bewerten(
                 _umfeld_text(u, ("kita", "schule")),
                 _bildung(nutz) if nutz else None,
                 OSM if u else None,
+                stand_a if u else None,
+            ),
+            ind(
+                "mikro",
+                "gruen",
+                _umfeld_text(u, ("gruen",)),
+                _gruen(nutz) if nutz else None,
+                OSM if u and "gruen" in u else None,
+                stand_a if u else None,
+            ),
+            ind(
+                "mikro",
+                "stoerfaktoren",
+                _stoer_text(u),
+                _stoerfaktoren(nutz) if nutz else None,
+                OSM if u and "spielhalle" in u else None,
                 stand_a if u else None,
             ),
             eigen("mikro", "laerm"),
@@ -367,6 +410,14 @@ def _leerstand_umfeld(z: dict, genau: bool, ind: Any, sw: dict, stand: str | Non
     text = f"{_de(lm['wert'], 1)} % (Mittel der 1-km-Zellen im Umkreis {lm['radius_m'] / 1000:.1f} km)"
     punkte = _schwelle(lm["wert"], sw.get("leerstandsquote", []), hoeher_besser=False)
     return ind("mikro", "leerstand_umfeld", text, punkte, "Zensus 2022", stand)
+
+
+def _stoer_text(u: dict | None) -> str:
+    if not u or any(k not in u for k in STOERFAKTOREN):
+        return "unbekannt (Live-Abgleich aktualisieren)" if u else "unbekannt"
+    if not any(u[k]["anzahl"] for k in STOERFAKTOREN):
+        return f"keine im Umkreis von {u[STOERFAKTOREN[0]]['radius_m']} m"
+    return _umfeld_text(u, STOERFAKTOREN)
 
 
 def _umfeld_text(u: dict | None, keys: tuple[str, ...]) -> str:

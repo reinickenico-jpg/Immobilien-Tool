@@ -249,7 +249,7 @@ def page_settings() -> None:
     )
     st.caption(
         f"Warnung, wenn älter als {d.get('parameter_max_alter_tage', 180)} Tage. Aktualisierung über einen "
-        "Pull Request im Repository (wird regelmäßig automatisch geprüft)."
+        "Pull Request im Repository (Prüfung alle drei Monate)."
     )
     daten_abschnitt()
 

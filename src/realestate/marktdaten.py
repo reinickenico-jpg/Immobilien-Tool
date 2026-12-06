@@ -3,7 +3,8 @@
 Quellen (frei nutzbar, Lizenz je Quelle beachten):
 - OpenStreetMap **Nominatim**: Adresse → Koordinaten, Gemeinde, Bundesland, Amtlicher Gemeindeschlüssel (ODbL).
 - **Wikidata**: Einwohnerzahlen der Gemeinde als Zeitreihe (CC0).
-- OpenStreetMap **Overpass**: Umfeld (ÖPNV, Bahnhof, Supermarkt, Schulen, Kitas, Ärzte, Apotheken) (ODbL).
+- OpenStreetMap **Overpass**: Umfeld (ÖPNV, Bahnhof, Supermarkt, Schulen, Kitas, Ärzte, Apotheken, Krankenhaus,
+  Park/Spielplatz; Störfaktoren Spielhalle/Casino/Wettbüro und Rotlicht) (ODbL).
 - **GENESIS** (Regionalstatistik/Destatis/Zensus 2022): nur mit kostenlosem eigenen Token; Tabellencodes in
   ``config/defaults.json → marktdaten.genesis_tabellen`` konfigurierbar.
 
@@ -33,16 +34,27 @@ GENESIS = {
     "zensus": "https://ergebnisse.zensus2022.de/api/rest/2020",
 }
 
-# Umfeld-Kategorien: (Schlüssel, Overpass-Filter, Radius m, Bezeichnung)
-POI_KATEGORIEN: list[tuple[str, str, int, str]] = [
-    ("haltestelle", '["highway"="bus_stop"]', 500, "Bus-/Tramhaltestelle"),
-    ("bahnhof", '["railway"~"^(station|halt)$"]', 2000, "Bahnhof/Haltepunkt"),
-    ("supermarkt", '["shop"~"^(supermarket|discount)$"]', 1000, "Supermarkt"),
-    ("schule", '["amenity"="school"]', 1500, "Schule"),
-    ("kita", '["amenity"="kindergarten"]', 1000, "Kita"),
-    ("arzt", '["amenity"~"^(doctors|clinic)$"]', 1000, "Arzt/Praxis"),
-    ("apotheke", '["amenity"="pharmacy"]', 1000, "Apotheke"),
+# Umfeld-Kategorien: (Schlüssel, Overpass-Filter, Radius m, Bezeichnung). Mehrere Filter je Kategorie möglich.
+# Die letzten beiden sind Störfaktoren (negativ für Wohnlage und Vermietbarkeit).
+POI_KATEGORIEN: list[tuple[str, tuple[str, ...], int, str]] = [
+    ("haltestelle", ('["highway"="bus_stop"]',), 500, "Bus-/Tramhaltestelle"),
+    ("bahnhof", ('["railway"~"^(station|halt)$"]',), 2000, "Bahnhof/Haltepunkt"),
+    ("supermarkt", ('["shop"~"^(supermarket|discount)$"]',), 1000, "Supermarkt"),
+    ("schule", ('["amenity"="school"]',), 1500, "Schule"),
+    ("kita", ('["amenity"="kindergarten"]',), 1000, "Kita"),
+    ("arzt", ('["amenity"~"^(doctors|clinic)$"]',), 1000, "Arzt/Praxis"),
+    ("apotheke", ('["amenity"="pharmacy"]',), 1000, "Apotheke"),
+    ("krankenhaus", ('["amenity"="hospital"]',), 5000, "Krankenhaus"),
+    ("gruen", ('["leisure"~"^(park|playground)$"]',), 500, "Park/Spielplatz"),
+    (
+        "spielhalle",
+        ('["amenity"~"^(casino|gambling)$"]', '["leisure"="adult_gaming_centre"]', '["shop"="bookmaker"]'),
+        300,
+        "Spielhalle/Casino/Wettbüro",
+    ),
+    ("rotlicht", ('["amenity"~"^(brothel|stripclub)$"]',), 300, "Bordell/Striplokal"),
 ]
+STOERFAKTOREN = ("spielhalle", "rotlicht")
 
 _last_nominatim = 0.0
 
@@ -244,7 +256,7 @@ def _overpass(abfrage: str) -> Any:
 
 def umfeld(lat: float, lon: float) -> dict[str, dict]:
     """Anzahl und nächste Entfernung je Kategorie im jeweiligen Radius (Overpass)."""
-    teile = "".join(f"nwr{flt}(around:{rad},{lat},{lon});" for _, flt, rad, _ in POI_KATEGORIEN)
+    teile = "".join(f"nwr{flt}(around:{rad},{lat},{lon});" for _, flts, rad, _ in POI_KATEGORIEN for flt in flts)
     q = f"[out:json][timeout:25];({teile});out center tags;"
     data = _overpass(q)
     erg = {k: {"bezeichnung": b, "radius_m": rad, "anzahl": 0, "naechste_m": None} for k, _, rad, b in POI_KATEGORIEN}
@@ -272,6 +284,12 @@ def _passt(k: str, t: dict) -> bool:
         "kita": t.get("amenity") == "kindergarten",
         "arzt": t.get("amenity") in ("doctors", "clinic"),
         "apotheke": t.get("amenity") == "pharmacy",
+        "krankenhaus": t.get("amenity") == "hospital",
+        "gruen": t.get("leisure") in ("park", "playground"),
+        "spielhalle": t.get("amenity") in ("casino", "gambling")
+        or t.get("leisure") == "adult_gaming_centre"
+        or t.get("shop") == "bookmaker",
+        "rotlicht": t.get("amenity") in ("brothel", "stripclub"),
     }[k]
 
 
