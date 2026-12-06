@@ -8,4 +8,4 @@ beautifulsoup4>=4.12 # HTML-Auswertung von Inseraten
 anthropic>=0.75      # optionale KI-Auslese von Exposés (nur mit eigenem API-Schlüssel)
 pypdf>=4.0           # Text aus Exposé-PDFs ohne KI
 fpdf2>=2.7          # Investmentmemorandum als PDF (reines Python, klein)
-openpyxl>=3.1        # Investmentmemorandum als Excel
+openpyxl>=3.1        # Investmentmemorandum als Excel; eigene Kalkulation lesen (nur Zellwerte)

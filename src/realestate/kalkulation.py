@@ -1,0 +1,147 @@
+"""Eigene Excel-Kalkulation neben die Rechnung des Tools stellen – nur anzeigen, nie übernehmen.
+
+Viele Anleger haben eine eigene Tabelle (Kaufpreis, Miete, Hausgeld, Zins …). Das Tool liest daraus Paare
+„Bezeichnung → Zahl“ (die erste Zahl rechts neben der Bezeichnung, wie man eine Tabelle liest) und zeigt die
+Abweichung zur eigenen Rechnung. So fallen Tippfehler, veraltete Exposé-Werte oder andere Annahmen auf.
+
+Die Datei ist Nutzerinhalt (untrusted data): es werden nur Zellwerte gelesen, keine Formeln oder Makros ausgeführt.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+from dataclasses import dataclass
+
+from .models import Assumptions, Property, UnitType
+from .pipeline import FullAnalysis
+
+# Bezeichnung (Kleinbuchstaben, ohne Leerzeichen am Rand) → Kennzahl. Reihenfolge = Anzeige.
+# (Schlüssel, Anzeige, Muster, Art) – Art: eur (Betrag), pct (Quote 0–1), eur_m (Betrag pro Monat)
+KENNZAHLEN: list[tuple[str, str, str, str]] = [
+    ("kaufpreis", "Kaufpreis", r"^(?:ver)?kaufpreis\b(?!.*(?:qm|m²|faktor))", "eur"),
+    ("kaltmiete", "Kaltmiete Wohnung(en) / Monat", r"^(?:netto)?kaltmiete(?!.*leerstand)", "eur_m"),
+    (
+        "miete_stellplatz",
+        "Miete Stellplatz / Monat",
+        r"^miete\s+(?:stellplatz|parkplatz|garage)(?!.*leerstand)",
+        "eur_m",
+    ),
+    ("hausgeld_nu", "Hausgeld nicht umlagefähig / Monat", r"^(?:nu|n\.u\.|nicht\s+umlagef\w*)$", "eur_m"),
+    ("hausgeld_u", "Hausgeld umlagefähig / Monat", r"^umlagef\w*$", "eur_m"),
+    ("grest", "Grunderwerbsteuer", r"^grunderwerbsteuer", "pct"),
+    ("provision", "Maklerprovision", r"^(?:makler)?provision|^courtage", "pct"),
+    ("zins", "Sollzins", r"^(?:soll)?zins(?:satz)?$", "pct"),
+    ("tilgung", "Anfangstilgung", r"^(?:anfangs)?tilgung$", "pct"),
+    ("darlehen", "Darlehen", r"^darlehen(?:ssumme|sbetrag)?$", "eur"),
+    ("eigenkapital", "Eigenkapital", r"^eigenkapital$", "eur"),
+    ("cashflow", "Cashflow vor Steuern / Monat", r"^cash\s?flow(?!.*nach)", "eur_m"),
+]
+SPALTEN_RECHTS = 3  # so weit rechts neben der Bezeichnung wird die Zahl gesucht
+TOLERANZ_REL = 0.01  # Beträge: ab 1 % Abweichung markieren (Rundung in Tabellen)
+TOLERANZ_PP = 0.001  # Quoten: ab 0,1 Prozentpunkten markieren
+
+
+@dataclass
+class KalkWert:
+    schluessel: str
+    wert: float
+    zelle: str  # z. B. „4-Zimmer!B5“ – Beleg
+
+
+@dataclass
+class Vergleich:
+    schluessel: str
+    anzeige: str
+    art: str
+    deine: float
+    tool: float | None
+    zelle: str
+
+    @property
+    def abweichung(self) -> float | None:
+        return None if self.tool is None else self.deine - self.tool
+
+    @property
+    def auffaellig(self) -> bool:
+        if self.tool is None:
+            return False
+        if self.art == "pct":
+            return abs(self.deine - self.tool) >= TOLERANZ_PP
+        basis = max(abs(self.tool), 1.0)
+        return abs(self.deine - self.tool) / basis >= TOLERANZ_REL
+
+
+def _zahl(v: object) -> float | None:
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    return None
+
+
+def blaetter(daten: bytes) -> dict[str, list[KalkWert]]:
+    """Je Tabellenblatt die erkannten Werte. Leeres Ergebnis, wenn nichts passt (nie 0 einsetzen)."""
+    import openpyxl
+
+    wb = openpyxl.load_workbook(io.BytesIO(daten), data_only=True, read_only=True)
+    out: dict[str, list[KalkWert]] = {}
+    try:
+        for ws in wb.worksheets:
+            werte: dict[str, KalkWert] = {}
+            for zeile in ws.iter_rows():
+                zellen = list(zeile)
+                for i, c in enumerate(zellen):
+                    if not isinstance(c.value, str):
+                        continue
+                    text = re.sub(r"\s+", " ", c.value).strip().lower()
+                    for schluessel, _a, muster, _art in KENNZAHLEN:
+                        if schluessel in werte or not re.search(muster, text):
+                            continue
+                        for rechts in zellen[i + 1 : i + 1 + SPALTEN_RECHTS]:
+                            if rechts.value is None:
+                                continue
+                            z = _zahl(rechts.value)
+                            if z is not None:
+                                werte[schluessel] = KalkWert(schluessel, z, f"{ws.title}!{rechts.coordinate}")
+                            break  # erste belegte Zelle rechts entscheidet (Text = Überschrift, kein Wert)
+                        break
+            if werte:
+                out[ws.title] = list(werte.values())
+    finally:
+        wb.close()
+    return out
+
+
+def tool_werte(prop: Property, ass: Assumptions, A: FullAnalysis) -> dict[str, float | None]:
+    """Dieselben Größen aus der Rechnung des Tools (None = im Tool unbekannt)."""
+    f = A.fin
+    wohnungen = [u for u in prop.units if u.typ != UnitType.STELLPLATZ]
+    nu = [u.hausgeld_nicht_umlagefaehig for u in wohnungen]
+    ges = [u.hausgeld_gesamt for u in wohnungen]
+    hg_u = (
+        sum(g - n for g, n in zip(ges, nu, strict=True)) if wohnungen and all(x is not None for x in ges + nu) else None
+    )
+    return {
+        "kaufpreis": f.kosten.kaufpreis,
+        "kaltmiete": f.miete.R_wohnen if f.miete.R is not None else None,
+        "miete_stellplatz": f.miete.R_stellplatz if f.miete.R is not None else None,
+        "hausgeld_nu": sum(nu) if wohnungen and all(x is not None for x in nu) else None,
+        "hausgeld_u": hg_u,
+        "grest": f.kosten.grest_quote,
+        "provision": prop.provision_quote,
+        "zins": ass.financing.sollzins,
+        "tilgung": f.anfangstilgung,
+        "darlehen": f.darlehen,
+        "eigenkapital": f.eigenkapital,
+        "cashflow": f.cf_vor_steuern_monat,
+    }
+
+
+def vergleichen(werte: list[KalkWert], tool: dict[str, float | None]) -> list[Vergleich]:
+    meta = {k: (a, art) for k, a, _m, art in KENNZAHLEN}
+    reihenfolge = [k for k, *_ in KENNZAHLEN]
+    return [
+        Vergleich(w.schluessel, meta[w.schluessel][0], meta[w.schluessel][1], w.wert, tool.get(w.schluessel), w.zelle)
+        for w in sorted(werte, key=lambda w: reihenfolge.index(w.schluessel))
+    ]

@@ -8,6 +8,7 @@ import json
 import math
 import shutil
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -20,6 +21,7 @@ from realestate import (
     datenqualitaet,
     design,
     dokumente,
+    kalkulation,
     marktdaten,
     marktwert,
     prozess,
@@ -31,7 +33,7 @@ from realestate.config import (
     default_assumptions,
     model_version,
 )
-from realestate.formatting import eur, pct, qm
+from realestate.formatting import eur, num, pct, qm
 from realestate.models import (
     Property,
     TaxProfile,
@@ -447,6 +449,111 @@ def dokumente_abschnitt() -> None:
                 hide_index=True,
                 width="stretch",
             )
+            bilder_abschnitt(docs)
+            kalkulation_abschnitt(docs)
+
+
+MAX_VORSCHAU = 12  # Bilder je Objekt in der Vorschau (große Ordner sonst unübersichtlich und langsam)
+
+
+def objekt_datei(pid: int, d: dict) -> Path | None:
+    """Pfad einer abgelegten Unterlage – nur innerhalb des Dokumentordners dieses Objekts."""
+    ordner = (daten_ordner() / "dokumente" / str(int(pid))).resolve()
+    pfad = Path(d["pfad"]).resolve()
+    return pfad if pfad.is_file() and pfad.is_relative_to(ordner) else None
+
+
+def bilder_abschnitt(docs: list[dict]) -> None:
+    """Grundrisse und Fotos des Objekts als Vorschau."""
+    bilder = [d for d in docs if dokumente.ist_bild(d["dateiname"])]
+    if not bilder:
+        return
+    st.markdown(f"#### Bilder und Grundrisse ({len(bilder)})")
+    zeigbar = [
+        (d, p)
+        for d in bilder
+        if d["dateiname"].rsplit(".", 1)[-1].lower() in dokumente.VORSCHAU_ENDUNGEN
+        and (p := objekt_datei(ss.pid, d)) is not None
+    ]
+    spalten = st.columns(3)
+    for i, (d, p) in enumerate(zeigbar[:MAX_VORSCHAU]):
+        spalten[i % 3].image(str(p), caption=d["dateiname"], width="stretch")
+    rest = [d["dateiname"] for d in bilder if d not in [z[0] for z in zeigbar[:MAX_VORSCHAU]]]
+    if rest:
+        st.caption(
+            f"Ohne Vorschau (Format wie HEIC/TIFF, Datei fehlt oder mehr als {MAX_VORSCHAU} Bilder): " + ", ".join(rest)
+        )
+
+
+def kalkulation_abschnitt(docs: list[dict]) -> None:
+    """Eigene Excel-Kalkulation neben die Rechnung des Tools stellen – nichts wird übernommen."""
+    tabellen = [d for d in docs if d["dateiname"].lower().endswith(".xlsx")]
+    if not tabellen or not ss.prop:
+        return
+    st.markdown("#### Vergleich mit deiner Kalkulation")
+    st.caption(
+        "Die Werte aus deiner Tabelle werden **nicht übernommen** – nur angezeigt, damit Unterschiede auffallen "
+        "(Tippfehler, alte Exposé-Werte, andere Annahmen). Gelesen wird die erste Zahl rechts neben einer bekannten "
+        "Bezeichnung."
+    )
+    namen = {d["dateiname"]: d for d in tabellen}
+    datei = st.selectbox("Tabelle", list(namen), key="kalk_datei") if len(namen) > 1 else next(iter(namen))
+    pfad = objekt_datei(ss.pid, namen[datei])
+    if pfad is None:
+        st.info(f"{datei}: Datei nicht mehr im Datenordner.")
+        return
+    try:
+        blaetter = kalkulation.blaetter(pfad.read_bytes())
+    except Exception as exc:  # noqa: BLE001 – defekte/fremde Datei darf die Seite nicht abbrechen
+        st.info(f"{datei} ließ sich nicht lesen ({type(exc).__name__}).")
+        return
+    if not blaetter:
+        st.info(f"In {datei} keine bekannten Bezeichnungen gefunden (z. B. Kaufpreis, Kaltmiete, Zins, Tilgung).")
+        return
+    blatt = (
+        st.selectbox("Tabellenblatt", list(blaetter), key="kalk_blatt") if len(blaetter) > 1 else next(iter(blaetter))
+    )
+    A = run(ss.prop, ss.ass, mit_prognose=False, **objekt_kontext(ss.pid))
+    zeilen = kalkulation.vergleichen(blaetter[blatt], kalkulation.tool_werte(ss.prop, ss.ass, A))
+
+    def f(art: str, x: float | None) -> str:
+        return pct(x, 2) if art == "pct" else eur(x, 0 if art == "eur" else 2)
+
+    def abweichung_text(z: kalkulation.Vergleich) -> str:
+        """Deine minus Tool, mit Vorzeichen; Quoten in Prozentpunkten."""
+        d = z.abweichung
+        if d is None:
+            return "–"
+        vz = "+" if d > 0 else ""
+        if z.art == "pct":
+            return f"{vz}{num(d * 100, 2)} Pp."
+        return vz + f(z.art, d)
+
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Größe": z.anzeige,
+                    "Deine Kalkulation": f(z.art, z.deine),
+                    "Tool": f(z.art, z.tool) if z.tool is not None else "unbekannt",
+                    "Abweichung": abweichung_text(z),
+                    "": "⚠️ abweichend" if z.auffaellig else ("✓ gleich" if z.tool is not None else "❔ offen"),
+                    "Zelle": z.zelle,
+                }
+                for z in zeilen
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    abw = [z.anzeige for z in zeilen if z.auffaellig]
+    if abw:
+        st.caption(
+            "Abweichung = deine Kalkulation minus Tool. Abweichend: "
+            + ", ".join(abw)
+            + ". Prüfen, welcher Wert stimmt, und ggf. im Formular bzw. in den "
+            "Annahmen ändern."
+        )
 
 
 def weg_tab() -> None:

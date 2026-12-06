@@ -7,6 +7,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Bildvorschau:** Grundrisse und Fotos eines Objekts erscheinen unter *Analyse → Dokumente* (bis 12 Bilder;
+  HEIC/TIFF nur mit Namen, weil der Browser sie nicht anzeigt).
+- **Vergleich mit der eigenen Excel-Kalkulation:** Eine beim Objekt abgelegte `.xlsx` wird gelesen (Kaufpreis, Kaltmiete,
+  Stellplatzmiete, Hausgeld, Grunderwerbsteuer, Provision, Zins, Tilgung, Darlehen, Eigenkapital, Cashflow) und neben
+  die Rechnung des Tools gestellt – mit Zelle als Beleg und Markierung ab 1 % bzw. 0,1 Prozentpunkten Abweichung.
+  Werte werden nie übernommen.
 - **Erhaltungssatzung und Sanierungsgebiet:** neue Angaben je Objekt (ja/nein/unbekannt), aus dem Exposé erkannt
   (auch Verneinungen wie „kein Sanierungsgebiet“), im KI-Schema, im Import-Abgleich und im Report. Unter *Stärken &
   Risiken* erscheinen Prüfhinweise (Genehmigungspflichten, Ausgleichsbetrag § 154 BauGB) bzw. ein offener Punkt,
