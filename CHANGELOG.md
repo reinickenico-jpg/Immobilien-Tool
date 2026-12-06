@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.11.0] – 2026-12-06
+
 ### Neu
 - **Bildvorschau:** Grundrisse und Fotos eines Objekts erscheinen unter *Analyse → Dokumente* (bis 12 Bilder;
   HEIC/TIFF nur mit Namen, weil der Browser sie nicht anzeigt).
