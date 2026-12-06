@@ -173,11 +173,19 @@ class Storage:
                 "UPDATE properties SET status=?, notes=COALESCE(?, notes) WHERE id=?", (status, notes, property_id)
             )
 
-    def delete_property(self, property_id: int) -> None:
+    def delete_property(self, property_id: int) -> list[str]:
+        """Löscht das Objekt mit allem, was dazugehört (Analysen, Aufgaben, Dokument-Einträge, Notizen je Objekt).
+
+        Gibt die Pfade der abgelegten Dokumente zurück; die Dateien selbst löscht der Aufrufer (Dateisystem).
+        Inserats-Preisverlauf bleibt erhalten, er gehört zum Inserat, nicht zum Objekt."""
+        pid = int(property_id)
+        pfade = [r["pfad"] for r in self._conn.execute("SELECT pfad FROM dokumente WHERE property_id=?", (pid,))]
         with self.tx() as c:
-            c.execute("DELETE FROM properties WHERE id=?", (property_id,))
-            c.execute("DELETE FROM checklist WHERE property_id=?", (property_id,))
-            c.execute("DELETE FROM comparables WHERE property_id=?", (property_id,))
+            for tabelle in ("analyses", "checklist", "comparables", "aufgaben", "dokumente"):
+                c.execute(f"DELETE FROM {tabelle} WHERE property_id=?", (pid,))  # noqa: S608 – feste Tabellennamen
+            c.execute("DELETE FROM kv WHERE key LIKE ?", (f"%:{pid}",))  # z. B. lage:7, dokfunde:7 (nicht lage:17)
+            c.execute("DELETE FROM properties WHERE id=?", (pid,))
+        return pfade
 
     # --- Analysen (versioniert) ---------------------------------------------
     def save_analysis(self, property_id: int, prop: Property, ass: Assumptions, results: dict, label: str = "") -> int:
@@ -328,6 +336,8 @@ class Storage:
         self, property_id: int, dateiname: str, pfad: str, typ: str | None, checklisten_id: str | None
     ) -> int:
         with self.tx() as c:
+            # gleiche Datei erneut hochgeladen: die Datei wird überschrieben, also auch nur ein Eintrag
+            c.execute("DELETE FROM dokumente WHERE property_id=? AND dateiname=?", (property_id, dateiname))
             cur = c.execute(
                 "INSERT INTO dokumente (property_id, dateiname, pfad, typ, checklisten_id, hochgeladen) VALUES (?,?,?,?,?,?)",
                 (property_id, dateiname, pfad, typ, checklisten_id, datetime.now().isoformat(timespec="seconds")),

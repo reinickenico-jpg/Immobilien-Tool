@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import shutil
 import sys
 import time
 from datetime import date
@@ -23,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from realestate import (  # noqa: E402
     __version__,  # noqa: E402
+    archiv,
     bank,
     beobachtung,
     betrieb,
@@ -427,7 +429,28 @@ def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) 
     return aw
 
 
-DATEITYPEN = ["pdf", "docx", "txt", "md", "html", "htm", "eml"]
+DATEITYPEN = [*dokumente.DATEI_ENDUNGEN, *archiv.ARCHIV_ENDUNGEN]
+
+
+def objekt_loeschen(pid: int) -> None:
+    """Objekt endgültig löschen: Datenbank-Einträge und abgelegte Dokumente (nur im Datenordner)."""
+    db.delete_property(pid)
+    ordner = (daten_ordner() / "dokumente" / str(int(pid))).resolve()
+    if ordner.is_dir() and ordner.is_relative_to(daten_ordner().resolve()):
+        shutil.rmtree(ordner, ignore_errors=True)
+    if ss.pid == pid:
+        ss.prop, ss.pid = None, None
+
+
+def loeschen_ui(objekte: dict[str, int], key: str) -> None:
+    """Auswahl + Bestätigung, damit nichts versehentlich verschwindet."""
+    wahl = st.multiselect("Objekte zum Löschen", list(objekte), key=f"{key}_wahl")
+    sicher = st.checkbox("Ja, endgültig löschen – mit Analysen, Aufgaben und hochgeladenen Unterlagen", key=f"{key}_ok")
+    if st.button("Ausgewählte Objekte löschen", key=f"{key}_knopf", disabled=not (wahl and sicher)):
+        for name in wahl:
+            objekt_loeschen(objekte[name])
+        ss["_import_meldungen"] = [("success", f"{len(wahl)} Objekt(e) gelöscht.")]
+        st.rerun()
 
 
 def link_und_dateien_tab() -> None:
@@ -442,7 +465,7 @@ def link_und_dateien_tab() -> None:
         placeholder="https://www.immobilienscout24.de/expose/…\nhttps://www.kleinanzeigen.de/s-anzeige/…",
     )
     files = st.file_uploader(
-        "Dateien (PDF, Word, TXT, HTML, E-Mail) – Exposé und Unterlagen, mehrere auf einmal",
+        "Dateien oder ganzer Objektordner als ZIP/RAR (PDF, Word, Excel, Bilder, E-Mail) – mehrere auf einmal",
         type=DATEITYPEN,
         accept_multiple_files=True,
         key="bulk_files",
@@ -475,10 +498,36 @@ def link_und_dateien_tab() -> None:
             st.info(
                 "In den Dokumenten gefundene Angebots-Links (oben einfügen zum Abrufen):\n" + "\n".join(erg["links"])
             )
-        if any(z.get("Typ") not in ("Link", "–") for z in erg["zeilen"]):
-            st.success("Unterlagen ausgewertet – Ergebnisse unter „Analyse → Risiken → Stärken & Risiken“.")
+        naechste_schritte(erg["zeilen"])
     import_abgleich_ui("url")
     belege_anzeigen()
+
+
+def gleichnamig(name: str) -> int | None:
+    """ID eines gespeicherten Objekts mit genau diesem Namen (z. B. derselbe Objektordner erneut eingelesen)."""
+    return next((r["id"] for r in db.list_properties() if r["name"] == name), None)
+
+
+def naechste_schritte(zeilen: list[dict]) -> None:
+    """Nach dem Einlesen klar sagen, was noch zu tun ist (gescannte PDFs, Formular, Analyse)."""
+    gescannt = [z["Quelle"].lstrip("↳ ") for z in zeilen if "gescanntes PDF" in str(z.get("Ergebnis", ""))]
+    unterlagen = [z for z in zeilen if z.get("Typ") not in ("Link", "Archiv", "–", "Exposé")]
+    schritte = []
+    if not ss.prop:
+        return
+    schritte.append(
+        f"Objekt **{ss.prop.name}** ist gespeichert (ID {ss.pid}) – unten unter *Noch offen* die Lücken füllen."
+    )
+    if gescannt:
+        schritte.append(
+            f"{len(gescannt)} gescannte PDF(s) ohne Text ({', '.join(gescannt)[:160]}): im Reiter **KI über claude.ai** "
+            "→ *Unterlagen → Risiken* auslesen lassen."
+        )
+    if unterlagen:
+        schritte.append("Funde aus den Unterlagen: *Analyse → Risiken → Stärken & Risiken*.")
+    schritte.append("Nicht interessant? Unter *Laden & Neu* oder im Dashboard löschen.")
+    st.success("**Nächste Schritte**\n\n" + "\n".join(f"{i}. {t}" for i, t in enumerate(schritte, 1)))
+    st.page_link(SEITEN_OBJ["Analyse"], label="Zur Analyse", icon=":material/calculate:")
 
 
 def links_einlesen(links: list[str]) -> list[dict]:
@@ -504,42 +553,87 @@ def links_einlesen(links: list[str]) -> list[dict]:
 
 
 def dateien_einlesen(files: list, zeilen: list[dict]) -> list[str]:  # noqa: ANN001
-    """Dateien auswerten: Exposés werden Objektdaten, Unterlagen dem aktuellen Objekt zugeordnet."""
-    neue_links: list[str] = []
+    """Dateien auswerten: Archive entpacken, Exposés zuerst (sie bestimmen das Objekt), dann die Unterlagen zuordnen.
+
+    Ein Archiv (z. B. Objektordner als ZIP/RAR) mit Exposé wird ein Objekt, benannt nach dem Archiv."""
+    eintraege: list[tuple[str, bytes, str]] = []  # (Dateiname, Inhalt, Herkunft/Archivname)
     for f in files:
-        daten = f.getvalue()
+        if archiv.ist_archiv(f.name):
+            try:
+                inhalt = archiv.entpacken(f.name, f.getvalue())
+            except archiv.ArchivFehler as exc:
+                zeilen.append({"Quelle": f.name, "Typ": "Archiv", "Ergebnis": str(exc)})
+                continue
+            zeilen.append({"Quelle": f.name, "Typ": "Archiv", "Ergebnis": f"{len(inhalt)} Datei(en) entpackt"})
+            eintraege += [(n, d, f.name) for n, d in inhalt if not archiv.ist_archiv(n)]
+        else:
+            eintraege.append((f.name, f.getvalue(), ""))
+    gelesen = []
+    for name, daten, herkunft in eintraege:
         try:
-            text = dokumente.text_aus_datei(f.name, daten)
+            text = dokumente.text_aus_datei(name, daten)
         except dokumente.DokumentFehler as exc:
-            zeilen.append({"Quelle": f.name, "Typ": "–", "Ergebnis": str(exc)})
+            zeilen.append({"Quelle": name, "Typ": "–", "Ergebnis": str(exc)})
             continue
-        typ = dokumente.dokumenttyp(text, f.name)
-        if typ == "Exposé":
-            ex = extract_from_text(text, quelle=f.name)
-            if ex.erfolgreich:
-                vorher = ss.prop
-                if vorher and vorher.url and not ex.property.url:
-                    # Link + Exposé-Datei zum selben Inserat: Lücken aus der Datei ergänzen, nichts überschreiben
-                    neu = importabgleich.zusammenfuehren(vorher, ex.property)
-                    if neu.name == Property.model_fields["name"].default:
-                        neu.name = Path(f.name).stem[:80]  # Platzhalter des gesperrten Links ersetzen
-                    set_current(neu, ss.pid)
+        gelesen.append((name, daten, herkunft, text, dokumente.dokumenttyp(text, name)))
+    # je Archiv (bzw. lose Dateien) eine Gruppe; darin Exposés zuerst, sonst landen Unterlagen beim alten Objekt
+    gruppen = list(dict.fromkeys(g[2] for g in gelesen))
+    gelesen.sort(key=lambda g: (gruppen.index(g[2]), g[4] != "Exposé"))
+    start = (ss.prop, ss.pid)  # Objekt vor dem Einlesen: Ziel für Unterlagen ohne eigenes Exposé
+    mit_expose = {g[2] for g in gelesen if g[4] == "Exposé"}
+    neue_links: list[str] = []
+    aktuelle_gruppe = None
+    for name, daten, herkunft, text, typ in gelesen:
+        quelle_text = f"↳ {name}" if herkunft else name
+        if herkunft != aktuelle_gruppe:
+            aktuelle_gruppe = herkunft
+            if herkunft and herkunft not in mit_expose:
+                # Archiv ohne Exposé: zum Objekt von vorher, sonst neues Objekt mit dem Archivnamen
+                if start[0] is not None:
+                    set_current(*start)
                 else:
-                    ex.property.name = Path(f.name).stem[:80]
-                    set_current(ex.property, db.find_duplicate(ex.property.listing_id))
-                autosave("Import Datei")
+                    set_current(Property(name=Path(herkunft).stem[:80], abrufdatum=date.today()), None)
+        if typ == "Exposé":
+            ex = extract_from_text(text, quelle=f"{herkunft} / {name}" if herkunft else name)
+            vorher = ss.prop
+            if vorher and vorher.url and not ex.property.url:
+                # Link + Exposé-Datei zum selben Inserat: Lücken aus der Datei ergänzen, nichts überschreiben
+                neu = importabgleich.zusammenfuehren(vorher, ex.property)
+                if neu.name == Property.model_fields["name"].default:
+                    neu.name = Path(herkunft or name).stem[:80]  # Platzhalter des gesperrten Links ersetzen
+                set_current(neu, ss.pid)
+            else:
+                ex.property.name = Path(herkunft or name).stem[:80]
+                dup = db.find_duplicate(ex.property.listing_id) or gleichnamig(ex.property.name)
+                if dup:
+                    # derselbe Ordner noch einmal: nur Lücken ergänzen, eigene Korrekturen bleiben
+                    set_current(importabgleich.zusammenfuehren(db.load_property(dup), ex.property), dup)
+                    zeilen.append(
+                        {"Quelle": name, "Typ": typ, "Ergebnis": f"schon gespeichert (ID {dup}) – nur Lücken ergänzt"}
+                    )
+                else:
+                    set_current(ex.property, None)
+            pid = autosave("Import Datei") or save_current()  # auch ohne Kaufpreis speichern: Unterlagen hängen dran
+            if not ex.erfolgreich:
+                zeilen.append(
+                    {"Quelle": name, "Typ": typ, "Ergebnis": "Kaufpreis nicht gefunden – im Formular ergänzen"}
+                )
         if not ss.prop:
-            set_current(Property(name=Path(f.name).stem[:80], abrufdatum=date.today()), None)
+            set_current(Property(name=Path(herkunft or name).stem[:80], abrufdatum=date.today()), None)
         pid = ss.pid or save_current()
-        aw = dokument_ablegen(pid, f.name, daten, typ)
+        aw = dokument_ablegen(pid, name, daten, typ)
         neue_links += [u for u in aw.links if u not in neue_links]
         krit = sum(1 for x in aw.funde if x.schwere >= 3)
+        ergebnis = (
+            f"{len(aw.funde)} Funde, davon {krit} kritisch"
+            if typ not in (dokumente.BILD, "Kalkulation")
+            else "abgelegt"
+        )
         zeilen.append(
             {
-                "Quelle": f.name,
+                "Quelle": quelle_text,
                 "Typ": typ,
-                "Ergebnis": f"{len(aw.funde)} Funde, davon {krit} kritisch"
-                + ("; " + "; ".join(aw.hinweise) if aw.hinweise else ""),
+                "Ergebnis": ergebnis + ("; " + "; ".join(aw.hinweise) if aw.hinweise else ""),
             }
         )
     return neue_links
@@ -894,14 +988,10 @@ def laden_und_neu() -> None:
     else:
         opts = {f"{r['name']} (ID {r['id']}, {r['status']})": r["id"] for r in rows}
         pick = st.selectbox("Objekt", list(opts))
-        c1, c2 = st.columns(2)
-        if c1.button("Laden"):
+        if st.button("Laden"):
             set_current(db.load_property(opts[pick]), opts[pick])
-        if c2.button("Löschen", type="secondary"):
-            db.delete_property(opts[pick])
-            if ss.pid == opts[pick]:
-                ss.prop, ss.pid = None, None
-            st.rerun()
+        with st.expander("Objekte löschen (nicht interessant)"):
+            loeschen_ui(opts, "erfassen_loeschen")
     st.markdown("**Leeres Objekt anlegen** (alles von Hand eintragen)")
     n = st.number_input("Anzahl Wohnungen", 1, 50, 2)
     if st.button("Leeres Objekt anlegen"):
@@ -3289,6 +3379,8 @@ def page_dashboard() -> None:
         file_name="investment-vergleich.csv",
         mime="text/csv",
     )
+    with st.expander("Objekte löschen (nicht interessant)"):
+        loeschen_ui({f"{r['Objekt']} (ID {r['ID']})": int(r["ID"]) for r in rows}, "dash_loeschen")
     metric = st.selectbox("Diagramm-Kennzahl", list(fields.values()), index=8)
     plot = df[["ID", "Objekt", metric]].dropna(subset=[metric]).copy()
     if not plot.empty:

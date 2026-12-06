@@ -47,13 +47,39 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 
 | Reiter | Wann | Was passiert |
 |---|---|---|
-| 🔗 Link & Dateien | fast immer | Ein oder mehrere Links und/oder beliebig viele Dateien (PDF, Word, TXT, HTML, E-Mail), auch gemischt. Ein einzelner Link läuft mit Fortschritt und Quellenbelegen. Das Tool erkennt selbst, ob eine Datei ein Exposé (→ Objektdaten) oder eine Unterlage ist (→ Risikoprüfung beim Objekt). Link plus Dateien: Die Dateien landen beim Objekt aus dem Link; ein Exposé-PDF ergänzt nur fehlende Werte. |
+| 🔗 Link & Dateien | fast immer | Ein oder mehrere Links und/oder beliebig viele Dateien (PDF, Word, Excel, TXT, HTML, E-Mail, Bilder) – auch ein **ganzer Objektordner als ZIP oder RAR**, auch gemischt. Ein einzelner Link läuft mit Fortschritt und Quellenbelegen. Das Tool erkennt selbst, ob eine Datei ein Exposé (→ Objektdaten) oder eine Unterlage ist (→ Risikoprüfung beim Objekt). Link plus Dateien: Die Dateien landen beim Objekt aus dem Link; ein Exposé-PDF ergänzt nur fehlende Werte. |
 | 📋 Text einfügen | Seite gesperrt, keine Datei zur Hand | Inserats- oder Exposé-Text kopieren und einfügen; mit dem Link als Quelle wird er dem gespeicherten Inserat zugeordnet. |
 | 🤖 KI über claude.ai | eingescanntes PDF, Fotos, Screenshots, unübersichtliche Mietlisten | Das Tool gibt dir einen Auftragstext. Du fügst ihn auf claude.ai in einen neuen Chat ein, hängst das Exposé an und kopierst Claudes Antwort zurück. Läuft über dein Claude-Abo, ohne Zusatzkosten; das Tool selbst schickt nichts an eine KI. |
 | 💾 Laden & Neu | selten | gespeichertes Objekt laden oder löschen, leeres Objekt von Hand anlegen, historische Beispiele laden |
 
 Ist ein Inserat schon gespeichert, wird nie still überschrieben: Lücken werden ergänzt, Widersprüche entscheidest du
 je Feld.
+
+### Objektordner (ZIP/RAR) einlesen – so läuft es
+
+1. Ordner vom Makler (z. B. `Residenz am Park_4-Zimmer.rar`) und gern auch deine eigene Kalkulation (`.xlsx`) unter
+   **🔗 Link & Dateien** hochladen → **Einlesen**.
+2. Das Tool entpackt das Archiv und sucht das **Exposé bzw. Datenblatt** (erkennt u. a. „Verkaufspreis“, „Wohngeld“,
+   „Miete monatlich“, Provision „4 % zzgl. 19 % MwSt.“ = 4,76 %). Daraus wird **ein Objekt, benannt nach dem Archiv,
+   und automatisch gespeichert** – auch wenn der Kaufpreis fehlt.
+3. Alle anderen Dateien hängen an diesem Objekt: WEG-Protokolle und Wirtschaftsplan werden auf Risiken geprüft,
+   Energieausweis erkannt, **Bilder** (Grundriss) und die **eigene Kalkulation** nur abgelegt (deren Werte werden nicht
+   übernommen und nicht als Risiko gewertet).
+4. Die Tabelle zeigt je Datei, was passiert ist; der grüne Kasten **Nächste Schritte** sagt, was noch fehlt – z. B.
+   gescannte PDFs ohne Text (dann über **KI über claude.ai** auslesen) und die Liste *Noch offen* im Formular.
+5. Denselben Ordner noch einmal einlesen legt **kein zweites Objekt** an: Lücken werden ergänzt, deine Korrekturen
+   bleiben.
+
+**RAR und 7z** entpackt das Tool mit dem, was auf dem PC vorhanden ist: 7-Zip oder das in Windows 10/11 eingebaute
+`tar`. Klappt es nicht (z. B. ältere Windows-Version), meldet das Tool das. Dann kostenlos 7-Zip installieren oder
+den Ordner per Rechtsklick → *Alle extrahieren* entpacken bzw. als ZIP senden. ZIP funktioniert immer.
+
+### Objekt löschen (nicht interessant)
+
+Im **Dashboard** oder unter **Objekt erfassen → 💾 Laden & Neu** auf *Objekte löschen (nicht interessant)* klicken,
+Objekte auswählen, das Häkchen **„Ja, endgültig löschen“** setzen → **Ausgewählte Objekte löschen**. Gelöscht werden
+das Objekt, seine gespeicherten Analysen, Aufgaben, Notizen und die hochgeladenen Unterlagen. Das lässt sich nicht
+rückgängig machen – außer über eine Datensicherung (*Einstellungen*).
 
 Nach dem Import (oder „Leeres Objekt anlegen“) siehst du unter den Reitern die Objektdaten:
 
@@ -556,8 +582,8 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
 
 ## Dateien, Links und Risiken
 
-- **🔗 Link & Dateien** (unter *Objekt erfassen*): beliebig viele Dateien (PDF, Word .docx, TXT, HTML, E-Mail .eml)
-  und Angebots-Links auf einmal, auch gemischt. Exposés werden als Objekt angelegt; WEG-Protokolle, Wirtschaftspläne,
+- **🔗 Link & Dateien** (unter *Objekt erfassen*): beliebig viele Dateien (PDF, Word .docx, Excel .xlsx, TXT, HTML,
+  E-Mail .eml, Bilder) und Angebots-Links auf einmal, auch gemischt und als ZIP/RAR-Ordner. Exposés werden als Objekt angelegt; WEG-Protokolle, Wirtschaftspläne,
   Abrechnungen und Makler-Mails werden dem aktuellen Objekt zugeordnet und **automatisch und kostenlos** nach
   Warnsignalen durchsucht: Sonderumlagen (mit Betrag), Dach/Fassade/Fenster/Heizung/Leitungen, Feuchte/Schimmel,
   Schadstoffe, Rechtsstreit, Hausgeldrückstände, Verwalterwechsel, Hausgelderhöhung, WEG-Kredit, Leerstand,
