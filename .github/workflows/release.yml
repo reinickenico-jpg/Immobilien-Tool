@@ -19,6 +19,7 @@ on:
       - ".github/workflows/release.yml"
       - "requirements*.txt"
       - "app.py"
+      - "seiten/**"
       - "src/realestate/pfade.py"
 
 permissions:

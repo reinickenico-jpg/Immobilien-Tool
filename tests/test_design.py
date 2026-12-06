@@ -74,6 +74,8 @@ def test_keine_altair_diagramme_in_der_app():
     """Altair fehlt im Windows-Paket (excludes in der Spec); diese Streamlit-Diagramme brauchen es."""
     import re
 
-    app = (ROOT / "app.py").read_text(encoding="utf-8")
+    from ui_quellen import ui_quelltext
+
+    app = ui_quelltext()
     treffer = re.findall(r"\bst\.(bar_chart|line_chart|area_chart|scatter_chart|altair_chart|vega_lite_chart)\(", app)
-    assert not treffer, f"Altair-Diagramme in app.py, im Windows-Paket nicht lauffähig: {treffer}"
+    assert not treffer, f"Altair-Diagramme in der Oberfläche, im Windows-Paket nicht lauffähig: {treffer}"

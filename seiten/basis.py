@@ -1,0 +1,679 @@
+"""Gemeinsamer Zustand und Bausteine der Oberfläche (Datenbank, Sitzung, Seitenleiste, Hilfsfunktionen).
+
+Aus app.py ausgelagert; Logik und Rechnungen liegen in src/realestate (ohne Streamlit)."""
+
+from __future__ import annotations
+
+import json
+import math
+import shutil
+from datetime import date
+
+import pandas as pd
+import streamlit as st
+
+from realestate import (
+    __version__,
+    betrieb,
+    broker,
+    checklists,
+    datenqualitaet,
+    design,
+    dokumente,
+    marktdaten,
+    marktwert,
+    prozess,
+    risiken,
+    weg,
+)
+from realestate.config import (
+    ROOT,
+    default_assumptions,
+    model_version,
+)
+from realestate.formatting import eur, pct, qm
+from realestate.models import (
+    Property,
+    TaxProfile,
+)
+from realestate.pfade import daten_ordner
+from realestate.pipeline import run
+from realestate.scoring import AMPEL_EMOJI, ampel
+from realestate.storage import Storage
+
+
+@st.cache_resource
+def get_storage(pfad: str) -> Storage:
+    """Eine Verbindung je Datenbankdatei – ein geänderter Datenordner (IMMO_DATEN) wird so erkannt."""
+    return Storage(pfad)
+
+
+def aktueller_db_pfad() -> str:
+    import realestate.storage as storage_mod
+
+    return str(storage_mod.DEFAULT_DB or daten_ordner() / "immo.sqlite")
+
+
+def load_profile() -> TaxProfile:
+    raw = db.kv_get("steuerprofil")
+    return TaxProfile.model_validate(raw) if raw else default_assumptions().tax
+
+
+def init_state() -> None:
+    ss = st.session_state
+    if "prop" not in ss:
+        ss.prop = None
+        ss.pid = None
+        ass = default_assumptions()
+        ass.tax = load_profile()
+        ss.ass = ass
+        ss.lage = {}
+        ss.lage_text = {}
+        ss.bewertung_manuell = {}
+
+
+ss = st.session_state  # Proxy: liefert in jedem Lauf die Sitzung des aktuellen Nutzers
+
+
+class _AktuelleDatenbank:
+    """Leitet jeden Zugriff an die Datenbank des aktuellen Datenordners weiter.
+
+    In app.py wurde ``db`` bei jedem Lauf neu gesetzt. Ein importiertes Modul läuft dagegen nur einmal; ein fest
+    gebundenes ``db`` zeigte nach einer Wiederherstellung oder einem anderen Datenordner (IMMO_DATEN) auf die alte
+    Datei. ``get_storage`` ist je Pfad zwischengespeichert, der Umweg kostet also nichts."""
+
+    def __getattr__(self, name: str):  # noqa: ANN204
+        return getattr(get_storage(aktueller_db_pfad()), name)
+
+
+db = _AktuelleDatenbank()
+SEITEN_OBJ: dict = {}  # Titel → st.Page; app.py füllt es bei jedem Lauf
+
+
+def auto_sicherung() -> None:
+    """Einmal je Sitzung: Sicherung anlegen, wenn die letzte älter als die eingestellten Tage ist."""
+    if ss.get("auto_sicherung_geprueft"):
+        return
+    ss.auto_sicherung_geprueft = True
+    ordner = db.path.parent / "sicherungen"
+    if db.list_properties() and betrieb.auto_sicherung_faellig(ordner):
+        try:
+            betrieb.sicherung_erstellen(db.conn, db.path.parent, ordner, anlass="automatisch")
+        except OSError as exc:  # Speicherplatz, Rechte – App läuft trotzdem weiter
+            st.warning(f"Automatische Sicherung nicht möglich: {exc}")
+
+
+EXAMPLES_PATH = ROOT / "data" / "examples.json"
+
+
+def load_examples() -> list[Property]:
+    if not EXAMPLES_PATH.exists():
+        return []
+    return [Property.model_validate(x) for x in json.loads(EXAMPLES_PATH.read_text(encoding="utf-8"))]
+
+
+def set_current(prop: Property, pid: int | None = None) -> None:
+    ss.prop = prop
+    ss.pid = pid
+    lage = db.kv_get(f"lage:{pid}") if pid else None
+    ss.lage = (lage or {}).get("punkte", {})
+    ss.lage_text = (lage or {}).get("text", {})
+    ss.bewertung_manuell = (lage or {}).get("manuell", {})
+
+
+def save_current() -> int:
+    pid = db.save_property(ss.prop, ss.pid)
+    ss.pid = pid
+    db.kv_set(f"lage:{pid}", {"punkte": ss.lage, "text": ss.lage_text, "manuell": ss.bewertung_manuell})
+    return pid
+
+
+def autosave(label: str = "Autosave") -> int | None:
+    """Speichert Objekt und eine Analyseversion automatisch – so ist jedes neue Angebot vergleichbar."""
+    if not ss.prop or not db.kv_get("autosave", True):
+        return None
+    pid = save_current()
+    try:
+        a = run(ss.prop, ss.ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, mit_prognose=False)
+        db.save_analysis(pid, ss.prop, ss.ass, a.to_dict(), label)
+    except Exception as exc:  # noqa: BLE001 – Speichern darf die Erfassung nicht abbrechen
+        st.warning(f"Analyse konnte nicht automatisch gespeichert werden: {exc}")
+    return pid
+
+
+def none_if_nan(v):
+    if v is None:
+        return None
+    if isinstance(v, float) and math.isnan(v):
+        return None
+    if v is pd.NaT:
+        return None
+    return v
+
+
+def badge(value, key: str, fmt) -> str:
+    return f"{AMPEL_EMOJI[ampel(value, key)]} {fmt(value)}"
+
+
+SEITEN = [s.titel for s in design.seiten()]  # Reihenfolge und Gruppen: realestate/design.py
+
+
+LOGO, LOGO_ICON = ROOT / "assets" / "logo.svg", ROOT / "assets" / "logo_icon.svg"
+
+
+def seitenleiste() -> None:
+    """Arbeitsbereich unter der Navigation: aktuelles Objekt, fällige Aufgaben, Meldungen, Stand."""
+    with st.sidebar:
+        if ss.prop:
+            with st.container(border=True):
+                st.caption("AKTUELLES OBJEKT")
+                st.markdown(f"**{ss.prop.name}**")
+                if ss.prop.kaufpreis:
+                    st.caption(f"{eur(ss.prop.kaufpreis, 0)} · {ss.prop.ort or 'Ort fehlt'}")
+                st.caption(f"gespeichert (ID {ss.pid})" if ss.pid else "noch nicht gespeichert")
+                if st.button("Objekt speichern", icon=":material/save:", width="stretch"):
+                    save_current()
+                    st.success("Gespeichert.")
+        else:
+            st.info("Noch kein Objekt geladen.")
+            st.page_link(SEITEN_OBJ["Objekt erfassen"], label="Objekt erfassen", icon=":material/add_home:")
+        offene = [t for t in db.tasks(offen=True) if t["faellig"] and t["faellig"] <= date.today().isoformat()]
+        if offene:
+            # Erinnerung, kein Fehler – deshalb nicht rot
+            st.warning(f"{len(offene)} fällige Aufgabe(n)", icon=":material/alarm:")
+            st.page_link(SEITEN_OBJ["Prozess & Aufgaben"], label="Zu den Aufgaben", icon=":material/task_alt:")
+        meldungen = len(db.ereignisse(nur_ungelesen=True))
+        if meldungen:
+            st.info(f"{meldungen} neue Meldung(en) zur Preisüberwachung", icon=":material/notifications:")
+            st.page_link(SEITEN_OBJ["Prozess & Aufgaben"], label="Zur Preisüberwachung", icon=":material/sell:")
+        veraltet = marktdaten.parameter_veraltet()
+        if veraltet:
+            st.warning("Rechts-/Steuerparameter prüfen: " + ", ".join(veraltet))
+        st.caption(f"App {__version__} · Modell {model_version()}")
+
+
+JA_NEIN_REV = {True: "ja", False: "nein", None: "unbekannt"}
+
+
+def knopf(label: str, text: str | None, hinweis: str, **kw) -> bool:  # noqa: ANN003
+    """Knopf, der nicht an ein leeres Textfeld gekoppelt ist.
+
+    Eingefügter Text zählt in Streamlit erst, wenn das Feld verlassen wird. Ein mit ``disabled`` gesperrter
+    Knopf verschluckt deshalb den ersten Klick. Hier ist der Knopf immer aktiv und meldet ein leeres Feld.
+    """
+    if not st.button(label, **kw):
+        return False
+    if not (text or "").strip():
+        st.info(hinweis)
+        return False
+    return True
+
+
+def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) -> dokumente.DokumentAuswertung:
+    """Speichert die Datei lokal, wertet sie aus und hängt die Funde an das Objekt."""
+    sicher = betrieb.sicherer_dateiname(name)
+    zu_gross = betrieb.dokument_zu_gross(daten)
+    if zu_gross:
+        return dokumente.DokumentAuswertung(sicher, "Sonstiges", 0, hinweise=[zu_gross])
+    ziel = daten_ordner() / "dokumente" / str(pid)
+    ziel.mkdir(parents=True, exist_ok=True)
+    (ziel / sicher).write_bytes(daten)
+    try:
+        aw = dokumente.auswerten(sicher, daten)
+    except dokumente.DokumentFehler as exc:
+        aw = dokumente.DokumentAuswertung(sicher, "Sonstiges", 0, hinweise=[str(exc)])
+    db.add_document(pid, sicher, str(ziel / sicher), typ or aw.typ, None)
+    alle = db.kv_get(f"dokfunde:{pid}", []) or []
+    alle = [f for f in alle if f.get("datei") != sicher]
+    alle += [dict(f.__dict__, datei=sicher, typ=aw.typ) for f in aw.funde]
+    db.kv_set(f"dokfunde:{pid}", alle)
+    kz = db.kv_get(f"dokkennzahlen:{pid}", {}) or {}
+    kz.update({k: v for k, v in aw.kennzahlen.items()})
+    db.kv_set(f"dokkennzahlen:{pid}", kz)
+    return aw
+
+
+def objekt_loeschen(pid: int) -> None:
+    """Objekt endgültig löschen: Datenbank-Einträge und abgelegte Dokumente (nur im Datenordner)."""
+    db.delete_property(pid)
+    ordner = (daten_ordner() / "dokumente" / str(int(pid))).resolve()
+    if ordner.is_dir() and ordner.is_relative_to(daten_ordner().resolve()):
+        shutil.rmtree(ordner, ignore_errors=True)
+    if ss.pid == pid:
+        ss.prop, ss.pid = None, None
+
+
+def loeschen_ui(objekte: dict[str, int], key: str) -> None:
+    """Auswahl + Bestätigung, damit nichts versehentlich verschwindet."""
+    wahl = st.multiselect("Objekte zum Löschen", list(objekte), key=f"{key}_wahl")
+    sicher = st.checkbox("Ja, endgültig löschen – mit Analysen, Aufgaben und hochgeladenen Unterlagen", key=f"{key}_ok")
+    if st.button("Ausgewählte Objekte löschen", key=f"{key}_knopf", disabled=not (wahl and sicher)):
+        for name in wahl:
+            objekt_loeschen(objekte[name])
+        ss["_import_meldungen"] = [("success", f"{len(wahl)} Objekt(e) gelöscht.")]
+        st.rerun()
+
+
+def risiko_punkte(prop: Property, A) -> list:  # noqa: ANN001
+    """Stärken & Risiken aus allen gespeicherten Quellen – gleiche Grundlage für Analyse und Entscheidung."""
+    abg = None
+    if prop.adresse or prop.ort or prop.lat is not None:
+        roh = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
+        abg = json.loads(roh) if roh else None
+    besicht = None
+    if ss.pid and db.kv_get(f"besichtigung:{ss.pid}"):
+        besicht = prozess.besichtigung_auswertung(
+            prozess.Besichtigung.model_validate(db.kv_get(f"besichtigung:{ss.pid}"))
+        )
+    funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
+    rech = (recherche_laden(prop) or {}).get("daten")
+    weg_a = weg.auswerten(weg_laden(ss.pid), ss.ass.financing.liquiditaetsreserve) if ss.pid else None
+    return risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a)
+
+
+def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
+    pts = risiko_punkte(prop, A)
+    funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
+    z = risiken.zusammenfassung(pts)
+    c = st.columns(4)
+    c[0].metric("✅ Stärken", z[risiken.GUT])
+    c[1].metric("⚠️ Risiken", z[risiken.SCHLECHT])
+    c[2].metric("➖ neutral", z[risiken.NEUTRAL])
+    c[3].metric("❔ offen/unbekannt", z[risiken.UNBEKANNT])
+    nur = st.multiselect(
+        "Anzeigen",
+        ["gut", "schlecht", "neutral", "unbekannt"],
+        default=["gut", "schlecht", "unbekannt"],
+        format_func=lambda b: f"{risiken.SYMBOL[b]} {b}",
+    )
+    for kat in risiken.KATEGORIEN:
+        eintraege = [x for x in pts if x.kategorie == kat and x.bewertung in nur]
+        if not eintraege:
+            continue
+        schlecht = sum(1 for x in eintraege if x.bewertung == risiken.SCHLECHT)
+        with st.expander(
+            f"{kat} – {len(eintraege)} Punkte" + (f", {schlecht} Risiko/Risiken" if schlecht else ""),
+            expanded=schlecht > 0,
+        ):
+            for x in sorted(eintraege, key=lambda e: ["schlecht", "unbekannt", "neutral", "gut"].index(e.bewertung)):
+                # Texte stammen teils aus Dokumenten (untrusted): kein HTML
+                st.markdown(f"{risiken.SYMBOL[x.bewertung]} {x.text}")
+                st.caption(f"Quelle: {x.quelle}")
+    if not funde:
+        st.caption(
+            "Tipp: WEG-Protokolle, Wirtschaftsplan und Abrechnungen unter „Objekt erfassen → Link & Dateien“ hochladen – "
+            "sie werden automatisch auf Sonderumlagen, Sanierungen, Rechtsstreit, Rückstände usw. geprüft."
+        )
+    st.caption("Faustwerte (Lebensdauer, Rücklage, Hausgeld) in config/defaults.json → risiko. Keine Begutachtung.")
+
+
+def objekt_kopf(prop: Property, A, bereich: str) -> None:  # noqa: ANN001
+    """Kopfbereich des Objekt-Workspace (Roadmap #23): Objekt, Adresse, Preis, Datenqualität.
+
+    Nur native Elemente – Inseratsdaten (Name, Adresse) nie als HTML."""
+    q = datenqualitaet.bewerten(prop, A.fin)
+    links, rechts = st.columns([3, 2], vertical_alignment="bottom")
+    with links:
+        st.caption(bereich.upper())
+        st.title(prop.name)
+        ort = " ".join(x for x in [prop.plz, prop.ort] if x)
+        teile = [x for x in [prop.adresse, ort, prop.bundesland] if x]
+        st.caption(" · ".join(teile) if teile else "Adresse fehlt – unter „Objekt erfassen“ ergänzen")
+    with rechts:
+        einheiten = len(prop.units)
+        st.markdown(
+            f":material/sell: **{eur(prop.kaufpreis, 0) if prop.kaufpreis else 'Preis fehlt'}**"
+            f" · {einheiten} Einheit{'en' if einheiten != 1 else ''} · {qm(prop.wohnflaeche)}"
+        )
+        if q.entscheidungsreif:
+            st.badge(
+                f"Datenqualität {pct(q.quote, 0)} · entscheidungsreif", icon=":material/check_circle:", color="green"
+            )
+        else:
+            st.badge(
+                f"Datenqualität {pct(q.quote, 0)} · {len(q.kritische_luecken)} kritische Lücke(n)",
+                icon=":material/warning:",
+                color="orange",
+            )
+        st.caption(f"gespeichert (ID {ss.pid})" if ss.pid else "noch nicht gespeichert")
+
+
+def objekt_kontext(pid: int | None) -> dict:
+    """Je Objekt gespeicherte Eingaben für Marktwert, WEG und Verhandlung – gleiche Basis für alle Seiten."""
+    if not pid:
+        return {}
+    vh_raw = db.kv_get(f"verhandlung:{pid}", {}) or {}
+    return {
+        "marktwert_eingaben": marktwert_laden(pid),
+        "weg_auswertung": weg.auswerten(weg_laden(pid), ss.ass.financing.liquiditaetsreserve)
+        if db.kv_get(f"weg:{pid}")
+        else None,
+        "max_eigenzuschuss_monat": vh_raw.get("max_eigenzuschuss_monat"),
+    }
+
+
+def marktwert_laden(pid: int | None) -> marktwert.MarktwertEingaben:
+    raw = db.kv_get(f"marktwert:{pid}") if pid else None
+    return marktwert.MarktwertEingaben.model_validate(raw) if raw else marktwert.MarktwertEingaben()
+
+
+def datenqualitaet_box(prop: Property, A) -> None:  # noqa: ANN001
+    """Datenqualität (Roadmap #8): Pflichtfelder mit Belegstatus, Konflikte, kritische Lücken."""
+    q = datenqualitaet.bewerten(prop, A.fin)
+    titel = "✅ Entscheidungsreif" if q.entscheidungsreif else f"⚠️ {len(q.kritische_luecken)} kritische Lücke(n)"
+    with st.expander(
+        f"Datenqualität {pct(q.quote, 0)} · {titel}" + (f" · {len(q.konflikte)} Konflikt(e)" if q.konflikte else ""),
+        expanded=not q.entscheidungsreif,
+    ):
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "": datenqualitaet.SYMBOL[f.status],
+                        "Feld": f.bezeichnung,
+                        "kritisch": "ja" if f.kritisch else "",
+                        "Status": f.status,
+                        "Detail": f.detail,
+                    }
+                    for f in q.felder
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        for k in q.konflikte:
+            st.warning("Widerspruch: " + k, icon=":material/compare_arrows:")
+        for h in q.hinweise:
+            st.caption("ℹ️ " + h)
+        st.caption(
+            "✅ belegt · 🟡 angenommen (bestätigen lassen) · ❌ fehlt · ⚠️ widersprüchlich. "
+            "Kritische Felder zählen doppelt; ohne sie keine belastbare Kaufentscheidung."
+        )
+
+
+def recherche_key(prop: Property) -> str:
+    return "recherche:" + marktdaten.cache_key(None, prop.plz, prop.ort, None, None)
+
+
+def recherche_laden(prop: Property) -> dict | None:
+    return db.kv_get(recherche_key(prop))
+
+
+def phase_setzen(pid: int, phase: str) -> int:
+    """Setzt die Phase und legt die zugehörigen Aufgaben an (ohne Dubletten)."""
+    db.set_status(pid, phase)
+    n = 0
+    for titel, faellig in prozess.aufgaben_fuer_phase(phase):
+        db.add_task(pid, titel, faellig, phase, "phase")
+        n += 1
+    return n
+
+
+def weg_laden(pid: int) -> weg.WegDaten:
+    raw = db.kv_get(f"weg:{pid}")
+    return weg.WegDaten.model_validate(raw) if raw else weg.WegDaten()
+
+
+def dokumente_abschnitt() -> None:
+    """Objekt-Dokumente hochladen und Checklistenpunkten zuordnen (Prozess und Objekt-Workspace)."""
+    if not ss.pid:
+        st.info("Bitte ein gespeichertes Objekt laden.")
+    else:
+        items = {
+            it["id"]: f"{it['phase']} › {it['text']}" for it in checklists.all_items() if it["phase"].startswith("2")
+        }
+        up = st.file_uploader("Dokument hochladen (bleibt lokal)", key="doc_up")
+        zuordnung = st.selectbox(
+            "Checklistenpunkt (wird abgehakt)", ["–"] + list(items), format_func=lambda k: items.get(k, "keiner")
+        )
+        if up and st.button("Speichern", key="doc_save"):
+            aw = dokument_ablegen(ss.pid, up.name, up.getvalue())
+            if zuordnung != "–":
+                db.set_check(ss.pid, zuordnung, True)
+            st.success(f"Gespeichert ({aw.typ}, {len(aw.funde)} Funde – siehe Analyse → Stärken & Risiken).")
+        docs = db.documents(ss.pid)
+        if docs:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Datei": d["dateiname"],
+                            "Checkliste": items.get(d["checklisten_id"], "–"),
+                            "hochgeladen": d["hochgeladen"][:16],
+                        }
+                        for d in docs
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+
+
+def weg_tab() -> None:
+    if not ss.pid:
+        st.info("Bitte ein gespeichertes Objekt laden.")
+        return
+    w = weg_laden(ss.pid)
+    st.caption(
+        "Maßnahmen aus Eigentümerversammlungen mit Beschlussstatus und Beleg. Anteil des Objekts = (Kosten − "
+        "Entnahme aus der Erhaltungsrücklage) × Anteil laut Verteilungsschlüssel. Fehlende Angaben bleiben unbekannt."
+    )
+    with st.form("weg_bezug"):
+        c = st.columns(4)
+        w.mea_objekt = c[0].number_input("MEA des Objekts", 0.0, value=w.mea_objekt, step=1.0) or None
+        w.mea_gesamt = c[1].number_input("MEA gesamt", 0.0, value=w.mea_gesamt, step=100.0) or None
+        w.einheiten_objekt = c[2].number_input("Einheiten des Objekts", 0, value=w.einheiten_objekt, step=1) or None
+        w.einheiten_gesamt = c[3].number_input("Einheiten der WEG", 0, value=w.einheiten_gesamt, step=1) or None
+        c = st.columns(3)
+        w.flaeche_objekt = c[0].number_input("Fläche Objekt m²", 0.0, value=w.flaeche_objekt, step=1.0) or None
+        w.flaeche_gesamt = c[1].number_input("Fläche WEG m²", 0.0, value=w.flaeche_gesamt, step=10.0) or None
+        w.ruecklage_gesamt = c[2].number_input(
+            "Erhaltungsrücklage der WEG €", 0.0, value=w.ruecklage_gesamt, step=1000.0
+        )
+        df = pd.DataFrame(
+            [json.loads(m.model_dump_json()) for m in w.massnahmen] or [], columns=list(weg.Massnahme.model_fields)
+        )
+        for col in ("beschluss_datum", "faellig"):
+            df[col] = pd.to_datetime(df[col], errors="coerce").dt.date
+        df["anteil_individuell"] = pd.to_numeric(df["anteil_individuell"], errors="coerce") * 100
+        ed = st.data_editor(
+            df,
+            num_rows="dynamic",
+            hide_index=True,
+            width="stretch",
+            key="weg_ed",
+            column_config={
+                "bezeichnung": st.column_config.TextColumn("Maßnahme", required=True),
+                "kosten_gesamt": st.column_config.NumberColumn("Kosten gesamt €", format="%.0f"),
+                "ruecklage_entnahme": st.column_config.NumberColumn("aus Rücklage €", format="%.0f"),
+                "schluessel": st.column_config.SelectboxColumn(
+                    "Schlüssel", options=list(weg.SCHLUESSEL), required=True
+                ),
+                "anteil_individuell": st.column_config.NumberColumn("indiv. Anteil %", format="%.2f"),
+                "status": st.column_config.SelectboxColumn("Status", options=weg.STATUS, required=True),
+                "beschluss_datum": st.column_config.DateColumn("Beschluss", format="DD.MM.YYYY"),
+                "faellig": st.column_config.DateColumn("fällig", format="DD.MM.YYYY"),
+                "beleg": st.column_config.TextColumn("Beleg (Protokoll/TOP)"),
+                "kaeufer_traegt": st.column_config.CheckboxColumn("Käufer zahlt"),
+            },
+        )
+        if st.form_submit_button("Speichern", type="primary"):
+            neu = []
+            for _, r in ed.iterrows():
+                d = {k: none_if_nan(v) for k, v in r.items()}
+                if not d.get("bezeichnung"):
+                    continue
+                if d.get("anteil_individuell") is not None:
+                    d["anteil_individuell"] = d["anteil_individuell"] / 100
+                d["schluessel"] = d.get("schluessel") or "MEA"
+                d["status"] = d.get("status") or "geplant"
+                d["ruecklage_entnahme"] = d.get("ruecklage_entnahme") or 0.0
+                d["beleg"] = d.get("beleg") or ""
+                neu.append(weg.Massnahme(**d))
+            w.massnahmen = neu
+            db.kv_set(f"weg:{ss.pid}", json.loads(w.model_dump_json()))
+            st.success("Gespeichert.")
+    funde = db.kv_get(f"dokfunde:{ss.pid}", []) or []
+    vorschlaege = weg.vorschlaege_aus_funden(funde)
+    if vorschlaege and st.button(f"{len(vorschlaege)} Maßnahme(n) aus Dokumentfunden übernehmen"):
+        w.massnahmen += vorschlaege
+        db.kv_set(f"weg:{ss.pid}", json.loads(w.model_dump_json()))
+        st.rerun()
+    a = weg.auswerten(w, ss.ass.financing.liquiditaetsreserve)
+    if a.ergebnisse:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Maßnahme": e.bezeichnung,
+                        "Status": e.status,
+                        "Kosten": eur(e.kosten_gesamt, 0),
+                        "aus Rücklage": eur(e.ruecklage_entnahme, 0),
+                        "umzulegen": eur(e.umzulegen, 0),
+                        "Anteil": pct(e.anteil) if e.anteil is not None else e.anteil_text,
+                        "Betrag Objekt": eur(e.betrag_objekt, 0),
+                        "Käufer zahlt": {True: "ja", False: "nein (Verkäufer)", None: "ungeklärt"}[e.kaeufer_traegt],
+                        "Beleg": e.beleg[:80],
+                    }
+                    for e in a.ergebnisse
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        c = st.columns(4)
+        c[0].metric("Beschlossen (Anteil Objekt)", eur(a.summe_beschlossen, 0))
+        c[1].metric("Geplant/angefochten", eur(a.summe_geplant, 0))
+        c[2].metric("Liquiditätsreserve", eur(a.liquiditaetsreserve, 0), help="Seitenleiste der Analyse → Finanzierung")
+        c[3].metric(
+            "Liquiditätslücke (alles)", eur(a.luecke_gesamt, 0), help=f"nur beschlossen: {eur(a.luecke_beschlossen, 0)}"
+        )
+        if a.ruecklage_rest is not None:
+            st.caption(f"Erhaltungsrücklage nach geplanten Entnahmen: {eur(a.ruecklage_rest, 0)}")
+        for h in a.hinweise:
+            st.warning(h)
+
+
+def bankangebote_abschnitt() -> None:
+    """Bankangebote erfassen und vergleichen (vorher doppelt unter Prozess & Aufgaben)."""
+    if not ss.prop:
+        st.info("Bitte ein Objekt laden.")
+    else:
+        fin_now = run(ss.prop, ss.ass, mit_prognose=False).fin
+        bedarf = fin_now.darlehen or 0.0
+        st.caption(f"Darlehensbedarf laut Analyse: **{eur(bedarf, 0)}** (Kaufpreis + Nebenkosten − Eigenkapital).")
+        key = f"angebote:{ss.pid or 'neu'}"
+        df = pd.DataFrame(db.kv_get(key, []) or [], columns=list(prozess.Bankangebot.model_fields))
+        for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
+            df[c_] = pd.to_numeric(df[c_], errors="coerce") * 100
+        ed = st.data_editor(
+            df,
+            num_rows="dynamic",
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "bank": st.column_config.TextColumn("Bank", required=True),
+                "sollzins": st.column_config.NumberColumn("Sollzins %", format="%.2f", required=True),
+                "effektivzins": st.column_config.NumberColumn("Effektivzins %", format="%.2f"),
+                "anfangstilgung": st.column_config.NumberColumn("Tilgung %", format="%.2f"),
+                "zinsbindung_jahre": st.column_config.NumberColumn("Zinsbindung J.", format="%d"),
+                "darlehen": st.column_config.NumberColumn("Darlehen € (leer = Bedarf)", format="%.0f"),
+                "gebuehren": st.column_config.NumberColumn("Gebühren €", format="%.0f"),
+                "sondertilgung_pct": st.column_config.NumberColumn("Sondertilg. %", format="%.1f"),
+                "bereitstellungszinsfrei_monate": st.column_config.NumberColumn("bereitst.-frei Mon.", format="%d"),
+                "vollfinanzierung_moeglich": st.column_config.CheckboxColumn("Vollfin."),
+            },
+            key="bank_ed",
+        )
+        angebote = []
+        for _, r in ed.iterrows():
+            d = {k: none_if_nan(v) for k, v in r.items()}
+            if not d.get("bank") or d.get("sollzins") is None:
+                continue
+            for c_ in ("sollzins", "effektivzins", "anfangstilgung", "sondertilgung_pct"):
+                if d.get(c_) is not None:
+                    d[c_] = d[c_] / 100
+            d["anfangstilgung"] = d.get("anfangstilgung") or 0.02
+            d["zinsbindung_jahre"] = int(d.get("zinsbindung_jahre") or 10)
+            d["gebuehren"] = d.get("gebuehren") or 0.0
+            angebote.append(prozess.Bankangebot(**d))
+        if st.button("Angebote speichern"):
+            db.kv_set(key, [json.loads(a.model_dump_json()) for a in angebote])
+            st.success("Gespeichert.")
+        if angebote and bedarf:
+            erg = prozess.angebote_vergleichen(angebote, bedarf)
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Rang": i + 1,
+                            "Bank": e["bank"],
+                            "deckt Bedarf": "ja" if e["deckt_bedarf"] else "NEIN",
+                            "Rate/M": eur(e["rate"]),
+                            "Zinsen bis Ende ZB": eur(e["zinsen_zinsbindung"], 0),
+                            "Kosten/Jahr": eur(e["kosten_pro_jahr"], 0),
+                            "Restschuld Ende ZB": eur(e["restschuld_ende"], 0),
+                            "Sollzins": pct(e["sollzins"]),
+                            "Effektiv": pct(e["effektivzins"]),
+                            "ZB": e["zinsbindung"],
+                        }
+                        for i, e in enumerate(erg)
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+            best = next((a for a in angebote if a.bank == erg[0]["bank"]), None)
+            if best and st.button(f"Bestes Angebot ({best.bank}) in die Analyse übernehmen"):
+                ss.ass.financing.sollzins = best.sollzins
+                ss.ass.financing.tilgungsmodus = "prozent"
+                ss.ass.financing.anfangstilgung = best.anfangstilgung
+                ss.ass.financing.zinsbindung_jahre = best.zinsbindung_jahre
+                st.success("Übernommen – Analyse rechnet mit diesen Konditionen.")
+
+
+def kaufpreisangebot_abschnitt() -> None:
+    """Schriftliches Angebot mit Vorbehalten und Bindungsfrist – nie automatischer Versand."""
+    if not ss.prop:
+        st.info("Bitte ein Objekt laden.")
+    else:
+        sp = run(ss.prop, ss.ass, mit_prognose=False, **objekt_kontext(ss.pid)).strategie
+        c1, c2 = st.columns(2)
+        preis = c1.number_input(
+            "Angebotspreis €", 0.0, value=float(sp["erstangebot"] or 0.0), step=500.0, key="angebot_preis"
+        )
+        gueltig = c2.date_input("Bindung bis", value=None, format="DD.MM.YYYY", key="angebot_bindung")
+        st.caption(
+            f"Analyse: Erstangebot {eur(sp['erstangebot'], 0)} · Ziel {eur(sp['ziel'], 0)} · "
+            f"Abbruchgrenze {eur(sp['obergrenze'], 0)} (strategisch, keine Marktwertschätzung; Details unter "
+            "Analyse → Zielpreise & Verhandlung)"
+        )
+        vorb = st.multiselect(
+            "Vorbehalte", broker.STANDARD_VORBEHALTE, default=broker.STANDARD_VORBEHALTE, key="angebot_vorbehalte"
+        )
+        begr = st.text_area("Begründung (optional, z. B. Sanierungsbedarf laut Besichtigung)", key="angebot_begr")
+        st.code(
+            broker.build_offer(
+                ss.prop.name, eur(preis, 0), vorb, f"{gueltig:%d.%m.%Y}" if gueltig else None, begr or None
+            ),
+            language=None,
+        )
+        st.caption("Wird nicht automatisch versendet.")
+
+
+def fristen_abschnitt() -> None:
+    """Termine nach dem Kauf (Abrechnung, Zinsbindung …) – vorher unter Prozess & Aufgaben."""
+    if not ss.prop:
+        st.info("Bitte ein Objekt laden.")
+    else:
+        kd = st.date_input("Kaufdatum / Besitzübergang", value=None, format="DD.MM.YYYY", key="kaufdatum")
+        rem = prozess.erinnerungen(ss.prop, kd, ss.ass.financing.zinsbindung_jahre)
+        st.dataframe(
+            pd.DataFrame([{"Termin": d.strftime("%d.%m.%Y"), "Was": t} for t, d in rem]),
+            hide_index=True,
+            width="stretch",
+        )
+        if ss.pid and st.button("Als Aufgaben übernehmen"):
+            for t, d in rem:
+                db.add_task(ss.pid, t, d.isoformat(), "Bestand", "erinnerung")
+            st.success("Übernommen.")

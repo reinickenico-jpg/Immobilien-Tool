@@ -36,3 +36,5 @@ def test_packaging_includes_runtime_files():
     spec = (pfade.programmordner() / "packaging" / "immobilien_tool.spec").read_text(encoding="utf-8")
     for datei in ('"app.py"', '"VERSION"', '"HILFE.md"', '"defaults.json"', '"examples.json"', '"config.toml"'):
         assert datei in spec, f"{datei} fehlt im Bauplan"
+    # app.py läuft als Datei, PyInstaller sieht deren Importe nicht: die Seiten müssen ausdrücklich hinein
+    assert 'collect_submodules("seiten")' in spec
