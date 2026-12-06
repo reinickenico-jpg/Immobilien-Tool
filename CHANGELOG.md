@@ -14,6 +14,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - Bilder (Grundriss, Fotos) und Excel-Dateien (`.xlsx`, z. B. eigene Kalkulation) werden angenommen und abgelegt.
 - **Nächste Schritte** nach dem Einlesen: gespeichertes Objekt, gescannte PDFs für claude.ai, Link zur Analyse.
 - **Objekte löschen** im Dashboard und unter *Laden & Neu* – mehrere auf einmal, nur mit Bestätigungshäkchen.
+- **Datenblatt-Erkennung erweitert:** Bundesland aus der Postleitzahl (als Annahme, Grenz-PLZ bleiben offen),
+  Wohnfläche ohne Bezeichnung („ca. 88,5 m²“, als Annahme), Stellplatz als eigene Einheit mit Miete und
+  Kaufpreisanteil, nicht umlagefähiges Hausgeld auch in der Form „davon ca. 171,00 € nicht umlagefähig“.
 
 ### Geändert
 - **Objekt erfassen übersichtlicher:** vier Reiter statt sieben. *Link & Dateien* fasst „URL“ und „Dateien & Links“
@@ -31,6 +34,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - Löschen entfernte nur das Objekt; Analysen, Aufgaben, Dokument-Einträge und Notizen blieben verwaist zurück.
 - Dieselbe Datei erneut hochgeladen erzeugte doppelte Dokument-Einträge; derselbe Ordner erneut eingelesen ein
   zweites Objekt.
+- Datenblatt: Die Adresse kam aus dem Briefkopf des Maklers statt aus der Zeile „Objekt …“.
+- „Sachsen-Anhalt“ im Text wurde als Bundesland „Sachsen“ erkannt (falscher Grunderwerbsteuersatz).
+- Datenblatt mit Stellplatz: Die Jahresmiete inkl. Stellplatz passte nicht zur Monatsmiete der Wohnung; die Wohnung
+  bekommt jetzt die Monatsmiete, der Stellplatz seine eigene.
 - Windows-Version: Das Dashboard brach mit „ModuleNotFoundError: No module named 'altair'“ ab, sobald ein Objekt
   gespeichert war. Das Diagramm „Diagramm-Kennzahl“ nutzt jetzt Plotly wie alle anderen Diagramme. Die Tests
   laufen die Seiten nun ohne die Pakete durch, die das Windows-Paket nicht enthält.

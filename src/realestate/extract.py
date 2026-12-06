@@ -16,7 +16,8 @@ from datetime import date
 from urllib.parse import urlparse
 
 from .config import BUNDESLAENDER
-from .models import Property, RentType, SourceEvidence, Status, Unit
+from .models import Property, RentType, SourceEvidence, Status, Unit, UnitType
+from .plz import bundesland_aus_plz
 
 USER_AGENT = "Mozilla/5.0 (compatible; eigentum-kaufen-mvp/0.1; private Einzelabfrage)"
 
@@ -73,6 +74,7 @@ def parse_de_number(s: str) -> float | None:
         return None
 
 
+STELLPLATZ_MIETE_MAX = 300  # €/Monat; darüber eher keine Stellplatzmiete (Fehlparse)
 MWST = 0.19  # Umsatzsteuer auf Maklerprovision (§ 12 UStG)
 NUM = r"(\d{1,3}(?:[.\s]\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)"
 # Zwischen Bezeichnung und Wert: Text ohne Ziffern, höchstens ein Zeilenumbruch. Aus Portalen kopierte Daten
@@ -106,6 +108,11 @@ FIELD_PATTERNS: list[tuple[str, str]] = [
     ("mindestprovision", rf"(?:mindestens|Mindestprovision|min\.){SEP}{NUM}\s*(?:€|EUR|Euro)"),
     ("hausgeld", rf"(?:Hausgeld|Wohngeld){SEP}{NUM}\s*(?:€|EUR|Euro)?"),  # Wohngeld = Hausgeld (WEG-Sprache)
     ("hausgeld_nu", rf"nicht[\s-]umlagef(?:ä|ae)hig{SEP}{NUM}\s*(?:€|EUR|Euro)"),
+    # „davon ca. 171,00 € nicht umlagefähig“ – Zahl vor der Angabe; PDFs trennen Wörter oft („nich t“)
+    ("hausgeld_nu_vorn", rf"davon\s*(?:ca\.?\s*)?{NUM}\s*(?:€|EUR|Euro)\s*nich\s?t[\s-]*umlage\s?f(?:ä|ae)hig"),
+    # Stellplatz: Kaufpreisanteil und Miete (PDF-Trennung „Stel lplatz“)
+    ("kaufpreis_stellplatz", rf"{NUM}\s*(?:€|EUR|Euro)\s*für\s*(?:den\s*)?(?:TG-?\s*)?Stel\s?l\s?platz"),
+    ("miete_stellplatz", rf"(?m)^\s*(?:SP|Stellplatz|TG-?Stellplatz|Garage)\b[ \t:]*{NUM}\s*(?:€|EUR|Euro)"),
     (
         "mieteinnahmen",
         rf"\b(?:Mieteinnahmen|Ist-?Miete|Kaltmiete|Nettokaltmiete|Miete(?=\s+(?:monatlich|mtl)))(?:\s*\(?(?:Ist|IST|p\.?\s?M\.?|monatlich|mtl\.?)\)?)?{SEP}{NUM}\s*(?:€|EUR|Euro)",
@@ -165,6 +172,91 @@ def _explicit_cold_rents(text: str) -> list[tuple[float, str]]:
     return result
 
 
+def num_text(wert: float) -> str:
+    return f"{wert:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".").removesuffix(",00")
+
+
+_WFL_ZEILE = re.compile(r"(?i)\b(?:Wohnung|ETW|Whg\.?|ges\.\s*W\.?|Wfl\.?)")
+_WFL_MIN, _WFL_MAX = 15, 400  # m² je Wohnung; außerhalb eher Grundstück, Gesamtanlage oder Fehlparse
+
+
+def _wohnflaeche_ohne_bezeichnung(text: str) -> tuple[float, str] | None:
+    """„Wohnung … ca. 88,5 m²“: nur wenn alle solchen Angaben übereinstimmen (sonst lieber keine Annahme)."""
+    werte: dict[float, str] = {}
+    for zeile in text.splitlines():
+        if not _WFL_ZEILE.search(zeile):
+            continue
+        for m in re.finditer(rf"{NUM}\s*(?:m²|m2|qm)\b", zeile):
+            v = parse_de_number(m.group(1))
+            if v is not None and _WFL_MIN <= v <= _WFL_MAX:
+                werte.setdefault(round(v, 1), re.sub(r"\s+", " ", zeile).strip()[:120])
+    if len(werte) != 1:
+        return None
+    return next(iter(werte.items()))
+
+
+def _adresse_aus_objektzeile(text: str) -> tuple[str, str] | None:
+    """Adresse aus „Objekt Ort – Stadtteil, Musterstraße 15“; Schreibweise ohne PDF-Trennung bevorzugen."""
+    zeile = re.search(r"(?im)^[ \t]*Objekt(?:adresse|anschrift)?\b[ \t:]*([^\n]+)", text)
+    if not zeile:
+        return None
+    muster = FIELD_PATTERNS[[k for k, _ in FIELD_PATTERNS].index("adresse")][1]
+    m = re.search(muster, zeile.group(1).rstrip() + "\n", re.MULTILINE)
+    if not m:
+        return None
+    kandidat = re.sub(r"[ \t]+", " ", m.group(1)).strip()
+    alle = {re.sub(r"[ \t]+", " ", x.group(1)).strip() for x in re.finditer(muster, text, re.MULTILINE)}
+    gleich = [a for a in alle if a.replace(" ", "") == kandidat.replace(" ", "")] or [kandidat]
+    return min(gleich, key=lambda a: (a.count(" "), a)), re.sub(r"\s+", " ", zeile.group(0)).strip()[:160]
+
+
+def _stellplatz_trennen(prop, units, n, num, found, ev, hinweise, quelle, abruf) -> None:  # noqa: ANN001, PLR0913
+    """Stellplatz getrennt ausweisen: Kaufpreisanteil als Hinweis/Beleg, Miete als eigene Einheit (nur bei 1 WE)."""
+    kp_sp = num("kaufpreis_stellplatz")
+    if kp_sp and prop.kaufpreis and kp_sp < prop.kaufpreis:
+        ev.append(
+            SourceEvidence(
+                feld="kaufpreis_stellplatz",
+                wert=str(kp_sp),
+                status=Status.BELEGT,
+                quelle=quelle,
+                abrufdatum=abruf,
+                auszug=found["kaufpreis_stellplatz"][1],
+            )
+        )
+        hinweise.append(
+            f"Kaufpreis enthält {num_text(kp_sp)} € für den Stellplatz (Wohnung {num_text(prop.kaufpreis - kp_sp)} €) – "
+            "im Kaufvertrag getrennt ausweisen lassen."
+        )
+    sp_miete = num("miete_stellplatz")
+    if n != 1 or not units or sp_miete is None or not 0 < sp_miete < STELLPLATZ_MIETE_MAX:
+        return
+    we = units[0]
+    monat = num("mieteinnahmen")
+    if we.ist_miete is not None and monat is not None and abs(we.ist_miete - (monat + sp_miete)) < 1:
+        we.ist_miete = monat  # Jahresmiete enthielt den Stellplatz – Wohnung und Stellplatz trennen
+        hinweise[:] = [h for h in hinweise if not h.startswith("Miete als Jahreswert")]
+    units.append(
+        Unit(
+            bezeichnung="Stellplatz",
+            typ=UnitType.STELLPLATZ,
+            vermietet=we.vermietet,
+            ist_miete=sp_miete,
+            mietart=RentType.UNKLAR,
+        )
+    )
+    ev.append(
+        SourceEvidence(
+            feld="Stellplatz.ist_miete",
+            wert=str(sp_miete),
+            status=Status.BELEGT,
+            quelle=quelle,
+            abrufdatum=abruf,
+            auszug=found["miete_stellplatz"][1],
+        )
+    )
+
+
 def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date | None = None) -> Extracted:
     """Regelbasierte Extraktion. Liefert Werte nur mit Beleg (Textauszug)."""
     abruf = abruf or date.today()
@@ -215,6 +307,22 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         hinweise.append("Kaufpreis < 1.000 € erkannt – vermutlich Fehlparse, verworfen.")
         prop.kaufpreis = None
     wfl = num("wohnflaeche")
+    if wfl is None:
+        treffer = _wohnflaeche_ohne_bezeichnung(text)
+        if treffer:
+            wfl, auszug = treffer
+            ev.append(
+                SourceEvidence(
+                    feld="wohnflaeche",
+                    wert=str(wfl),
+                    status=Status.ANGENOMMEN,
+                    quelle=quelle,
+                    abrufdatum=abruf,
+                    auszug=auszug,
+                    hinweis="Fläche ohne die Bezeichnung „Wohnfläche“ gefunden – bestätigen.",
+                )
+            )
+            hinweise.append(f"Wohnfläche {num_text(wfl)} m² aus „{auszug[:60]}“ übernommen – bitte prüfen.")
     prop.angegebene_wohnflaeche_gesamt = wfl
     if "provisionsfrei" in found:
         prop.provisionsfrei = True
@@ -249,11 +357,36 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         prop.denkmal = True
     if "erbbaurecht" in found:
         prop.erbbaurecht = True
-    for bl in BUNDESLAENDER:
-        if re.search(rf"\b{re.escape(bl)}\b", text):
+    objekt_adresse = _adresse_aus_objektzeile(text)
+    if objekt_adresse:
+        # Makler-Datenblätter: oben steht der Briefkopf des Maklers/der Verwaltung, das Objekt in der Zeile „Objekt …“
+        prop.adresse, auszug = objekt_adresse
+        hinweise[:] = [h for h in hinweise if not h.startswith("adresse:")]
+        ev[:] = [e for e in ev if e.feld != "adresse"]
+        ev.append(
+            SourceEvidence(
+                feld="adresse", wert=prop.adresse, status=Status.BELEGT, quelle=quelle, abrufdatum=abruf, auszug=auszug
+            )
+        )
+    # längste Namen zuerst und ohne Bindestrich danach: sonst wird „Sachsen-Anhalt“ als „Sachsen“ erkannt
+    for bl in sorted(BUNDESLAENDER, key=len, reverse=True):
+        if re.search(rf"\b{re.escape(bl)}(?![-\w])", text):
             prop.bundesland = bl
             ev.append(SourceEvidence(feld="bundesland", wert=bl, status=Status.BELEGT, quelle=quelle, abrufdatum=abruf))
             break
+    if prop.bundesland is None and (bl := bundesland_aus_plz(prop.plz)):
+        prop.bundesland = bl
+        ev.append(
+            SourceEvidence(
+                feld="bundesland",
+                wert=bl,
+                status=Status.ANGENOMMEN,
+                quelle=quelle,
+                abrufdatum=abruf,
+                hinweis=f"aus PLZ {prop.plz} abgeleitet (PLZ-Gebiete folgen nicht exakt den Landesgrenzen)",
+            )
+        )
+        hinweise.append(f"Bundesland {bl} aus PLZ {prop.plz} abgeleitet – bitte prüfen (Grunderwerbsteuer).")
 
     n = int(found["einheiten"][0]) if "einheiten" in found else 1
     if n > 50:
@@ -281,6 +414,8 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         hinweise.append("Mögliche Teilvermietung – Vermietungsstatus je Einheit prüfen.")
     hg = num("hausgeld")
     hg_nu = num("hausgeld_nu")
+    if hg_nu is None:
+        hg_nu = num("hausgeld_nu_vorn")
     soll = num("soll_miete")
     zimmer = num("zimmer") if "zimmer" in found else num("zimmer_vorn")
     if zimmer is not None and not 0.5 <= zimmer <= 20:
@@ -354,6 +489,7 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
             hinweise.append("Einzelmieten nicht vollständig eindeutig zugeordnet – bitte ergänzen.")
     elif len(cold_values) > 1:
         hinweise.append("Mehrere unterschiedliche Kaltmieten gefunden – Miete bitte prüfen und eintragen.")
+    _stellplatz_trennen(prop, units, n, num, found, ev, hinweise, quelle, abruf)
     if miete is not None:
         prop.angegebene_miete_gesamt = miete
         if any(u.mietart == RentType.UNKLAR for u in units if u.ist_miete is not None):
