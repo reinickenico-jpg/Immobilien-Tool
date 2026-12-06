@@ -46,6 +46,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - Hilfe: neue Tabelle „Welcher Weg beim Erfassen?“.
 
 ### Behoben
+- Die Seitenleiste zeigte direkt nach dem Laden oder Einlesen eines Objekts noch „Noch kein Objekt geladen“ (erst
+  nach dem nächsten Klick stimmte sie). Sie wird jetzt nach der Seite gefüllt.
 - Ein Makler-Datenblatt mit Energiekennwert wurde als „Energieausweis“ eingeordnet und der „Verkaufspreis“ nicht
   erkannt – das Objekt blieb ohne Kaufpreis. Erkannt werden jetzt auch „Wohngeld“ (= Hausgeld), „Miete monatlich“
   und Provision „zzgl. 19 % MwSt.“ (brutto übernommen).

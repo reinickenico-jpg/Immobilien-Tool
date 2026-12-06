@@ -81,9 +81,9 @@ navigation = st.navigation(
     {gruppe: [SEITEN_OBJ[s.titel] for s in liste] for gruppe, liste in design.NAVIGATION.items()}, expanded=True
 )
 
-seitenleiste()
-
+leiste = st.sidebar.container()  # Platz direkt unter der Navigation, gefüllt nach der Seite
 navigation.run()
+seitenleiste(leiste)
 
 st.divider()
 

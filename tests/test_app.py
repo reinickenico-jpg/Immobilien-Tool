@@ -181,3 +181,15 @@ def test_datenbank_folgt_dem_datenordner(tmp_path, monkeypatch):
     for name in ("a", "b"):
         monkeypatch.setenv("IMMO_DATEN", str(tmp_path / name))
         assert db.path == tmp_path / name / "immo.sqlite"
+
+
+def test_seitenleiste_zeigt_frisch_geladenes_objekt_sofort(tmp_path, monkeypatch):
+    """Fix: nach „Beispiel laden“ stand in der Seitenleiste bis zum nächsten Klick „Noch kein Objekt geladen“."""
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
+    offline_machen(monkeypatch)
+    at = st_testing.AppTest.from_file(APP, default_timeout=120).run()
+    seite_oeffnen(at, "Objekt erfassen")
+    [b for b in at.button if b.label == "Beispiel laden"][0].click().run()
+    seitenleiste = at.sidebar
+    assert not any("Noch kein Objekt geladen" in i.value for i in seitenleiste.info)
+    assert any(at.session_state["prop"].name in m.value for m in seitenleiste.markdown)

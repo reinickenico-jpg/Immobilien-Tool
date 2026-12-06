@@ -163,9 +163,12 @@ SEITEN = [s.titel for s in design.seiten()]  # Reihenfolge und Gruppen: realesta
 LOGO, LOGO_ICON = ROOT / "assets" / "logo.svg", ROOT / "assets" / "logo_icon.svg"
 
 
-def seitenleiste() -> None:
-    """Arbeitsbereich unter der Navigation: aktuelles Objekt, fällige Aufgaben, Meldungen, Stand."""
-    with st.sidebar:
+def seitenleiste(ziel=None) -> None:  # noqa: ANN001 – Streamlit-Container
+    """Arbeitsbereich unter der Navigation: aktuelles Objekt, fällige Aufgaben, Meldungen, Stand.
+
+    ``ziel``: vorab reservierter Platz in der Seitenleiste. app.py füllt ihn erst nach der Seite, damit ein im selben
+    Lauf geladenes Objekt sofort erscheint (vorher stand nach „Beispiel laden“ noch „Noch kein Objekt geladen“)."""
+    with ziel if ziel is not None else st.sidebar:
         if ss.prop:
             with st.container(border=True):
                 st.caption("AKTUELLES OBJEKT")
