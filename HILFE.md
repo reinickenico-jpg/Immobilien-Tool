@@ -48,7 +48,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 |---|---|---|
 | 🔗 Link & Dateien | fast immer | Ein oder mehrere Links und/oder beliebig viele Dateien (PDF, Word, Excel, TXT, HTML, E-Mail, Bilder) – auch ein **ganzer Objektordner als ZIP oder RAR**, auch gemischt. Ein einzelner Link läuft mit Fortschritt und Quellenbelegen. Das Tool erkennt selbst, ob eine Datei ein Exposé (→ Objektdaten) oder eine Unterlage ist (→ Risikoprüfung beim Objekt). Link plus Dateien: Die Dateien landen beim Objekt aus dem Link; ein Exposé-PDF ergänzt nur fehlende Werte. |
 | 📋 Text einfügen | Seite gesperrt, keine Datei zur Hand | Inserats- oder Exposé-Text kopieren und einfügen; mit dem Link als Quelle wird er dem gespeicherten Inserat zugeordnet. |
-| 🤖 KI über claude.ai | eingescanntes PDF, Fotos, Screenshots, unübersichtliche Mietlisten | Das Tool gibt dir einen Auftragstext. Du fügst ihn auf claude.ai in einen neuen Chat ein, hängst das Exposé an und kopierst Claudes Antwort zurück. Läuft über dein Claude-Abo, ohne Zusatzkosten; das Tool selbst schickt nichts an eine KI. |
+| 🤖 KI über claude.ai | eingescannte Unterlagen, alle Unterlagen auf Risiken prüfen, Fotos, Screenshots, unübersichtliche Mietlisten | Das Tool gibt dir einen Auftragstext. Du fügst ihn auf claude.ai in einen neuen Chat ein, hängst das Exposé an und kopierst Claudes Antwort zurück. Läuft über dein Claude-Abo, ohne Zusatzkosten; das Tool selbst schickt nichts an eine KI. |
 | 💾 Laden & Neu | selten | gespeichertes Objekt laden oder löschen, leeres Objekt von Hand anlegen, historische Beispiele laden |
 
 Ist ein Inserat schon gespeichert, wird nie still überschrieben: Lücken werden ergänzt, Widersprüche entscheidest du
@@ -85,8 +85,9 @@ je Feld.
 | `TE` | Teilungserklärung |
 | `EA` | Energieausweis |
 
-Gescannte PDFs stehen in der Tabelle als „abgelegt, nicht ausgewertet (kein Text)“. Den Inhalt liest du kostenlos
-über **KI über claude.ai** aus.
+Gescannte PDFs (z. B. eingescannte Protokolle) haben keinen Text; in der Tabelle steht dann „abgelegt, nicht
+ausgewertet (kein Text)“. Ausgewertet werden sie kostenlos von Claude über dein Abo – siehe „Unterlagen von Claude
+auswerten lassen“ unten.
 
 **Mietvertrag:** Gelesen werden Nettokaltmiete (bzw. Grundmiete), Mietbeginn, Vertragsart (unbefristet, befristet,
 Staffel-, Indexmiete) und Wohnfläche. Das Tool **füllt nur Lücken** der passenden Wohnung: bei einer Wohnung immer
@@ -679,6 +680,51 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
   ⚠️ *abweichend* heißt: ab 1 % Unterschied (Beträge) bzw. 0,1 Prozentpunkten (Sätze). Dann prüfen, welcher Wert
   stimmt – z. B. alter Kaufpreis, anderer Grunderwerbsteuersatz oder Nebenkosten selbst bezahlt statt finanziert.
   *offen* heißt: dem Tool fehlt der Wert noch (z. B. Mieten nicht belegt).
+
+## Unterlagen von Claude auswerten lassen (kostenlos)
+
+Claude liest **alle** Unterlagen – auch eingescannte Protokolle – und meldet, was Geld kostet oder gut ist:
+Rücklage hoch oder gering, Sonderumlagen und Sonderzahlungen, Hausgelderhöhungen, hohe Kosten, geplante
+Sanierungen, Rechtsstreit, Leerstand, aber auch erledigte Sanierungen oder eine solide Rücklage. Das läuft über
+**dein Claude-Abo auf claude.ai – ohne Zusatzkosten**. Das Tool selbst schickt nichts an eine KI.
+
+**So geht’s** (*Objekt erfassen → KI über claude.ai → Unterlagen → Stärken & Risiken*):
+1. Unterlagen zuerst unter **Link & Dateien** hochladen (z. B. das ganze Archiv).
+2. **Unterlagen-Paket erstellen** und herunterladen: alle PDFs des Objekts in einer Datei, mit einem Lesezeichen je
+   Originaldatei. Mehr als 100 Seiten oder 30 MB werden auf mehrere Teile verteilt (einstellbar unter
+   `config/defaults.json → ki_paket`) – claude.ai liest PDFs bis etwa 100 Seiten vollständig, auch Scans. Bilder,
+   Word- und Excel-Dateien nennt das Tool; hänge sie zusätzlich an.
+3. Den Auftragstext kopieren, auf **claude.ai** in einen neuen Chat einfügen und das Paket anhängen.
+4. Claudes Antwort komplett kopieren, einfügen → **Übernehmen**.
+
+**Was danach passiert:** Jeder Fund erscheint unter *Analyse → Risiken → Stärken & Risiken* – positive als ✅,
+kritische als ⚠️, jeweils mit Zitat aus den Unterlagen. Rücklagenstand, Zuführung, Volumen der Maßnahmen und eine
+beschlossene Erhöhung fließen in die Rücklagen-Bewertung (siehe nächster Abschnitt). Was Claude nicht findet, bleibt
+„unbekannt“ – nie 0. Zahlen von Claude sind gelesen, nicht geprüft: wichtige Beträge am Original nachsehen.
+
+## Was das Tool aus WEG-Unterlagen liest (Protokolle, Wirtschaftsplan)
+
+| Angabe | Beispiel im Dokument | Wo es erscheint |
+|---|---|---|
+| Stand der Erhaltungsrücklage (ganze WEG) | „Gesamtrücklage 941.296,00 € per 17.09.2024“ | *Stärken & Risiken*: anteilig je m², bewertet |
+| Zuführung zur Rücklage pro Jahr | Wirtschaftsplan: „Vorschuss zur Erhaltungsrücklage 180.000,00“ | *Stärken & Risiken*: anteilig €/m² und Jahr |
+| Volumen geplanter Maßnahmen | „Gesamtvolumen von ca. 4.400.000,00 €“ | *Stärken & Risiken*: Lücke zur Rücklage |
+| Erhöhung der Zuführung beschlossen | Beschlussantrag „Erhöhung … Zuführung“ + „Annahme“ | Hinweis: Hausgeld steigt |
+| Sonderumlagen, Rechtsstreit, Hausgeldrückstände, Sanierungen | Stichworte im Text | *Stärken & Risiken* und *Risiken → Funde* |
+
+Das Tool liest diese Angaben selbst aus Unterlagen mit Text. Bei Scans liefert sie die Auswertung über claude.ai
+(Abschnitt oben).
+
+- Liegen mehrere Unterlagen vor, gilt der **jüngste** Rücklagenstand und das **größte** genannte Maßnahmenvolumen
+  (vorsichtig gerechnet).
+- **Anteil deines Objekts:** nach Miteigentumsanteilen, wenn sie für alle Wohnungen eingetragen sind und die
+  Gesamtzahl (z. B. „/100.000stel“) in den Unterlagen steht. Sonst grob nach Kopfanteil (z. B. 1 von 127 Einheiten) –
+  das steht dann dabei.
+- **Lücke** = genannte Maßnahmen minus Rücklage. Ist sie positiv, sind Sonderumlage oder höheres Hausgeld
+  wahrscheinlich: Finanzierungsbeschluss und Kaufvertrag prüfen (wer zahlt beschlossene Umlagen?).
+- Bewertet wird mit denselben Faustwerten wie bei eigenen Angaben (Rücklage je m², Zuführung je m² und Jahr). Was du
+  im Formular selbst einträgst, hat Vorrang.
+- Gesperrt gesetzte Ziffern in Wirtschaftsplänen („1  8  0 . 0 0 0“) werden zusammengeführt.
 
 ## Erhaltungssatzung und Sanierungsgebiet (Städtebaurecht)
 

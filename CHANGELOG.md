@@ -7,6 +7,15 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Unterlagen von Claude auswerten lassen – kostenlos über das eigene Abo:** Unter *KI über claude.ai* erstellt das
+  Tool ein Unterlagen-Paket (alle PDFs des Objekts, auch Scans, in einer Datei mit Lesezeichen; Teile ab 100 Seiten
+  oder 30 MB, einstellbar unter `ki_paket`). Der Auftrag fragt gezielt nach Rücklage, Sonderumlagen, Kosten,
+  Sanierungen und Positivem; Funde und Kennzahlen der Antwort fließen in *Stärken & Risiken*. Ältere Antworten ohne
+  die neuen Felder bleiben gültig.
+- **WEG-Unterlagen in Stärken & Risiken:** Rücklagenstand (jüngster), Zuführung laut Wirtschaftsplan, Volumen geplanter
+  Maßnahmen und beschlossene Erhöhungen werden gelesen und anteilig bewertet; eine Lücke zwischen Maßnahmen und
+  Rücklage erscheint als Risiko (Sonderumlage/höheres Hausgeld wahrscheinlich), eine ausreichende Rücklage als Stärke.
+- Wirtschaftspläne mit gesperrt gesetzten Ziffern („1  8  0 . 0 0 0“) werden lesbar.
 - **Preisatlas-Karte:** Auswahl „Farbe nach“ (Bruttorendite, Kaufpreis €/m², Miete €/m²). Die Rendite erscheint in
   Ampelstufen nach den Grenzen aus den Einstellungen, mit Stufe und Anzahl in der Legende. Einträge ohne Koordinaten
   werden genannt; ihre Ortsmittelpunkte lassen sich auf Knopfdruck über OpenStreetMap nachschlagen (nur PLZ und Ort,

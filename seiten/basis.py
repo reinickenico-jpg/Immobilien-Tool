@@ -27,6 +27,7 @@ from realestate import (
     prozess,
     risiken,
     weg,
+    wegunterlagen,
 )
 from realestate.config import (
     ROOT,
@@ -233,7 +234,7 @@ def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) 
     alle += [dict(f.__dict__, datei=sicher, typ=aw.typ) for f in aw.funde]
     db.kv_set(f"dokfunde:{pid}", alle)
     kz = db.kv_get(f"dokkennzahlen:{pid}", {}) or {}
-    kz.update({k: v for k, v in aw.kennzahlen.items()})
+    kz = wegunterlagen.zusammenfuehren(kz, aw.kennzahlen)  # jüngster Rücklagenstand, größte Angaben
     db.kv_set(f"dokkennzahlen:{pid}", kz)
     return aw
 
@@ -273,7 +274,8 @@ def risiko_punkte(prop: Property, A) -> list:  # noqa: ANN001
     funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
     rech = (recherche_laden(prop) or {}).get("daten")
     weg_a = weg.auswerten(weg_laden(ss.pid), ss.ass.financing.liquiditaetsreserve) if ss.pid else None
-    return risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a)
+    kz = db.kv_get(f"dokkennzahlen:{ss.pid}", {}) if ss.pid else {}
+    return risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a, kz or None)
 
 
 def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001

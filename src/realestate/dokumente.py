@@ -2,7 +2,8 @@
 
 Unterstützt: PDF (Text), DOCX, XLSX (Zellinhalte), TXT/MD/CSV, HTML, E-Mail (.eml). Bilder (Grundrisse, Fotos)
 werden nur abgelegt (kein Text, keine Texterkennung). Gescannte PDFs ohne Textebene liefern
-keinen Text; dafür gibt es die kostenlose Auslese über das eigene Claude-Abo (siehe ``ki.prompt_*``).
+keinen Text; dafür gibt es die kostenlose Auslese über das eigene Claude-Abo (``ki.prompt_dokumente``,
+Paket aus ``unterlagenpaket``).
 
 Die Risikosuche ist ein Stichwort-Scanner mit Beleg (Textauszug). Er ersetzt nicht das Lesen der
 Unterlagen, findet aber typische Warnsignale in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen,
@@ -19,6 +20,7 @@ import zipfile
 from dataclasses import asdict, dataclass, field
 from email import policy
 
+from . import wegunterlagen
 from .extract import parse_de_number
 
 MAX_ZEICHEN = 2_000_000
@@ -42,7 +44,7 @@ def text_aus_datei(dateiname: str, daten: bytes) -> str:
     if endung == "pdf":
         from .extract import pdf_text
 
-        return pdf_text(daten, max_seiten=300)[:MAX_ZEICHEN]
+        return gesperrte_ziffern_zusammenfuehren(pdf_text(daten, max_seiten=300))[:MAX_ZEICHEN]
     if endung == "docx":
         return _docx_text(daten)[:MAX_ZEICHEN]
     if endung in ("html", "htm"):
@@ -58,6 +60,16 @@ def text_aus_datei(dateiname: str, daten: bytes) -> str:
     if endung in ("txt", "md", "csv", "json", "xml", ""):
         return _decode(daten)[:MAX_ZEICHEN]
     raise DokumentFehler(f"Dateityp .{endung} wird nicht unterstützt (PDF, Word, Excel, TXT, HTML, E-Mail, Bilder).")
+
+
+_GESPERRT = re.compile(r"(?<![\d.,])\d(?:  [\d.,]){3,}(?![\d.,])")
+
+
+def gesperrte_ziffern_zusammenfuehren(text: str) -> str:
+    """„1  8  0  .  0  0  0  ,  0  0“ → „180.000,00“ (Wirtschaftspläne mit gesperrt gesetzten Ziffern).
+
+    Nur Ziffernfolgen mit genau zwei Leerzeichen dazwischen – normale Tabellen („1 2 3“) bleiben unverändert."""
+    return _GESPERRT.sub(lambda m: m.group(0).replace("  ", ""), text)
 
 
 def ist_bild(dateiname: str) -> bool:
@@ -334,7 +346,7 @@ class DokumentAuswertung:
     typ: str
     zeichen: int
     funde: list[Fund] = field(default_factory=list)
-    kennzahlen: dict[str, float | str] = field(default_factory=dict)
+    kennzahlen: dict[str, float | str | bool] = field(default_factory=dict)
     links: list[str] = field(default_factory=list)
     hinweise: list[str] = field(default_factory=list)
 
@@ -441,10 +453,14 @@ def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = Non
         )
         return a
     if len(text.strip()) < MIN_TEXT:
-        a.hinweise.append("Kaum Text gefunden (gescanntes PDF?). Kostenlos: Text über claude.ai auslesen lassen.")
+        a.hinweise.append(
+            "Kaum Text gefunden (gescanntes PDF). Kostenlos auswerten: unter „KI über claude.ai“ das "
+            "Unterlagen-Paket bei claude.ai hochladen und die Antwort einfügen."
+        )
         return a
     a.funde = risiken_suchen(text)
     a.kennzahlen = kennzahlen_suchen(text)
+    a.kennzahlen.update(wegunterlagen.auslesen(text))
     a.links = links_suchen(text)
     return a
 

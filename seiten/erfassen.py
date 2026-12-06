@@ -20,6 +20,8 @@ from realestate import (
     ki,
     marktdaten,
     mietvertrag,
+    unterlagenpaket,
+    wegunterlagen,
 )
 from realestate.config import (
     BUNDESLAENDER,
@@ -249,7 +251,7 @@ def naechste_schritte(zeilen: list[dict]) -> None:
     if gescannt:
         schritte.append(
             f"{len(gescannt)} gescannte PDF(s) ohne Text ({', '.join(gescannt)[:160]}): im Reiter **KI über claude.ai** "
-            "→ *Unterlagen → Risiken* auslesen lassen."
+            "→ *Unterlagen → Stärken & Risiken* das Unterlagen-Paket auswerten lassen (kostenlos)."
         )
     if unterlagen:
         schritte.append("Funde aus den Unterlagen: *Analyse → Risiken → Stärken & Risiken*.")
@@ -384,26 +386,118 @@ def dateien_einlesen(files: list, zeilen: list[dict]) -> list[str]:  # noqa: ANN
     return neue_links
 
 
-def ki_kostenlos_tab() -> None:
-    st.markdown(
-        "**Kostenlos über dein Claude-Abo – ohne API-Kosten.** So geht’s:\n"
-        "1. Unten auswählen, was ausgelesen werden soll, und den Auftragstext kopieren (Symbol oben rechts im Kasten).\n"
-        "2. Auf **claude.ai** einen neuen Chat öffnen, den Text einfügen und Exposé/Unterlagen (PDF, Fotos, Screenshots) anhängen.\n"
-        "3. Claudes Antwort komplett kopieren und unten einfügen → **Übernehmen**."
+def unterlagen_paket_bereich() -> None:
+    """Alle abgelegten PDFs des Objekts als eine (oder wenige) PDF für claude.ai – nichts wird hochgeladen."""
+    docs = db.documents(ss.pid) if ss.pid else []
+    if not docs:
+        st.info(
+            "Noch keine Unterlagen an diesem Objekt. Lade sie zuerst unter **Link & Dateien** hoch – dann erstellt das "
+            "Tool hier ein Paket zum Hochladen. Oder hänge die Dateien auf claude.ai direkt an.",
+            icon=":material/info:",
+        )
+        return
+    st.caption(f"{len(docs)} Unterlage(n) am Objekt „{ss.prop.name}“ abgelegt.")
+    if st.button("Unterlagen-Paket erstellen", icon=":material/picture_as_pdf:"):
+        dateien = []
+        for d in sorted(docs, key=lambda d: d["dateiname"]):
+            pfad = Path(d["pfad"])
+            if pfad.is_file():
+                dateien.append((d["dateiname"], pfad.read_bytes()))
+        name = betrieb.sicherer_dateiname(f"Unterlagen {ss.prop.name}", "Unterlagen")
+        ss.ki_paket = (ss.pid, unterlagenpaket.erstellen(dateien, name))
+    paket_pid, paket = ss.get("ki_paket") or (None, None)
+    if paket is None or paket_pid != ss.pid:
+        return
+    if paket.teile:
+        st.success(
+            f"{len(paket.enthalten)} PDF(s) mit {paket.seiten} Seiten in {len(paket.teile)} Datei(en) "
+            "zusammengefasst – auf claude.ai alle anhängen."
+        )
+        for dateiname, daten in paket.teile:
+            st.download_button(
+                f"{dateiname} herunterladen",
+                daten,
+                file_name=dateiname,
+                mime="application/pdf",
+                icon=":material/download:",
+                key=f"ki_paket_{dateiname}",
+            )
+    if paket.zusaetzlich:
+        st.info(
+            "Zusätzlich selbst anhängen (keine PDFs): " + ", ".join(paket.zusaetzlich), icon=":material/attach_file:"
+        )
+    for f in paket.fehler:
+        st.warning(f, icon=":material/warning:")
+
+
+def ki_dokumente_uebernehmen(antwort: str) -> None:
+    """claude.ai-Antwort zu Unterlagen: Funde und Kennzahlen an das Objekt hängen (fließen in Stärken & Risiken)."""
+    d = ki.antwort_einlesen(antwort, ki.KiDokumente)
+    pid = ss.pid or save_current()
+    alle = [f for f in (db.kv_get(f"dokfunde:{pid}", []) or []) if f.get("datei") != "claude.ai"]
+    alle += [
+        {
+            "kategorie": f.kategorie,
+            "schwere": f.schwere,
+            "erklaerung": f.beschreibung,
+            "auszug": f.zitat or "",
+            "betrag": f.betrag_eur,
+            "datei": "claude.ai",
+            "typ": "KI",
+        }
+        for f in d.funde
+    ]
+    db.kv_set(f"dokfunde:{pid}", alle)
+    kz_neu = ki.dokumente_kennzahlen(d)
+    if kz_neu:
+        kz = wegunterlagen.zusammenfuehren(db.kv_get(f"dokkennzahlen:{pid}", {}) or {}, kz_neu)
+        db.kv_set(f"dokkennzahlen:{pid}", kz)
+    positiv = sum(1 for f in d.funde if f.schwere == 0)
+    kritisch = sum(1 for f in d.funde if f.schwere >= 2)
+    st.success(
+        f"{len(d.funde)} Funde übernommen ({positiv} positiv, {kritisch} zu prüfen oder kritisch). "
+        "Alles steht jetzt unter **Analyse → Risiken → Stärken & Risiken**."
     )
+    if d.fazit:
+        st.markdown(f"**Fazit von Claude:** {d.fazit}")
+    if not kz_neu:
+        st.info("Keine Rücklagen- oder Maßnahmenzahlen in der Antwort – die Rücklage bleibt „unbekannt“.")
+
+
+def ki_kostenlos_tab() -> None:
     art = st.radio(
         "Was soll ausgelesen werden?",
-        ["Exposé → Objektdaten", "Unterlagen → Risiken (WEG, Wirtschaftsplan …)"],
+        ["Unterlagen → Stärken & Risiken (WEG, Wirtschaftsplan …)", "Exposé → Objektdaten"],
         horizontal=True,
     )
-    if art.startswith("Exposé"):
-        st.code(ki.prompt_expose(), language=None)
-    else:
+    unterlagen = art.startswith("Unterlagen")
+    st.markdown(
+        "**Kostenlos über dein Claude-Abo – ohne API-Kosten.** Das Tool schickt selbst nichts an eine KI. So geht’s:\n"
+        + (
+            "1. **Unterlagen-Paket erstellen** und herunterladen – alle PDFs des Objekts (auch eingescannte) in einer "
+            "Datei.\n"
+            if unterlagen
+            else ""
+        )
+        + f"{2 if unterlagen else 1}. Den Auftragstext kopieren (Symbol oben rechts im Kasten).\n"
+        f"{3 if unterlagen else 2}. Auf **claude.ai** einen neuen Chat öffnen, den Text einfügen und "
+        + ("das Paket anhängen." if unterlagen else "Exposé (PDF, Fotos, Screenshots) anhängen.")
+        + f"\n{4 if unterlagen else 3}. Claudes Antwort komplett kopieren und unten einfügen → **Übernehmen**."
+    )
+    if unterlagen:
+        if not ss.prop:
+            st.info("Bitte zuerst ein Objekt laden oder anlegen.", icon=":material/info:")
+            return
+        unterlagen_paket_bereich()
         st.code(ki.prompt_dokumente(), language=None)
+    else:
+        st.code(ki.prompt_expose(), language=None)
     antwort = st.text_area("Antwort von claude.ai hier einfügen", height=200, key="ki_antwort")
     if knopf("Übernehmen", antwort, "Bitte zuerst die Antwort von claude.ai einfügen.", type="primary"):
         try:
-            if art.startswith("Exposé"):
+            if unterlagen:
+                ki_dokumente_uebernehmen(antwort)
+            else:
                 data = ki.antwort_einlesen(antwort, ki.KiExpose)
                 prop, hinweise = ki.ki_zu_property(data, "claude.ai (Abo)")
                 for h in hinweise:
@@ -411,31 +505,6 @@ def ki_kostenlos_tab() -> None:
                 set_current(prop, None)
                 autosave("Import claude.ai")
                 st.success(f"{len(prop.units)} Einheit(en) übernommen – bitte unten prüfen.")
-            else:
-                if not ss.prop:
-                    st.error("Bitte zuerst ein Objekt laden oder anlegen.")
-                    return
-                d = ki.antwort_einlesen(antwort, ki.KiDokumente)
-                pid = ss.pid or save_current()
-                alle = [f for f in (db.kv_get(f"dokfunde:{pid}", []) or []) if f.get("datei") != "claude.ai"]
-                alle += [
-                    {
-                        "kategorie": f.kategorie,
-                        "schwere": f.schwere,
-                        "erklaerung": f.beschreibung,
-                        "auszug": f.zitat or "",
-                        "betrag": f.betrag_eur,
-                        "datei": "claude.ai",
-                        "typ": "KI",
-                    }
-                    for f in d.funde
-                ]
-                db.kv_set(f"dokfunde:{pid}", alle)
-                if d.ruecklage_stand_eur is not None and ss.prop.weg_ruecklage_bestand is None:
-                    st.info(
-                        f"Rücklagenstand laut Unterlagen (gesamte WEG): {eur(d.ruecklage_stand_eur, 0)} – anteilig im Formular eintragen."
-                    )
-                st.success(f"{len(d.funde)} Funde übernommen. Fazit: {d.fazit}")
         except ki.KiFehler as exc:
             st.error(str(exc))
     with st.expander("Optional: automatisch mit eigenem API-Schlüssel (kostenpflichtig)"):
