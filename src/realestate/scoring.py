@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from . import design
 from .config import ampel_thresholds, ziele
 from .finance import FinanceResult
 from .models import Property
@@ -70,7 +71,13 @@ def ampel(wert: float | None, key: str) -> str:
     return "rot"
 
 
-AMPEL_EMOJI = {"gruen": "🟢", "gelb": "🟡", "orange": "🟠", "rot": "🔴", "grau": "⚪"}
+AMPEL_STATUS = {
+    "gruen": design.OK,
+    "gelb": design.KNAPP,
+    "orange": design.WARNUNG,
+    "rot": design.RISIKO,
+    "grau": design.OFFEN,
+}
 
 ENERGIE_PUNKTE = {"A+": 5, "A": 5, "B": 4, "C": 4, "D": 3, "E": 3, "F": 2, "G": 1, "H": 1}
 

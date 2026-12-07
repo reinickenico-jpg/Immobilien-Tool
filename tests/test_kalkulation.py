@@ -104,4 +104,4 @@ def test_analyse_dokumente_zeigt_bild_und_vergleich(tmp_path, monkeypatch):
     assert any("Bilder und Grundrisse (2)" in m.value for m in at.markdown)
     assert any("foto.heic" in c.value for c in at.caption)  # ohne Vorschau, aber genannt
     tabelle = at.dataframe[-1].value
-    assert "⚠️ abweichend" in set(tabelle[""]) and "Musterwohnung!B5" in set(tabelle["Zelle"])
+    assert "! abweichend" in set(tabelle[""]) and "Musterwohnung!B5" in set(tabelle["Zelle"])

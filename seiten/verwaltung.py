@@ -16,6 +16,7 @@ from realestate import (
     broker,
     checklists,
     cockpit,
+    design,
     fokus,
     household,
     ki,
@@ -75,16 +76,17 @@ def page_checklists() -> None:
                 for iid, text, prio, tipp in items:
                     if only_high and prio != "hoch":
                         continue
-                    label = ("🔴 " if prio == "hoch" else "") + text
+                    label = (design.marke(design.RISIKO) + " " if prio == "hoch" else "") + text
                     val = st.checkbox(
                         label, value=done.get(iid, False), key=f"chk_{iid}", help=tipp or None, disabled=not ss.pid
                     )
                     if ss.pid and val != done.get(iid, False):
                         db.set_check(ss.pid, iid, val)
     st.download_button(
-        "⬇️ Checkliste als Markdown",
+        "Checkliste als Markdown",
         checklists.to_markdown(done, f"Checkliste – {ss.prop.name if ss.prop else 'Objekt'}"),
         file_name="checkliste.md",
+        icon=":material/download:",
     )
 
 
@@ -168,7 +170,12 @@ def haushalt_abschnitt() -> None:
         md = bank_summary(A, hs, nw)
         st.divider()
         st.markdown(md)
-        st.download_button("⬇️ Investitionsübersicht (Markdown)", md, file_name=f"Bankuebersicht_{ss.prop.name}.md")
+        st.download_button(
+            "Investitionsübersicht (Markdown)",
+            md,
+            file_name=f"Bankuebersicht_{ss.prop.name}.md",
+            icon=":material/download:",
+        )
 
 
 def page_settings() -> None:
@@ -217,7 +224,14 @@ def page_settings() -> None:
     )
     key = st.text_input("API-Schlüssel (nur Sitzung)", value=ss.get("api_key", ""), type="password")
     ss.api_key = key or None
-    st.write("Status: " + ("✅ verfügbar" if ki.verfuegbar(ss.get("api_key")) else "⚪ kein Schlüssel"))
+    st.markdown(
+        "Status: "
+        + (
+            design.marke(design.OK, "verfügbar")
+            if ki.verfuegbar(ss.get("api_key"))
+            else design.marke(design.OFFEN, "kein Schlüssel")
+        )
+    )
     st.subheader("Live-Abgleich öffentlicher Daten")
     auto = st.checkbox(
         "Standortdaten automatisch abrufen und nach Ablauf erneuern", value=db.kv_get("auto_abgleich", True)

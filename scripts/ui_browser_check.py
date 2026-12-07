@@ -98,7 +98,7 @@ def main():
                 for theme in ("light", "dark"):
                     page = browser.new_page(viewport={"width": width, "height": 900}, color_scheme=theme)
                     page.goto(URL)
-                    page.get_by_role("heading", name="Investment Analytics Center").wait_for(timeout=60000)
+                    page.get_by_role("heading", name="Übersicht").wait_for(timeout=60000)
                     page.get_by_text("Noch keine Objekte gespeichert", exact=False).wait_for()
                     page.screenshot(path=str(out / f"dashboard-leer-{width}-{theme}.png"), full_page=True)
                     assert page.locator('[data-testid="stException"]').count() == 0

@@ -59,11 +59,12 @@ from realestate.tax import grenzsteuersatz, zve_schaetzung
 from seiten.basis import (
     JA_NEIN_REV,
     SEITEN_OBJ,
-    badge,
+    ampel_label,
     datenqualitaet_box,
     db,
     dokumente_abschnitt,
     kaufpreisangebot_abschnitt,
+    kein_objekt,
     knopf,
     marktwert_laden,
     none_if_nan,
@@ -85,7 +86,7 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
     p = prop.model_copy(deep=True)
     a = ass.model_copy(deep=True)
     with st.sidebar:
-        st.markdown("### 🎛️ Annahmen (live)")
+        st.markdown("### Annahmen (live)")
         if p.kaufpreis:
             p.kaufpreis = st.slider(
                 "Kaufpreis €",
@@ -245,7 +246,7 @@ def kpi(col, label: str, value: str, help_: str | None = None) -> None:
 
 def page_analysis() -> None:
     if not ss.prop:
-        st.info("Bitte zuerst ein Objekt erfassen oder laden.")
+        kein_objekt("Analyse")
         return
     prop, ass, miet_delta = assumption_controls(ss.prop, ss.ass)
     A = run(prop, ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, **objekt_kontext(ss.pid))
@@ -258,16 +259,20 @@ def page_analysis() -> None:
     c = st.columns(4) + st.columns(4) + st.columns(4)  # 3 × 4 statt 2 × 6: nichts abgeschnitten (Roadmap #23)
     kpi(c[0], "Kaufpreis", eur(f.kosten.kaufpreis, 0))
     c[1].metric(
-        "IST-Bruttorendite", badge(f.bruttorendite, "bruttorendite", pct), help="IST-Kaltmiete × 12 / Kaufpreis"
+        ampel_label("IST-Bruttorendite", f.bruttorendite, "bruttorendite"),
+        pct(f.bruttorendite),
+        help="IST-Kaltmiete × 12 / Kaufpreis",
     )
     kpi(c[2], "IST-Kaltmiete / Monat", eur(f.miete.R), f"Status: {f.miete.status}")
     c[3].metric("CF vor Steuern / M", eur(f.cf_vor_steuern_monat, 0), help=eur(f.cf_vor_steuern_monat))
     c[4].metric(
-        "CF nach Steuern / M",
-        badge(t.cf_nach_steuern_monat, "cf_nach_steuern_monat", lambda v: eur(v, 0)),
+        ampel_label("CF nach Steuern / M", t.cf_nach_steuern_monat, "cf_nach_steuern_monat"),
+        eur(t.cf_nach_steuern_monat, 0),
         help=f"{eur(t.cf_nach_steuern_monat)} – vereinfachte Steuerrechnung",
     )
-    c[5].metric("DSCR vor Rücklagen", badge(f.dscr_vor, "dscr_vor", num), help="modelliert, keine Bankzusage")
+    c[5].metric(
+        ampel_label("DSCR vor Rücklagen", f.dscr_vor, "dscr_vor"), num(f.dscr_vor), help="modelliert, keine Bankzusage"
+    )
     kpi(c[6], "Erwerbskosten K", eur(f.kosten.gesamt, 0))
     kpi(c[7], "Darlehen L", eur(f.darlehen, 0), f"Finanzierungsquote {pct(f.finanzierungsquote)}")
     kpi(c[8], "Rate / Monat", eur(f.rate))
@@ -287,12 +292,12 @@ def page_analysis() -> None:
             with c1:
                 st.markdown("**Risiken & Hinweise**")
                 for r in A.risiken or ["Keine automatisch erkannten Risiken – manuelle Prüfung bleibt nötig."]:
-                    st.markdown(f"- ⚠️ {r}")
+                    st.markdown(design.marke(design.WARNUNG, r))
                 if A.befunde:
                     st.markdown("**Plausibilitätsprüfung**")
                     for x in A.befunde:
-                        icon = {"fehler": "❌", "warnung": "⚠️", "info": "ℹ️"}[x["schwere"]]
-                        st.markdown(f"- {icon} **{x['feld']}**: {x['text']}")
+                        stufe = {"fehler": design.RISIKO, "warnung": design.WARNUNG, "info": design.INFO}[x["schwere"]]
+                        st.markdown(design.marke(stufe, f"**{x['feld']}**: {x['text']}"))
             with c2:
                 objekt_fakten(prop)
                 st.markdown("**Einheiten**")
@@ -508,7 +513,7 @@ def page_analysis() -> None:
                         f"zvE geschätzt aus Profil (Einstellungen)."
                     )
             for w in t.warnungen:
-                st.caption("ℹ️ " + w)
+                st.caption(":material/info: " + w)
             steuer_spielraum_abschnitt(prop, ass, A)
     if (box := slot.get("Entwicklung über Jahre")) is not None:
         with box:
@@ -724,11 +729,13 @@ def page_analysis() -> None:
             vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
             md = markdown_report(A, vergleich)
             c = st.columns(4)
-            c[0].download_button("⬇️ Report (Markdown)", md, file_name=f"{prop.name}.md")
-            c[1].download_button("⬇️ JSON", json_export(A), file_name=f"{prop.name}.json")
-            c[2].download_button("⬇️ Prognose (CSV)", csv_projection(A), file_name=f"{prop.name}_prognose.csv")
+            c[0].download_button("Report (Markdown)", md, file_name=f"{prop.name}.md", icon=":material/download:")
+            c[1].download_button("JSON", json_export(A), file_name=f"{prop.name}.json", icon=":material/download:")
+            c[2].download_button(
+                "Prognose (CSV)", csv_projection(A), file_name=f"{prop.name}_prognose.csv", icon=":material/download:"
+            )
             label = c[3].text_input("Versions-Label", value=f"Analyse {date.today():%d.%m.%Y}")
-            if st.button("💾 Analyse versioniert speichern", type="primary"):
+            if st.button("Analyse versioniert speichern", type="primary", icon=":material/save:"):
                 pid = save_current()
                 db.save_analysis(pid, prop, ass, A.to_dict(), label)
                 st.success("Analyse gespeichert (inkl. Modell- und App-Version).")
@@ -792,7 +799,7 @@ def workspace_slots() -> dict:
 def verhandlung_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
     """Verhandlungsassistent (Roadmap #16): Preisgrenzen, belegte Argumente, Angebotsentwurf ohne Versand."""
     r = A.verhandlung
-    st.markdown("#### 🤝 Verhandlungsrahmen")
+    st.markdown("#### Verhandlungsrahmen")
     if ss.pid:
         gespeichert = (db.kv_get(f"verhandlung:{ss.pid}", {}) or {}).get("max_eigenzuschuss_monat")
         ez = st.number_input(
@@ -816,11 +823,15 @@ def verhandlung_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
     if r.abstand_abbruch is not None:
         if r.abstand_abbruch > 0:
             st.warning(
-                f"⛔ Angebotspreis {eur(r.kaufpreis, 0)} liegt {eur(r.abstand_abbruch, 0)} über der Abbruchgrenze "
-                f"({r.abbruch_grund})."
+                f"Angebotspreis {eur(r.kaufpreis, 0)} liegt {eur(r.abstand_abbruch, 0)} über der Abbruchgrenze "
+                f"({r.abbruch_grund}).",
+                icon=":material/block:",
             )
         else:
-            st.success(f"✅ Angebotspreis liegt {eur(-r.abstand_abbruch, 0)} unter der Abbruchgrenze.")
+            st.success(
+                f"Angebotspreis liegt {eur(-r.abstand_abbruch, 0)} unter der Abbruchgrenze.",
+                icon=":material/check_circle:",
+            )
     st.dataframe(
         pd.DataFrame(
             [
@@ -868,7 +879,7 @@ def verhandlung_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
         with st.expander("Angebotsentwurf (zum Kopieren – wird nie automatisch versendet)"):
             st.code(entwurf, language=None)
     for h in r.hinweise:
-        st.caption("ℹ️ " + h)
+        st.caption(":material/info: " + h)
     st.caption(
         f"Break-even-Miete: {eur(A.fin.break_even_miete)}/Monat. Alle Grenzen numerisch gelöst mit denselben Annahmen."
     )
@@ -1015,7 +1026,7 @@ def steuer_spielraum_abschnitt(prop: Property, ass: Assumptions, A) -> None:  # 
         k[0].metric("Grenze (brutto)", eur(a.grenze_brutto, 0), help=f"15 % von {eur(t.afa_basis, 0)} zzgl. USt")
         k[1].metric("Bereits geplant", eur(a.verbraucht_brutto, 0))
         k[2].metric("Noch sofort abziehbar", eur(a.spielraum_brutto, 0))
-        (st.warning if a.ueberschritten else st.caption)(("⚠️ " if a.ueberschritten else "") + a.hinweis)
+        (st.warning if a.ueberschritten else st.caption)(a.hinweis)
 
     st.markdown("**Verlustvortrag**")
     verlauf = (
@@ -1271,7 +1282,7 @@ def sanierung_tab(prop: Property, A) -> None:  # noqa: ANN001
             bauteile.append(sanierung.Bauteil.model_validate(werte))
         e = sanierung.SanierungsEingaben(bauteile=bauteile)
         if ss.pid:
-            if st.button("💾 Register speichern", key="san_save"):
+            if st.button("Register speichern", key="san_save", icon=":material/save:"):
                 db.kv_set(f"sanierung:{ss.pid}", json.loads(e.model_dump_json()))
                 st.rerun()
         else:
@@ -1309,9 +1320,9 @@ def sanierung_tab(prop: Property, A) -> None:  # noqa: ANN001
             width="stretch",
         )
     for x in fp.nicht_planbar:
-        st.caption("❔ Nicht planbar: " + x)
+        st.caption(":material/help: Nicht planbar: " + x)
     for h in fp.hinweise:
-        st.caption("ℹ️ " + h)
+        st.caption(":material/info: " + h)
     st.caption(
         "WEG-Zuführung und private Rücklage stecken schon im laufenden Cashflow – zusätzlich belasten ihn nur "
         "Sonderumlagen und Eigenmittel."
@@ -1388,7 +1399,7 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
             sachwertfaktor=swf,
         )
         if ss.pid:
-            if st.button("💾 Grundlagen speichern", key="mw_save"):
+            if st.button("Grundlagen speichern", key="mw_save", icon=":material/save:"):
                 db.kv_set(f"marktwert:{ss.pid}", json.loads(e.model_dump_json()))
                 st.rerun()
         else:
@@ -1425,13 +1436,13 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
         f"**Kaufpreis {r.position}.**" if r.position != "unbekannt" else "**Marktwert unbekannt** – Daten fehlen."
     )
     for h in r.hinweise:
-        st.caption("ℹ️ " + h)
+        st.caption(":material/info: " + h)
     st.caption("Marktwertband ≠ Investitionspreis: Die Zielpreise (nächster Reiter) folgen aus Rendite und Cashflow.")
 
 
 def bank_sicht_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
     """Bank-Sicht (Roadmap #12): LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss – keine Zusage."""
-    st.markdown("#### 🏦 Bank-Sicht & Finanzierbarkeit")
+    st.markdown("#### Bank-Sicht & Finanzierbarkeit")
     gespeichert = db.kv_get(f"bankwerte:{ss.pid}", {}) if ss.pid else {}
     c1, c2 = st.columns(2)
     mw = (
@@ -1466,10 +1477,10 @@ def bank_sicht_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
     s = bank.bank_sicht(
         prop, A.fin, ss.ass, mw, bw, vorher, nw["passiva"] if nw else None, nw["aktiva"] if nw else None
     )
-    symbol = {"gruen": "🟢", "gelb": "🟡", "rot": "🔴", "grau": "⚪"}[s.ampel]
+    stufe = {"gruen": design.OK, "gelb": design.KNAPP, "rot": design.RISIKO, "grau": design.OFFEN}[s.ampel]
     c = st.columns(4)
     c[0].metric("LTV (Darlehen ÷ Marktwert)", pct(s.ltv, 1), help=s.marktwert_quelle)
-    c[1].metric("Beleihungsauslauf", f"{symbol} {pct(s.beleihungsauslauf, 1)}", help=s.beleihungswert_quelle)
+    c[1].metric(design.marke(stufe, "Beleihungsauslauf"), pct(s.beleihungsauslauf, 1), help=s.beleihungswert_quelle)
     c[2].metric("Beleihungswert", eur(s.beleihungswert, 0), help=s.beleihungswert_quelle)
     c[3].metric("Blankoanteil (ungedeckt)", eur(s.blankoanteil, 0))
     c = st.columns(4)
@@ -1488,7 +1499,7 @@ def bank_sicht_abschnitt(prop: Property, A) -> None:  # noqa: ANN001
         f"Ertragswert {eur(s.beleihungswert_ertragswert, 0)}"
     )
     for h in s.hinweise:
-        st.caption("ℹ️ " + h)
+        st.caption(":material/info: " + h)
 
 
 RECHERCHE_LINKS = [
@@ -1577,7 +1588,7 @@ def regionalstatistik_panel(a: marktdaten.Abgleich) -> None:
 
 
 def live_panel(prop: Property) -> None:
-    st.markdown("#### 🔄 Live-Abgleich Standort")
+    st.markdown("#### Live-Abgleich Standort")
     if not (prop.adresse or prop.ort or prop.lat is not None):
         st.info("Ort oder Adresse erfassen, dann werden Standortdaten automatisch abgerufen.")
         return
@@ -1650,7 +1661,7 @@ def live_panel(prop: Property) -> None:
                 st.session_state[f"lt_{k}"] = txt
             st.rerun()
 
-    st.markdown("#### 🤖 KI-Standortrecherche (Mietspiegel, Angebotsmieten, Arbeitsmarkt)")
+    st.markdown("#### KI-Standortrecherche (Mietspiegel, Angebotsmieten, Arbeitsmarkt)")
     r = recherche_laden(prop)
     if r:
         alt = (date.today() - date.fromisoformat(r["abgerufen"])).days
@@ -1673,7 +1684,7 @@ def live_panel(prop: Property) -> None:
         )
         st.write(d.get("zusammenfassung", ""))
         for risk in d.get("risiken", []):
-            st.markdown(f"- ⚠️ {risk}")
+            st.markdown(design.marke(design.WARNUNG, risk))
         if d.get("quellen"):
             st.dataframe(pd.DataFrame(d["quellen"]), hide_index=True, width="stretch")
         with st.expander("Vollständiger Recherchebericht"):
@@ -1786,7 +1797,7 @@ def zensus_panel(prop: Property) -> None:
 
 def standort_abschnitt(prop: Property) -> None:
     """Roadmap #13: Makro-, Mikro-, Zukunftsscore (Logik in realestate.standort)."""
-    st.markdown("#### 🧭 Standortbewertung: Makro, Mikro, Zukunft")
+    st.markdown("#### Standortbewertung: Makro, Mikro, Zukunft")
     key = f"standort:{ss.pid}" if ss.pid else None
     e = standort.StandortEingaben.model_validate(db.kv_get(key) or {}) if key else standort.StandortEingaben()
     abg = None

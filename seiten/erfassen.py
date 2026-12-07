@@ -14,6 +14,7 @@ from realestate import (
     archiv,
     betrieb,
     cockpit,
+    design,
     dokumente,
     eingabe,
     extract,
@@ -584,7 +585,7 @@ def url_import(url: str, neu_laden: bool = True) -> str:
         st.write("2/3 · Seite abrufen und Felder mit Beleg auslesen")
         ex = extract.fetch_url(url)
         for h in ex.hinweise:
-            st.write(f"⚠️ {h}")
+            st.markdown(design.marke(design.WARNUNG, h))
         ss["_import_belege"] = [e.model_dump(mode="json") for e in ex.evidence]
         if not ex.erfolgreich:
             status.update(
@@ -723,7 +724,12 @@ def page_capture() -> None:
         "Text einfügen – es werden keine Zugangssperren umgangen und keine Daten erfunden. Alle Werte bleiben editierbar."
     )
     t_link, t_text, t_ki, t_mehr = st.tabs(
-        ["🔗 Link & Dateien", "📋 Text einfügen", "🤖 KI über claude.ai (kostenlos)", "💾 Laden & Neu"]
+        [
+            ":material/link: Link & Dateien",
+            ":material/content_paste: Text einfügen",
+            ":material/smart_toy: KI über claude.ai (kostenlos)",
+            ":material/folder_open: Laden & Neu",
+        ]
     )
     with t_link:
         link_und_dateien_tab()
@@ -845,7 +851,7 @@ def property_form() -> None:
     p: Property = ss.prop
     st.subheader(f"Objektdaten: {p.name}")
     if p.evidence:
-        with st.expander(f"🔎 Quellen & Belege ({len(p.evidence)} Felder)"):
+        with st.expander(f"Quellen & Belege ({len(p.evidence)} Felder)", icon=":material/fact_check:"):
             st.dataframe(
                 pd.DataFrame(
                     [
@@ -994,7 +1000,7 @@ def property_form() -> None:
             c1, c2 = st.columns(2)
             lat = c1.number_input("Breitengrad (lat)", min_value=-90.0, max_value=90.0, value=p.lat, format="%.6f")
             lon = c2.number_input("Längengrad (lon)", min_value=-180.0, max_value=180.0, value=p.lon, format="%.6f")
-        submitted = st.form_submit_button("✅ Übernehmen", type="primary")
+        submitted = st.form_submit_button("Übernehmen", type="primary", icon=":material/check:")
     if submitted:
         try:
             new = p.model_copy(deep=True)
@@ -1031,10 +1037,10 @@ def property_form() -> None:
             if (ss.prop.adresse or ss.prop.ort) and ss.prop.lat is None:
                 lokalisieren(ss.prop)
             pid = autosave("Erfassung")
-            st.success("Übernommen" + (f" und gespeichert (ID {pid})" if pid else "") + ". Weiter unter „🧮 Analyse“.")
+            st.success("Übernommen" + (f" und gespeichert (ID {pid})" if pid else "") + ". Weiter unter „Analyse“.")
         except Exception as exc:  # noqa: BLE001 – Eingabefehler verständlich melden, nicht abbrechen
             st.warning(eingabe.fehlertext(exc), icon=":material/edit_note:")
     c1, c2 = st.columns([1, 3])
-    if c1.button("📍 Adresse auflösen (Koordinaten, Bundesland, PLZ)"):
+    if c1.button("Adresse auflösen (Koordinaten, Bundesland, PLZ)", icon=":material/location_on:"):
         lokalisieren(p, anzeigen=True)
     c2.caption("Es wird nur die Objektadresse an OpenStreetMap Nominatim übertragen; Ergebnisse werden lokal gecacht.")

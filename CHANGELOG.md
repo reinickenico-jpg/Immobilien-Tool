@@ -61,6 +61,15 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Auch über die claude.ai-Auswertung (neue optionale Felder, ebenso Energieklasse und Kennwert).
 
 ### Geändert
+- **Ruhigeres Layout:** einheitliche Statuszeichen statt Emojis (farbige Linien-Icons im Text, ✓ ~ ! ✗ ? in Tabellen
+  und Exporten, zentral in `design.STATUS`); Dashboard heißt „Übersicht“, Logo und Browser-Tab „Immobilien-Tool“;
+  Kennzahlen mit klarer Gewichtung (große Zahl, gedämpfte Beschriftung) und am Handy zwei nebeneinander; Aufgaben je
+  eine Zeile mit Haken; fehlende Unterlagen als aufklappbare Matrix Objekt × Unterlage; Beispieldaten einmal oben
+  gekennzeichnet, sonst kurze Namen ohne „BEISPIEL –“; Seitenleiste ohne doppelte Links, fällige Aufgaben dort nur
+  außerhalb des Dashboards; Hinweis „keine Beratung“ einmal in der Seitenleiste statt unter jeder Seite.
+- **Vergleich:** bester Wert je Zeile hervorgehoben statt Ampel in jeder Zelle; Auswahl-Etiketten dezent grau.
+- **Analyse und Entscheidung ohne geladenes Objekt:** Titel und Auswahl der gespeicherten Objekte mit „Öffnen“
+  statt eines leeren Hinweisstreifens.
 - **Vergleich:** Bewertung in Stufen gut/mittel/schwach statt Punktzahlen; Punkte nur noch aufgeklappt.
 - **Schneller:** Dashboard, Vergleich und Schnellcheck rechnen ein Objekt nur neu, wenn sich Daten, Annahmen,
   Steuerprofil oder Rechenregeln ändern (Zwischenspeicher im Arbeitsspeicher; im Dashboard ca. 0,7 s → 0,2 s je

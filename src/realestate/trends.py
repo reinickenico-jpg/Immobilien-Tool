@@ -23,7 +23,12 @@ KENNZAHLEN = {
 # Reihenfolge = Dringlichkeit
 UEBERFAELLIG, HEUTE, MELDUNG, DATEN = "überfällig", "heute fällig", "Preis-Meldung", "Daten fehlen"
 DRINGLICHKEIT = [UEBERFAELLIG, HEUTE, MELDUNG, DATEN]
-SYMBOL = {UEBERFAELLIG: "⏰", HEUTE: "📅", MELDUNG: "🔔", DATEN: "❓"}
+ANZEIGE = {
+    UEBERFAELLIG: ":red[:material/alarm:]",
+    HEUTE: ":orange[:material/today:]",
+    MELDUNG: ":blue[:material/notifications:]",
+    DATEN: ":gray[:material/help:]",
+}
 MAX_AKTIONEN = 8
 
 
@@ -98,7 +103,7 @@ class Aktion:
 
     @property
     def symbol(self) -> str:
-        return SYMBOL[self.art]
+        return ANZEIGE[self.art]
 
 
 def naechste_aktionen(

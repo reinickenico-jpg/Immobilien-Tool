@@ -14,6 +14,7 @@ from realestate import (
     beobachtung,
     betrieb,
     charts,
+    design,
     dokumente,
     prozess,
     rechencache,
@@ -80,7 +81,7 @@ def preisueberwachung_tab() -> None:
             if ohne_preis:
                 meldungen.append(f"{len(ohne_preis)} Angebot(e) ohne erkennbaren Preis – bleibt „unbekannt“.")
         for m in meldungen:
-            st.caption("ℹ️ " + m)
+            st.caption(":material/info: " + m)
     if k2.button("Gespeicherte Objekte in die Beobachtung übernehmen", key="beob_objekte"):
         objekte = []
         for p in db.list_properties():
@@ -232,7 +233,11 @@ def page_process() -> None:
         for t in tasks:
             c1, c2, c3 = st.columns([6, 2, 1])
             faellig = t["faellig"] or ""
-            mark = "🔴 " if faellig and faellig < heute and not t["erledigt"] else ("🟠 " if faellig == heute else "")
+            mark = (
+                design.marke(design.RISIKO) + " "
+                if faellig and faellig < heute and not t["erledigt"]
+                else (design.marke(design.WARNUNG) + " " if faellig == heute else "")
+            )
             c1.markdown(f"{mark}**{t['titel']}** – {t['name'] or 'allgemein'} ({t['phase'] or 'manuell'})")
             c2.caption(f"fällig {date.fromisoformat(faellig):%d.%m.%Y}" if faellig else "ohne Frist")
             done = c3.checkbox("erledigt", bool(t["erledigt"]), key=f"task_{t['id']}")

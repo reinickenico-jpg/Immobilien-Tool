@@ -14,6 +14,7 @@ from realestate import atlas as atlas_mod
 from realestate import (
     charts,
     cockpit,
+    design,
     naechster_schritt,
     prozess,
     rechencache,
@@ -41,27 +42,24 @@ from seiten.basis import (
 
 def page_dashboard() -> None:
     # Knopf-Spalte breit genug, dass „Exposé importieren“ nie abgeschnitten wird (Roadmap #23)
-    header, action = st.columns([3, 1], vertical_alignment="center")
-    header.title("Investment Analytics Center")
-    header.caption("Welche Objekte passen, wie wirtschaftlich sind sie, welche Risiken bestehen, was ist zu tun?")
+    header, action = st.columns([3, 1], vertical_alignment="bottom")
+    header.title("Übersicht")
     if action.button("Exposé importieren", type="primary", width="stretch", icon=":material/add_home:"):
         st.switch_page(SEITEN_OBJ["Objekt erfassen"])
     objekte = objekte_mit_karten()
     if not objekte:
         st.info(
             "Noch keine Objekte gespeichert. Ein Exposé importieren oder zum Ausprobieren die Beispieldaten laden "
-            "(fiktiv, als „BEISPIEL“ gekennzeichnet, jederzeit unter Einstellungen wieder entfernbar)."
+            "(fiktiv, jederzeit unter Einstellungen wieder entfernbar)."
         )
         beispieldaten_knopf("dash_beispiele")
         return
     karten = [k for *_, k in objekte]
     if any(k.beispiel for k in karten):
-        st.caption(
-            f"Enthält Beispieldaten (fiktiv, Name beginnt mit „{cockpit.BEISPIEL_PRAEFIX.strip()}“) – "
-            "entfernen unter *Einstellungen → Beispieldaten*."
-        )
+        st.markdown(":orange-badge[Beispieldaten] :gray[fiktive Objekte · entfernen unter *Einstellungen*]")
     kennzahlen_zeile(karten)
     heute_abschnitt(objekte)
+    unterlagen_abschnitt(objekte)
     karten_abschnitt(objekte)
     st.divider()
     st.subheader("Auswertung gespeicherter Analysen")
@@ -71,59 +69,66 @@ def page_dashboard() -> None:
 def kennzahlen_zeile(karten: list[cockpit.Karte]) -> None:
     u = cockpit.uebersicht(karten)
     c = st.columns(4)
-    c[0].metric("Gespeicherte Objekte", u["gespeichert"])
+    c[0].metric("Gespeichert", u["gespeichert"])
     c[1].metric("Favoriten", u["favoriten"])
-    c[2].metric("Laufende Prüfungen", u["pruefung"], help="Phasen: Vorauswahl, Besichtigung, Prüfung")
+    c[2].metric("In Prüfung", u["pruefung"], help="Phasen: Vorauswahl, Besichtigung, Prüfung")
     c[3].metric("Geplante Käufe", u["kauf"], help="Phasen: Angebot, Finanzierung, Notartermin")
 
 
+def _datum_kurz(iso: str | None) -> str:
+    return f"{iso[8:10]}.{iso[5:7]}." if iso else ""
+
+
 def heute_abschnitt(objekte: list) -> None:
-    """Priorisierte Aufgaben, Fristen der Prozessschritte und fehlende Unterlagen."""
-    namen = {pid: prop.name for pid, prop, _, _ in objekte}
+    """Priorisierte Aufgaben und Fristen der Prozessschritte – je Eintrag eine Zeile."""
+    namen = {pid: cockpit.kurzname(prop.name) for pid, prop, _, _ in objekte}
     aufgaben = cockpit.aufgaben_priorisiert(db.tasks(offen=True))
-    akten = {pid: (prop.name, k.status, akte) for pid, prop, akte, k in objekte}
+    akten = {pid: (cockpit.kurzname(prop.name), k.status, akte) for pid, prop, akte, k in objekte}
     fr = cockpit.fristen(akten)
-    aktiv = cockpit.aktive_phasen()
-    fehlend = [
-        (pid, prop.name, f)
-        for pid, prop, akte, k in objekte
-        if k.status in aktiv and (f := cockpit.fehlende_unterlagen(prop, db.documents(pid), akte))
-    ]
-    c1, c2, c3 = st.columns([5, 4, 4])
-    with c1.container(border=True):
-        st.markdown(f"**Aufgaben** ({len(aufgaben)} offen)")
+    c1, c2 = st.columns([3, 2], gap="large")
+    with c1:
+        st.markdown(f"**Aufgaben** :gray[{len(aufgaben)} offen]")
         if not aufgaben:
             st.caption("Keine offenen Aufgaben.")
         for e in aufgaben[:8]:
-            links, rechts = st.columns([6, 1], vertical_alignment="center")
-            datum = f" · {e.datum[8:10]}.{e.datum[5:7]}." if e.datum else ""
-            links.markdown(
-                f"{cockpit.PRIO_SYMBOL[e.prio]} {e.text}  \n"
-                f":gray[{cockpit.PRIO_TEXT[e.prio]}{datum} · {namen.get(e.pid) or e.objekt or 'allgemein'}]"
-            )
-            if rechts.checkbox("erledigt", key=f"dash_task_{e.task_id}", label_visibility="collapsed"):
+            wann = cockpit.PRIO_TEXT[e.prio] if e.prio in (0, 1) else _datum_kurz(e.datum) or "ohne Frist"
+            objekt = namen.get(e.pid) or e.objekt or "allgemein"
+            beschriftung = f"{design.marke(cockpit.PRIO_STATUS[e.prio])} {e.text} :gray[· {wann} · {objekt}]"
+            if st.checkbox(beschriftung, key=f"dash_task_{e.task_id}"):  # Haken = erledigt
                 db.set_task_done(e.task_id, True)
                 st.rerun()
         if len(aufgaben) > 8:
             st.page_link(
                 SEITEN_OBJ["Prozess & Aufgaben"], label=f"alle {len(aufgaben)} Aufgaben", icon=":material/list:"
             )
-    with c2.container(border=True):
-        st.markdown(f"**Termine & Fristen** ({len(fr)})")
+    with c2:
+        st.markdown("**Termine & Fristen** :gray[nächste 30 Tage]")
         if not fr:
-            st.caption("Keine Fristen in den nächsten 30 Tagen. Fristen je Schritt in der Objektakte eintragen.")
+            st.caption("Keine Fristen. Fristen je Schritt in der Objektakte eintragen.")
         for e in fr[:6]:
             st.markdown(
-                f"{cockpit.PRIO_SYMBOL[e.prio]} {e.text}  \n:gray[{e.datum[8:10]}.{e.datum[5:7]}.{e.datum[:4]} · {e.objekt}]"
+                f"{design.marke(cockpit.PRIO_STATUS[e.prio])} **{_datum_kurz(e.datum)}** {e.text} :gray[· {e.objekt}]"
             )
-    with c3.container(border=True):
-        st.markdown(f"**Fehlende Unterlagen** ({sum(len(f) for *_, f in fehlend)})")
-        if not fehlend:
-            st.caption("Für Objekte in Prüfung oder Kauf liegen alle Pflichtunterlagen vor.")
-        for _pid, name, f in fehlend[:5]:
-            st.markdown(f"**{name}**  \n:gray[{', '.join(f)}]")
-        if fehlend:
-            st.page_link(SEITEN_OBJ["Objektakte"], label="Objektakte öffnen", icon=":material/folder_open:")
+
+
+def unterlagen_abschnitt(objekte: list) -> None:
+    """Fehlende Pflichtunterlagen als Matrix (Objekt × Unterlage) statt als Textliste."""
+    aktiv = cockpit.aktive_phasen()
+    eintraege = [
+        (cockpit.kurzname(prop.name), cockpit.pflicht_unterlagen(prop, akte), f)
+        for pid, prop, akte, k in objekte
+        if k.status in aktiv and (f := cockpit.fehlende_unterlagen(prop, db.documents(pid), akte))
+    ]
+    if not eintraege:
+        return
+    spalten, zeilen = cockpit.unterlagen_matrix(eintraege)
+    with st.expander(
+        f"Fehlende Unterlagen: {sum(len(f) for *_, f in eintraege)} bei {len(eintraege)} Objekt(en) in Prüfung oder Kauf",
+        icon=":material/description:",
+    ):
+        st.dataframe(pd.DataFrame.from_dict(zeilen, orient="index", columns=spalten), width="stretch")
+        st.caption("✗ fehlt · ✓ liegt vor · leer = für dieses Objekt nicht nötig. Hochladen in der Objektakte.")
+        st.page_link(SEITEN_OBJ["Objektakte"], label="Objektakte öffnen", icon=":material/folder_open:")
 
 
 def karten_abschnitt(objekte: list) -> None:
@@ -192,21 +197,19 @@ def objektkarte(k: cockpit.Karte, prop: Property, akte: cockpit.Akte) -> None:
         bild = titelbild(k.id)
         if bild is not None:
             st.image(str(bild), width="stretch")
-        st.markdown(f"**{k.name.removeprefix(cockpit.BEISPIEL_PRAEFIX)}**")
+        st.markdown(f"**{cockpit.kurzname(k.name)}**")
         # Schalter statt schmalem Stern-Knopf: bleibt auch in drei schmalen Spalten (1024 px) lesbar
-        if st.toggle("★ Favorit", value=k.favorit, key=f"fav_{k.id}") != k.favorit:
+        if st.toggle("Favorit", value=k.favorit, key=f"fav_{k.id}") != k.favorit:
             akte.favorit = not akte.favorit
             cockpit.akte_speichern(db, k.id, akte)
             st.rerun()
-        marken = [f":blue-badge[{k.status}]"]
+        marken = []  # Status steht in der Auswahl darunter
         if k.beispiel:
-            marken.append(":orange-badge[BEISPIEL]")
+            marken.append(":orange-badge[Beispiel]")
         if k.preis_aenderung:
             marken.append(f":violet-badge[Preis {k.preis_aenderung * 100:+.1f} %]".replace(".", ","))
-        st.markdown(
-            " ".join(marken)
-            + f"  \n:gray[{prop.plz or ''} {k.ort or 'Ort fehlt'} · Zustand {k.zustand or 'unbekannt'}]"
-        )
+        ort = f":gray[{prop.plz or ''} {k.ort or 'Ort fehlt'} · Zustand {k.zustand or 'unbekannt'}]"
+        st.markdown(" ".join(marken) + "  \n" + ort if marken else ort)
         cf_farbe = "" if k.cf_monat is None else ("green" if k.cf_monat >= 0 else "red")
         cf_text = _wert(k.cf_monat, lambda v: eur(v, 0))
         st.markdown(

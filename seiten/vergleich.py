@@ -7,24 +7,21 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from realestate import charts, cockpit, datenqualitaet, rechencache
+from realestate import charts, cockpit, datenqualitaet, design, rechencache
 from realestate.formatting import eur, num, pct, qm
-from seiten.basis import badge, db, lage_punkte, risiko_punkte, ss
+from seiten.basis import db, lage_punkte, risiko_punkte, ss
 
 MAX_OBJEKTE = 4  # mehr Spalten sind auf dem Bildschirm nicht mehr lesbar
 
 
 def page_compare() -> None:
     st.title("Objektvergleich")
-    st.caption(
-        "Alle Objekte werden mit denselben, aktuellen Annahmen neu gerechnet (gleiche Modellbasis). "
-        "Szenariomieten werden nie als IST verglichen."
-    )
+    st.caption("Alle Objekte mit denselben aktuellen Annahmen gerechnet, nur IST-Mieten.")
     props = db.list_properties()
     if len(props) < 1:
         st.info("Noch keine Objekte gespeichert – jedes erfasste Angebot wird automatisch gespeichert.")
         return
-    opts = {f"{p['name']} (ID {p['id']})": p["id"] for p in props}
+    opts = {f"{cockpit.kurzname(p['name'])} (ID {p['id']})": p["id"] for p in props}
     sel = st.multiselect(
         f"Objekte (bis zu {MAX_OBJEKTE})",
         list(opts),
@@ -36,6 +33,7 @@ def page_compare() -> None:
         st.info("Bitte mindestens ein Objekt auswählen.")
         return
     spalten = {}
+    roh: dict[str, dict[str, float | None]] = {z: {} for z in cockpit.BESSER_GROESSER}
     items = []
     gerechnet = []
     for name in sel:
@@ -44,8 +42,24 @@ def page_compare() -> None:
         gerechnet.append((opts[name], pr, a))
         s_ = a.summary()
         kz = a.projection.get("kennzahlen", {})
-        items.append(s_)
-        spalten[pr.name] = {
+        items.append({**s_, "name": cockpit.kurzname(s_["name"])})
+        spalte = cockpit.kurzname(pr.name)
+        if spalte in spalten:  # gleicher Name zweimal → ID anhängen
+            spalte = f"{spalte} (ID {opts[name]})"
+        for zeile, wert in {
+            "Kaufpreis": s_["kaufpreis"],
+            "Preis €/m²": a.fin.preis_je_qm,
+            "Bruttorendite": s_["bruttorendite"],
+            "Faktor": s_["faktor"],
+            "CF vor St./M": s_["cf_vor_monat"],
+            "CF nach St./M": s_["cf_nach_monat"],
+            "DSCR": s_["dscr_vor"],
+            "Break-even-Preis": s_["break_even_preis"],
+            "Nettovermögen Ende Prognose": kz.get("nettovermoegen_ende"),
+            "Bewertung (1–5)": s_["bewertung"],
+        }.items():
+            roh[zeile][spalte] = wert
+        spalten[spalte] = {
             "Ort": pr.ort or "–",
             "Kaufpreis": eur(s_["kaufpreis"], 0),
             "Erwerbskosten": eur(s_["erwerbskosten"], 0),
@@ -55,12 +69,12 @@ def page_compare() -> None:
             "IST-Miete/M": eur(s_["ist_kaltmiete"]),
             "Miete-Status": s_["miete_status"],
             "Miete €/m²": num(a.fin.miete_je_qm),
-            "Bruttorendite": badge(s_["bruttorendite"], "bruttorendite", pct),
+            "Bruttorendite": pct(s_["bruttorendite"]),
             "Faktor": num(s_["faktor"], 1),
             "Rate/M": eur(s_["rate"]),
             "CF vor St./M": eur(s_["cf_vor_monat"]),
-            "CF nach St./M": badge(s_["cf_nach_monat"], "cf_nach_steuern_monat", eur),
-            "DSCR": badge(s_["dscr_vor"], "dscr_vor", num),
+            "CF nach St./M": eur(s_["cf_nach_monat"]),
+            "DSCR": num(s_["dscr_vor"]),
             "Break-even-Preis": eur(s_["break_even_preis"], 0),
             "Nettovermögen Ende Prognose": eur(kz.get("nettovermoegen_ende"), 0),
             "Energie": pr.energieklasse or "–",
@@ -68,7 +82,20 @@ def page_compare() -> None:
             "Bewertung (1–5)": num(s_["bewertung"], 1),
             "Fazit": s_["fazit"],
         }
-    st.dataframe(pd.DataFrame(spalten).astype(str), width="stretch")
+    tabelle = pd.DataFrame(spalten).astype(str)
+    beste = cockpit.bestwerte(roh)
+
+    def _stil(df: pd.DataFrame) -> pd.DataFrame:
+        return pd.DataFrame(
+            [[charts.BESTWERT_STIL if c in beste.get(z, ()) else "" for c in df.columns] for z in df.index],
+            index=df.index,
+            columns=df.columns,
+        )
+
+    st.dataframe(tabelle.style.apply(_stil, axis=None), width="stretch")
+    st.caption(
+        "Hervorgehoben: bester Wert je Zeile (nur wenn sich die Werte unterscheiden). Ampel gegen deine Ziele: Analyse."
+    )
     st.plotly_chart(charts.portfolio_scatter(items), width="stretch")
 
     bewertung_abschnitt(gerechnet)
@@ -98,7 +125,7 @@ def bewertung_abschnitt(gerechnet: list) -> None:
             [(p.kategorie, p.bewertung) for p in risiko_punkte(pr, a, pid)],
             gewichte,
         )
-        name = pr.name
+        name = cockpit.kurzname(pr.name)
         # Stufen statt Punktzahlen: die Punkte sind Heuristik, eine „73“ täuscht Genauigkeit vor
         zeilen[name] = {
             **{k.name: cockpit.stufe(k.punkte) for k in b.kriterien},
@@ -164,7 +191,9 @@ def datenqualitaet_abschnitt(gerechnet: list) -> None:
     zeilen: dict[str, dict[str, str]] = {}
     for _pid, pr, a in gerechnet:
         q = datenqualitaet.bewerten(pr, a.fin)
-        zeilen[pr.name] = {f.bezeichnung: f"{datenqualitaet.SYMBOL[f.status]} {f.status}" for f in q.felder}
-        zeilen[pr.name]["Quote"] = pct(q.quote, 0)
+        zeilen[cockpit.kurzname(pr.name)] = {
+            f.bezeichnung: design.zeichen(datenqualitaet.ANZEIGE[f.status], f.status) for f in q.felder
+        }
+        zeilen[cockpit.kurzname(pr.name)]["Quote"] = pct(q.quote, 0)
     st.dataframe(pd.DataFrame(zeilen).fillna("–").astype(str), width="stretch")
-    st.caption("✅ belegt · 🟡 angenommen/geschätzt · ❌ fehlt · ⚠️ widersprüchlich")
+    st.caption("✓ belegt · ~ angenommen/geschätzt · ✗ fehlt · ! widersprüchlich")

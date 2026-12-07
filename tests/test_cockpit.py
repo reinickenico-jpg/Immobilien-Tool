@@ -319,3 +319,33 @@ def test_empfindlichkeit_stabil_knapp_und_kippend():
     assert any("Lage +10: B läge vorn statt A" in t for t in kipp.kippt)
     # Objekte ohne Gesamtwert stören nicht
     assert ck.empfindlichkeit({"leer": _bew()}, g).stabil
+
+
+def test_kurzname_ohne_beispiel_praefix():
+    assert ck.kurzname(ck.BEISPIEL_PRAEFIX + "ETW Leipzig") == "ETW Leipzig"
+    assert ck.kurzname("ETW Leipzig") == "ETW Leipzig"
+
+
+def test_unterlagen_matrix_fehlt_vorhanden_nicht_noetig():
+    spalten, zeilen = ck.unterlagen_matrix(
+        [
+            ("A", ["Exposé", "Mietvertrag", "WEG-Protokoll"], ["WEG-Protokoll"]),
+            ("B", ["Exposé", "Mietvertrag"], ["Exposé", "Mietvertrag"]),
+        ]
+    )
+    assert spalten == ["Exposé", "Mietvertrag", "WEG-Protokoll"]
+    assert zeilen["A"] == {"Exposé": "✓", "Mietvertrag": "✓", "WEG-Protokoll": "✗"}
+    assert zeilen["B"]["WEG-Protokoll"] == ""  # für B nicht verlangt
+
+
+def test_bestwerte_je_richtung_und_ohne_scheinmarkierung():
+    beste = ck.bestwerte(
+        {
+            "Bruttorendite": {"A": 0.05, "B": 0.07, "C": None},  # größer ist besser, fehlend zählt nicht
+            "Kaufpreis": {"A": 200_000, "B": 150_000, "C": 150_000},  # kleiner ist besser, Gleichstand → beide
+            "DSCR": {"A": 1.1, "B": 1.1},  # alle gleich → keine Markierung
+            "Faktor": {"A": 20.0, "B": None},  # nur ein bekannter Wert → keine Markierung
+            "Ort": {"A": 1.0, "B": 2.0},  # keine Richtung bekannt → keine Markierung
+        }
+    )
+    assert beste == {"Bruttorendite": {"B"}, "Kaufpreis": {"B", "C"}}

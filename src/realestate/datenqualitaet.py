@@ -14,12 +14,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from . import design
 from .finance import FinanceResult
 from .models import Property, RentType, Status, UnitType
 from .validation import validate
 
 BELEGT, ANGENOMMEN, FEHLT, WIDERSPRUCH = "belegt", "angenommen", "fehlt", "widersprüchlich"
-SYMBOL = {BELEGT: "✅", ANGENOMMEN: "🟡", FEHLT: "❌", WIDERSPRUCH: "⚠️"}
+ANZEIGE = {BELEGT: design.OK, ANGENOMMEN: design.KNAPP, FEHLT: design.RISIKO, WIDERSPRUCH: design.WARNUNG}
 GEWICHT_KRITISCH = 2  # kritische Felder zählen doppelt in der Quote
 
 
@@ -213,7 +214,7 @@ def bewerten(prop: Property, fin: FinanceResult) -> Qualitaet:
         if e.status == Status.WIDERSPRUECHLICH
     ]
     for b in validate(prop, fin):
-        # Fehlende Werte stehen schon als ❌ in der Feldliste – hier nur echte Widersprüche
+        # Fehlende Werte stehen schon als „fehlt“ in der Feldliste – hier nur echte Widersprüche
         fehlt = "fehlt" in b["text"].lower()
         if (b["schwere"] == "fehler" and not fehlt) or "Widersprüchlich" in b["text"] or "weicht" in b["text"]:
             konflikte.append(f"{b['feld']}: {b['text']}")

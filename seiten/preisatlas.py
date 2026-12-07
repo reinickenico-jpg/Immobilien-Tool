@@ -168,7 +168,9 @@ def page_atlas() -> None:
             rows = [{k: none_if_nan(v) for k, v in r.items()} for _, r in ed.iterrows() if r.get("ort")]
             db.replace_atlas(rows)
             st.success(f"{len(rows)} Standorte gespeichert.")
-        c2.download_button("⬇️ CSV-Vorlage/Export", atlas_mod.to_csv(db.atlas()), file_name="preisatlas.csv")
+        c2.download_button(
+            "CSV-Vorlage/Export", atlas_mod.to_csv(db.atlas()), file_name="preisatlas.csv", icon=":material/download:"
+        )
         up = c3.file_uploader("CSV importieren (Semikolon)", type=["csv"])
         if up and st.button("Import ausführen (ersetzt Daten)"):
             rows = atlas_mod.from_csv(up.getvalue().decode("utf-8-sig"))

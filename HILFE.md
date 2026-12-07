@@ -21,7 +21,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 
 ## In 6 Schritten zur Entscheidung
 
-1. **Objekt erfassen** – unter **🔗 Link & Dateien** den Inserats-Link einfügen und/oder Dateien hochladen
+1. **Objekt erfassen** – unter **Link & Dateien** den Inserats-Link einfügen und/oder Dateien hochladen
    (Exposé, WEG-Protokolle, Wirtschaftsplan, Abrechnungen, Makler-Mails) → **Einlesen**. Welcher Weg wann passt,
    steht in der Tabelle unten. Große Portale sperren automatische Abrufe oft – dann Link **und** Exposé-PDF
    zusammen einlesen.
@@ -46,10 +46,10 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 
 | Reiter | Wann | Was passiert |
 |---|---|---|
-| 🔗 Link & Dateien | fast immer | Ein oder mehrere Links und/oder beliebig viele Dateien (PDF, Word, Excel, TXT, HTML, E-Mail, Bilder) – auch ein **ganzer Objektordner als ZIP oder RAR**, auch gemischt. Ein einzelner Link läuft mit Fortschritt und Quellenbelegen. Das Tool erkennt selbst, ob eine Datei ein Exposé (→ Objektdaten) oder eine Unterlage ist (→ Risikoprüfung beim Objekt). Link plus Dateien: Die Dateien landen beim Objekt aus dem Link; ein Exposé-PDF ergänzt nur fehlende Werte. |
-| 📋 Text einfügen | Seite gesperrt, keine Datei zur Hand | Inserats- oder Exposé-Text kopieren und einfügen; mit dem Link als Quelle wird er dem gespeicherten Inserat zugeordnet. |
-| 🤖 KI über claude.ai | eingescannte Unterlagen, alle Unterlagen auf Risiken prüfen, Fotos, Screenshots, unübersichtliche Mietlisten | Das Tool gibt dir einen Auftragstext. Du fügst ihn auf claude.ai in einen neuen Chat ein, hängst das Exposé an und kopierst Claudes Antwort zurück. Läuft über dein Claude-Abo, ohne Zusatzkosten; das Tool selbst schickt nichts an eine KI. |
-| 💾 Laden & Neu | selten | gespeichertes Objekt laden oder löschen, leeres Objekt von Hand anlegen, historische Beispiele laden |
+| Link & Dateien | fast immer | Ein oder mehrere Links und/oder beliebig viele Dateien (PDF, Word, Excel, TXT, HTML, E-Mail, Bilder) – auch ein **ganzer Objektordner als ZIP oder RAR**, auch gemischt. Ein einzelner Link läuft mit Fortschritt und Quellenbelegen. Das Tool erkennt selbst, ob eine Datei ein Exposé (→ Objektdaten) oder eine Unterlage ist (→ Risikoprüfung beim Objekt). Link plus Dateien: Die Dateien landen beim Objekt aus dem Link; ein Exposé-PDF ergänzt nur fehlende Werte. |
+| Text einfügen | Seite gesperrt, keine Datei zur Hand | Inserats- oder Exposé-Text kopieren und einfügen; mit dem Link als Quelle wird er dem gespeicherten Inserat zugeordnet. |
+| KI über claude.ai | eingescannte Unterlagen, alle Unterlagen auf Risiken prüfen, Fotos, Screenshots, unübersichtliche Mietlisten | Das Tool gibt dir einen Auftragstext. Du fügst ihn auf claude.ai in einen neuen Chat ein, hängst das Exposé an und kopierst Claudes Antwort zurück. Läuft über dein Claude-Abo, ohne Zusatzkosten; das Tool selbst schickt nichts an eine KI. |
+| Laden & Neu | selten | gespeichertes Objekt laden oder löschen, leeres Objekt von Hand anlegen, historische Beispiele laden |
 
 Ist ein Inserat schon gespeichert, wird nie still überschrieben: Lücken werden ergänzt, Widersprüche entscheidest du
 je Feld.
@@ -57,7 +57,7 @@ je Feld.
 ### Objektordner (ZIP/RAR) einlesen – so läuft es
 
 1. Ordner vom Makler (z. B. `Residenz am Park_4-Zimmer.rar`) und gern auch deine eigene Kalkulation (`.xlsx`) unter
-   **🔗 Link & Dateien** hochladen → **Einlesen**.
+   **Link & Dateien** hochladen → **Einlesen**.
 2. Das Tool entpackt das Archiv und sucht das **Exposé bzw. Datenblatt** (erkennt u. a. „Verkaufspreis“, „Wohngeld“,
    „Miete monatlich“, Provision „4 % zzgl. 19 % MwSt.“ = 4,76 %). Daraus wird **ein Objekt, benannt nach dem Archiv,
    und automatisch gespeichert** – auch wenn der Kaufpreis fehlt. Lädst du die Dateien **einzeln** (ohne Archiv)
@@ -113,7 +113,7 @@ den Ordner per Rechtsklick → *Alle extrahieren* entpacken bzw. als ZIP senden.
 
 ### Objekt löschen (nicht interessant)
 
-Im **Dashboard** oder unter **Objekt erfassen → 💾 Laden & Neu** auf *Objekte löschen (nicht interessant)* klicken,
+Im **Dashboard** oder unter **Objekt erfassen → Laden & Neu** auf *Objekte löschen (nicht interessant)* klicken,
 Objekte auswählen, das Häkchen **„Ja, endgültig löschen“** setzen → **Ausgewählte Objekte löschen**. Gelöscht werden
 das Objekt, seine gespeicherten Analysen, Aufgaben, Notizen und die hochgeladenen Unterlagen. Das lässt sich nicht
 rückgängig machen – außer über eine Datensicherung (*Einstellungen*).
@@ -163,12 +163,29 @@ Gut zu wissen:
   **Verwerfen** lässt das gespeicherte Objekt unverändert. Dasselbe gilt für eingefügten Exposé-Text, wenn als
   Quelle die Inserats-URL angegeben ist.
 
+## Zeichen und Farben
+
+Das Tool nutzt überall dieselben Zeichen – immer zusammen mit Text, nie Farbe allein:
+
+| Im Text | In Tabellen | Bedeutung |
+|---|---|---|
+| grüner Haken | ✓ | gut, belegt, Ziel erreicht |
+| gelbes Ausrufezeichen im Kreis | ~ | knapp, angenommen – bestätigen lassen |
+| oranges Warndreieck | ! | Risiko, Prüfbereich, widersprüchlich |
+| rotes Kreuz im Kreis | ✗ | verfehlt, fehlt, überfällig |
+| graues Fragezeichen | ? | unbekannt, Daten fehlen |
+| grauer Strich | – | neutral, leer |
+
+Unten in der Seitenleiste stehen die Version und der Hinweis *Keine Rechts-, Steuer- oder Finanzberatung*. Steuer- und
+Rechtsparameter vor Nutzung prüfen.
+
 ## Die Seiten
 
 Die Navigation links ist in fünf Bereiche gegliedert. Jede Seite hat eine eigene Adresse (z. B.
 `localhost:8501/analyse`), die du als Lesezeichen speichern kannst. Unter der Navigation siehst du immer das
-**aktuelle Objekt** (Name, Preis, Ort, Speichern-Knopf), **fällige Aufgaben** und **neue Preis-Meldungen** mit einem
-Link direkt zur passenden Seite.
+**aktuelle Objekt** (Name, Preis, Ort, Speichern-Knopf), **fällige Aufgaben** (außer im Dashboard, dort stehen sie
+oben) und **neue Preis-Meldungen** als Link direkt zur passenden Seite. Ist kein Objekt geladen, bieten *Analyse* und
+*Entscheidung* eine Auswahl der gespeicherten Objekte mit **Öffnen** an.
 
 | Bereich | Seite | Wofür |
 |---|---|---|
@@ -195,7 +212,7 @@ Seit dieser Version: *WEG & Sonderumlagen* und *Dokumente* → **Analyse** (Tech
 Unter *Prozess & Aufgaben → Weitere Bereiche zum Objekt* stehen die Links dorthin.
 
 Auf **Analyse** und **Entscheidung** zeigt der Kopfbereich das Objekt mit Adresse, Kaufpreis, Zahl der Einheiten,
-Wohnfläche und **Datenqualität** (grün mit ✓ = entscheidungsreif, orange mit ⚠ = kritische Lücken).
+Wohnfläche und **Datenqualität** (grüner Haken = entscheidungsreif, oranges Warndreieck = kritische Lücken).
 
 **Objekt-Arbeitsbereich (Seite Analyse):** Über der Auswahlleiste wählst du einen Bereich; darin liegen die
 Reiter. Es wird nur der gewählte Bereich gerechnet, die Seite bleibt deshalb schnell. Angaben wie „Analyse →
@@ -252,14 +269,18 @@ Angebotsmieten. Einmalig vorher **Zensus-2022-Daten laden** (Knopf an derselben 
 
 Auf einen Blick: Welche Objekte passen, wie wirtschaftlich sind sie, was ist zu tun?
 
-- **Kennzahlen oben:** gespeicherte Objekte, Favoriten, laufende Prüfungen (Phasen Vorauswahl, Besichtigung,
-  Prüfung) und geplante Käufe (Angebot, Finanzierung, Notartermin).
-- **Heute zu tun:** offene Aufgaben, überfällige zuerst (⏰ überfällig, 📅 heute, 🗓️ diese Woche). Haken setzen =
-  erledigt. Daneben **Termine & Fristen** der nächsten 30 Tage aus der Objektakte und **fehlende Unterlagen** je
-  Objekt (Exposé, Energieausweis, Mietvertrag, Grundbuchauszug; bei Eigentumswohnungen zusätzlich
-  Teilungserklärung, WEG-Protokoll, Wirtschaftsplan, Jahresabrechnung).
+- **Kennzahlen oben:** gespeicherte Objekte, Favoriten, Objekte in Prüfung (Phasen Vorauswahl, Besichtigung,
+  Prüfung) und geplante Käufe (Angebot, Finanzierung, Notartermin). Am Handy stehen sie zwei nebeneinander.
+- **Aufgaben:** offene Aufgaben, überfällige zuerst – je Aufgabe eine Zeile mit Zeichen (rotes Kreuz = überfällig,
+  oranges Dreieck = heute, gelbes Ausrufezeichen = diese Woche, graues Fragezeichen = später/ohne Frist), Fälligkeit
+  und Objekt. Haken setzen = erledigt. Daneben **Termine & Fristen** der nächsten 30 Tage aus der Objektakte.
+- **Fehlende Unterlagen** (aufklappen): eine Tabelle Objekt × Unterlage für Objekte in Prüfung oder Kauf – ✗ fehlt,
+  ✓ liegt vor, leer = für dieses Objekt nicht nötig (Exposé, Energieausweis, Mietvertrag, Grundbuchauszug; bei
+  Eigentumswohnungen zusätzlich Teilungserklärung, WEG-Protokoll, Wirtschaftsplan, Jahresabrechnung).
+- **Beispieldaten** sind einmal oben mit dem Etikett *Beispieldaten* gekennzeichnet; in Listen und Tabellen steht
+  der kurze Name ohne „BEISPIEL –“, auf den Objektkarten das Etikett *Beispiel*.
 - **Objektkarten** mit Titelbild (erstes hochgeladenes Foto), Kaufpreis, Gesamtinvestition, Eigenkapitalbedarf,
-  Brutto- und Nettorendite, Cashflow vor Steuern und Status. Der Schalter **★ Favorit** merkt das Objekt vor, die Statusauswahl ändert die
+  Brutto- und Nettorendite, Cashflow vor Steuern und Status. Der Schalter **Favorit** merkt das Objekt vor, die Statusauswahl ändert die
   Phase sofort (Standardaufgaben entstehen automatisch). **Analyse** und **Akte** öffnen das Objekt. Unter der Karte
   steht der **nächste Schritt** – die offene Angabe, die die Rechnung am stärksten verändert (siehe *Objektakte*).
 - **Filter:** Ort/Bundesland, Budget (Gesamtinvestition), Eigenkapital, Mindestrendite, Mindest-Cashflow, Zustand,
@@ -269,8 +290,9 @@ Auf einen Blick: Welche Objekte passen, wie wirtschaftlich sind sie, was ist zu 
 
 Darunter folgt die **Auswertung gespeicherter Analysen**:
 
-- **Nächste Aktionen:** was jetzt zu tun ist, dringendste zuerst – ⏰ überfällige Aufgaben, 📅 heute fällige
-  Aufgaben, 🔔 neue Preis-Meldungen und ❓ Objekte, deren IST-Mieten noch nicht belegt sind. **Öffnen** springt
+- **Nächste Aktionen:** was jetzt zu tun ist, dringendste zuerst – überfällige Aufgaben (Wecker), heute fällige
+  Aufgaben (Kalender), neue Preis-Meldungen (Glocke) und Objekte, deren IST-Mieten noch nicht belegt sind
+  (Fragezeichen). **Öffnen** springt
   zur passenden Seite. Das Tool erledigt nichts selbst und schreibt niemandem.
 - **Objekte nebeneinander vergleichen** führt zur Seite *Vergleich* (alle mit denselben, aktuellen Annahmen neu
   gerechnet). Alle Werte in deutschem Format; was fehlt, steht als „unbekannt“ da.
@@ -325,10 +347,10 @@ Alles zu einem Objekt an einer Stelle. Der Kaufprozess hat diese Schritte:
 
   | Zeichen | Bedeutung |
   |---|---|
-  | ⛔ | blockiert – ohne diese Angabe rechnet das Tool gar nicht (Kaufpreis, Bundesland, Provision, Mieten) |
-  | 💶 | ändert den Cashflow vor Steuern um mindestens 5 € im Monat |
-  | 🧾 | ändert nur die Steuer (z. B. Baujahr → AfA-Satz) |
-  | 🔎 | wichtig für Risiko und Bewertung, aber ohne Wirkung auf den Cashflow (z. B. Adresse, Energieklasse) |
+  | rotes Sperrzeichen | blockiert – ohne diese Angabe rechnet das Tool gar nicht (Kaufpreis, Bundesland, Provision, Mieten) |
+  | Geldschein | ändert den Cashflow vor Steuern um mindestens 5 € im Monat |
+  | Beleg | ändert nur die Steuer (z. B. Baujahr → AfA-Satz) |
+  | Lupe | wichtig für Risiko und Bewertung, aber ohne Wirkung auf den Cashflow (z. B. Adresse, Energieklasse) |
 
   Bandbreiten: Provision 0 bis 7,14 %, Mieten ±10 %, nicht umlagefähiges Hausgeld 40 bis 150 € je Wohnung,
   WEG-Zuführung 0 bis 100 % des nicht umlagefähigen Hausgelds, Baujahr 1920/2000/2024. Angaben unter 5 € im Monat
@@ -340,7 +362,7 @@ Alles zu einem Objekt an einer Stelle. Der Kaufprozess hat diese Schritte:
 - **Favorit, Zustand, Objektart:** Zustand (gut/mittel/renovierungsbedürftig) fließt in Filter und Bewertung ein.
   Objektart „unbekannt“ = aus den Daten ableiten (Hausgeld/WEG-Angaben → Eigentumswohnung).
 - **Reiter:** Aufgaben (abhaken, neue anlegen), Kontakte (Makler, Verwaltung, Bank, Notar … – nur lokal, es wird nie
-  etwas verschickt), Notizen, Unterlagen (Pflichtliste ✅/❌ plus Hochladen), Preisverlauf (automatisch bei jeder
+  etwas verschickt), Notizen, Unterlagen (Pflichtliste vorhanden/fehlt plus Hochladen), Preisverlauf (automatisch bei jeder
   Preisänderung, zusätzlich von Hand), Checklisten.
 - Ältere Phasennamen werden automatisch übersetzt: Suche/Eingang → Neu, Vorprüfung → Vorauswahl, Unterlagen
   angefragt → Prüfung, Angebot abgegeben/Verhandlung → Angebot, Übergabe → Gekauft. Die Datenbank bleibt dabei
@@ -364,7 +386,10 @@ Bis zu **4 Objekte** nebeneinander, alle mit denselben aktuellen Annahmen gerech
   vorn statt A“). Dann hängt das Ergebnis an deiner Gewichtung – lieber die Einzelwerte vergleichen.
 - **Datenvollständigkeit** steht getrennt daneben: Kriterien ohne Daten zählen nicht mit („fehlt“) – ein Objekt mit
   Lücken kann dadurch besser aussehen. Erst Lücken schließen, dann entscheiden.
-- **Datenlage** je Feld: ✅ belegt · 🟡 angenommen/geschätzt · ❌ fehlt · ⚠️ widersprüchlich.
+- **Datenlage** je Feld: ✓ belegt · ~ angenommen/geschätzt · ✗ fehlt · ! widersprüchlich.
+- **Tabelle oben:** Der beste Wert je Zeile ist hinterlegt (z. B. niedrigster Kaufpreis, höchste Rendite) – nur wenn sich
+  die Werte unterscheiden und mindestens zwei bekannt sind. Fehlende Werte zählen nie als bester Wert. Wie ein Objekt
+  gegen *deine* Ziele abschneidet (Ampel), steht in der Analyse.
 - Stufen, Gewichte, Gleichauf-Abstand und Testschritt: `config/defaults.json → cockpit.bewertung`.
 
 ## Fokus-Modus (Seiten ausblenden)
@@ -474,7 +499,7 @@ Modellrechnung, **keine Kreditzusage**:
 | Miete im Bankansatz | Banken rechnen Mieten nur zu 75 % in die Haushaltsrechnung ein |
 | Haushalt nach Kauf | Überschuss laut Seite *Bankgespräch* + Miete im Bankansatz − Rate − Hausgeld − Verwaltung |
 
-Ampel Beleihungsauslauf: 🟢 bis 80 % · 🟡 bis 100 % · 🔴 darüber. Vollfinanzierungen inklusive Nebenkosten liegen
+Ampel Beleihungsauslauf (Zeichen an der Kennzahl): grün bis 80 % · gelb bis 100 % · rot darüber. Vollfinanzierungen inklusive Nebenkosten liegen
 fast immer über 100 % – dann rechnen Banken mit Zinsaufschlag oder verlangen Eigenkapital. Marktwert und
 Beleihungswert der Bank kannst du eintragen; sie werden je Objekt gespeichert. Die Faustwerte stehen in
 `config/defaults.json → bank`.
@@ -802,10 +827,10 @@ Memorandum und die Datenqualität.
 
 | Ergebnis | Wann |
 |---|---|
-| ⛔ Nicht kaufen | ein hartes Ausschlusskriterium greift (mit vorhandenen Daten) |
-| 🔒 Kauf-Freigabe gesperrt | kritische Daten fehlen oder widersprechen sich (siehe *Datenqualität*) |
-| 🟠 Nur mit Preisnachlass | der Angebotspreis liegt über deiner Abbruchgrenze |
-| ✅ Freigabe unter Vorbehalt | alles bestanden – Unterlagenprüfung, Finanzierungszusage und Notarentwurf stehen noch aus |
+| Nicht kaufen | ein hartes Ausschlusskriterium greift (mit vorhandenen Daten) |
+| Kauf-Freigabe gesperrt | kritische Daten fehlen oder widersprechen sich (siehe *Datenqualität*) |
+| Nur mit Preisnachlass | der Angebotspreis liegt über deiner Abbruchgrenze |
+| Freigabe unter Vorbehalt | alles bestanden – Unterlagenprüfung, Finanzierungszusage und Notarentwurf stehen noch aus |
 
 Harte Ausschlusskriterien (Standard, änderbar in `config/defaults.json → entscheidung`):
 
@@ -857,12 +882,13 @@ Was das Tool mit der Antwort macht:
 | Break-even-Preis | Kaufpreis, bei dem der CF vor Steuern genau 0 ist |
 | Cash-on-Cash | nur mit Eigenkapital definiert; bei 0 € Eigenkapital „nicht definiert“ |
 
-**Ampel:** 🟢 Ziel erreicht · 🟡 knapp · 🟠 Prüfbereich · 🔴 verfehlt · ⚪ Daten fehlen.
+**Ampel** (siehe *Zeichen und Farben*): grün Ziel erreicht · gelb knapp · orange Prüfbereich · rot verfehlt · grau
+Daten fehlen. In der Analyse steht das Zeichen an der Beschriftung der Kennzahl, in Tabellen als Textzeichen vor dem Wert.
 
 ## Datenqualität
 
 Oben in **Analyse → Übersicht** zeigt die Box **Datenqualität**, wie belastbar die Zahlen sind:
-✅ belegt · 🟡 angenommen (bestätigen lassen) · ❌ fehlt · ⚠️ widersprüchlich. Geprüft werden Kaufpreis,
+✓ belegt · ~ angenommen (bestätigen lassen) · ✗ fehlt · ! widersprüchlich. Geprüft werden Kaufpreis,
 Bundesland, Provision, IST-Kaltmieten je Wohnung, Wohnfläche und Hausgeld-Aufteilung (kritisch) sowie Rücklage,
 Baujahr, Energieausweis, Adresse und Grundbuch. Kritische Felder zählen doppelt. Erst wenn keine kritische Lücke und
 kein Widerspruch mehr offen ist, steht dort **„Entscheidungsreif“**. Fehlende Werte werden nie als 0 gerechnet –
@@ -870,13 +896,13 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
 
 ## Dateien, Links und Risiken
 
-- **🔗 Link & Dateien** (unter *Objekt erfassen*): beliebig viele Dateien (PDF, Word .docx, Excel .xlsx, TXT, HTML,
+- **Link & Dateien** (unter *Objekt erfassen*): beliebig viele Dateien (PDF, Word .docx, Excel .xlsx, TXT, HTML,
   E-Mail .eml, Bilder) und Angebots-Links auf einmal, auch gemischt und als ZIP/RAR-Ordner. Exposés werden als Objekt angelegt; WEG-Protokolle, Wirtschaftspläne,
   Abrechnungen und Makler-Mails werden dem aktuellen Objekt zugeordnet und **automatisch und kostenlos** nach
   Warnsignalen durchsucht: Sonderumlagen (mit Betrag), Dach/Fassade/Fenster/Heizung/Leitungen, Feuchte/Schimmel,
   Schadstoffe, Rechtsstreit, Hausgeldrückstände, Verwalterwechsel, Hausgelderhöhung, WEG-Kredit, Leerstand,
   Mieterprobleme, Grundbuchlasten – jeweils mit dem Textauszug als Beleg. Der Rücklagenstand wird erkannt.
-- **Stärken & Risiken** (Reiter in der Analyse): verständliche Liste ✅ gut / ⚠️ schlecht / ➖ neutral / ❔ offen
+- **Stärken & Risiken** (Reiter in der Analyse): verständliche Liste gut (grüner Haken) / schlecht (Warndreieck) / neutral (Strich) / offen (Fragezeichen)
   zu Objekt & Zustand (inkl. Alter und typischer Lebensdauer von Dach, Fassade, Fenstern, Heizung, Leitungen,
   Elektrik, Bädern), Energie, Rücklagen & WEG, Hausgeld, Mieten, Ort, Rendite, Recht und den Dokumentfunden.
   Die Faustwerte (z. B. Rücklage unter 7 € je m² und Jahr = schwach) stehen in `config/defaults.json`.
@@ -896,7 +922,7 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
   | Zins · Tilgung · Darlehenssumme · Eigenkapital | Annahmen bzw. Ergebnis der Finanzierung |
   | Cashflow | Cashflow vor Steuern je Monat |
 
-  ⚠️ *abweichend* heißt: ab 1 % Unterschied (Beträge) bzw. 0,1 Prozentpunkten (Sätze). Dann prüfen, welcher Wert
+  *! abweichend* heißt: ab 1 % Unterschied (Beträge) bzw. 0,1 Prozentpunkten (Sätze). Dann prüfen, welcher Wert
   stimmt – z. B. alter Kaufpreis, anderer Grunderwerbsteuersatz oder Nebenkosten selbst bezahlt statt finanziert.
   *offen* heißt: dem Tool fehlt der Wert noch (z. B. Mieten nicht belegt).
 
@@ -916,8 +942,8 @@ Sanierungen, Rechtsstreit, Leerstand, aber auch erledigte Sanierungen oder eine 
 3. Den Auftragstext kopieren, auf **claude.ai** in einen neuen Chat einfügen und das Paket anhängen.
 4. Claudes Antwort komplett kopieren, einfügen → **Übernehmen**.
 
-**Was danach passiert:** Jeder Fund erscheint unter *Analyse → Risiken → Stärken & Risiken* – positive als ✅,
-kritische als ⚠️, jeweils mit Zitat aus den Unterlagen. Rücklagenstand, Zuführung, Volumen der Maßnahmen und eine
+**Was danach passiert:** Jeder Fund erscheint unter *Analyse → Risiken → Stärken & Risiken* – positive mit grünem Haken,
+kritische mit Warndreieck, jeweils mit Zitat aus den Unterlagen. Rücklagenstand, Zuführung, Volumen der Maßnahmen und eine
 beschlossene Erhöhung fließen in die Rücklagen-Bewertung (siehe nächster Abschnitt). Was Claude nicht findet, bleibt
 „unbekannt“ – nie 0. Zahlen von Claude sind gelesen, nicht geprüft: wichtige Beträge am Original nachsehen.
 
@@ -979,7 +1005,7 @@ Formular unter *Objekt erfassen* je **ja / nein / unbekannt**; steht es im Expos
 |---|---|---|
 | **Erhaltungs-/Milieuschutzsatzung** (§ 172 BauGB) | Rückbau, Umbau, Nutzungsänderung und Umwandlung in Eigentumswohnungen brauchen eine Genehmigung; aufwendige Modernisierung (Grundriss, zweites Bad) kann versagt werden | Hinweis unter *Stärken & Risiken*: Mieterhöhung nach Modernisierung nicht fest einplanen |
 | **Sanierungsgebiet** (§ 142 BauGB) | Kaufvertrag, Grundschuld und Bauvorhaben genehmigungspflichtig (§ 144); nach Abschluss kann ein **Ausgleichsbetrag** fällig werden (§ 154); erhöhte Abschreibung (§ 7h EStG) nur mit Bescheinigung der Gemeinde | Hinweis unter *Stärken & Risiken*: Ausgleichsbetrag im Kaufvertrag regeln |
-| **unbekannt** | noch nicht geklärt | ❔ offener Punkt „… noch nicht geprüft“ und Checklistenpunkt *Auskunft der Gemeinde* |
+| **unbekannt** | noch nicht geklärt | offener Punkt (Fragezeichen) „… noch nicht geprüft“ und Checklistenpunkt *Auskunft der Gemeinde* |
 
 Auskunft gibt das Stadtplanungs- oder Bauamt der Gemeinde; ein Sanierungsvermerk steht in Abteilung II des
 Grundbuchs. Beides fließt **nicht** in Rendite oder Kauf-Ampel ein – es sind Prüfhinweise, keine Rechenwerte.
