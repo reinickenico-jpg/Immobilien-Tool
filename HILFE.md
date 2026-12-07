@@ -185,7 +185,7 @@ Link direkt zur passenden Seite.
 | Analyse | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | Portfolio | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Kaufwirkung, Fristen nach dem Kauf |
 | Portfolio | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank, Bankangebote vergleichen |
-| Verwaltung | Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Beispieldaten, externe Anbindungen, Sicherung und Wiederherstellung, Neuberechnung |
+| Verwaltung | Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Fokus-Modus (Seiten ausblenden), Beispieldaten, externe Anbindungen, Sicherung und Wiederherstellung, Neuberechnung |
 | Verwaltung | Hilfe | Diese Anleitung |
 
 **Jede Funktion gibt es nur an einem Ort.** Früher standen einige Bereiche doppelt unter *Prozess & Aufgaben*.
@@ -260,7 +260,8 @@ Auf einen Blick: Welche Objekte passen, wie wirtschaftlich sind sie, was ist zu 
   Teilungserklärung, WEG-Protokoll, Wirtschaftsplan, Jahresabrechnung).
 - **Objektkarten** mit Titelbild (erstes hochgeladenes Foto), Kaufpreis, Gesamtinvestition, Eigenkapitalbedarf,
   Brutto- und Nettorendite, Cashflow vor Steuern und Status. Der Schalter **★ Favorit** merkt das Objekt vor, die Statusauswahl ändert die
-  Phase sofort (Standardaufgaben entstehen automatisch). **Analyse** und **Akte** öffnen das Objekt.
+  Phase sofort (Standardaufgaben entstehen automatisch). **Analyse** und **Akte** öffnen das Objekt. Unter der Karte
+  steht der **nächste Schritt** – die offene Angabe, die die Rechnung am stärksten verändert (siehe *Objektakte*).
 - **Filter:** Ort/Bundesland, Budget (Gesamtinvestition), Eigenkapital, Mindestrendite, Mindest-Cashflow, Zustand,
   Status, nur Favoriten. Objekte, bei denen der gefilterte Wert **fehlt**, fallen heraus – wie viele, steht unter den
   Filtern (fehlende Werte gelten nie als 0).
@@ -317,10 +318,25 @@ Alles zu einem Objekt an einer Stelle. Der Kaufprozess hat diese Schritte:
 **Neu → Vorauswahl → Besichtigung → Prüfung → Angebot → Finanzierung → Notartermin → Gekauft**
 (außerdem *Bestand* für gekaufte, verwaltete Objekte und *Abgelehnt*).
 
+- **Nächster Schritt – was die Rechnung am stärksten verändert:** Das Tool rechnet jede offene Angabe (fehlt,
+  angenommen, widersprüchlich) einmal mit dem unteren und einmal mit dem oberen Wert einer üblichen Bandbreite durch
+  und zeigt die drei mit der größten Wirkung auf den Cashflow zuerst – z. B. „Hausgeld: … um bis zu 220 € im
+  Monat“. Es gibt dafür keine neuen Formeln, nur den normalen Rechenkern mit anderen Eingaben.
+
+  | Zeichen | Bedeutung |
+  |---|---|
+  | ⛔ | blockiert – ohne diese Angabe rechnet das Tool gar nicht (Kaufpreis, Bundesland, Provision, Mieten) |
+  | 💶 | ändert den Cashflow vor Steuern um mindestens 5 € im Monat |
+  | 🧾 | ändert nur die Steuer (z. B. Baujahr → AfA-Satz) |
+  | 🔎 | wichtig für Risiko und Bewertung, aber ohne Wirkung auf den Cashflow (z. B. Adresse, Energieklasse) |
+
+  Bandbreiten: Provision 0 bis 7,14 %, Mieten ±10 %, nicht umlagefähiges Hausgeld 40 bis 150 € je Wohnung,
+  WEG-Zuführung 0 bis 100 % des nicht umlagefähigen Hausgelds, Baujahr 1920/2000/2024. Angaben unter 5 € im Monat
+  stehen nur in *Alle offenen Angaben*. Einstellungen: `config/defaults.json → naechster_schritt`.
 - **Statusleiste:** ✓ erledigt, ● aktuell, ○ offen. **Weiter** setzt den nächsten Schritt und legt dessen
   Standardaufgaben an; **Zurück** oder **Status direkt setzen** korrigiert.
 - **Tabelle Kaufprozess:** je Schritt Verantwortliche (vorbelegt, z. B. Finanzierung → Bank), Frist und offene
-  Punkte. Fristen erscheinen im Dashboard unter *Termine & Fristen*.
+  Punkte. Fristen erscheinen im Dashboard unter *Termine & Fristen*. Leere Zellen zeigen „–“.
 - **Favorit, Zustand, Objektart:** Zustand (gut/mittel/renovierungsbedürftig) fließt in Filter und Bewertung ein.
   Objektart „unbekannt“ = aus den Daten ableiten (Hausgeld/WEG-Angaben → Eigentumswohnung).
 - **Reiter:** Aufgaben (abhaken, neue anlegen), Kontakte (Makler, Verwaltung, Bank, Notar … – nur lokal, es wird nie
@@ -337,11 +353,39 @@ Bis zu **4 Objekte** nebeneinander, alle mit denselben aktuellen Annahmen gerech
 - **Gewichtete Bewertung** (Regler, Standard 40/25/15/20): Wirtschaftlichkeit (Bruttorendite, Cashflow, DSCR), Lage
   (Standortbewertung), Zustand (Objektakte + Energieklasse), Risiken (Durchschnitt der Punkte aus *Stärken &
   Risiken*: Stärke 100, neutral 60, Risiko 0 – ohne Rendite/Finanzierung, die schon in der Wirtschaftlichkeit
-  steckt). Je Kriterium 0–100 Punkte, Gesamt = gewichteter Durchschnitt.
+  steckt). Intern je Kriterium 0–100 Punkte, Gesamt = gewichteter Durchschnitt.
+- **Stufen statt Scheingenauigkeit:** Die Tabelle zeigt je Kriterium nur **gut** (ab 70 Punkten), **mittel** (ab 40)
+  oder **schwach** – ein Unterschied von 63 zu 61 Punkten sagt nichts. Die Punkte stehen aufgeklappt unter
+  *Wie die Stufen entstehen*.
+- **Gleichauf:** Liegen die beiden besten Objekte weniger als 5 Punkte auseinander, steht „liegen praktisch
+  gleichauf“ statt eines Siegers.
+- **Stabilität:** Das Tool verschiebt jedes Gewicht testweise um 10 Prozentpunkte nach oben und unten. Ändert sich
+  dabei, wer vorn liegt oder die Reihenfolge dahinter, erscheint eine Warnung mit dem Grund (z. B. „Lage +10: B läge
+  vorn statt A“). Dann hängt das Ergebnis an deiner Gewichtung – lieber die Einzelwerte vergleichen.
 - **Datenvollständigkeit** steht getrennt daneben: Kriterien ohne Daten zählen nicht mit („fehlt“) – ein Objekt mit
   Lücken kann dadurch besser aussehen. Erst Lücken schließen, dann entscheiden.
 - **Datenlage** je Feld: ✅ belegt · 🟡 angenommen/geschätzt · ❌ fehlt · ⚠️ widersprüchlich.
-- Stufen und Gewichte: `config/defaults.json → cockpit.bewertung`.
+- Stufen, Gewichte, Gleichauf-Abstand und Testschritt: `config/defaults.json → cockpit.bewertung`.
+
+## Fokus-Modus (Seiten ausblenden)
+
+Zu viele Seiten? Unter **Einstellungen → Fokus-Modus** Seiten auswählen, die du gerade nicht brauchst. Sie
+verschwinden aus der Navigation, bleiben aber über Links und Knöpfe anderer Seiten erreichbar – es wird nichts
+gelöscht, und du kannst sie jederzeit wieder einblenden. Dashboard, Einstellungen und Hilfe bleiben immer sichtbar.
+Sind alle Seiten eines Bereichs ausgeblendet, verschwindet auch die Bereichsüberschrift.
+
+- **Seitenaufrufe:** Darunter zeigt eine Tabelle, wie oft du welche Seite geöffnet hast (gezählt wird nur der
+  Wechsel auf eine Seite, nicht jeder Klick darauf). Der Zähler liegt nur in deiner lokalen Datenbank und verlässt
+  den PC nie. Ab 30 Aufrufen insgesamt nennt das Tool Seiten, die du nie geöffnet hast, als Kandidaten zum
+  Ausblenden. **Zähler zurücksetzen** beginnt neu.
+- Wozu: Nach einigen Wochen zeigt der Zähler, welche Seiten sich zusammenlegen lassen – entschieden wird nach
+  echter Nutzung, nicht nach Gefühl.
+
+## Geschwindigkeit
+
+Dashboard, Vergleich und Schnellcheck rechnen ein Objekt nur neu, wenn sich seine Daten, deine Annahmen, dein
+Steuerprofil oder die Rechenregeln geändert haben; sonst nehmen sie das gespeicherte Ergebnis aus dem
+Zwischenspeicher (nur im Arbeitsspeicher, nach einem Neustart leer). Die Zahlen sind dieselben wie ohne Zwischenspeicher.
 
 ## Beispieldaten
 

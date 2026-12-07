@@ -7,6 +7,14 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Nächster Schritt je Objekt** (Objektakte und Objektkarte im Dashboard): offene Angaben nach ihrer Wirkung auf
+  den Cashflow sortiert („Hausgeld: … um bis zu 220 € im Monat“), blockierende Angaben zuerst, reine Steuerwirkung
+  und Risiko-Angaben getrennt. Nutzt nur den bestehenden Rechenkern mit Bandbreiten aus
+  `config/defaults.json → naechster_schritt`.
+- **Fokus-Modus** unter *Einstellungen*: Seiten aus der Navigation ausblenden (bleiben per Link erreichbar) und
+  lokaler Zähler der Seitenaufrufe als Grundlage, später Seiten zusammenzulegen.
+- **Vergleich – Stabilität:** Warnung, wenn ±10 Prozentpunkte bei einem Gewicht ändern, wer vorn liegt oder wie die
+  Reihenfolge dahinter aussieht; „praktisch gleichauf“ bei weniger als 5 Punkten Abstand.
 - **Anlage-Cockpit im Dashboard:** Kennzahlen (gespeichert, Favoriten, laufende Prüfungen, geplante Käufe), heute
   fällige Aufgaben nach Dringlichkeit, Termine & Fristen der nächsten 30 Tage, fehlende Pflichtunterlagen und
   Objektkarten mit Titelbild, Gesamtinvestition, Eigenkapitalbedarf, Rendite, Cashflow, Favorit und Statuswechsel.
@@ -53,6 +61,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Auch über die claude.ai-Auswertung (neue optionale Felder, ebenso Energieklasse und Kennwert).
 
 ### Geändert
+- **Vergleich:** Bewertung in Stufen gut/mittel/schwach statt Punktzahlen; Punkte nur noch aufgeklappt.
+- **Schneller:** Dashboard, Vergleich und Schnellcheck rechnen ein Objekt nur neu, wenn sich Daten, Annahmen,
+  Steuerprofil oder Rechenregeln ändern (Zwischenspeicher im Arbeitsspeicher; im Dashboard ca. 0,7 s → 0,2 s je
+  Klick mit den Beispieldaten). Ergebnisse unverändert.
 - **Kaufprozess-Phasen:** Neu → Vorauswahl → Besichtigung → Prüfung → Angebot → Finanzierung → Notartermin →
   Gekauft (plus Bestand, Abgelehnt). Ältere Phasen werden beim Lesen übersetzt (Suche/Eingang → Neu, Vorprüfung →
   Vorauswahl, Unterlagen angefragt → Prüfung, Angebot abgegeben/Verhandlung → Angebot, Übergabe → Gekauft); die
@@ -64,6 +76,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Schwellen der Neubauquote unter `standort.schwellen.neubauquote`. Modell-Version 1.7.0.
 - Standortbewertung: neue Mikro-Indikatoren *Mietniveau Umfeld vs. Region (Zensus)* (20) und *Leerstand im Umfeld
   (Zensus)* (15); eigene Angaben haben Vorrang vor dem Zensus, der Zensus vor der KI-Recherche. Modell-Version 1.5.0.
+
+### Behoben
+- Objektakte: leere Fristen und Kontaktfelder erscheinen als „–“ statt „None“ (die Korrektur aus dem Anlage-Cockpit
+  hatte nicht gewirkt).
 
 ## [0.12.0] – 2026-12-06
 
