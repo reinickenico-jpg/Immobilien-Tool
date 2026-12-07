@@ -18,14 +18,17 @@ from realestate import (
     betrieb,
     broker,
     checklists,
+    cockpit,
     datenqualitaet,
     design,
     dokumente,
+    finance,
     kalkulation,
     marktdaten,
     marktwert,
     prozess,
     risiken,
+    standort,
     weg,
     wegunterlagen,
     zensus,
@@ -311,22 +314,77 @@ def loeschen_ui(objekte: dict[str, int], key: str) -> None:
         st.rerun()
 
 
-def risiko_punkte(prop: Property, A) -> list:  # noqa: ANN001
-    """Stärken & Risiken aus allen gespeicherten Quellen – gleiche Grundlage für Analyse und Entscheidung."""
-    abg = None
-    if prop.adresse or prop.ort or prop.lat is not None:
-        roh = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
-        abg = json.loads(roh) if roh else None
+def gespeicherter_abgleich(prop: Property) -> dict | None:
+    """Zuletzt gespeicherter Live-Abgleich des Objekts (ohne neuen Netzabruf)."""
+    if not (prop.adresse or prop.ort or prop.lat is not None):
+        return None
+    roh = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
+    return json.loads(roh) if roh else None
+
+
+def risiko_punkte(prop: Property, A, pid: int | None = -1) -> list:  # noqa: ANN001
+    """Stärken & Risiken aus allen gespeicherten Quellen – gleiche Grundlage für Analyse, Entscheidung, Vergleich.
+
+    ``pid`` = gespeichertes Objekt (Standard: aktuelles Objekt der Sitzung)."""
+    pid = ss.pid if pid == -1 else pid
+    abg = gespeicherter_abgleich(prop)
     besicht = None
-    if ss.pid and db.kv_get(f"besichtigung:{ss.pid}"):
-        besicht = prozess.besichtigung_auswertung(
-            prozess.Besichtigung.model_validate(db.kv_get(f"besichtigung:{ss.pid}"))
-        )
-    funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
+    if pid and db.kv_get(f"besichtigung:{pid}"):
+        besicht = prozess.besichtigung_auswertung(prozess.Besichtigung.model_validate(db.kv_get(f"besichtigung:{pid}")))
+    funde = db.kv_get(f"dokfunde:{pid}", []) if pid else []
     rech = (recherche_laden(prop) or {}).get("daten")
-    weg_a = weg.auswerten(weg_laden(ss.pid), ss.ass.financing.liquiditaetsreserve) if ss.pid else None
-    kz = db.kv_get(f"dokkennzahlen:{ss.pid}", {}) if ss.pid else {}
+    weg_a = weg.auswerten(weg_laden(pid), ss.ass.financing.liquiditaetsreserve) if pid else None
+    kz = db.kv_get(f"dokkennzahlen:{pid}", {}) if pid else {}
     return risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a, kz or None)
+
+
+def lage_punkte(prop: Property, pid: int | None) -> float | None:
+    """Standort-Gesamtscore (0–100) aus gespeicherten Daten; ohne Gesamtscore der Durchschnitt der Teilscores."""
+    e = standort.StandortEingaben.model_validate(db.kv_get(f"standort:{pid}") or {}) if pid else None
+    rech = recherche_laden(prop) or {}
+    daten = {**rech.get("daten", {}), "abgerufen": rech.get("abgerufen")} if rech else None
+    s = standort.bewerten(prop, gespeicherter_abgleich(prop), daten, e or standort.StandortEingaben())
+    if s.gesamt is not None:
+        return s.gesamt
+    teile = [t.score for t in (s.makro, s.mikro, s.zukunft) if t.score is not None]
+    return sum(teile) / len(teile) if teile else None
+
+
+def titelbild(pid: int) -> Path | None:
+    """Erstes anzeigbares Foto des Objekts (für die Objektkarte)."""
+    for d in db.documents(pid):
+        if (
+            dokumente.ist_bild(d["dateiname"])
+            and d["dateiname"].rsplit(".", 1)[-1].lower() in dokumente.VORSCHAU_ENDUNGEN
+        ):
+            p = objekt_datei(pid, d)
+            if p is not None:
+                return p
+    return None
+
+
+def objekte_mit_karten() -> list[tuple[int, Property, cockpit.Akte, cockpit.Karte]]:
+    """Alle gespeicherten Objekte mit Akte und Kennzahlen (aktuelle Annahmen). Preisänderungen werden protokolliert."""
+    out = []
+    for r in db.list_properties():
+        prop = Property.model_validate_json(r["property_json"])
+        akte = cockpit.akte_laden(db, r["id"])
+        if cockpit.preis_erfassen(akte, prop.kaufpreis, notiz="automatisch erkannt" if akte.preise else "erster Preis"):
+            cockpit.akte_speichern(db, r["id"], akte)
+        try:
+            fin = finance.analyze(prop, ss.ass)
+        except (ValueError, ZeroDivisionError):  # einzelnes fehlerhaftes Objekt nicht die ganze Seite abbrechen lassen
+            continue
+        out.append((r["id"], prop, akte, cockpit.karte(r["id"], r["status"], prop, fin, akte)))
+    return out
+
+
+def beispieldaten_knopf(key: str) -> None:
+    """Fiktive, eindeutig gekennzeichnete Beispieldaten anlegen."""
+    if st.button("Beispieldaten laden (fiktiv, gekennzeichnet)", key=key, icon=":material/science:"):
+        n = cockpit.beispieldaten_laden(db)
+        st.toast(f"{n} Beispielobjekte angelegt – Namen beginnen mit „{cockpit.BEISPIEL_PRAEFIX.strip()}“.")
+        st.rerun()
 
 
 def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001

@@ -15,6 +15,7 @@ from realestate import (
     betrieb,
     broker,
     checklists,
+    cockpit,
     household,
     ki,
     marktdaten,
@@ -37,10 +38,12 @@ from realestate.tax import gesamtsteuer, grenzsteuersatz, zve_schaetzung
 from seiten.basis import (
     SEITEN_OBJ,
     bankangebote_abschnitt,
+    beispieldaten_knopf,
     db,
     get_storage,
     load_profile,
     objekt_kontext,
+    objekt_loeschen,
     ss,
 )
 
@@ -271,7 +274,58 @@ def page_settings() -> None:
         f"Warnung, wenn älter als {d.get('parameter_max_alter_tage', 180)} Tage. Aktualisierung über einen "
         "Pull Request im Repository (Prüfung alle drei Monate)."
     )
+    beispieldaten_abschnitt()
+    anbindungen_abschnitt()
     daten_abschnitt()
+
+
+def beispieldaten_abschnitt() -> None:
+    st.subheader("Beispieldaten")
+    ids = cockpit.beispieldaten_ids(db)
+    st.caption(
+        "Fünf fiktive Objekte zum Ausprobieren von Dashboard, Objektakte, Rechner und Vergleich. Namen beginnen mit "
+        f"„{cockpit.BEISPIEL_PRAEFIX.strip()}“; Kontakte sind erfunden (example.org)."
+    )
+    c1, c2 = st.columns(2)
+    with c1:
+        beispieldaten_knopf("einst_beispiel")
+    if c2.button(
+        f"Beispieldaten entfernen ({len(ids)})", disabled=not ids, key="einst_beispiel_weg", icon=":material/delete:"
+    ):
+        for pid in ids:
+            objekt_loeschen(pid)
+        st.toast(f"{len(ids)} Beispielobjekte entfernt.")
+        st.rerun()
+
+
+def anbindungen_abschnitt() -> None:
+    """Welche Funktionen eine externe Anbindung brauchen – und was ohne sie passiert."""
+    st.subheader("Externe Anbindungen")
+    st.dataframe(
+        pd.DataFrame(ANBINDUNGEN, columns=["Funktion", "Anbindung", "Ohne Anbindung"]), hide_index=True, width="stretch"
+    )
+    st.caption(
+        "Es werden keine Portale automatisch durchsucht, keine Nachrichten verschickt und keine Angebote abgegeben."
+    )
+
+
+ANBINDUNGEN = [
+    ("Inseratslink einlesen", "öffentliche Webseite (wenn das Portal den Abruf zulässt)", "Text oder PDF einfügen"),
+    (
+        "Neue Inserate automatisch finden",
+        "keine – Portale bieten keine freie Schnittstelle",
+        "Suchprofil + Schnellcheck je Inserat",
+    ),
+    (
+        "KI-Auslese automatisch",
+        "eigener Anthropic-API-Schlüssel (kostenpflichtig)",
+        "kostenlos über claude.ai kopieren/einfügen",
+    ),
+    ("Standort, Mikrolage, Zensus", "OpenStreetMap/Overpass, Zensus-Atlas (frei)", "manuelle Standortbewertung"),
+    ("Regionalstatistik", "kostenloses Konto bei regionalstatistik.de", "Werte manuell eintragen"),
+    ("Fotos/Titelbild", "keine – aus hochgeladenen Unterlagen", "Karte ohne Bild"),
+    ("Termine/Kalender, E-Mail", "nicht angebunden", "Fristen in der Objektakte, Anfrage-Texte zum Kopieren"),
+]
 
 
 def daten_abschnitt() -> None:

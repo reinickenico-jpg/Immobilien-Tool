@@ -133,6 +133,45 @@
       }
     }
   },
+  "cockpit": {
+    "_hinweis": "Anlage-Cockpit: Kennzahlen-Gruppen der Phasen, Pflichtunterlagen, Szenarien, gewichtete Bewertung. Fehlende Werte zählen nie als 0.",
+    "phasen_pruefung": ["Vorauswahl", "Besichtigung", "Prüfung"],
+    "phasen_kauf": ["Angebot", "Finanzierung", "Notartermin"],
+    "verantwortliche": {
+      "Neu": "ich",
+      "Vorauswahl": "ich",
+      "Besichtigung": "ich + Makler",
+      "Prüfung": "ich (ggf. Gutachter)",
+      "Angebot": "ich → Makler/Verkäufer",
+      "Finanzierung": "Bank/Finanzierungsberater",
+      "Notartermin": "Notar",
+      "Gekauft": "ich + Hausverwaltung"
+    },
+    "unterlagen": {
+      "alle": ["Exposé", "Energieausweis", "Mietvertrag", "Grundbuchauszug"],
+      "wohnungseigentum": ["Teilungserklärung", "WEG-Protokoll", "Wirtschaftsplan", "Jahresabrechnung"]
+    },
+    "duplikat_toleranz": 0.03,
+    "szenarien": {
+      "_hinweis": "miete_faktor auf IST-Mieten, mietausfall_quote ersetzt den Leerstand, ruecklage_faktor auf die private Rücklage, Zins-Deltas absolut, reparatur_je_qm einmalig zusätzlich zur Renovierung.",
+      "optimistisch": {"miete_faktor": 1.05, "mietausfall_quote": 0.01, "ruecklage_faktor": 0.8, "zins_delta": -0.005, "anschlusszins_delta": -0.01, "reparatur_je_qm": 0},
+      "Basis": {},
+      "vorsichtig": {"miete_faktor": 0.95, "mietausfall_quote": 0.08, "ruecklage_faktor": 1.5, "zins_delta": 0.005, "anschlusszins_delta": 0.02, "reparatur_je_qm": 50}
+    },
+    "bewertung": {
+      "gewichte": {"Wirtschaftlichkeit": 40, "Lage": 25, "Zustand": 15, "Risiken": 20},
+      "stufen": {
+        "bruttorendite": [[0.1, 100], [0.08, 75], [0.06, 50], [0.045, 25]],
+        "cf_monat": [[100, 100], [0, 70], [-100, 40], [-250, 15]],
+        "dscr": [[1.3, 100], [1.15, 75], [1.0, 50], [0.9, 25]]
+      },
+      "zustand": {"gut": 100, "mittel": 60, "renovierungsbedürftig": 25},
+      "energie": {"A+": 100, "A": 100, "B": 90, "C": 80, "D": 65, "E": 50, "F": 35, "G": 20, "H": 10},
+      "_risiko_hinweis": "Risiken = Durchschnitt der Punktwerte aus Stärken & Risiken; Rendite/Finanzierung zählt nicht (steckt in der Wirtschaftlichkeit).",
+      "risiko_werte": {"gut": 100, "neutral": 60, "schlecht": 0},
+      "risiko_ohne_kategorien": ["Rendite & Finanzierung"]
+    }
+  },
   "zensus": {
     "_hinweis": "Zensus 2022 (Destatis, dl-de/by-2-0), Gitterdaten Nettokaltmiete und Leerstand. Mikro = 100-m-Zellen im Umkreis, Makro = 1-km-Zellen im Umkreis; Karte im Preisatlas zeigt 1-km-Zellen im Kartenradius.",
     "mikro_radius_m": 500,

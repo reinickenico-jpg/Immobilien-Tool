@@ -17,6 +17,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
+from seiten.akte import page_akte  # noqa: E402
 from seiten.analyse import page_analysis  # noqa: E402
 from seiten.aufgaben import page_process  # noqa: E402
 from seiten.basis import LOGO, LOGO_ICON, SEITEN_OBJ, auto_sicherung, init_state, seitenleiste, ss  # noqa: E402
@@ -25,6 +26,7 @@ from seiten.dashboard import page_dashboard  # noqa: E402
 from seiten.entscheiden import page_decision  # noqa: E402
 from seiten.erfassen import page_capture  # noqa: E402
 from seiten.preisatlas import page_atlas  # noqa: E402
+from seiten.rechner import page_rechner  # noqa: E402
 from seiten.vergleich import page_compare  # noqa: E402
 from seiten.verwaltung import page_bank, page_broker, page_checklists, page_help, page_settings  # noqa: E402
 
@@ -52,9 +54,11 @@ if LOGO.exists() and LOGO_ICON.exists():
 SEITEN_FUNKTIONEN = {
     "Dashboard": page_dashboard,
     "Objekt erfassen": page_capture,
+    "Objektakte": page_akte,
     "Prozess & Aufgaben": page_process,
     "Makleranfrage": page_broker,
     "Rendite-Preisatlas": page_atlas,
+    "Investmentrechner": page_rechner,
     "Analyse": page_analysis,
     "Entscheidung": page_decision,
     "Vergleich": page_compare,

@@ -1,0 +1,385 @@
+"""Seite „Investmentrechner“: Schnellrechnung mit offenen Formeln, Szenarien, Stresstest und maximalem Kaufpreis.
+
+Rechnet mit demselben Rechenkern wie die Analyse (realestate.cockpit → finance/tax). Ergebnisse aktualisieren sich
+bei jeder Eingabe sofort; gespeichert wird hier nichts (das Objekt bleibt unverändert)."""
+
+from __future__ import annotations
+
+import pandas as pd
+import streamlit as st
+
+from realestate import charts, cockpit
+from realestate.config import BUNDESLAENDER, grest_table
+from realestate.formatting import eur, pct
+from realestate.models import Property, UnitType
+from seiten.basis import SEITEN_OBJ, db, ss
+
+R = "rechner_"  # Präfix der Eingabe-Schlüssel
+
+
+def _vorbelegen(prop: Property | None) -> None:
+    """Eingaben aus einem Objekt und den aktuellen Annahmen übernehmen (Paket = Summe aller Wohnungen)."""
+    a = ss.ass
+    w = prop.wohnungen if prop else []
+
+    def summe(feld: str) -> float | None:
+        werte = [getattr(u, feld) for u in w]
+        return float(sum(werte)) if werte and all(v is not None for v in werte) else None
+
+    werte = {
+        "kaufpreis": float(prop.kaufpreis or 150_000) if prop else 150_000.0,
+        "wohnflaeche": float(prop.wohnflaeche or 0) if prop else 60.0,
+        "ist_miete": (sum(u.ist_miete or 0 for u in prop.units if u.vermietet) if prop else 600.0),
+        "ziel_miete": (summe("soll_miete") or 0.0) if prop else 650.0,
+        "bundesland": (prop.bundesland if prop and prop.bundesland in BUNDESLAENDER else "Sachsen"),
+        "provision": (0.0 if prop and prop.provisionsfrei else (prop.provision_quote or 0.0357) if prop else 0.0357)
+        * 100,
+        "notar": a.operating.notar_grundbuch_quote * 100,
+        "renovierung": float(prop.renovierung_sofort or 0.0) if prop else 0.0,
+        "reno_fin": prop.renovierung_finanziert if prop else True,
+        "hausgeld_nu": summe("hausgeld_nicht_umlagefaehig")
+        or (a.operating.hausgeld_default_je_we * max(len(w), 1) if prop else 100.0),
+        "zufuehrung": summe("weg_zufuehrung") or 0.0,
+        "verwaltung": a.operating.verwaltung_je_we * max(len(w), 1) if prop else a.operating.verwaltung_je_we,
+        "ruecklage": a.operating.private_ruecklage_quote * 100,
+        "leerstand": a.operating.mietausfall_quote * 100,
+        "sonstige": a.operating.sonstige_kosten_monat,
+        "ek": a.financing.eigenkapital,
+        "zins": a.financing.sollzins * 100,
+        "tilgung": a.financing.anfangstilgung * 100,
+        "zinsbindung": a.financing.zinsbindung_jahre,
+        "anschlusszins": a.financing.anschlusszins * 100,
+    }
+    for k, v in werte.items():
+        st.session_state[R + k] = v
+
+
+def eingaben() -> cockpit.RechnerEingaben:
+    s = st.session_state
+    if R + "kaufpreis" not in s:
+        _vorbelegen(ss.prop if ss.get("prop") and ss.prop.kaufpreis else None)
+    with st.container(border=True):
+        st.markdown("**Objekt und Kauf**")
+        c = st.columns(4)
+        kp = c[0].number_input("Kaufpreis €", 0.0, step=5_000.0, key=R + "kaufpreis")
+        wfl = c[1].number_input("Wohnfläche m²", 0.0, step=1.0, key=R + "wohnflaeche")
+        ist = c[2].number_input(
+            "Ist-Kaltmiete €/Monat",
+            0.0,
+            step=10.0,
+            key=R + "ist_miete",
+            help="vertraglich vereinbart (belegt). 0 = leer stehend",
+        )
+        ziel = c[3].number_input(
+            "Zielmiete €/Monat (Annahme)",
+            0.0,
+            step=10.0,
+            key=R + "ziel_miete",
+            help="erzielbare Marktmiete – nur Szenario, nie als gesichert gerechnet",
+        )
+        c = st.columns(4)
+        bl = c[0].selectbox("Bundesland (Grunderwerbsteuer)", BUNDESLAENDER, key=R + "bundesland")
+        prov = c[1].number_input("Maklerprovision %", 0.0, 10.0, step=0.01, key=R + "provision")
+        notar = c[2].number_input("Notar & Grundbuch %", 0.0, 5.0, step=0.1, key=R + "notar")
+        c[3].metric("Grunderwerbsteuer", pct(grest_table().get(bl)), help="aus den Einstellungen je Bundesland")
+        c = st.columns([1, 1, 2])
+        reno = c[0].number_input("Renovierungsbudget €", 0.0, step=1_000.0, key=R + "renovierung")
+        reno_fin = c[1].toggle("Renovierung mitfinanzieren", key=R + "reno_fin")
+    with st.container(border=True):
+        st.markdown("**Laufende Kosten** (nur, was der Eigentümer trägt)")
+        c = st.columns(3)
+        hg = c[0].number_input(
+            "Hausgeld nicht umlagefähig €/Monat",
+            0.0,
+            step=5.0,
+            key=R + "hausgeld_nu",
+            help="inklusive Zuführung zur WEG-Rücklage",
+        )
+        zuf = c[1].number_input("davon Zuführung WEG-Rücklage €/Monat", 0.0, step=5.0, key=R + "zufuehrung")
+        verw = c[2].number_input("Mietverwaltung €/Monat (zusätzlich)", 0.0, step=5.0, key=R + "verwaltung")
+        c = st.columns(3)
+        rl = c[0].number_input(
+            "Eigene Instandhaltungsrücklage % vom Kaufpreis p.a.", 0.0, 5.0, step=0.1, key=R + "ruecklage"
+        )
+        ls = c[1].number_input("Leerstand/Mietausfall %", 0.0, 50.0, step=0.5, key=R + "leerstand")
+        so = c[2].number_input(
+            "Sonstige Kosten €/Monat",
+            0.0,
+            step=5.0,
+            key=R + "sonstige",
+            help="z. B. Versicherung, Rechtsschutz – nicht umlagefähig",
+        )
+    with st.container(border=True):
+        st.markdown("**Finanzierung**")
+        c = st.columns(5)
+        ek = c[0].number_input("Eigenkapital €", 0.0, step=5_000.0, key=R + "ek")
+        zins = c[1].number_input("Sollzins %", 0.0, 15.0, step=0.05, key=R + "zins")
+        tilg = c[2].number_input("Anfangstilgung %", 0.0, 15.0, step=0.1, key=R + "tilgung")
+        zb = c[3].number_input("Zinsbindung Jahre", 1, 30, step=1, key=R + "zinsbindung")
+        az = c[4].number_input("Anschlusszins %", 0.0, 15.0, step=0.1, key=R + "anschlusszins")
+    if zuf > hg:
+        st.warning(
+            "Die Zuführung ist Teil des nicht umlagefähigen Hausgelds und kann nicht höher sein – sie wird gekappt."
+        )
+        zuf = hg
+    return cockpit.RechnerEingaben(
+        kaufpreis=kp,
+        wohnflaeche=wfl or None,
+        ist_miete=ist,
+        ziel_miete=ziel or None,
+        bundesland=bl,
+        provision_quote=prov / 100,
+        notar_quote=notar / 100,
+        renovierung=reno,
+        renovierung_finanziert=reno_fin,
+        hausgeld_nicht_umlagefaehig=hg,
+        weg_zufuehrung=zuf,
+        verwaltung=verw,
+        ruecklage_quote=rl / 100,
+        leerstand_quote=ls / 100,
+        sonstige=so,
+        eigenkapital=ek,
+        zins=zins / 100,
+        tilgung=tilg / 100,
+        zinsbindung=int(zb),
+        anschlusszins=az / 100,
+    )
+
+
+def _e(x: float | None, d: int = 0) -> str:
+    return "–" if x is None else eur(x, d)
+
+
+def ergebnis_kacheln(r: cockpit.Ergebnis) -> None:
+    c = st.columns(4)
+    c[0].metric("Gesamtinvestition", _e(r.gesamtinvestition), help="Kaufpreis + Erwerbsnebenkosten + Renovierung")
+    c[1].metric("Eigenkapitalbedarf", _e(r.eigenkapitalbedarf), help="Gesamtinvestition − Darlehen")
+    c[2].metric(
+        "Bruttomietrendite",
+        "–" if r.bruttorendite is None else pct(r.bruttorendite),
+        help="Jahreskaltmiete / Kaufpreis",
+    )
+    c[3].metric(
+        "Nettomietrendite",
+        "–" if r.nettorendite is None else pct(r.nettorendite),
+        help="(Jahreskaltmiete − Leerstand − Eigentümerkosten inkl. Rücklagen) / Gesamtinvestition",
+    )
+    c = st.columns(4)
+    c[0].metric("Darlehen", _e(r.darlehen))
+    c[1].metric("Kreditrate / Monat", _e(r.rate))
+    c[2].metric("Cashflow / Monat", _e(r.cf_monat), help="vor Steuern, nach laufenden Kosten, Rücklage und Kreditrate")
+    c[3].metric("Cashflow / Jahr", _e(r.cf_jahr))
+
+
+def cashflow_treppe(r: cockpit.Ergebnis, z: cockpit.Ergebnis | None) -> None:
+    zeilen = [
+        ("Kaltmiete", r.miete_monat, z.miete_monat if z else None),
+        (
+            "− Leerstand/Mietausfall",
+            _neg(r.miete_monat, r.effektive_miete),
+            _neg(z.miete_monat, z.effektive_miete) if z else None,
+        ),
+        (
+            "− nicht umlagefähige Kosten (ohne WEG-Rücklage)",
+            -r.nicht_umlagefaehig,
+            -z.nicht_umlagefaehig if z else None,
+        ),
+        ("− Zuführung WEG-Rücklage", -r.weg_zufuehrung, -z.weg_zufuehrung if z else None),
+        ("− Mietverwaltung", -r.verwaltung, -z.verwaltung if z else None),
+        ("− eigene Instandhaltungsrücklage", _m(r.ruecklage), _m(z.ruecklage) if z else None),
+        ("− sonstige Kosten", -r.sonstige, -z.sonstige if z else None),
+        ("− Kreditrate (Zins + Tilgung)", _m(r.rate), _m(z.rate) if z else None),
+        ("= Cashflow vor Steuern", r.cf_monat, z.cf_monat if z else None),
+    ]
+    df = pd.DataFrame(
+        [
+            {"Position (€/Monat)": n, "mit Ist-Miete": _e(a, 2), **({"mit Zielmiete (Annahme)": _e(b, 2)} if z else {})}
+            for n, a, b in zeilen
+        ]
+    )
+    st.dataframe(df, hide_index=True, width="stretch")
+
+
+def _neg(a: float | None, b: float | None) -> float | None:
+    return None if a is None or b is None else b - a
+
+
+def _m(x: float | None) -> float | None:
+    return None if x is None else -x
+
+
+def formeln(e: cockpit.RechnerEingaben, r: cockpit.Ergebnis) -> None:
+    with st.expander("Formeln und Annahmen offenlegen"):
+        st.markdown(
+            f"""
+- **Gesamtinvestition** = Kaufpreis + Erwerbsnebenkosten (Grunderwerbsteuer, Notar/Grundbuch, Provision) +
+  Renovierung = {_e(e.kaufpreis)} + {_e(r.nebenkosten)} + {_e(e.renovierung)} = **{_e(r.gesamtinvestition)}**
+- **Darlehen** = Gesamtinvestition − Eigenkapital{"" if e.renovierung_finanziert else " − Renovierung (aus Eigenmitteln)"}
+  = **{_e(r.darlehen)}**; **Eigenkapitalbedarf** = Gesamtinvestition − Darlehen = **{_e(r.eigenkapitalbedarf)}**
+- **Kreditrate** = Darlehen × (Sollzins + Anfangstilgung) / 12 = **{_e(r.rate, 2)}**
+- **Bruttomietrendite** = Ist-Kaltmiete × 12 / Kaufpreis
+- **Nettomietrendite** = (Kaltmiete × 12 × (1 − Leerstand) − nicht umlagefähige Kosten − Verwaltung − sonstige −
+  eigene Rücklage) × 12 / Gesamtinvestition
+- **Cashflow vor Steuern** = Kaltmiete × (1 − Leerstand) − nicht umlagefähiges Hausgeld (inkl. WEG-Zuführung) −
+  Verwaltung − sonstige Kosten − eigene Rücklage − Kreditrate
+- **Keine Doppelzählung:** Die WEG-Zuführung steckt im nicht umlagefähigen Hausgeld und wird nicht zusätzlich
+  abgezogen; die Renovierung zählt einmal in der Gesamtinvestition – finanziert erhöht sie das Darlehen, sonst den
+  Eigenkapitalbedarf. Die Tilgung ist Vermögensaufbau, mindert aber die Liquidität und steht deshalb im Cashflow.
+- **Steuern separat:** Abschreibung (AfA), Zinsen und Werbungskosten verändern die Steuer, nicht den Cashflow vor
+  Steuern. Grundlage ist dein Steuerprofil unter *Einstellungen*. Keine Steuerberatung.
+- Fehlt die Miete, bleiben Rendite und Cashflow leer – nichts wird als 0 angenommen.
+"""
+        )
+
+
+def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
+    erg = cockpit.szenarien(prop, ass)
+    cfg = cockpit.load_defaults().get("cockpit", {}).get("szenarien", {})
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Szenario": x.name,
+                    "Miete": f"{(cfg.get(x.name, {}).get('miete_faktor', 1) - 1) * 100:+.0f} %",
+                    "Leerstand": pct(x.annahmen["Leerstand"], 1),
+                    "Zins": pct(x.annahmen["Zins"], 2),
+                    "Reparatur einmalig": _e(x.annahmen["Renovierung/Reparatur"]),
+                    "Cashflow / Monat": _e(x.cf_monat),
+                    "Cashflow / Jahr": _e(x.cf_jahr),
+                    "nach Steuern / Monat": _e(x.cf_nach_steuern_monat),
+                    "Anschlusszins": pct(x.annahmen["Anschlusszins"], 2),
+                    "Rate danach": _e(x.rate_anschluss),
+                    "Cashflow nach Zinsbindung": _e(x.cf_nach_zinsbindung_monat),
+                }
+                for x in erg
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    werte = [(x.name, x.cf_monat) for x in erg if x.cf_monat is not None]
+    if werte:
+        st.plotly_chart(
+            charts.balken(
+                [n for n, _ in werte], [v for _, v in werte], "Cashflow vor Steuern je Szenario", "€ / Monat"
+            ),
+            width="stretch",
+        )
+    st.caption(
+        "Szenario-Annahmen unter `config/defaults.json → cockpit.szenarien`. „Rate danach“: Restschuld nach der "
+        "Zinsbindung mit Anschlusszins und Anschlusstilgung aus den Einstellungen."
+    )
+    for x in erg:
+        for w in x.warnungen:
+            st.caption(f"{x.name}: {w}")
+
+
+def stress_tab(prop: Property, ass) -> None:  # noqa: ANN001
+    st.caption("Eigene Stellschrauben – die Basis sind die Eingaben oben.")
+    c = st.columns(4)
+    spec = {
+        "miete_faktor": 1 + c[0].slider("Mietänderung %", -30, 30, 0, 1, key=R + "s_miete") / 100,
+        "mietausfall_quote": c[1].slider(
+            "Leerstand %", 0.0, 30.0, ass.operating.mietausfall_quote * 100, 0.5, key=R + "s_leer"
+        )
+        / 100,
+        "reparatur_je_qm": c[2].slider("Reparatur einmalig €/m²", 0, 500, 0, 10, key=R + "s_rep"),
+        "anschlusszins_delta": c[3].slider("Anschlusszins + Prozentpunkte", -2.0, 6.0, 0.0, 0.25, key=R + "s_az") / 100,
+    }
+    p, a, hinweise = cockpit.szenario_anwenden(prop, ass, spec)
+    basis, stress = cockpit.rechnen(prop, ass), cockpit.rechnen(p, a, "Stress")
+    c = st.columns(3)
+    c[0].metric("Cashflow / Monat", _e(stress.cf_monat), _delta(stress.cf_monat, basis.cf_monat))
+    c[1].metric(
+        "Eigenkapitalbedarf",
+        _e(stress.eigenkapitalbedarf),
+        _delta(stress.eigenkapitalbedarf, basis.eigenkapitalbedarf),
+        delta_color="inverse",
+    )
+    c[2].metric(
+        "Cashflow nach Zinsbindung",
+        _e(stress.cf_nach_zinsbindung_monat),
+        _delta(stress.cf_nach_zinsbindung_monat, basis.cf_nach_zinsbindung_monat),
+    )
+    for h in hinweise:
+        st.caption(h)
+
+
+def _delta(a: float | None, b: float | None) -> str | None:
+    return None if a is None or b is None or abs(a - b) < 0.5 else f"{a - b:+,.0f} €".replace(",", ".")
+
+
+def maxpreis_tab(prop: Property, ass, e: cockpit.RechnerEingaben) -> None:  # noqa: ANN001
+    c = st.columns(3)
+    ziel = c[0].number_input("Gewünschter Cashflow vor Steuern €/Monat", -2_000.0, 5_000.0, 0.0, 25.0, key=R + "m_cf")
+    ek = c[1].number_input("Verfügbares Eigenkapital €", 0.0, value=float(e.eigenkapital), step=5_000.0, key=R + "m_ek")
+    m = cockpit.max_kaufpreis(prop, ass, ziel, ek)
+    if m.preis is None:
+        c[2].metric("Maximaler Kaufpreis", "–")
+        st.info(m.hinweis)
+        return
+    c[2].metric("Maximaler Kaufpreis", eur(m.preis, 0), _delta(m.preis, e.kaufpreis))
+    st.markdown(
+        f"Bei **{eur(m.preis, 0)}** Kaufpreis: Gesamtinvestition {_e(m.gesamtinvestition)}, Darlehen {_e(m.darlehen)}, "
+        f"Erwerbsnebenkosten {_e(m.nebenkosten)} – Cashflow genau {eur(ziel, 0)} je Monat. Miete, Kosten und "
+        "Finanzierung wie oben; nur der Preis wird gesucht."
+    )
+    if m.hinweis:
+        st.warning(m.hinweis)
+    if e.kaufpreis and m.preis < e.kaufpreis:
+        st.markdown(f":red[Der Angebotspreis liegt {eur(e.kaufpreis - m.preis, 0)} über dem tragbaren Preis.]")
+
+
+def page_rechner() -> None:
+    st.title("Investmentrechner")
+    st.caption(
+        "Schnell rechnen, bevor ein Objekt angelegt ist – oder ein gespeichertes Objekt mit anderen Annahmen prüfen. "
+        "Ergebnisse aktualisieren sich bei jeder Eingabe. Gespeichert wird hier nichts."
+    )
+    props = {f"{p['name']} (ID {p['id']})": p["id"] for p in db.list_properties()}
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    wahl = c1.selectbox("Werte übernehmen aus", ["– eigene Eingaben –", *props], key=R + "quelle")
+    if c2.button("Übernehmen", width="stretch") and wahl in props:
+        _vorbelegen(db.load_property(props[wahl]))
+        st.rerun()
+    if wahl in props:
+        p = db.load_property(props[wahl])
+        if p and len([u for u in p.units if u.typ == UnitType.WOHNUNG]) > 1:
+            st.caption(
+                "Paket: Mieten und Kosten aller Wohnungen werden als Summe gerechnet; Details je WE in der Analyse."
+            )
+    e = eingaben()
+    prop = cockpit.rechner_objekt(e)
+    ass = cockpit.rechner_annahmen(e, ss.ass)
+    r = cockpit.rechnen(prop, ass)
+    z = cockpit.rechnen(cockpit.rechner_objekt(e, e.ziel_miete), ass, "Zielmiete") if e.ziel_miete else None
+    st.subheader("Ergebnis")
+    ergebnis_kacheln(r)
+    c1, c2 = st.columns([3, 2])
+    with c1:
+        cashflow_treppe(r, z)
+    with c2.container(border=True):
+        st.markdown("**Steuerliche Wirkung (separat)**")
+        st.metric(
+            "Cashflow nach Steuern / Monat",
+            _e(r.cf_nach_steuern_monat),
+            None
+            if r.steuer_effekt_monat is None
+            else f"{r.steuer_effekt_monat:+,.0f} € Steuereffekt".replace(",", "."),
+        )
+        st.caption("Aus AfA, Zinsen und Werbungskosten mit deinem Steuerprofil (Einstellungen). Keine Steuerberatung.")
+    for w in r.warnungen:
+        st.caption(f"Hinweis: {w}")
+    formeln(e, r)
+    t1, t2, t3 = st.tabs(["Szenarien", "Stresstest", "Maximaler Kaufpreis"])
+    with t1:
+        szenarien_tab(prop, ass)
+    with t2:
+        stress_tab(prop, ass)
+    with t3:
+        maxpreis_tab(prop, ass, e)
+    st.page_link(
+        SEITEN_OBJ["Analyse"],
+        label="Ausführliche Analyse je Wohnung (Steuern, Prognose, Risiken)",
+        icon=":material/calculate:",
+    )

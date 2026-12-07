@@ -7,6 +7,26 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Anlage-Cockpit im Dashboard:** Kennzahlen (gespeichert, Favoriten, laufende Prüfungen, geplante Käufe), heute
+  fällige Aufgaben nach Dringlichkeit, Termine & Fristen der nächsten 30 Tage, fehlende Pflichtunterlagen und
+  Objektkarten mit Titelbild, Gesamtinvestition, Eigenkapitalbedarf, Rendite, Cashflow, Favorit und Statuswechsel.
+  Filter nach Ort, Budget, Eigenkapital, Rendite, Cashflow, Zustand, Status und Favoriten; Objekte mit fehlendem
+  Filterwert werden gezählt statt als 0 behandelt.
+- **Investmentrechner (neue Seite):** Schnellrechnung mit offengelegten Formeln, Cashflow-Treppe mit Ist- und
+  Zielmiete (Annahme) getrennt, Steuerwirkung separat, Szenarien optimistisch/Basis/vorsichtig inkl. Anschluss-
+  finanzierung, eigener Stresstest und maximaler Kaufpreis aus Ziel-Cashflow und Eigenkapital.
+- **Objektakte (neue Seite):** Kaufprozess mit Statusleiste, Verantwortlichen, Fristen und offenen Punkten je
+  Schritt; Aufgaben, Kontakte (nur lokal), Notizen, Unterlagen mit Pflichtliste (bei Eigentumswohnungen inkl.
+  WEG-Unterlagen), Preisverlauf (Preisänderungen werden automatisch protokolliert), Favorit, Zustand, Objektart.
+- **Vergleich mit Gewichtung:** bis zu 4 Objekte, frei gewichtbare Kriterien Wirtschaftlichkeit, Lage, Zustand und
+  Risiken mit Erklärung, Datenvollständigkeit getrennt; Datenlage je Feld (belegt/geschätzt/fehlt).
+- **Duplikat-Hinweis beim Erfassen:** gleiche Inserats-ID, gleicher Link, gleiche Adresse oder gleicher Ort mit
+  ähnlicher Fläche und ähnlichem Preis. Favorit direkt beim Erfassen setzbar.
+- **Beispieldaten:** fünf fiktive, als „BEISPIEL –“ gekennzeichnete Objekte zum Ausprobieren; unter
+  *Einstellungen → Beispieldaten* laden und wieder entfernen.
+- **Einstellungen → Externe Anbindungen:** welche Funktionen eine externe Anbindung brauchen und was ohne sie geht.
+- Neue Einstellungen unter `config/defaults.json → cockpit` (Phasengruppen, Verantwortliche, Pflichtunterlagen,
+  Szenarien, Bewertungsstufen und -gewichte).
 - **Regionalstatistik angebunden:** Mit eigenem kostenlosem Konto bei regionalstatistik.de holt der Live-Abgleich
   Arbeitslosenquote, Wohnungsbestand und fertiggestellte Wohnungen des Kreises (Tabellen 13211-02-05-4,
   31231-02-01-4, 31121-01-02-4). Die Arbeitslosenquote fließt in die Makrolage und in *Stärken & Risiken*, die neue
@@ -33,6 +53,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Auch über die claude.ai-Auswertung (neue optionale Felder, ebenso Energieklasse und Kennwert).
 
 ### Geändert
+- **Kaufprozess-Phasen:** Neu → Vorauswahl → Besichtigung → Prüfung → Angebot → Finanzierung → Notartermin →
+  Gekauft (plus Bestand, Abgelehnt). Ältere Phasen werden beim Lesen übersetzt (Suche/Eingang → Neu, Vorprüfung →
+  Vorauswahl, Unterlagen angefragt → Prüfung, Angebot abgegeben/Verhandlung → Angebot, Übergabe → Gekauft); die
+  Datenbank wird nicht umgeschrieben.
 - Versorgung zählt ein Krankenhaus im Umkreis von 5 km mit (15 % Anteil). Modell-Version 1.6.0.
 - Warnung zu veralteten Rechts- und Steuerparametern schon nach 90 statt 180 Tagen; die Parameter werden alle drei
   Monate per geplanter Aufgabe geprüft.

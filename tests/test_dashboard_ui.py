@@ -16,7 +16,8 @@ def test_dashboard_empty(monkeypatch, tmp_path):
     monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
     app = AppTest.from_file(str(APP), default_timeout=60).run()
     assert not app.exception
-    assert any("Noch keine gespeicherten Analysen" in x.value for x in app.info)
+    assert any("Noch keine Objekte gespeichert" in x.value for x in app.info)
+    assert any("Beispieldaten laden" in b.label for b in app.button)
 
 
 def test_dashboard_filters_and_numeric_sort(monkeypatch, tmp_path):
@@ -35,11 +36,11 @@ def test_dashboard_filters_and_numeric_sort(monkeypatch, tmp_path):
         db.save_analysis(pid, prop, ass, run(prop, ass, mit_prognose=False).to_dict())
     app = AppTest.from_file(str(APP), default_timeout=60).run()
     assert not app.exception
-    assert app.metric[0].value == "2"
+    assert app.metric[0].value == "2"  # Cockpit: gespeicherte Objekte
     search = next(x for x in app.text_input if x.label == "Objekt oder Ort suchen")
     search.set_value("Alpha").run()
     assert not app.exception
-    assert app.metric[0].value == "1"
+    assert next(m for m in app.metric if m.label == "Objekte").value == "1"
     assert app.dataframe[0].value["Objekt"].tolist() == ["Alpha"]
     next(x for x in app.text_input if x.label == "Objekt oder Ort suchen").set_value("").run()
     next(x for x in app.selectbox if x.label == "Sortieren nach").select("Kaufpreis €").run()

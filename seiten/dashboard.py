@@ -13,6 +13,7 @@ import streamlit as st
 from realestate import atlas as atlas_mod
 from realestate import (
     charts,
+    cockpit,
     prozess,
     trends,
 )
@@ -24,16 +25,221 @@ from realestate.models import (
     Property,
 )
 from realestate.pipeline import run
-from seiten.basis import SEITEN_OBJ, db, loeschen_ui, phase_setzen, set_current, ss
+from seiten.basis import (
+    SEITEN_OBJ,
+    beispieldaten_knopf,
+    db,
+    loeschen_ui,
+    objekte_mit_karten,
+    phase_setzen,
+    set_current,
+    ss,
+    titelbild,
+)
 
 
 def page_dashboard() -> None:
     # Knopf-Spalte breit genug, dass „Exposé importieren“ nie abgeschnitten wird (Roadmap #23)
     header, action = st.columns([3, 1], vertical_alignment="center")
     header.title("Investment Analytics Center")
-    header.caption("Analyse, Vergleich und Bewertung von Immobilieninvestments")
+    header.caption("Welche Objekte passen, wie wirtschaftlich sind sie, welche Risiken bestehen, was ist zu tun?")
     if action.button("Exposé importieren", type="primary", width="stretch", icon=":material/add_home:"):
         st.switch_page(SEITEN_OBJ["Objekt erfassen"])
+    objekte = objekte_mit_karten()
+    if not objekte:
+        st.info(
+            "Noch keine Objekte gespeichert. Ein Exposé importieren oder zum Ausprobieren die Beispieldaten laden "
+            "(fiktiv, als „BEISPIEL“ gekennzeichnet, jederzeit unter Einstellungen wieder entfernbar)."
+        )
+        beispieldaten_knopf("dash_beispiele")
+        return
+    karten = [k for *_, k in objekte]
+    if any(k.beispiel for k in karten):
+        st.caption(
+            f"Enthält Beispieldaten (fiktiv, Name beginnt mit „{cockpit.BEISPIEL_PRAEFIX.strip()}“) – "
+            "entfernen unter *Einstellungen → Beispieldaten*."
+        )
+    kennzahlen_zeile(karten)
+    heute_abschnitt(objekte)
+    karten_abschnitt(objekte)
+    st.divider()
+    st.subheader("Auswertung gespeicherter Analysen")
+    analysen_abschnitt()
+
+
+def kennzahlen_zeile(karten: list[cockpit.Karte]) -> None:
+    u = cockpit.uebersicht(karten)
+    c = st.columns(4)
+    c[0].metric("Gespeicherte Objekte", u["gespeichert"])
+    c[1].metric("Favoriten", u["favoriten"])
+    c[2].metric("Laufende Prüfungen", u["pruefung"], help="Phasen: Vorauswahl, Besichtigung, Prüfung")
+    c[3].metric("Geplante Käufe", u["kauf"], help="Phasen: Angebot, Finanzierung, Notartermin")
+
+
+def heute_abschnitt(objekte: list) -> None:
+    """Priorisierte Aufgaben, Fristen der Prozessschritte und fehlende Unterlagen."""
+    namen = {pid: prop.name for pid, prop, _, _ in objekte}
+    aufgaben = cockpit.aufgaben_priorisiert(db.tasks(offen=True))
+    akten = {pid: (prop.name, k.status, akte) for pid, prop, akte, k in objekte}
+    fr = cockpit.fristen(akten)
+    aktiv = cockpit.aktive_phasen()
+    fehlend = [
+        (pid, prop.name, f)
+        for pid, prop, akte, k in objekte
+        if k.status in aktiv and (f := cockpit.fehlende_unterlagen(prop, db.documents(pid), akte))
+    ]
+    c1, c2, c3 = st.columns([5, 4, 4])
+    with c1.container(border=True):
+        st.markdown(f"**Aufgaben** ({len(aufgaben)} offen)")
+        if not aufgaben:
+            st.caption("Keine offenen Aufgaben.")
+        for e in aufgaben[:8]:
+            links, rechts = st.columns([6, 1], vertical_alignment="center")
+            datum = f" · {e.datum[8:10]}.{e.datum[5:7]}." if e.datum else ""
+            links.markdown(
+                f"{cockpit.PRIO_SYMBOL[e.prio]} {e.text}  \n"
+                f":gray[{cockpit.PRIO_TEXT[e.prio]}{datum} · {namen.get(e.pid) or e.objekt or 'allgemein'}]"
+            )
+            if rechts.checkbox("erledigt", key=f"dash_task_{e.task_id}", label_visibility="collapsed"):
+                db.set_task_done(e.task_id, True)
+                st.rerun()
+        if len(aufgaben) > 8:
+            st.page_link(
+                SEITEN_OBJ["Prozess & Aufgaben"], label=f"alle {len(aufgaben)} Aufgaben", icon=":material/list:"
+            )
+    with c2.container(border=True):
+        st.markdown(f"**Termine & Fristen** ({len(fr)})")
+        if not fr:
+            st.caption("Keine Fristen in den nächsten 30 Tagen. Fristen je Schritt in der Objektakte eintragen.")
+        for e in fr[:6]:
+            st.markdown(
+                f"{cockpit.PRIO_SYMBOL[e.prio]} {e.text}  \n:gray[{e.datum[8:10]}.{e.datum[5:7]}.{e.datum[:4]} · {e.objekt}]"
+            )
+    with c3.container(border=True):
+        st.markdown(f"**Fehlende Unterlagen** ({sum(len(f) for *_, f in fehlend)})")
+        if not fehlend:
+            st.caption("Für Objekte in Prüfung oder Kauf liegen alle Pflichtunterlagen vor.")
+        for _pid, name, f in fehlend[:5]:
+            st.markdown(f"**{name}**  \n:gray[{', '.join(f)}]")
+        if fehlend:
+            st.page_link(SEITEN_OBJ["Objektakte"], label="Objektakte öffnen", icon=":material/folder_open:")
+
+
+def karten_abschnitt(objekte: list) -> None:
+    karten = [k for *_, k in objekte]
+    st.subheader("Objekte")
+    with st.container(border=True):
+        f1, f2, f3, f4 = st.columns(4)
+        orte = sorted({x for k in karten for x in (k.ort, k.bundesland) if x})
+        flt = cockpit.Filter(
+            orte=f1.multiselect("Standort", orte, placeholder="alle", key="ck_orte"),
+            status=f2.multiselect("Status", prozess.PHASEN, placeholder="alle", key="ck_status"),
+            zustaende=f3.multiselect(
+                "Zustand", [*cockpit.ZUSTAENDE, cockpit.UNBEKANNT], placeholder="alle", key="ck_zust"
+            ),
+        )
+        flt.nur_favoriten = f4.toggle("nur Favoriten", key="ck_fav")
+        g1, g2, g3, g4 = st.columns(4)
+        budget = g1.number_input("Budget max. (Gesamtinvestition €)", 0, step=10_000, value=0, key="ck_budget")
+        ek = g2.number_input("Eigenkapital max. €", 0, step=5_000, value=0, key="ck_ek")
+        rendite = g3.number_input("Bruttorendite mind. %", 0.0, 30.0, 0.0, 0.5, key="ck_rendite")
+        cf_an = g4.checkbox("Cashflow-Filter", key="ck_cf_an")
+        cf = g4.number_input(
+            "Cashflow mind. €/Monat",
+            -5_000,
+            5_000,
+            0,
+            25,
+            key="ck_cf",
+            disabled=not cf_an,
+            label_visibility="collapsed",
+        )
+        flt.max_budget = budget or None
+        flt.max_eigenkapital = ek or None
+        flt.min_rendite = rendite / 100 if rendite else None
+        flt.min_cf = float(cf) if cf_an else None
+    sichtbar, ohne = cockpit.filtern(karten, flt)
+    hinweis = f"{len(sichtbar)} von {len(karten)} Objekten"
+    if ohne:
+        hinweis += " · ausgeblendet mangels Angabe: " + ", ".join(f"{n}× {k}" for k, n in ohne.items())
+    st.caption(hinweis + " · Werte mit aktuellen Annahmen gerechnet; Cashflow vor Steuern.")
+    if not sichtbar:
+        st.info("Keine Objekte entsprechen den Filtern.")
+        return
+    nach_id = {pid: (prop, akte) for pid, prop, akte, _ in objekte}
+    sortierung = st.segmented_control(
+        "Sortieren", ["Favoriten zuerst", "Rendite", "Cashflow", "Status"], default="Favoriten zuerst", key="ck_sort"
+    )
+    schluessel = {
+        "Rendite": lambda k: -(k.bruttorendite if k.bruttorendite is not None else -9),
+        "Cashflow": lambda k: -(k.cf_monat if k.cf_monat is not None else -1e9),
+        "Status": lambda k: prozess.PHASEN.index(k.status),
+    }.get(sortierung or "", lambda k: (not k.favorit, k.name))
+    sichtbar = sorted(sichtbar, key=schluessel)
+    spalten = st.columns(3)
+    for i, k in enumerate(sichtbar):
+        with spalten[i % 3]:
+            objektkarte(k, *nach_id[k.id])
+
+
+def _wert(x: float | None, fmt) -> str:  # noqa: ANN001
+    return "fehlt" if x is None else fmt(x)
+
+
+def objektkarte(k: cockpit.Karte, prop: Property, akte: cockpit.Akte) -> None:
+    with st.container(border=True):
+        bild = titelbild(k.id)
+        if bild is not None:
+            st.image(str(bild), width="stretch")
+        st.markdown(f"**{k.name.removeprefix(cockpit.BEISPIEL_PRAEFIX)}**")
+        # Schalter statt schmalem Stern-Knopf: bleibt auch in drei schmalen Spalten (1024 px) lesbar
+        if st.toggle("★ Favorit", value=k.favorit, key=f"fav_{k.id}") != k.favorit:
+            akte.favorit = not akte.favorit
+            cockpit.akte_speichern(db, k.id, akte)
+            st.rerun()
+        marken = [f":blue-badge[{k.status}]"]
+        if k.beispiel:
+            marken.append(":orange-badge[BEISPIEL]")
+        if k.preis_aenderung:
+            marken.append(f":violet-badge[Preis {k.preis_aenderung * 100:+.1f} %]".replace(".", ","))
+        st.markdown(
+            " ".join(marken)
+            + f"  \n:gray[{prop.plz or ''} {k.ort or 'Ort fehlt'} · Zustand {k.zustand or 'unbekannt'}]"
+        )
+        cf_farbe = "" if k.cf_monat is None else ("green" if k.cf_monat >= 0 else "red")
+        cf_text = _wert(k.cf_monat, lambda v: eur(v, 0))
+        st.markdown(
+            "| | |\n|---|---:|\n"
+            f"| Kaufpreis | {_wert(k.kaufpreis, lambda v: eur(v, 0))} |\n"
+            f"| Gesamtinvestition | {_wert(k.gesamtinvestition, lambda v: eur(v, 0))} |\n"
+            f"| Eigenkapitalbedarf | {_wert(k.eigenkapitalbedarf, lambda v: eur(v, 0))} |\n"
+            f"| Mietrendite brutto | {_wert(k.bruttorendite, pct)} |\n"
+            f"| Mietrendite netto | {_wert(k.nettorendite, pct)} |\n"
+            f"| Cashflow / Monat | {f':{cf_farbe}[{cf_text}]' if cf_farbe else cf_text} |"
+        )
+        if k.miete_status != "belegt":
+            st.caption(f"Mietdaten: {k.miete_status}")
+        neu = st.selectbox(
+            "Status",
+            prozess.PHASEN,
+            index=prozess.PHASEN.index(k.status),
+            key=f"st_{k.id}",
+            label_visibility="collapsed",
+        )
+        if neu != k.status:
+            n = phase_setzen(k.id, neu)
+            st.toast(f"{k.name}: Status „{neu}“, {n} Aufgabe(n) angelegt.")
+            st.rerun()
+        b1, b2 = st.columns(2)
+        if b1.button("Analyse", key=f"an_{k.id}", width="stretch", icon=":material/calculate:"):
+            set_current(prop, k.id)
+            st.switch_page(SEITEN_OBJ["Analyse"])
+        if b2.button("Akte", key=f"ak_{k.id}", width="stretch", icon=":material/folder_open:"):
+            set_current(prop, k.id)
+            st.switch_page(SEITEN_OBJ["Objektakte"])
+
+
+def analysen_abschnitt() -> None:
     latest = db.latest_analyses()
     if not latest:
         st.info(
@@ -56,8 +262,7 @@ def page_dashboard() -> None:
             }
         )
         items.append(s)
-    st.caption("Investment Analytics · Vergleich gespeicherter Exposés")
-    st.info("Historische Analysen können unterschiedliche Finanzierungsannahmen enthalten.")
+    st.caption("Vergleich gespeicherter Analysen – historische Analysen können andere Annahmen enthalten.")
     standard = st.checkbox("Alle Objekte mit aktuellen Finanzierungsannahmen neu berechnen", value=True)
     if standard:
         for i, r in zip(items, latest, strict=True):

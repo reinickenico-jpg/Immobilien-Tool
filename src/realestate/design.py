@@ -29,11 +29,13 @@ NAVIGATION: dict[str, list[Seite]] = {
     ],
     "Akquisition": [
         Seite("Objekt erfassen", ":material/add_home:", "erfassen", "Link, Exposé, Text oder KI einlesen"),
+        Seite("Objektakte", ":material/folder_open:", "akte", "Kaufprozess, Kontakte, Notizen, Unterlagen, Preise"),
         Seite("Prozess & Aufgaben", ":material/task_alt:", "prozess", "Pipeline, Fristen, Preisüberwachung"),
         Seite("Makleranfrage", ":material/mail:", "makleranfrage", "Anfrage-Baukasten, nie automatischer Versand"),
         Seite("Rendite-Preisatlas", ":material/map:", "preisatlas", "Karte und Ranking aus eigenen Daten"),
     ],
     "Analyse": [
+        Seite("Investmentrechner", ":material/function:", "rechner", "Schnellrechnung, Szenarien, Maximalpreis"),
         Seite("Analyse", ":material/calculate:", "analyse", "Cashflow, Finanzierung, Steuern, Stresstests"),
         Seite("Entscheidung", ":material/gavel:", "entscheidung", "Kauf-Freigabe, Memorandum, Komitee"),
         Seite("Vergleich", ":material/compare_arrows:", "vergleich", "gespeicherte Objekte nebeneinander"),
@@ -144,6 +146,8 @@ a:focus-visible, button:focus-visible, [role="tab"]:focus-visible, [role="radio"
 }
 @media (max-width: 640px) {
     .block-container {padding: 1.25rem 1rem 3rem;}
+    /* lange deutsche Seitentitel („Investmentrechner“) nicht mitten im Wort umbrechen */
+    h1 {font-size: 2rem !important; overflow-wrap: normal; word-break: normal;}
 }
 </style>
 """

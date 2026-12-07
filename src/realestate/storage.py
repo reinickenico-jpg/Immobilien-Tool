@@ -165,7 +165,9 @@ class Storage:
         rows = self._conn.execute(
             "SELECT id, name, url, listing_id, status, created, updated, property_json FROM properties ORDER BY updated DESC"
         ).fetchall()
-        return [dict(r) for r in rows]
+        from .prozess import phase_normalisieren  # Phasennamen bis 0.12 beim Lesen übersetzen
+
+        return [{**dict(r), "status": phase_normalisieren(r["status"])} for r in rows]
 
     def set_status(self, property_id: int, status: str, notes: str | None = None) -> None:
         with self.tx() as c:
@@ -220,7 +222,9 @@ class Storage:
             "SELECT a.*, p.name, p.status FROM analyses a JOIN properties p ON p.id=a.property_id "
             "WHERE a.id IN (SELECT MAX(id) FROM analyses GROUP BY property_id) ORDER BY a.created DESC"
         )
-        return [dict(r) for r in self._conn.execute(q).fetchall()]
+        from .prozess import phase_normalisieren
+
+        return [{**dict(r), "status": phase_normalisieren(r["status"])} for r in self._conn.execute(q).fetchall()]
 
     # --- Checkliste ---------------------------------------------------------
     def checklist(self, property_id: int) -> dict[str, bool]:

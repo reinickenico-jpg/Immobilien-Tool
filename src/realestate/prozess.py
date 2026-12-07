@@ -19,53 +19,74 @@ from .rentcompare import add_months
 # Phasen (Deal-Pipeline)
 # ---------------------------------------------------------------------------
 
-PHASEN: list[str] = [
-    "Suche/Eingang",
-    "Vorprüfung",
-    "Unterlagen angefragt",
+# Kaufprozess in der Reihenfolge der Bearbeitung; danach Bestand (Portfolio) und Abgelehnt.
+KAUFPROZESS: list[str] = [
+    "Neu",
+    "Vorauswahl",
     "Besichtigung",
+    "Prüfung",
+    "Angebot",
     "Finanzierung",
-    "Angebot abgegeben",
-    "Verhandlung",
     "Notartermin",
-    "Übergabe",
-    "Bestand",
-    "Abgelehnt",
+    "Gekauft",
 ]
+PHASEN: list[str] = [*KAUFPROZESS, "Bestand", "Abgelehnt"]
+
+# Phasen bis Version 0.12: gespeicherte Werte bleiben unverändert in der Datenbank und werden beim Lesen
+# übersetzt (ältere Versionen können so weiter mit derselben Datenbank arbeiten).
+ALTE_PHASEN: dict[str, str] = {
+    "Suche/Eingang": "Neu",
+    "Vorprüfung": "Vorauswahl",
+    "Unterlagen angefragt": "Prüfung",
+    "Angebot abgegeben": "Angebot",
+    "Verhandlung": "Angebot",
+    "Übergabe": "Gekauft",
+}
+
+
+def phase_normalisieren(status: str | None) -> str:
+    """Aktueller Phasenname; unbekannte oder leere Werte gelten als „Neu“."""
+    if not status:
+        return PHASEN[0]
+    status = ALTE_PHASEN.get(status, status)
+    return status if status in PHASEN else PHASEN[0]
+
 
 # Aufgaben, die beim Wechsel in eine Phase automatisch angelegt werden: (Titel, fällig in Tagen)
 PHASEN_AUFGABEN: dict[str, list[tuple[str, int]]] = {
-    "Vorprüfung": [
+    "Vorauswahl": [
         ("Schnellcheck gegen Suchprofil prüfen", 1),
         ("IST-Mieten, Mietart und Hausgeldaufteilung im Exposé prüfen", 2),
         ("Live-Abgleich Standort (Einwohner, Umfeld, Mietspiegel) ausführen", 2),
-    ],
-    "Unterlagen angefragt": [
-        ("Makleranfrage mit Unterlagenliste senden (Text im Tool erzeugen)", 1),
-        ("Nachfassen, falls Unterlagen fehlen", 7),
-        ("WEG-Protokolle und Wirtschaftsplan auf Sonderumlagen prüfen", 10),
+        ("Makleranfrage mit Unterlagenliste senden (Text im Tool erzeugen)", 3),
     ],
     "Besichtigung": [
         ("Besichtigungstermin vereinbaren", 3),
         ("Besichtigungsprotokoll im Tool ausfüllen", 7),
         ("Mängel/Sanierungsbedarf in Kalkulation übernehmen", 8),
     ],
+    "Prüfung": [
+        ("Fehlende Unterlagen nachfordern (Objektakte → Unterlagen)", 2),
+        ("WEG-Protokolle und Wirtschaftsplan auf Sonderumlagen prüfen", 7),
+        ("Mietverträge, Energieausweis und Grundbuch prüfen", 7),
+        ("Kalkulation mit belegten Werten aktualisieren", 10),
+    ],
+    "Angebot": [
+        ("Schriftliches Kaufpreisangebot mit Vorbehalten senden (Text im Tool)", 1),
+        ("Obergrenze aus Analyse einhalten – nicht darüber bieten", 1),
+        ("Rückmeldung Makler/Verkäufer nachfassen", 5),
+    ],
     "Finanzierung": [
         ("Selbstauskunft, Gehaltsnachweise, Steuerbescheide bereitlegen", 3),
         ("Mindestens 3 Finanzierungsangebote einholen und im Tool vergleichen", 14),
         ("Verbindliche Finanzierungszusage vor Notartermin einholen", 21),
     ],
-    "Angebot abgegeben": [
-        ("Schriftliches Kaufpreisangebot mit Vorbehalten senden (Text im Tool)", 1),
-        ("Rückmeldung Makler/Verkäufer nachfassen", 5),
-    ],
-    "Verhandlung": [("Obergrenze aus Analyse einhalten – nicht darüber bieten", 0)],
     "Notartermin": [
         ("Kaufvertragsentwurf anfordern (14-Tage-Frist § 17 BeurkG)", 2),
         ("Kaufvertrag mit Checkliste „Kaufvertrag & Notar“ prüfen", 10),
         ("Finanzierungsbestätigung und Ausweis zum Termin", 14),
     ],
-    "Übergabe": [
+    "Gekauft": [
         ("Grunderwerbsteuer bezahlen (Unbedenklichkeitsbescheinigung)", 30),
         ("Übergabeprotokoll mit Zählerständen und Schlüsseln", 0),
         ("Mieter über Eigentümerwechsel und neue Bankverbindung informieren", 3),
