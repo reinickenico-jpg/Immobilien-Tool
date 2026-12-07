@@ -6,6 +6,18 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Bevölkerungsprognose 2045 je Kreis** unter *Analyse → Lage*: Kreistabelle aus einem selbst hochgeladenen PDF
+  (z. B. immocation „Wo 2045 noch jemand wohnt“, Anhang „Alle 400 Kreise“) lokal einlesen, Kreis wählen und
+  bestätigen. Die BBSR-Prognose fließt in *Zukunft → Bevölkerungsprognose* ein, solange keine eigene Einschätzung
+  vorliegt. Jahresmieten, Bruttorendite und Preis-Note des Kreises werden nur angezeigt (kommerzielle
+  Angebotsdaten). Überall mit Hinweis, dass es eine Sekundärquelle ist und die direkte Quelle besser wäre – das BBSR
+  bietet die Kreisdaten bisher nicht als Tabelle zum Herunterladen.
+
+### Geändert
+- **Modell-Version 1.8.0:** neue Schwellen `standort.schwellen.bevoelkerungsprognose_2045` (über +5 % voll,
+  0 bis +5 % 80 %, 0 bis −5 % 50 %, darunter 20 %) und neuer Abschnitt `kreisraster` in `config/defaults.json`.
+
 ## [0.13.0] – 2026-12-07
 
 ### Neu

@@ -76,7 +76,7 @@ python -m pytest
 | Portfolio | Bestand aus der Phase „Bestand“: Darlehen (auch eines für mehrere Objekte) genau einmal gezählt, Cashflow vor/nach gemeinsamer Steuer, Reserve-Reichweite, Klumpenrisiken nach Bank, Zinsbindung, Ort und WEG, Fristen, Kaufwirkung eines Kandidaten |
 | Bank | Bank-Sicht (LTV, Beleihungsauslauf, Haushalt nach Kauf, Anschluss), Haushaltsrechnung, Vermögensaufstellung, einseitige Investitionsübersicht |
 | Daten | SQLite lokal, versionierte Analysen (App- + Modellversion), Dublettenerkennung, Export MD/JSON/CSV |
-| Live-Abgleich | Automatisch: Gemeinde/Bundesland/AGS (OSM Nominatim), Einwohner-Zeitreihe (Wikidata), Umfeld (OSM Overpass, mit Ersatzservern: ÖPNV, Versorgung inkl. Krankenhaus, Kita/Schule, Park/Spielplatz, Störfaktoren wie Spielhalle/Casino/Wettbüro/Rotlicht); Zensus 2022 (Destatis): Miete je m² und Leerstand im 100-m-/1-km-Raster um das Objekt, einmal laden, dann offline; Cache mit automatischer Erneuerung nach 30 Tagen; Regionalstatistik mit eigenem kostenlosem Konto: Arbeitslosenquote, Wohnungsbestand und Neubauquote des Kreises |
+| Live-Abgleich | Automatisch: Gemeinde/Bundesland/AGS (OSM Nominatim), Einwohner-Zeitreihe (Wikidata), Umfeld (OSM Overpass, mit Ersatzservern: ÖPNV, Versorgung inkl. Krankenhaus, Kita/Schule, Park/Spielplatz, Störfaktoren wie Spielhalle/Casino/Wettbüro/Rotlicht); Zensus 2022 (Destatis): Miete je m² und Leerstand im 100-m-/1-km-Raster um das Objekt, einmal laden, dann offline; Cache mit automatischer Erneuerung nach 30 Tagen; Regionalstatistik mit eigenem kostenlosem Konto: Arbeitslosenquote, Wohnungsbestand und Neubauquote des Kreises; Bevölkerungsprognose 2045 je Kreis aus einem selbst importierten PDF (Sekundärquelle, nur lokal, Kreis vom Nutzer bestätigt) |
 | Dokumente & Risiken | Mehrere Dateien/Links auf einmal; lokale Risikosuche in WEG-Protokollen, Wirtschaftsplänen, Abrechnungen, Exposés und Makler-Mails; Reiter „Stärken & Risiken“ mit Bauteil-Lebensdauer, Rücklagen-, Hausgeld-, Lage- und Mietbewertung; Erhaltungs-/Milieuschutzsatzung und Sanierungsgebiet (§§ 142, 172 BauGB) als Prüfhinweis, aus dem Exposé erkannt; Bildvorschau (Grundrisse, Fotos); eigene Excel-Kalkulation als Vergleich neben der Tool-Rechnung (Zelle als Beleg, nie übernommen); Mietvertrag (Kaltmiete, Mietbeginn, Vertragsart), Energieausweis (Kennwert, Klasse – sonst aus dem Kennwert abgeleitet) und Grundbuchauszug (Erbbaurecht, Abt. II/III, Vermerke) füllen nur Lücken, Abweichungen werden gemeldet; Kürzel im Dateinamen (MV, EV, WP …) auch bei Scans; Rücklage, Zuführung und geplante Maßnahmen aus WEG-Unterlagen fließen anteilig in *Stärken & Risiken* |
 | KI kostenlos | Auftragstexte für claude.ai (eigenes Abo): Exposé-Auslese, Dokumentprüfung, Standortrecherche; Antwort einfügen → geprüft übernommen. Unterlagen-Paket: alle PDFs eines Objekts (auch Scans) als eine Datei zum Hochladen; Rücklage, Maßnahmen und Funde der Antwort fließen in *Stärken & Risiken* |
 | KI per API (optional, kostenpflichtig) | Claude liest Exposé-Text, PDF, Scans und Screenshots inkl. Einzelmieten mit Beleg; Standortrecherche per Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitsmarkt) mit Quellen |
@@ -122,6 +122,7 @@ src/realestate/
   mietvertrag.py             Mietvertrag auslesen und mit den Einheiten abgleichen
   regionalstatistik.py       Regionaldatenbank: Flatfile-CSV lesen, Kreiswerte, Neubauquote, Zugang testen
   zensus.py                  Zensus-2022-Gitterdaten: EPSG:3035-Umrechnung, Miete/Leerstand im Umkreis, Kartenflächen
+  kreisraster.py             Kreistabelle aus vom Nutzer importiertem PDF (BBSR-Prognose 2045, Sekundärquelle)
   storage.py                 SQLite (nur ergänzende Schemaänderungen)
   marktdaten.py              Live-Abgleich öffentlicher Datenquellen mit Cache
   eingabe.py                 Prüfungen der Erfassung: fehlende Angaben, Plausibilität, Wertebereiche
@@ -220,3 +221,8 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
 - **Mietportale** werden nicht automatisch ausgelesen (Sperren, Nutzungsbedingungen). Angebotsmieten kommen aus der
   KI-Recherche mit Quellenangabe oder aus eigenen Einträgen.
 - **immocation-Standort-Tool** erfordert ein Login und wird nicht verwendet.
+- **Bevölkerungsprognose 2045:** Das BBSR stellt die Kreisdaten der Raumordnungsprognose 2045 bisher nicht als
+  Tabelle zum Herunterladen bereit; INKAR war aus der Entwicklungsumgebung nicht erreichbar. Das Tool liest die
+  Kreistabelle deshalb aus einem vom Nutzer importierten PDF (Sekundärquelle, z. B. immocation-Begleit-PDF) und
+  kennzeichnet das überall. Das PDF wird nur lokal gespeichert, nicht im Repository. Eine direkte Anbindung wäre
+  besser und ist offen.

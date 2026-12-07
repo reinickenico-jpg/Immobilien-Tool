@@ -10,6 +10,8 @@ Datengrundlage, je Indikator mit Quelle und Stand:
   Neubau-Konkurrenz; eigene Quoten haben Vorrang vor Zensus und KI.
 - **Zensus 2022** (``zensus.ZensusLage`` als Dict, amtlich): Leerstandsquote der Region (Makro), Mietniveau und
   Leerstand im Umfeld (Mikro, nur mit genauem Punkt). Vorrang vor der KI-Recherche.
+- **Kreisraster** (``kreisraster.KreisWert``, vom Nutzer bestätigter Kreis): BBSR-Bevölkerungsprognose 2045 aus einem
+  importierten PDF (Sekundärquelle) für den Indikator Bevölkerungsprognose; eigene Einschätzung hat Vorrang.
 
 Jeder Indikator bekommt 0–1 Punkte; ein Teilscore (0–100) ist der gewichtete Mittelwert der *vorhandenen*
 Indikatoren. Die **Abdeckung** ist der Anteil des Gewichts mit Daten. Unter ``mindest_abdeckung`` gibt es keinen
@@ -30,6 +32,7 @@ from pydantic import BaseModel
 
 from . import regionalstatistik as rs
 from .config import load_defaults
+from .kreisraster import KreisWert
 from .marktdaten import STOERFAKTOREN
 from .models import Property
 
@@ -68,6 +71,7 @@ class StandortEingaben(BaseModel):
     marktliquiditaet: str | None = None
     bevoelkerungsprognose: str | None = None
     neubau_konkurrenz: str | None = None
+    kreis_raster: str | None = None  # bestätigter Kreis im importierten Kreisraster („Bundesland|Name“)
     arbeitslosenquote: float | None = None  # in %
     leerstandsquote: float | None = None  # in %
     quellen: dict[str, str] = {}  # Feld -> Quelle (z. B. "Hochwasserkarte Land, 12/2026")
@@ -222,8 +226,13 @@ def bewerten(
     recherche: dict | None = None,
     eingaben: StandortEingaben | None = None,
     zensus: dict | None = None,
+    kreis: KreisWert | None = None,
+    kreis_quelle: str | None = None,
 ) -> Standort:
-    """``abgleich``: ``marktdaten.Abgleich`` oder dessen JSON-Dict; ``recherche``: ``daten`` der KI-Recherche."""
+    """``abgleich``: ``marktdaten.Abgleich`` oder dessen JSON-Dict; ``recherche``: ``daten`` der KI-Recherche.
+
+    ``kreis``: vom Nutzer bestätigter Kreis aus dem Kreisraster, ``kreis_quelle`` dessen Quellenangabe.
+    """
     c = _cfg()
     w = c.get("gewichte", {})
     sw = c.get("schwellen", {})
@@ -371,7 +380,7 @@ def bewerten(
                 "Wikidata (CC0)" if t10 is not None else None,
                 stand_a if t10 is not None else None,
             ),
-            eigen("zukunft", "bevoelkerungsprognose"),
+            _prognose(e, eigen, ind, sw, kreis, kreis_quelle),
             _neubau(e, eigen, ind, sw, gen_daten),
         ],
     )
@@ -389,9 +398,22 @@ def bewerten(
         quellen.append("Zensus 2022, Statistisches Bundesamt (Destatis), dl-de/by-2-0 – Stichtag 15.05.2022")
     if gen_daten and any(rs.wert(gen_daten, n) for n in gen_daten):
         quellen.append(rs.QUELLE)
-    if any(getattr(e, k) is not None for k in StandortEingaben.model_fields if k != "quellen"):
+    if kreis is not None and e.bevoelkerungsprognose is None:
+        quellen.append(kreis_quelle or "Kreisraster (Sekundärquelle)")
+    if any(getattr(e, k) is not None for k in StandortEingaben.model_fields if k not in ("quellen", "kreis_raster")):
         quellen.append("eigene Angaben")
     return Standort(makro, mikro, zukunft, gesamt, gen, zielgruppen(prop, nutz), quellen, hinweise)
+
+
+def _prognose(
+    e: StandortEingaben, eigen: Any, ind: Any, sw: dict, kreis: KreisWert | None, quelle: str | None
+) -> Indikator:
+    """Bevölkerungsprognose: eigene Einschätzung hat Vorrang, sonst BBSR-Prognose 2045 des bestätigten Kreises."""
+    if e.bevoelkerungsprognose is not None or kreis is None:
+        return eigen("zukunft", "bevoelkerungsprognose")
+    text = f"{_pct(kreis.bevoelkerung_2045, True)} bis 2045 gegenüber 2022 (Note {kreis.zukunft_note}, {kreis.name})"
+    punkte = _schwelle(kreis.bevoelkerung_2045, sw.get("bevoelkerungsprognose_2045", []), hoeher_besser=True)
+    return ind("zukunft", "bevoelkerungsprognose", text, punkte, quelle or "Kreisraster (Sekundärquelle)")
 
 
 def _neubau(e: StandortEingaben, eigen: Any, ind: Any, sw: dict, genesis: dict | None) -> Indikator:
