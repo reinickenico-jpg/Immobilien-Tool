@@ -24,13 +24,20 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Energieklasse aus dem Kennwert:** Fehlt die Klasse, leitet das Tool sie aus dem Endenergie-Kennwert ab (GEG
   Anlage 10) und kennzeichnet sie als abgeleitet; eine im Energieausweis genannte Klasse wird übernommen, wenn das
   Feld leer ist. Neuer Kasten *Objekt* in der Analyse-Übersicht.
+- **Mikrolage mit mehr Umfeld:** OpenStreetMap-Abfrage zusätzlich mit Krankenhaus (5 km), Park/Spielplatz (500 m)
+  und Störfaktoren im Umkreis von 300 m (Spielhalle, Casino, Wettbüro, Bordell, Striplokal). Neue Mikro-Indikatoren
+  *Grün und Spielplatz* (10) und *Störfaktoren* (15, negativ); Störfaktoren erscheinen auch als Risiko unter
+  *Stärken & Risiken*. Ältere Abgleiche zeigen „unbekannt“ bis zur nächsten Aktualisierung.
 - **Grundbuchauszug lesen:** Erbbaurecht, Lasten in Abteilung II, Vermerke (z. B. Zwangsversteigerung) und
   Grundschulden in Abteilung III erscheinen in *Stärken & Risiken*; ein belegtes Erbbaurecht füllt das leere Feld.
   Auch über die claude.ai-Auswertung (neue optionale Felder, ebenso Energieklasse und Kennwert).
 
 ### Geändert
+- Versorgung zählt ein Krankenhaus im Umkreis von 5 km mit (15 % Anteil). Modell-Version 1.6.0.
+- Warnung zu veralteten Rechts- und Steuerparametern schon nach 90 statt 180 Tagen; die Parameter werden alle drei
+  Monate per geplanter Aufgabe geprüft.
 - Standortbewertung: Reihenfolge der Quellen eigene Angaben > Regionalstatistik > Zensus > KI-Recherche;
-  Schwellen der Neubauquote unter `standort.schwellen.neubauquote`. Modell-Version 1.6.0.
+  Schwellen der Neubauquote unter `standort.schwellen.neubauquote`. Modell-Version 1.7.0.
 - Standortbewertung: neue Mikro-Indikatoren *Mietniveau Umfeld vs. Region (Zensus)* (20) und *Leerstand im Umfeld
   (Zensus)* (15); eigene Angaben haben Vorrang vor dem Zensus, der Zensus vor der KI-Recherche. Modell-Version 1.5.0.
 
