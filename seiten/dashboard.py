@@ -14,6 +14,7 @@ from realestate import atlas as atlas_mod
 from realestate import (
     charts,
     cockpit,
+    naechster_schritt,
     prozess,
     rechencache,
     trends,
@@ -219,6 +220,12 @@ def objektkarte(k: cockpit.Karte, prop: Property, akte: cockpit.Akte) -> None:
         )
         if k.miete_status != "belegt":
             st.caption(f"Mietdaten: {k.miete_status}")
+        schritt = next(
+            (s for s in naechster_schritt.naechste_schritte(prop, ss.ass) if s.art != naechster_schritt.GERING), None
+        )
+        if schritt is not None:
+            wirkung = f" (bis {eur(schritt.wirkung, 0)}/Monat)" if schritt.wirkung else ""
+            st.caption(f"Nächster Schritt: {schritt.bezeichnung}{wirkung}")
         neu = st.selectbox(
             "Status",
             prozess.PHASEN,

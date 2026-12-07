@@ -176,6 +176,14 @@
       "empfindlichkeit_schritt": 10
     }
   },
+  "naechster_schritt": {
+    "_hinweis": "Bandbreiten je offener Angabe, mit denen der Rechenkern die Wirkung einer Klärung zeigt (keine neuen Formeln). provision_max inkl. USt; hausgeld_je_we nicht umlagefähig €/Monat; baujahr_varianten decken die AfA-Sätze ab.",
+    "provision_max": 0.0714,
+    "miete_band": 0.1,
+    "hausgeld_je_we": [40, 150],
+    "baujahr_varianten": [1920, 2000, 2024],
+    "mindestwirkung_monat": 5
+  },
   "zensus": {
     "_hinweis": "Zensus 2022 (Destatis, dl-de/by-2-0), Gitterdaten Nettokaltmiete und Leerstand. Mikro = 100-m-Zellen im Umkreis, Makro = 1-km-Zellen im Umkreis; Karte im Preisatlas zeigt 1-km-Zellen im Kartenradius.",
     "mikro_radius_m": 500,
