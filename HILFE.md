@@ -371,9 +371,9 @@ Unter **Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0�
 
 | Teil | Indikatoren (Gewicht) | Daten |
 |---|---|---|
-| Makrolage | Einwohnerentwicklung 5 Jahre (30), Arbeitslosenquote (25), Leerstandsquote (30), Marktliquidität (Wiederverkauf) (15) | Live-Abgleich, Zensus 2022, KI-Recherche, eigene Angaben |
+| Makrolage | Einwohnerentwicklung 5 Jahre (30), Arbeitslosenquote (25), Leerstandsquote (30), Marktliquidität (Wiederverkauf) (15) | Live-Abgleich, Regionalstatistik, Zensus 2022, KI-Recherche, eigene Angaben |
 | Mikrolage | ÖPNV (Haltestelle, Bahnhof) (25), Versorgung (Supermarkt, Arzt, Apotheke, Krankenhaus) (20), Kita und Schule (15), Grün und Spielplatz (10), Störfaktoren (Spielhalle, Casino, Wettbüro, Rotlicht) (15), Lärm (20), Hochwasser/Starkregen (20), Mietniveau Umfeld vs. Region (Zensus) (20), Leerstand im Umfeld (Zensus) (15) | OpenStreetMap, Zensus 2022, eigene Angaben |
-| Zukunft | Einwohnerentwicklung 10 Jahre (40), Bevölkerungsprognose (30), Neubau-Konkurrenz (30) | Live-Abgleich, eigene Angaben |
+| Zukunft | Einwohnerentwicklung 10 Jahre (40), Bevölkerungsprognose (30), Neubau-Konkurrenz (30) | Live-Abgleich, Regionalstatistik, eigene Angaben |
 
 - **Gesamt** = 40 % Makro + 40 % Mikro + 20 % Zukunft – nur wenn alle drei berechenbar sind.
 - **Abdeckung:** Ein Teilscore entsteht nur, wenn mindestens 50 % des Gewichts mit Daten belegt sind. Fehlende
@@ -381,8 +381,9 @@ Unter **Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0�
 - **Kein Mikroscore ohne genaue Adresse:** Findet der Live-Abgleich keine Hausnummer (nur Straße oder Ort) und
   hast du keine Koordinaten eingetragen, gibt es keinen Mikroscore. Dann gelten die Umfeldzahlen für den
   Ortsmittelpunkt, nicht für dein Objekt. Bei älteren Abgleichen: „Jetzt aktualisieren“ klicken.
-- **Quellen:** Jede Zeile zeigt Quelle und Stand. Eigene Arbeitslosen- und Leerstandsquoten haben Vorrang vor dem
-  Zensus, der Zensus vor der KI-Recherche. Zu Lärm, Hochwasser usw. trägst du die Quelle selbst ein (z. B. Hochwassergefahrenkarte des
+- **Quellen:** Jede Zeile zeigt Quelle und Stand. Reihenfolge: **eigene Angaben** vor der **Regionalstatistik**
+  (Arbeitslosenquote, Neubau – amtlich, jährlich, je Kreis), vor dem **Zensus 2022** (Leerstand), vor der
+  **KI-Recherche**. Zu Lärm, Hochwasser usw. trägst du die Quelle selbst ein (z. B. Hochwassergefahrenkarte des
   Landes, Lärmkarte, Wegweiser Kommune).
 - **Zielgruppen:** aus den Wohnungsgrößen – bis 40 m² Singles, Studierende, Pendler; bis 65 m² Singles und Paare;
   bis 90 m² Paare, kleine Familien; darüber Familien. Mit genauer Adresse prüft das Tool, ob Kita/Schule bzw. ÖPNV
@@ -426,6 +427,35 @@ zeigen, ob eine Lage teurer oder günstiger ist als die Umgebung – nicht, welc
 Für die Mikrolage braucht es eine Adresse mit Hausnummer (sonst wäre es nur der Ortsmittelpunkt). Quadrate mit
 geheim gehaltenen Werten fehlen, sie zählen nie als 0. Kaufpreise je m² gibt es nicht als freie amtliche Daten –
 dafür bleiben eigene Analysen, Gutachterausschuss und Recherche im Preisatlas.
+
+### Regionalstatistik: Arbeitslosenquote und Neubau des Kreises (kostenloses Konto)
+
+Mit einem kostenlosen Konto bei **regionalstatistik.de** (Regionaldatenbank der Statistischen Ämter) holt der
+Live-Abgleich jährliche amtliche Werte für den **Kreis** bzw. die kreisfreie Stadt des Objekts:
+
+| Kennzahl | Tabelle | Wirkung |
+|---|---|---|
+| Arbeitslosenquote (alle zivilen Erwerbspersonen, Jahresdurchschnitt) | 13211-02-05-4 | Makrolage *Arbeitslosenquote*, Risiko unter *Stärken & Risiken* |
+| Wohnungsbestand (31.12.) | 31231-02-01-4 | Nenner der Neubauquote |
+| Fertiggestellte Wohnungen in neuen Wohngebäuden | 31121-01-02-4 | Zähler der Neubauquote |
+
+**Neubauquote** = fertiggestellte Wohnungen pro Jahr (Durchschnitt der letzten drei Jahre) geteilt durch den
+Wohnungsbestand. Sie ersetzt bei *Zukunft → Neubau-Konkurrenz* die eigene Einschätzung, solange du keine einträgst:
+bis 0,3 % = voll, bis 0,5 % = 70 %, bis 0,8 % = 40 %, bis 1,2 % = 20 %, darüber 0. Viel Neubau bedeutet mehr
+Konkurrenz für ältere Bestandswohnungen; in stark wachsenden Städten kann er aber auch Nachfrage anzeigen – deshalb
+hat deine eigene Einschätzung Vorrang.
+
+**So richtest du es ein:**
+1. Auf regionalstatistik.de ein kostenloses Konto anlegen.
+2. Zugang **nur auf deinem PC** eintragen – dauerhaft als Umgebungsvariablen `GENESIS_USER` und `GENESIS_PASSWORD`
+   (oder `GENESIS_TOKEN`), sonst je Sitzung unter *Einstellungen → Live-Abgleich*.
+3. Unter *Einstellungen* auf **„Zugang testen“** klicken.
+4. In der Analyse unter *Lage* „Jetzt aktualisieren“ – oder einfach öffnen: Ist der Zugang neu, holt das Tool nur
+   die Regionalstatistik nach.
+
+Erscheint „Antwort nicht lesbar“, steht die Kopfzeile der Antwort in der Meldung – bitte melden, dann wird das
+Einlesen angepasst. Weitere Tabellen lassen sich in `config/defaults.json → marktdaten.genesis_tabellen` eintragen
+(Code, Wertmerkmal, Ebene). Daten: © Statistische Ämter des Bundes und der Länder, dl-de/by-2-0.
 
 ## Verkauf und ETF-Vergleich (lohnt sich das wirklich?)
 
@@ -866,11 +896,10 @@ regionalstatistik.de.
   einstellbar). Grobe Richtwerte: **Exposé-Auslese ca. 0,05–0,30 €** (je nach Seitenzahl, Scans teurer),
   **Standortrecherche ca. 0,30–1 €** (mehrere Websuchen plus gelesene Seiten). Ergebnisse werden gespeichert,
   eine Recherche je Standort reicht in der Regel für Monate.
-- **Statistikämter (GENESIS, regionalstatistik.de):** mit kostenlosem Konto (Nutzername/Passwort oder Token)
-  zusätzlich amtliche Tabellen. Den Zugang trägst du **nur auf deinem eigenen PC** ein: dauerhaft über die
-  Umgebungsvariablen `GENESIS_USER` und `GENESIS_PASSWORD` (oder `GENESIS_TOKEN`), sonst je Sitzung unter
-  *Einstellungen*. Zugangsdaten nie in einen Chat, eine Mail oder ins Repository kopieren. Welche Tabellen abgerufen
-  werden, steht in `config/defaults.json → marktdaten.genesis_tabellen` (anfangs leer).
+- **Regionalstatistik (regionalstatistik.de):** mit kostenlosem Konto (Nutzername/Passwort oder Token)
+  Arbeitslosenquote, Wohnungsbestand und Neubau des Kreises – siehe „Regionalstatistik“ oben. Zugangsdaten nur auf
+  dem eigenen PC eintragen, nie in einen Chat oder ins Repository. Dauerhaft über die Umgebungsvariablen
+  `GENESIS_USER` und `GENESIS_PASSWORD` (oder `GENESIS_TOKEN`), sonst je Sitzung unter *Einstellungen*.
 - Mietportale (ImmoScout24 usw.) werden **nicht** automatisch ausgelesen – sie sperren das und verbieten es meist.
 - Übertragen werden nur Ort/Adresse bzw. Exposé-Unterlagen – nie dein Steuerprofil.
 

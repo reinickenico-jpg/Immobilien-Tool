@@ -21,6 +21,7 @@ from realestate import (
     marktdaten,
     marktwert,
     montecarlo,
+    regionalstatistik,
     sanierung,
     standort,
     steueroptimierung,
@@ -1533,6 +1534,48 @@ def abgleich_holen(prop: Property, erzwingen: bool = False) -> marktdaten.Abglei
     return a
 
 
+def regionalstatistik_panel(a: marktdaten.Abgleich) -> None:
+    """Amtliche Jahreswerte des Kreises (regionalstatistik.de) – nur mit eigenem Zugang."""
+    eintraege = [e for n in (a.genesis or {}) if (e := regionalstatistik.wert(a.genesis, n))]
+    st.markdown("**Regionalstatistik (Kreis, amtlich, jährlich)**")
+    if not eintraege:
+        st.caption(
+            "Mit kostenlosem Konto bei regionalstatistik.de kommen hier Arbeitslosenquote, Wohnungsbestand und "
+            "Neubau des Kreises dazu. Zugang unter *Einstellungen → Live-Abgleich* oder als Umgebungsvariable, "
+            "danach „Jetzt aktualisieren“."
+        )
+        return
+    zeilen = []
+    for e in eintraege:
+        wert = f"{num(e['wert'], 1)} %" if e["einheit"] == "%" else f"{num(e['wert'], 0)} {e['einheit']}"
+        jahre = sorted(e["reihe"])
+        vorher = e["reihe"].get(jahre[-6]) if len(jahre) >= 6 else None
+        zeilen.append(
+            {
+                "Kennzahl": e["bezeichnung"],
+                "Wert": wert,
+                "Jahr": e["jahr"],
+                "vor 5 Jahren": (
+                    (f"{num(vorher, 1)} %" if e["einheit"] == "%" else num(vorher, 0)) if vorher is not None else "–"
+                ),
+                "Tabelle": e["tabelle"],
+            }
+        )
+    nq = regionalstatistik.neubauquote(a.genesis)
+    if nq:
+        zeilen.append(
+            {
+                "Kennzahl": "Neubauquote (fertige Wohnungen / Bestand pro Jahr)",
+                "Wert": f"{num(nq['quote'], 2)} %",
+                "Jahr": nq["jahre"],
+                "vor 5 Jahren": "–",
+                "Tabelle": "berechnet",
+            }
+        )
+    st.dataframe(pd.DataFrame(zeilen), hide_index=True, width="stretch")
+    st.caption(f"Kreis {eintraege[0]['schluessel']} · Quelle: {regionalstatistik.QUELLE}")
+
+
 def live_panel(prop: Property) -> None:
     st.markdown("#### 🔄 Live-Abgleich Standort")
     if not (prop.adresse or prop.ort or prop.lat is not None):
@@ -1592,6 +1635,7 @@ def live_panel(prop: Property) -> None:
             width="stretch",
         )
     zensus_panel(prop)
+    regionalstatistik_panel(a)
     if a.vorschlag_lage:
         st.markdown("**Vorschläge für den Lage-Score aus den Daten**")
         for k, (pkt, txt) in a.vorschlag_lage.items():

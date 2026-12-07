@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.6.0",
+  "model_version": "1.7.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -105,8 +105,33 @@
       "https://overpass.private.coffee/api/interpreter",
       "https://overpass.kumi.systems/api/interpreter"
     ],
-    "_hinweis_genesis": "Tabellen nur mit eigenem GENESIS-Token; Format: name -> {tabelle, quelle}. Codes vor Nutzung im GENESIS-Katalog prüfen.",
-    "genesis_tabellen": {}
+    "_hinweis_genesis": "Regionaldatenbank (regionalstatistik.de) nur mit eigenem kostenlosem Konto/Token. Je Tabelle: Code, Wertmerkmal (Spalte), Ebene (KREISE/GEMEIN). Codes geprüft im Katalog am 06.12.2026.",
+    "genesis_tabellen": {
+      "arbeitslosenquote": {
+        "tabelle": "13211-02-05-4",
+        "merkmal": "ERWP10",
+        "ebene": "KREISE",
+        "bezeichnung": "Arbeitslosenquote (alle zivilen Erwerbspersonen, Jahresdurchschnitt)",
+        "einheit": "%",
+        "quelle": "regionalstatistik"
+      },
+      "wohnungsbestand": {
+        "tabelle": "31231-02-01-4",
+        "merkmal": "WOHNY1",
+        "ebene": "KREISE",
+        "bezeichnung": "Wohnungen in Wohn- und Nichtwohngebäuden (31.12.)",
+        "einheit": "Wohnungen",
+        "quelle": "regionalstatistik"
+      },
+      "fertigstellungen": {
+        "tabelle": "31121-01-02-4",
+        "merkmal": "WOHN01",
+        "ebene": "KREISE",
+        "bezeichnung": "Fertiggestellte Wohnungen in neuen Wohngebäuden",
+        "einheit": "Wohnungen",
+        "quelle": "regionalstatistik"
+      }
+    }
   },
   "zensus": {
     "_hinweis": "Zensus 2022 (Destatis, dl-de/by-2-0), Gitterdaten Nettokaltmiete und Leerstand. Mikro = 100-m-Zellen im Umkreis, Makro = 1-km-Zellen im Umkreis; Karte im Preisatlas zeigt 1-km-Zellen im Kartenradius.",
@@ -382,6 +407,12 @@
       }
     },
     "schwellen": {
+      "neubauquote": [
+        [0.3, 1.0],
+        [0.5, 0.7],
+        [0.8, 0.4],
+        [1.2, 0.2]
+      ],
       "mietniveau": [
         [1.1, 1.0],
         [1.0, 0.8],

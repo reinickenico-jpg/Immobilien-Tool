@@ -4,6 +4,7 @@ Aus app.py ausgelagert; Logik und Rechnungen liegen in src/realestate (ohne Stre
 
 from __future__ import annotations
 
+import os
 from datetime import date
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from realestate import (
     checklists,
     household,
     ki,
+    marktdaten,
+    regionalstatistik,
 )
 from realestate.config import (
     ROOT,
@@ -231,6 +234,23 @@ def page_settings() -> None:
         help="Alternativ Umgebungsvariable GENESIS_TOKEN. Tabellen in config/defaults.json → marktdaten.genesis_tabellen.",
     )
     ss.genesis_token = tok or None
+    zugang = marktdaten.genesis_zugang(
+        ss.genesis_token or os.environ.get("GENESIS_TOKEN"),
+        ss.genesis_nutzer or os.environ.get("GENESIS_USER"),
+        ss.genesis_passwort or os.environ.get("GENESIS_PASSWORD"),
+    )
+    z1, z2 = st.columns([1, 3])
+    z2.caption(
+        "Zugang gefunden (Sitzung oder Umgebungsvariable)."
+        if zugang
+        else "Kein Zugang eingetragen – Arbeitslosenquote und Neubau kommen dann aus eigenen Angaben oder der KI."
+    )
+    if z1.button("Zugang testen", key="genesis_test", disabled=zugang is None):
+        try:
+            ok, meldung = regionalstatistik.zugang_pruefen(zugang)
+            (st.success if ok else st.error)(f"regionalstatistik.de: {meldung}")
+        except Exception as exc:  # noqa: BLE001 – Netzfehler verständlich melden
+            st.warning(marktdaten.netzfehler_text("Regionalstatistik", exc))
     st.subheader("Speichern & Vergleichen")
     autos = st.checkbox(
         "Jedes erfasste Angebot automatisch speichern (für Vergleich)", value=db.kv_get("autosave", True)

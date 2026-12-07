@@ -5,8 +5,8 @@ Quellen (frei nutzbar, Lizenz je Quelle beachten):
 - **Wikidata**: Einwohnerzahlen der Gemeinde als Zeitreihe (CC0).
 - OpenStreetMap **Overpass**: Umfeld (ÖPNV, Bahnhof, Supermarkt, Schulen, Kitas, Ärzte, Apotheken, Krankenhaus,
   Park/Spielplatz; Störfaktoren Spielhalle/Casino/Wettbüro und Rotlicht) (ODbL).
-- **GENESIS** (Regionalstatistik/Destatis/Zensus 2022): nur mit kostenlosem eigenen Token; Tabellencodes in
-  ``config/defaults.json → marktdaten.genesis_tabellen`` konfigurierbar.
+- **Regionalstatistik** (GENESIS, regionaldatenbank): nur mit kostenlosem eigenen Konto/Token; Tabellen in
+  ``config/defaults.json → marktdaten.genesis_tabellen`` (Auswertung in ``regionalstatistik.py``).
 
 Alle Abrufe: eindeutiger User-Agent, Zeitlimit, Fehler werden gesammelt statt geworfen, Ergebnisse werden
 mit Abrufdatum in der lokalen Datenbank gecacht und nach ``marktdaten.max_alter_tage`` automatisch erneuert.
@@ -306,24 +306,32 @@ def genesis_zugang(
 
 
 def genesis_wert(
-    zugang: tuple[str, str] | str, tabelle: str, regionalschluessel: str, quelle: str = "regionalstatistik"
+    zugang: tuple[str, str] | str,
+    tabelle: str,
+    regionalschluessel: str,
+    quelle: str = "regionalstatistik",
+    regionalvariable: str = "GEMEIN",
+    startjahr: int | None = None,
 ) -> dict:
     """Ruft eine GENESIS-Tabelle für eine Region als Flatfile-CSV ab (kostenloses Nutzerkonto)."""
     import requests
 
     nutzer, passwort = (zugang, "") if isinstance(zugang, str) else zugang
     url = f"{GENESIS[quelle]}/data/tablefile"
+    daten = {
+        "name": tabelle,
+        "area": "all",
+        "regionalvariable": regionalvariable,
+        "regionalkey": regionalschluessel,
+        "format": "ffcsv",
+        "language": "de",
+    }
+    if startjahr:
+        daten["startyear"] = str(startjahr)
     r = requests.post(
         url,
         headers={"User-Agent": USER_AGENT, "username": nutzer, "password": passwort},
-        data={
-            "name": tabelle,
-            "area": "all",
-            "regionalvariable": "GEMEIN",
-            "regionalkey": regionalschluessel,
-            "format": "ffcsv",
-            "language": "de",
-        },
+        data=daten,
         timeout=60,
     )
     r.raise_for_status()
@@ -432,6 +440,11 @@ def live_abgleich(
         if hit:
             a = Abgleich.from_json(hit)
             if a.alter_tage <= max_alter:
+                ags = (a.gemeinde or {}).get("ags")
+                if genesis_token and ags and not _genesis_aktuell(a.genesis):
+                    # Zugang erst nachträglich eingetragen: nur die Regionalstatistik nachholen
+                    _genesis_holen(a, genesis_token, ags)
+                    storage.marktdaten_put(key, a.to_json())
                 return a
     a = Abgleich(abgerufen=datetime.now().isoformat(timespec="seconds"))
     g: Gemeinde | None = None
@@ -463,16 +476,7 @@ def live_abgleich(
         except Exception as exc:  # noqa: BLE001
             a.fehler.append(netzfehler_text("Umfelddaten (OpenStreetMap)", exc))
     if genesis_token and g and g.ags:
-        tabellen = _cfg().get("genesis_tabellen", {})
-        a.genesis = {}
-        for name, spec in tabellen.items():
-            try:
-                a.genesis[name] = genesis_wert(
-                    genesis_token, spec["tabelle"], g.ags, spec.get("quelle", "regionalstatistik")
-                )
-                a.quellen.append(f"GENESIS {spec.get('quelle')} – Tabelle {spec['tabelle']}")
-            except Exception as exc:  # noqa: BLE001
-                a.fehler.append(netzfehler_text(f"Regionalstatistik {name}", exc))
+        _genesis_holen(a, genesis_token, g.ags)
     pb = vorschlag_bevoelkerung(a.trend_5j)
     pv = vorschlag_verkehr(a.umfeld)
     if pb[0] is not None:
@@ -482,6 +486,32 @@ def live_abgleich(
     if storage is not None and a.gemeinde:
         storage.marktdaten_put(key, a.to_json())
     return a
+
+
+def _genesis_aktuell(genesis: dict | None) -> bool:
+    """True, wenn alle konfigurierten Tabellen in der neuen Form (mit Zeitreihe) vorliegen."""
+    from .regionalstatistik import wert
+
+    tabellen = _cfg().get("genesis_tabellen", {})
+    return bool(genesis) and all(wert(genesis, n) for n in tabellen)
+
+
+def _genesis_holen(a: Abgleich, zugang: str | tuple[str, str], ags: str) -> None:
+    """Regionalstatistik je konfigurierter Tabelle; Fehler werden gesammelt, die App läuft weiter."""
+    from .regionalstatistik import FormatFehler, abrufen
+
+    a.genesis = {}
+    a.fehler = [f for f in a.fehler if not f.startswith("Regionalstatistik")]
+    for name, spec in _cfg().get("genesis_tabellen", {}).items():
+        try:
+            a.genesis[name] = abrufen(zugang, name, spec, ags)
+            q = f"Regionalstatistik – Tabelle {spec['tabelle']}"
+            if q not in a.quellen:
+                a.quellen.append(q)
+        except FormatFehler as exc:
+            a.fehler.append(f"Regionalstatistik {spec.get('bezeichnung', name)}: Antwort nicht lesbar ({exc}).")
+        except Exception as exc:  # noqa: BLE001 – Netz-/Anmeldefehler sammeln
+            a.fehler.append(netzfehler_text(f"Regionalstatistik {spec.get('bezeichnung', name)}", exc))
 
 
 def ist_veraltet(abgerufen: str | None, max_tage: int | None = None) -> bool:
