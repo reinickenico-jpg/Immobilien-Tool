@@ -13,6 +13,9 @@ from realestate.formatting import eur
 from realestate.models import Property
 from seiten.basis import SEITEN_OBJ, db, dokumente_abschnitt, phase_setzen, set_current, ss
 
+# Anzeige leerer Tabellenzellen; ohne Angabe zeigt Streamlit dort „None“
+LEERE_ZELLE = "–"
+
 
 def _datum(s: str | None) -> date | None:
     try:
@@ -81,10 +84,11 @@ def schritte_editor(pid: int, akte: cockpit.Akte, status: str, offene_aufgaben: 
             }
         )
     tabelle = pd.DataFrame(zeilen)
-    tabelle["Frist"] = pd.to_datetime(tabelle["Frist"])  # leere Fristen als leere Zelle statt „None“
+    tabelle["Frist"] = pd.to_datetime(tabelle["Frist"])
     df = st.data_editor(
         tabelle,
         hide_index=True,
+        placeholder=LEERE_ZELLE,
         width="stretch",
         disabled=["Schritt", "Stand", "Offene Aufgaben"],
         column_config={"Frist": st.column_config.DateColumn(format="DD.MM.YYYY")},
@@ -136,6 +140,7 @@ def kontakte_tab(pid: int, akte: cockpit.Akte) -> None:
         num_rows="dynamic",
         hide_index=True,
         width="stretch",
+        placeholder=LEERE_ZELLE,
         column_config={
             "rolle": st.column_config.SelectboxColumn(
                 "Rolle",
