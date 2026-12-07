@@ -471,7 +471,7 @@ Unter **Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0�
 | Teil | Indikatoren (Gewicht) | Daten |
 |---|---|---|
 | Makrolage | Einwohnerentwicklung 5 Jahre (30), Arbeitslosenquote (25), Leerstandsquote (30), Marktliquidität (Wiederverkauf) (15) | Live-Abgleich, Zensus 2022, KI-Recherche, eigene Angaben |
-| Mikrolage | ÖPNV (Haltestelle, Bahnhof) (25), Versorgung (Supermarkt, Arzt, Apotheke) (20), Kita und Schule (15), Lärm (20), Hochwasser/Starkregen (20), Mietniveau Umfeld vs. Region (Zensus) (20), Leerstand im Umfeld (Zensus) (15) | OpenStreetMap, Zensus 2022, eigene Angaben |
+| Mikrolage | ÖPNV (Haltestelle, Bahnhof) (25), Versorgung (Supermarkt, Arzt, Apotheke, Krankenhaus) (20), Kita und Schule (15), Grün und Spielplatz (10), Störfaktoren (Spielhalle, Casino, Wettbüro, Rotlicht) (15), Lärm (20), Hochwasser/Starkregen (20), Mietniveau Umfeld vs. Region (Zensus) (20), Leerstand im Umfeld (Zensus) (15) | OpenStreetMap, Zensus 2022, eigene Angaben |
 | Zukunft | Einwohnerentwicklung 10 Jahre (40), Bevölkerungsprognose (30), Neubau-Konkurrenz (30) | Live-Abgleich, eigene Angaben |
 
 - **Gesamt** = 40 % Makro + 40 % Mikro + 20 % Zukunft – nur wenn alle drei berechenbar sind.
@@ -486,6 +486,20 @@ Unter **Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0�
 - **Zielgruppen:** aus den Wohnungsgrößen – bis 40 m² Singles, Studierende, Pendler; bis 65 m² Singles und Paare;
   bis 90 m² Paare, kleine Familien; darüber Familien. Mit genauer Adresse prüft das Tool, ob Kita/Schule bzw. ÖPNV
   in der Nähe sind.
+- **Was im Umfeld gezählt wird (OpenStreetMap):**
+
+  | Kategorie | Umkreis | Wirkung |
+  |---|---|---|
+  | Bus-/Tramhaltestelle, Bahnhof | 500 m / 2 km | ÖPNV |
+  | Supermarkt/Discounter, Arzt, Apotheke | je 1 km | Versorgung |
+  | Krankenhaus | 5 km | Versorgung (15 % Anteil) |
+  | Kita, Schule | 1 km / 1,5 km | Kita und Schule |
+  | Park, Spielplatz | 500 m | Grün und Spielplatz: 2 oder mehr = voll, 1 = 60 %, keiner = 20 % |
+  | Spielhalle, Casino, Wettbüro, Bordell, Striplokal | 300 m | **Störfaktor (negativ):** keiner = voll, einer = 40 %, mehrere = 0; zusätzlich ein Risiko unter *Stärken & Risiken* |
+
+  OpenStreetMap ist nicht vollständig – fehlt etwas, das du vor Ort siehst, zählt deine Besichtigung. Ältere Abgleiche
+  ohne die neuen Kategorien zeigen dort „unbekannt“, bis du „Jetzt aktualisieren“ klickst (spätestens nach 30 Tagen
+  automatisch).
 - **Umfeld-Ersatzserver:** Antwortet der OpenStreetMap-Dienst (Overpass) nicht, fragt das Tool nacheinander die
   Ersatzserver aus `config/defaults.json → marktdaten.overpass_server`.
 - Schwellen und Gewichte: `config/defaults.json → standort`.
@@ -951,15 +965,26 @@ regionalstatistik.de.
   einstellbar). Grobe Richtwerte: **Exposé-Auslese ca. 0,05–0,30 €** (je nach Seitenzahl, Scans teurer),
   **Standortrecherche ca. 0,30–1 €** (mehrere Websuchen plus gelesene Seiten). Ergebnisse werden gespeichert,
   eine Recherche je Standort reicht in der Regel für Monate.
-- **Statistikämter (GENESIS):** mit kostenlosem Konto (Nutzername/Passwort oder Token) zusätzlich amtliche Tabellen.
+- **Statistikämter (GENESIS, regionalstatistik.de):** mit kostenlosem Konto (Nutzername/Passwort oder Token)
+  zusätzlich amtliche Tabellen. Den Zugang trägst du **nur auf deinem eigenen PC** ein: dauerhaft über die
+  Umgebungsvariablen `GENESIS_USER` und `GENESIS_PASSWORD` (oder `GENESIS_TOKEN`), sonst je Sitzung unter
+  *Einstellungen*. Zugangsdaten nie in einen Chat, eine Mail oder ins Repository kopieren. Welche Tabellen abgerufen
+  werden, steht in `config/defaults.json → marktdaten.genesis_tabellen` (anfangs leer).
 - Mietportale (ImmoScout24 usw.) werden **nicht** automatisch ausgelesen – sie sperren das und verbieten es meist.
 - Übertragen werden nur Ort/Adresse bzw. Exposé-Unterlagen – nie dein Steuerprofil.
 
 ## Aktualität
 
-Rechts- und Steuerparameter haben ein Stand-Datum (Einstellungen). Ist es älter als 180 Tage, erscheint links
-eine Warnung. Das Repository wird regelmäßig automatisch auf Änderungen geprüft (Grunderwerbsteuer, Tarif,
-Mietrecht, Checklisten); Anpassungen kommen als Pull Request.
+Rechts- und Steuerparameter haben ein Stand-Datum (Einstellungen). Ist es älter als 90 Tage, erscheint links
+eine Warnung. Alle drei Monate prüft eine geplante Claude-Aufgabe das Repository auf Änderungen (Grunderwerbsteuer,
+Einkommensteuertarif, AfA, Mietrecht, Checklisten) und auf neue amtliche Daten (z. B. neue Zensus-Ergebnisse);
+Anpassungen kommen als Pull Request, den du prüfst und mergst.
+
+**Gibt es neuere Lagedaten als den Zensus 2022?** Der Zensus ist eine Vollerhebung, die nur etwa alle zehn Jahre
+stattfindet (nächster voraussichtlich 2031). Kleinräumige amtliche Mieten im 100-m-Raster gibt es daher nur für 2022.
+Jährlich aktualisiert, aber nur je Gemeinde bzw. Kreis, sind z. B. Einwohner (Wikidata/Statistikämter),
+Arbeitslosenquote, Baufertigstellungen und Wohnungsbestand (Regionalstatistik mit eigenem Konto) sowie
+Angebotsmieten aus Mietspiegeln und der KI-Recherche.
 
 ## Häufige Fragen
 

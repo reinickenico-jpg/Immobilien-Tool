@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.5.0",
+  "model_version": "1.6.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -96,7 +96,7 @@
     "Checklisten": "2026-12-02",
     "Steueroptimierung (AfA-Varianten, Verlustvortrag, GmbH)": "2026-12-04"
   },
-  "parameter_max_alter_tage": 180,
+  "parameter_max_alter_tage": 90,
   "marktdaten": {
     "max_alter_tage": 30,
     "_hinweis_overpass": "Umfelddaten (OpenStreetMap): Server der Reihe nach, der nächste nur, wenn der vorige nicht antwortet. Öffentliche Instanzen mit Fair-Use – höchstens eine Abfrage je Abgleich.",
@@ -410,7 +410,9 @@
         "laerm": 20,
         "hochwasser": 20,
         "mietniveau": 20,
-        "leerstand_umfeld": 15
+        "leerstand_umfeld": 15,
+        "gruen": 10,
+        "stoerfaktoren": 15
       },
       "zukunft": {
         "bevoelkerung_10j": 40,
