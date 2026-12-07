@@ -196,3 +196,9 @@ def test_kreisprognose_schwellen_in_hilfe():
     assert f"| 0 bis +{grenzen[0]} | B (wächst) | {punkte[1]} |" in HILFE
     assert f"| 0 bis {grenzen[2]} | C (schrumpft leicht) | {punkte[2]} |" in HILFE
     assert f"| unter {grenzen[2]} | D (schrumpft deutlich) | {punkte[3]} |" in HILFE
+
+
+def test_ruecklage_empfehlung_in_hilfe():
+    r = load_defaults()["ruecklage"]
+    faktor = f"{r['peters_faktor']:g}".replace(".", ",")
+    assert f"× {faktor} ÷ {r['peters_jahre']} pro Jahr" in HILFE

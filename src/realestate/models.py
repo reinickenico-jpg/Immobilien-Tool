@@ -162,6 +162,23 @@ class Property(BaseModel):
         return float(sum(werte))  # type: ignore[arg-type]
 
 
+class DarlehensAenderung(BaseModel):
+    """Änderung ab Beginn eines Jahres (ab Jahr 2; Jahr 1 = Ausgangswerte) für Darlehen 1 oder 2.
+
+    Leere Felder bleiben unverändert.
+
+    ``zinssatz``: neuer Sollzins (Rate bleibt gleich, außer ``tilgung`` ist gesetzt); ``tilgung``: neue Soll-Tilgung
+    in % der Restschuld (neue Rate = Restschuld × (Zins + Tilgung) / 12); ``sondertilgung``: einmalig in € am
+    Jahresende, zusätzlich zur jährlichen Sondertilgung.
+    """
+
+    jahr: int = Field(ge=2, le=60)
+    darlehen: int = Field(default=1, ge=1, le=2)
+    zinssatz: float | None = Field(default=None, ge=0, le=0.2)
+    tilgung: float | None = Field(default=None, ge=0, le=0.2)
+    sondertilgung: float | None = Field(default=None, ge=0)
+
+
 class Financing(BaseModel):
     sollzins: float = 0.0575
     # Tilgung frei wählbar: "prozent" (Anfangstilgung p.a.), "rate" (Wunschrate €/Monat) oder
@@ -181,11 +198,14 @@ class Financing(BaseModel):
     darlehen2_betrag: float = 0.0
     darlehen2_zins: float = 0.0
     darlehen2_tilgung: float = 0.0
+    # Zins-, Tilgungs- und Sondertilgungsänderungen je Jahr und Darlehen (wie „Kennzahlen im Verlauf“)
+    aenderungen: list[DarlehensAenderung] = Field(default_factory=list)
 
 
 class OperatingAssumptions(BaseModel):
     mietausfall_quote: float = 0.03
     private_ruecklage_quote: float = 0.01  # p.a. vom Kaufpreis
+    private_ruecklage_qm: float | None = None  # €/m² Wohnfläche p.a.; gesetzt = ersetzt die Quote vom Kaufpreis
     verwaltung_je_we: float = 35.0  # zusätzliche Mietverwaltung je WE/Monat
     verwaltung_im_hausgeld_enthalten: bool = False
     hausgeld_default_je_we: float = 60.0  # nicht umlagefähig inkl. WEG-Rücklage

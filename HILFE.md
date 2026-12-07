@@ -464,6 +464,33 @@ In der Seitenleiste unter *Finanzierung → Tilgung festlegen über*:
 - **schuldenfrei in n Jahren** – Annuität, die bei gleichem Zins in n Jahren vollständig tilgt. Nach der
   Zinsbindung gilt der Anschlusszins (wahlweise gleiche Rate oder neue Tilgung).
 
+### Zins, Tilgung und Sondertilgung je Jahr ändern
+
+In der Seitenleiste unter *Finanzierung → Änderungen je Jahr* trägst du für **Darlehen 1 oder 2** ein, was sich ab
+einem bestimmten Jahr ändert (wie im Blatt „Kennzahlen im Verlauf“ der immocation-Excel):
+
+| Spalte | Wirkung ab Beginn des Jahres |
+|---|---|
+| Zins % | neuer Sollzins, die Rate bleibt gleich (mehr Zins = weniger Tilgung) |
+| Tilgung % | neue Soll-Tilgung: Rate = Restschuld × (Zins + Tilgung) ÷ 12 |
+| Sondertilgung € | einmalig am Jahresende, zusätzlich zur jährlichen Sondertilgung |
+
+- Jahr 1 sind deine Ausgangswerte, Änderungen gelten **ab Jahr 2**. Leere Felder bleiben unverändert, Zeilen ohne
+  Jahr oder ohne Änderung werden ignoriert.
+- Eine Änderung im ersten Jahr nach der Zinsbindung hat Vorrang vor dem Anschlusszins.
+- Wirkt auf Prognose, Tilgungsplan, Restschuld nach Zinsbindung und Risikosimulation.
+
+### Eigene Instandhaltungsrücklage: % vom Kaufpreis oder € je m²
+
+Unter *Kosten & Rücklagen* wählst du, ob die eigene Rücklage als **% vom Kaufpreis** (Standard) oder als **€ je m²
+Wohnfläche und Jahr** angesetzt wird. Ist die Wohnfläche unbekannt, rechnet das Tool vorläufig mit der Quote vom
+Kaufpreis und warnt.
+
+Darunter steht eine **Empfehlung** nach der Peters'schen Formel (vereinfacht wie in der immocation-Excel):
+Gebäudewert (Gebäudeanteil × Kaufpreis) × 1,5 ÷ 80 pro Jahr, abzüglich der WEG-Zuführung, die schon im Hausgeld
+steckt, je m² Wohnfläche – nie unter 0. Die Empfehlung ist nur ein Richtwert; gerechnet wird mit deinem Wert.
+Faktoren: `config/defaults.json → ruecklage`.
+
 ## Grunderwerbsteuer (Modellstand, vor Nutzung amtlich prüfen)
 
 | Bundesland | Satz |
@@ -917,6 +944,14 @@ Was das Tool mit der Antwort macht:
 | DSCR | NOI ÷ Bankrate – unter 1 deckt die Miete die Rate nicht |
 | Break-even-Preis | Kaufpreis, bei dem der CF vor Steuern genau 0 ist |
 | Cash-on-Cash | nur mit Eigenkapital definiert; bei 0 € Eigenkapital „nicht definiert“ |
+| Vermögenszuwachs | Wertänderung + Tilgung + CF nach Steuern im Jahr; „ohne Wertsteigerung“ = nur Tilgung + CF nach Steuern (Jahr 1 und Durchschnitt, unter *Entwicklung über Jahre*) |
+| Max. Anschlusszins für CF = 0 | Anschlusszins, bei dem der CF vor Steuern nach der Zinsbindung genau 0 ist |
+| Gleiche Rate bis Zins | bis zu diesem Anschlusszins bleibt die bisherige Rate des Hauptdarlehens gleich, wenn du danach mindestens die Anschlusstilgung tilgst |
+| Jeder Prozentpunkt mehr kostet | 1 % der Restschuld nach der Zinsbindung pro Jahr, als Betrag je Monat |
+
+**Hochrechnung für ein Jahr:** Unter *Analyse → Finanzierung → Entwicklung über Jahre* wählst du ein Kalenderjahr
+und siehst Nettokaltmiete, Wert, Cashflow vor und nach Steuern, Restschuld und Nettovermögen in diesem Jahr (wie
+„Kennzahlen in der Zukunft“ der immocation-Excel).
 
 **Ampel** (siehe *Zeichen und Farben*): grün Ziel erreicht · gelb knapp · orange Prüfbereich · rot verfehlt · grau
 Daten fehlen. In der Analyse steht das Zeichen an der Beschriftung der Kennzahl, in Tabellen als Textzeichen vor dem Wert.

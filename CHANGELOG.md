@@ -14,7 +14,18 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Angebotsdaten). Überall mit Hinweis, dass es eine Sekundärquelle ist und die direkte Quelle besser wäre – das BBSR
   bietet die Kreisdaten bisher nicht als Tabelle zum Herunterladen.
 
+- **Lücken zur immocation-Excel geschlossen** (nur, wo das Tool es nicht schon besser löst):
+  - Zins, Tilgung und einmalige Sondertilgung **je Jahr und Darlehen** ändern (Seitenleiste → *Änderungen je
+    Jahr*), wirkt auf Prognose, Tilgungsplan und Risikosimulation.
+  - Eigene Instandhaltungsrücklage wahlweise in **€ je m² Wohnfläche** mit Empfehlung nach der Peters'schen
+    Formel (abzüglich WEG-Zuführung).
+  - **Vermögenszuwachs** pro Jahr mit und ohne Wertsteigerung (Jahr 1 und Durchschnitt).
+  - **Hochrechnung für ein gewähltes Jahr:** Miete, Wert, Cashflow, Restschuld, Nettovermögen.
+  - Zinsrisiko: **gleiche Rate bis Anschlusszins X** und **Mehrkosten je Prozentpunkt** Zins pro Monat.
+
 ### Geändert
+- **Modell-Version 1.9.0:** neue Darlehensänderungen je Jahr, Rücklage je m², Abschnitt `ruecklage`
+  (Peters-Faktor 1,5, 80 Jahre) in `config/defaults.json`.
 - **Modell-Version 1.8.0:** neue Schwellen `standort.schwellen.bevoelkerungsprognose_2045` (über +5 % voll,
   0 bis +5 % 80 %, 0 bis −5 % 50 %, darunter 20 %) und neuer Abschnitt `kreisraster` in `config/defaults.json`.
 

@@ -12,8 +12,8 @@ import math
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
-from .config import grest_table
-from .models import Assumptions, Financing, Property, RentType, UnitType
+from .config import grest_table, load_defaults
+from .models import Assumptions, DarlehensAenderung, Financing, Property, RentType, UnitType
 
 EPS = 1e-9
 
@@ -146,6 +146,61 @@ class AmortizationMonth:
     zinssatz: float
 
 
+def empfohlene_ruecklage_qm(
+    gebaeudewert: float | None, wohnflaeche: float | None, weg_ruecklage_monat: float | None = None
+) -> float | None:
+    """Empfohlene eigene Instandhaltungsrücklage in €/m² Wohnfläche und Jahr (Peters'sche Formel, vereinfacht).
+
+    Herstellkosten ≈ Gebäudewert (Gebäudeanteil × Kaufpreis); jährlicher Bedarf = Herstellkosten × Faktor / Jahre
+    (Standard 1,5 / 80). Davon wird die WEG-Zuführung abgezogen, die schon im Hausgeld steckt; nicht unter 0.
+    """
+    if not gebaeudewert or not wohnflaeche:
+        return None
+    c = load_defaults().get("ruecklage", {})
+    bedarf = gebaeudewert * float(c.get("peters_faktor", 1.5)) / float(c.get("peters_jahre", 80))
+    return max((bedarf - 12 * (weg_ruecklage_monat or 0.0)) / wohnflaeche, 0.0)
+
+
+def _zahl_oder_none(v: object) -> float | None:
+    if v is None or v == "":
+        return None
+    try:
+        x = float(v)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(x) else x
+
+
+def aenderungen_aus_zeilen(zeilen: list[dict]) -> list[DarlehensAenderung]:
+    """Tabellenzeilen (Zins/Tilgung in %, Sondertilgung in €) → Änderungen.
+
+    Zeilen ohne Jahr (oder vor Jahr 2) oder ganz ohne Änderung werden ignoriert – nichts wird als 0 angenommen.
+    """
+    out = []
+    for z in zeilen:
+        jahr = _zahl_oder_none(z.get("jahr"))
+        zins = _zahl_oder_none(z.get("zins"))
+        tilg = _zahl_oder_none(z.get("tilgung"))
+        sonder = _zahl_oder_none(z.get("sondertilgung"))
+        if jahr is None or jahr < 2 or (zins is None and tilg is None and not sonder):
+            continue
+        out.append(
+            DarlehensAenderung(
+                jahr=int(jahr),
+                darlehen=int(_zahl_oder_none(z.get("darlehen")) or 1),
+                zinssatz=None if zins is None else zins / 100,
+                tilgung=None if tilg is None else tilg / 100,
+                sondertilgung=sonder or None,
+            )
+        )
+    return out
+
+
+def aenderungen_je_jahr(fin: Financing, darlehen: int) -> dict[int, DarlehensAenderung]:
+    """Änderungen eines Darlehens nach Jahr; bei doppelten Jahren gilt der letzte Eintrag."""
+    return {a.jahr: a for a in fin.aenderungen if a.darlehen == darlehen}
+
+
 def annuity_payment(principal: float, rate: float, tilgung: float) -> float:
     """Monatsrate nach Anfangstilgungsmodell: L * (i + t) / 12."""
     return principal * (rate + tilgung) / 12.0
@@ -193,6 +248,7 @@ def amortization_schedule(
     anschluss_rate_beibehalten: bool = True,
     anschluss_tilgung: float = 0.02,
     sondertilgung_pa: float = 0.0,
+    aenderungen: dict[int, DarlehensAenderung] | None = None,
 ) -> list[AmortizationMonth]:
     """Monatlicher Tilgungsplan.
 
@@ -201,6 +257,9 @@ def amortization_schedule(
     Nach Ablauf der Zinsbindung wird mit ``anschlusszins`` weitergerechnet:
     entweder mit gleicher Rate oder mit neuer Rate aus Restschuld*(i_neu+t_neu)/12.
     Sondertilgung wird jeweils im 12. Monat eines Jahres geleistet.
+    ``aenderungen`` (Jahr → Änderung) setzt ab Monat 1 des Jahres einen neuen Zins (gleiche Rate) und/oder eine neue
+    Soll-Tilgung (neue Rate aus Restschuld) und leistet eine einmalige Sondertilgung am Jahresende. Eine Änderung im
+    selben Jahr wie das Ende der Zinsbindung hat Vorrang vor dem Anschlusszins.
     """
     rows: list[AmortizationMonth] = []
     rest = float(principal)
@@ -214,15 +273,23 @@ def amortization_schedule(
             current_rate = anschlusszins
             if not anschluss_rate_beibehalten:
                 payment = annuity_payment(rest, anschlusszins, anschluss_tilgung)
+        aend = (aenderungen or {}).get((m - 1) // 12 + 1)
+        if aend is not None and m % 12 == 1:
+            if aend.zinssatz is not None:
+                current_rate = aend.zinssatz
+            if aend.tilgung is not None:
+                payment = annuity_payment(rest, current_rate, aend.tilgung)
         zins = rest * current_rate / 12.0
         tilg = min(rest, max(payment - zins, 0.0))
         rate_eff = zins + tilg
         start = rest
         rest -= tilg
         sonder = 0.0
-        if sondertilgung_pa > 0 and m % 12 == 0 and rest > EPS:
-            sonder = min(rest, sondertilgung_pa)
-            rest -= sonder
+        if m % 12 == 0 and rest > EPS:
+            extra = (aend.sondertilgung or 0.0) if aend is not None else 0.0
+            if sondertilgung_pa + extra > 0:
+                sonder = min(rest, sondertilgung_pa + extra)
+                rest -= sonder
         rows.append(AmortizationMonth(m, start, zins, tilg, sonder, rate_eff, rest, current_rate))
     return rows
 
@@ -438,6 +505,15 @@ def operating_costs(prop: Property, ass: Assumptions, price: float | None = None
     M = 0.0 if op.verwaltung_im_hausgeld_enthalten else prop.anzahl_wohnungen * op.verwaltung_je_we
     P = prop.kaufpreis if price is None else price
     F = P * op.private_ruecklage_quote / 12.0 if P is not None else None
+    if op.private_ruecklage_qm is not None:
+        wfl = prop.wohnflaeche
+        if wfl:
+            F = op.private_ruecklage_qm * wfl / 12.0
+        else:
+            warn.append(
+                "Eigene Rücklage in €/m² gewählt, aber Wohnfläche unbekannt – vorläufig "
+                f"{op.private_ruecklage_quote:.1%} vom Kaufpreis angesetzt."
+            )
     status = "belegt" if not default_used else ("angenommen" if H > 0 else "unbekannt")
     return OperatingCosts(
         H=H,
@@ -543,13 +619,20 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
             fin.anschluss_rate_beibehalten,
             fin.anschluss_tilgung,
             fin.sondertilgung_pa,
+            aenderungen_je_jahr(fin, 1),
         )
         zinsen1 = sum(r.zins for r in sched[:12])
         tilg1 = sum(r.tilgung + r.sondertilgung for r in sched[:12])
         rest_zb = sched[months - 1].restschuld_ende
         volltilgung = payoff_month(sched)
         if fin.darlehen2_betrag:
-            s2 = amortization_schedule(fin.darlehen2_betrag, fin.darlehen2_zins, fin.darlehen2_tilgung, months)
+            s2 = amortization_schedule(
+                fin.darlehen2_betrag,
+                fin.darlehen2_zins,
+                fin.darlehen2_tilgung,
+                months,
+                aenderungen=aenderungen_je_jahr(fin, 2),
+            )
             zinsen1 += sum(r.zins for r in s2[:12])
             tilg1 += sum(r.tilgung for r in s2[:12])
             rest_zb += s2[-1].restschuld_ende

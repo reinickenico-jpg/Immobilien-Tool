@@ -87,7 +87,8 @@ python -m pytest
 | Fokus-Modus | Seiten unter Einstellungen aus der Navigation ausblenden (bleiben per Link erreichbar); lokaler Zähler der Seitenaufrufe als Grundlage zum späteren Zusammenlegen |
 | Geschwindigkeit | Zwischenspeicher je Objekt: Dashboard, Vergleich und Schnellcheck rechnen nur neu, wenn sich Objektdaten, Annahmen oder Rechenregeln ändern |
 | Beispieldaten | fünf fiktive, als „BEISPIEL –“ gekennzeichnete Objekte zum Ausprobieren, unter Einstellungen ladbar und entfernbar |
-| Tilgung | frei wählbar: Anfangstilgung %, Wunschrate €/Monat oder schuldenfrei in n Jahren |
+| Tilgung | frei wählbar: Anfangstilgung %, Wunschrate €/Monat oder schuldenfrei in n Jahren; Zins, Tilgung und einmalige Sondertilgung je Jahr und Darlehen änderbar |
+| Rücklage & Zinsrisiko | eigene Rücklage als % vom Kaufpreis oder €/m² mit Empfehlung (Peters'sche Formel); gleiche Rate bis Anschlusszins X, Mehrkosten je Prozentpunkt; Vermögenszuwachs mit/ohne Wertsteigerung; Hochrechnung für ein gewähltes Jahr |
 
 ### Herkunft der Funktionen
 - **Spezifikation (CLAUDE.md)**: Investitionsparameter, Rechenkern, Steuerlogik, Ausgabe-Struktur, Abnahmetests.

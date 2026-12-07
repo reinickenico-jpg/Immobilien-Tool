@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .config import load_defaults
-from .finance import FinanceResult, amortization_schedule, yearly_summary
+from .finance import FinanceResult, aenderungen_je_jahr, amortization_schedule, yearly_summary
 from .models import Assumptions, Property
 
 GROESSEN = ("mietausfall", "mietsteigerung", "kostensteigerung", "wertsteigerung", "anschlusszins")
@@ -111,7 +111,12 @@ def simulieren(
     zb = min(f.zinsbindung_jahre, h)
     plan = yearly_summary(
         amortization_schedule(
-            fin.darlehen, f.sollzins, fin.anfangstilgung, zb * 12, sondertilgung_pa=f.sondertilgung_pa
+            fin.darlehen,
+            f.sollzins,
+            fin.anfangstilgung,
+            zb * 12,
+            sondertilgung_pa=f.sondertilgung_pa,
+            aenderungen=aenderungen_je_jahr(f, 1),
         )
     )
     rate_d2 = fin.rate_d2 * 12
