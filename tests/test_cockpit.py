@@ -269,3 +269,53 @@ def test_karte_aus_beispiel(db):
     assert k.preis_aenderung == pytest.approx(189_000 / 199_000 - 1)
     assert k.gesamtinvestition > k.kaufpreis and k.eigenkapitalbedarf is not None
     assert (date.today() + timedelta(days=1)).isoformat() in {t["faellig"] for t in db.tasks(p["id"])}
+
+
+def _bew(**punkte: float | None) -> ck.Bewertung:
+    g = {"Wirtschaftlichkeit": 40, "Lage": 25, "Zustand": 15, "Risiken": 20}
+    kr = [ck.Kriterium(n, punkte.get(n), g[n], "") for n in g]
+    return ck.Bewertung(ck.gesamt_mit(ck.Bewertung(None, 1, kr), g), 1, kr)
+
+
+def test_stufen_statt_punkte():
+    assert ck.stufe(None) == ck.KEINE_DATEN
+    assert ck.stufe(85) == "gut"
+    assert ck.stufe(70) == "gut"
+    assert ck.stufe(69.9) == "mittel"
+    assert ck.stufe(40) == "mittel"
+    assert ck.stufe(12) == "schwach"
+
+
+def test_gesamt_mit_entspricht_bewerten():
+    e = eingaben()
+    prop = ck.rechner_objekt(e)
+    fin = analyze(prop, ck.rechner_annahmen(e, default_assumptions()))
+    g = {"Wirtschaftlichkeit": 10, "Lage": 50, "Zustand": 20, "Risiken": 20}
+    b = ck.bewerten(prop, fin, ck.Akte(zustand="mittel"), 55, [("Lage", "gut")], g)
+    assert ck.gesamt_mit(b, g) == pytest.approx(b.gesamt)
+
+
+def test_empfindlichkeit_stabil_knapp_und_kippend():
+    g = {"Wirtschaftlichkeit": 40, "Lage": 25, "Zustand": 15, "Risiken": 20}
+    # A in allem deutlich besser → stabil, nicht knapp
+    stabil = ck.empfindlichkeit(
+        {
+            "A": _bew(Wirtschaftlichkeit=90, Lage=80, Zustand=80, Risiken=80),
+            "B": _bew(Wirtschaftlichkeit=30, Lage=30, Zustand=30, Risiken=30),
+        },
+        g,
+    )
+    assert stabil.stabil and not stabil.knapp
+    # A stark bei Wirtschaftlichkeit, B stark bei Lage, fast gleich → kippt bei Gewichtsverschiebung
+    kipp = ck.empfindlichkeit(
+        {
+            "A": _bew(Wirtschaftlichkeit=82, Lage=20, Zustand=50, Risiken=50),
+            "B": _bew(Wirtschaftlichkeit=50, Lage=70, Zustand=50, Risiken=50),
+        },
+        g,
+    )
+    assert not kipp.stabil
+    assert kipp.knapp and kipp.knapp[0][:2] == ("A", "B")
+    assert any("Lage +10: B läge vorn statt A" in t for t in kipp.kippt)
+    # Objekte ohne Gesamtwert stören nicht
+    assert ck.empfindlichkeit({"leer": _bew()}, g).stabil

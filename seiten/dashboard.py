@@ -14,7 +14,9 @@ from realestate import atlas as atlas_mod
 from realestate import (
     charts,
     cockpit,
+    naechster_schritt,
     prozess,
+    rechencache,
     trends,
 )
 from realestate.config import (
@@ -24,7 +26,6 @@ from realestate.formatting import eur, num, pct
 from realestate.models import (
     Property,
 )
-from realestate.pipeline import run
 from seiten.basis import (
     SEITEN_OBJ,
     beispieldaten_knopf,
@@ -219,6 +220,12 @@ def objektkarte(k: cockpit.Karte, prop: Property, akte: cockpit.Akte) -> None:
         )
         if k.miete_status != "belegt":
             st.caption(f"Mietdaten: {k.miete_status}")
+        schritt = next(
+            (s for s in naechster_schritt.naechste_schritte(prop, ss.ass) if s.art != naechster_schritt.GERING), None
+        )
+        if schritt is not None:
+            wirkung = f" (bis {eur(schritt.wirkung, 0)}/Monat)" if schritt.wirkung else ""
+            st.caption(f"Nächster Schritt: {schritt.bezeichnung}{wirkung}")
         neu = st.selectbox(
             "Status",
             prozess.PHASEN,
@@ -268,7 +275,7 @@ def analysen_abschnitt() -> None:
         for i, r in zip(items, latest, strict=True):
             p = Property.model_validate_json(r["property_json"])
             try:
-                fresh = run(p, ss.ass, mit_prognose=False).summary()
+                fresh = rechencache.analyse(p, ss.ass, mit_prognose=False).summary()
                 # Lage und Gesamtbewertung nicht mit fehlenden Lageeingaben überschreiben.
                 fresh.pop("lage_score", None)
                 fresh.pop("bewertung", None)

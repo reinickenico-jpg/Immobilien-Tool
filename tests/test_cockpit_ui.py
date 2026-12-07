@@ -69,3 +69,16 @@ def test_rechner_und_vergleich(app_mit_beispielen):
     assert not at.exception
     assert len(at.multiselect[0].value) == 4  # höchstens vier Objekte
     assert any(s.value == "Gewichtete Bewertung" for s in at.subheader)
+
+
+def test_objektakte_leere_zellen_ohne_none(app_mit_beispielen):
+    # Regression: leere Fristen erschienen als „None“ – pd.to_datetime allein reicht nicht,
+    # Streamlit zeigt leere Zellen nur mit gesetztem Platzhalter anders an
+    from seiten.akte import LEERE_ZELLE
+
+    at, _ = app_mit_beispielen
+    seite_oeffnen(at, "Objektakte")
+    assert not at.exception
+    tabellen = [e for e in at.dataframe if e.proto.editing_mode]
+    assert tabellen, "keine Eingabetabelle gefunden"
+    assert all(e.proto.placeholder == LEERE_ZELLE for e in tabellen)

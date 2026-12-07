@@ -8,10 +8,13 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from realestate import cockpit, prozess
+from realestate import cockpit, naechster_schritt, prozess
 from realestate.formatting import eur
 from realestate.models import Property
 from seiten.basis import SEITEN_OBJ, db, dokumente_abschnitt, phase_setzen, set_current, ss
+
+# Anzeige leerer Tabellenzellen; ohne Angabe zeigt Streamlit dort „None“
+LEERE_ZELLE = "–"
 
 
 def _datum(s: str | None) -> date | None:
@@ -81,10 +84,11 @@ def schritte_editor(pid: int, akte: cockpit.Akte, status: str, offene_aufgaben: 
             }
         )
     tabelle = pd.DataFrame(zeilen)
-    tabelle["Frist"] = pd.to_datetime(tabelle["Frist"])  # leere Fristen als leere Zelle statt „None“
+    tabelle["Frist"] = pd.to_datetime(tabelle["Frist"])
     df = st.data_editor(
         tabelle,
         hide_index=True,
+        placeholder=LEERE_ZELLE,
         width="stretch",
         disabled=["Schritt", "Stand", "Offene Aufgaben"],
         column_config={"Frist": st.column_config.DateColumn(format="DD.MM.YYYY")},
@@ -136,6 +140,7 @@ def kontakte_tab(pid: int, akte: cockpit.Akte) -> None:
         num_rows="dynamic",
         hide_index=True,
         width="stretch",
+        placeholder=LEERE_ZELLE,
         column_config={
             "rolle": st.column_config.SelectboxColumn(
                 "Rolle",
@@ -232,6 +237,36 @@ def preis_tab(pid: int, prop: Property, akte: cockpit.Akte) -> None:
     st.caption("Der Kaufpreis im Objekt selbst bleibt unverändert; ändern über „Objekt erfassen“ oder die Analyse.")
 
 
+SYMBOL_ART = {
+    naechster_schritt.BLOCKIERT: "⛔",
+    naechster_schritt.CASHFLOW: "💶",
+    naechster_schritt.STEUER: "🧾",
+    naechster_schritt.RISIKO: "🔎",
+    naechster_schritt.GERING: "·",
+}
+
+
+def naechste_schritte_box(prop: Property) -> None:
+    """Welche offene Angabe die Rechnung am stärksten verändert – zuerst klären, was die Entscheidung ändert."""
+    schritte = naechster_schritt.naechste_schritte(prop, ss.ass)
+    wichtig = [s for s in schritte if s.art != naechster_schritt.GERING]
+    if not wichtig:
+        st.success("Alle rechenrelevanten Angaben sind belegt.", icon=":material/task_alt:")
+        return
+    with st.container(border=True):
+        st.markdown("**Nächster Schritt – was die Rechnung am stärksten verändert**")
+        for s in wichtig[:3]:
+            st.markdown(f"{SYMBOL_ART[s.art]} {s.text}" + (" *(kritisch)*" if s.kritisch else ""))
+        if len(schritte) > 3:
+            with st.expander(f"Alle offenen Angaben ({len(schritte)})"):
+                for s in schritte[3:]:
+                    st.markdown(f"{SYMBOL_ART[s.art]} {s.text}")
+        st.caption(
+            "Spanne = Cashflow-Unterschied, wenn nur diese Angabe innerhalb einer üblichen Bandbreite liegt "
+            "(config/defaults.json → naechster_schritt). Erst die Angaben mit der größten Spanne klären."
+        )
+
+
 def page_akte() -> None:
     st.title("Objektakte")
     objekte = {r["id"]: r for r in db.list_properties()}
@@ -283,6 +318,7 @@ def page_akte() -> None:
 
     with st.container(border=True):
         statusleiste(pid, status)
+    naechste_schritte_box(prop)
     offene = db.tasks(pid, offen=True)
     schritte_editor(pid, akte, status, offene)
 

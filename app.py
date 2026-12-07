@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from seiten.akte import page_akte  # noqa: E402
 from seiten.analyse import page_analysis  # noqa: E402
 from seiten.aufgaben import page_process  # noqa: E402
-from seiten.basis import LOGO, LOGO_ICON, SEITEN_OBJ, auto_sicherung, init_state, seitenleiste, ss  # noqa: E402
+from seiten.basis import LOGO, LOGO_ICON, SEITEN_OBJ, auto_sicherung, db, init_state, seitenleiste, ss  # noqa: E402
 from seiten.bestand import page_portfolio  # noqa: E402
 from seiten.dashboard import page_dashboard  # noqa: E402
 from seiten.entscheiden import page_decision  # noqa: E402
@@ -30,7 +30,7 @@ from seiten.rechner import page_rechner  # noqa: E402
 from seiten.vergleich import page_compare  # noqa: E402
 from seiten.verwaltung import page_bank, page_broker, page_checklists, page_help, page_settings  # noqa: E402
 
-from realestate import design  # noqa: E402
+from realestate import design, fokus  # noqa: E402
 
 st.set_page_config(
     page_title="Immobilien | Investment Workspace",
@@ -70,11 +70,18 @@ SEITEN_FUNKTIONEN = {
 }
 
 # Seitenobjekte je Lauf neu (st.Page), Links in den Seitenmodulen lesen sie aus seiten.basis.SEITEN_OBJ
+# Fokus-Modus: ausgeblendete Seiten fehlen nur in der Navigation, Links auf sie funktionieren weiter
+_ausgeblendet = fokus.ausgeblendet(db)
 SEITEN_OBJ.clear()
 SEITEN_OBJ.update(
     {
         s.titel: st.Page(
-            SEITEN_FUNKTIONEN[s.titel], title=s.titel, icon=s.icon, url_path=s.pfad, default=s.titel == "Dashboard"
+            SEITEN_FUNKTIONEN[s.titel],
+            title=s.titel,
+            icon=s.icon,
+            url_path=s.pfad,
+            default=s.titel == "Dashboard",
+            visibility="hidden" if s.titel in _ausgeblendet else "visible",
         )
         for s in design.seiten()
     }
@@ -84,6 +91,11 @@ SEITEN_OBJ.update(
 navigation = st.navigation(
     {gruppe: [SEITEN_OBJ[s.titel] for s in liste] for gruppe, liste in design.NAVIGATION.items()}, expanded=True
 )
+
+# Seitenaufrufe lokal zählen (nur beim Wechsel der Seite, nicht bei jedem Klick auf derselben Seite)
+if ss.get("_fokus_letzte_seite") != navigation.title:
+    ss["_fokus_letzte_seite"] = navigation.title
+    fokus.aufruf_zaehlen(db, navigation.title)
 
 leiste = st.sidebar.container()  # Platz direkt unter der Navigation, gefüllt nach der Seite
 navigation.run()

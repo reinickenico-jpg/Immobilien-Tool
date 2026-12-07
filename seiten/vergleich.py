@@ -7,9 +7,8 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from realestate import charts, cockpit, datenqualitaet
+from realestate import charts, cockpit, datenqualitaet, rechencache
 from realestate.formatting import eur, num, pct, qm
-from realestate.pipeline import run
 from seiten.basis import badge, db, lage_punkte, risiko_punkte, ss
 
 MAX_OBJEKTE = 4  # mehr Spalten sind auf dem Bildschirm nicht mehr lesbar
@@ -41,7 +40,7 @@ def page_compare() -> None:
     gerechnet = []
     for name in sel:
         pr = db.load_property(opts[name])
-        a = run(pr, ss.ass, mit_prognose=True)
+        a = rechencache.analyse(pr, ss.ass, mit_prognose=True)
         gerechnet.append((opts[name], pr, a))
         s_ = a.summary()
         kz = a.projection.get("kennzahlen", {})
@@ -100,31 +99,59 @@ def bewertung_abschnitt(gerechnet: list) -> None:
             gewichte,
         )
         name = pr.name
+        # Stufen statt Punktzahlen: die Punkte sind Heuristik, eine „73“ täuscht Genauigkeit vor
         zeilen[name] = {
-            **{k.name: "fehlt" if k.punkte is None else f"{k.punkte:.0f}" for k in b.kriterien},
-            "Gesamt (0–100)": "–" if b.gesamt is None else f"{b.gesamt:.0f}",
+            **{k.name: cockpit.stufe(k.punkte) for k in b.kriterien},
+            "Gesamt": cockpit.stufe(b.gesamt),
             "Datenvollständigkeit": pct(b.vollstaendigkeit, 0),
         }
         erklaerung[name] = b
     st.dataframe(pd.DataFrame(zeilen).astype(str), width="stretch")
-    bester = max(
-        (n for n, b in erklaerung.items() if b.gesamt is not None), key=lambda n: erklaerung[n].gesamt, default=None
+    stab = cockpit.empfindlichkeit(erklaerung, gewichte)
+    reihenfolge = sorted(
+        (n for n, b in erklaerung.items() if b.gesamt is not None), key=lambda n: -erklaerung[n].gesamt
     )
-    if bester:
+    if reihenfolge:
+        bester = reihenfolge[0]
         b = erklaerung[bester]
-        st.markdown(
-            f"**Vorn liegt {bester}** mit {b.gesamt:.0f} Punkten bei {pct(b.vollstaendigkeit, 0)} Datenvollständigkeit."
-        )
+        gleichauf = [z for v, z, _ in stab.knapp if v == bester]
+        if gleichauf:
+            st.markdown(
+                f"**{bester} und {', '.join(gleichauf)} liegen praktisch gleichauf** – die Bewertung trennt sie nicht; "
+                "entscheiden müssen Zahlen und Besichtigung."
+            )
+        else:
+            st.markdown(
+                f"**Vorn liegt {bester}** (Stufe {cockpit.stufe(b.gesamt)}, "
+                f"{pct(b.vollstaendigkeit, 0)} Datenvollständigkeit)."
+            )
+        if stab.stabil:
+            schritt = cockpit.load_defaults().get("cockpit", {}).get("bewertung", {}).get("empfindlichkeit_schritt", 10)
+            st.caption(
+                f"Die Reihenfolge ist stabil: Sie ändert sich nicht, wenn ein Gewicht um ±{schritt} verschoben wird."
+            )
+        else:
+            st.warning(
+                "**Die Reihenfolge ist empfindlich** – schon kleine Änderungen der Gewichte drehen sie:\n\n"
+                + "\n".join(f"- {t}" for t in stab.kippt),
+                icon=":material/balance:",
+            )
         if b.vollstaendigkeit < 1:
             st.caption(
                 "Achtung: Kriterien ohne Daten zählen nicht mit – ein Objekt mit Lücken kann dadurch besser "
                 "aussehen, als es ist. Lücken zuerst schließen."
             )
-    with st.expander("Wie die Punkte entstehen"):
+    with st.expander("Wie die Stufen entstehen (Punkte 0–100)"):
         for n, b in erklaerung.items():
-            st.markdown(f"**{n}**")
+            st.markdown(f"**{n}** – gesamt {'–' if b.gesamt is None else f'{b.gesamt:.0f}'} Punkte")
             for k in b.kriterien:
-                st.markdown(f"- {k.name} (Gewicht {k.gewicht:.0f}): {k.erklaerung}")
+                punkte = "keine Daten" if k.punkte is None else f"{k.punkte:.0f} Punkte"
+                st.markdown(f"- {k.name} (Gewicht {k.gewicht:.0f}, {punkte}): {k.erklaerung}")
+        grenzen = cockpit.load_defaults().get("cockpit", {}).get("bewertung", {}).get("stufen_anzeige", [])
+        st.caption(
+            "Stufen: " + ", ".join(f"{t} ab {g}" for g, t in grenzen) + " Punkte. Die Punkte sind eine Orientierung, "
+            "keine Messung – deshalb zeigt die Tabelle nur Stufen."
+        )
         st.caption(
             "Wirtschaftlichkeit aus Bruttorendite, Cashflow und DSCR; Lage aus der Standortbewertung; Zustand aus der "
             "Objektakte und der Energieklasse; Risiken aus „Stärken & Risiken“. Stufen und Standardgewichte: "

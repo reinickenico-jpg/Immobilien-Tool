@@ -169,8 +169,20 @@
       "energie": {"A+": 100, "A": 100, "B": 90, "C": 80, "D": 65, "E": 50, "F": 35, "G": 20, "H": 10},
       "_risiko_hinweis": "Risiken = Durchschnitt der Punktwerte aus Stärken & Risiken; Rendite/Finanzierung zählt nicht (steckt in der Wirtschaftlichkeit).",
       "risiko_werte": {"gut": 100, "neutral": 60, "schlecht": 0},
-      "risiko_ohne_kategorien": ["Rendite & Finanzierung"]
+      "risiko_ohne_kategorien": ["Rendite & Finanzierung"],
+      "_stufen_hinweis": "Anzeige als Stufe statt Punktzahl: ab Untergrenze (Punkte 0–100). knapp_abstand = Abstand in Punkten, ab dem zwei Objekte als gleichauf gelten; empfindlichkeit_schritt = Gewichtsverschiebung für den Stabilitätstest.",
+      "stufen_anzeige": [[70, "gut"], [40, "mittel"], [0, "schwach"]],
+      "knapp_abstand": 5,
+      "empfindlichkeit_schritt": 10
     }
+  },
+  "naechster_schritt": {
+    "_hinweis": "Bandbreiten je offener Angabe, mit denen der Rechenkern die Wirkung einer Klärung zeigt (keine neuen Formeln). provision_max inkl. USt; hausgeld_je_we nicht umlagefähig €/Monat; baujahr_varianten decken die AfA-Sätze ab.",
+    "provision_max": 0.0714,
+    "miete_band": 0.1,
+    "hausgeld_je_we": [40, 150],
+    "baujahr_varianten": [1920, 2000, 2024],
+    "mindestwirkung_monat": 5
   },
   "zensus": {
     "_hinweis": "Zensus 2022 (Destatis, dl-de/by-2-0), Gitterdaten Nettokaltmiete und Leerstand. Mikro = 100-m-Zellen im Umkreis, Makro = 1-km-Zellen im Umkreis; Karte im Preisatlas zeigt 1-km-Zellen im Kartenradius.",
