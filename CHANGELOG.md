@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.13.0] – 2026-12-07
+
 ### Neu
 - **Nächster Schritt je Objekt** (Objektakte und Objektkarte im Dashboard): offene Angaben nach ihrer Wirkung auf
   den Cashflow sortiert („Hausgeld: … um bis zu 220 € im Monat“), blockierende Angaben zuerst, reine Steuerwirkung
