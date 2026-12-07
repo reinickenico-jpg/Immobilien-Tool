@@ -138,43 +138,69 @@ def page_bank() -> None:
         haushalt_abschnitt()
 
 
+def haushalt_tabelle(data: dict, bereich: str, positionen: list[str], titel: str) -> dict:
+    """Ein Bereich der Haushalts- bzw. Vermögensaufstellung als Tabelle mit Kommentar (und „verpfändet“ bei Vermögen)."""
+    st.markdown(f"**{titel}**")
+    spalten = {
+        "position": st.column_config.TextColumn("Position"),
+        "betrag": st.column_config.NumberColumn("Betrag €", min_value=0.0, format="%.0f"),
+        "kommentar": st.column_config.TextColumn("Kommentar", help="z. B. Bank, Vertrag, Fälligkeit"),
+    }
+    if bereich == "aktiva":
+        spalten["verpfaendet"] = st.column_config.CheckboxColumn(
+            "verpfändet", help="Dient schon als Sicherheit (z. B. Grundschuld, abgetretenes Depot)"
+        )
+    df = pd.DataFrame(household.als_zeilen(data, bereich, positionen)).astype({"betrag": "float"})  # leer statt „None“
+    tabelle = st.data_editor(
+        df,
+        hide_index=True,
+        disabled=["position"],
+        column_order=[c for c in ("position", "betrag", "verpfaendet", "kommentar") if c in df.columns],
+        column_config=spalten,
+        key=f"hh_{bereich}",
+        width="stretch",
+    )
+    return household.aus_zeilen(data, bereich, tabelle.to_dict("records"))
+
+
 def haushalt_abschnitt() -> None:
     data = db.kv_get("bank", {"einnahmen": {}, "ausgaben": {}, "aktiva": {}, "passiva": {}})
+    c0, c00 = st.columns([1, 3])
+    tag = c0.date_input(
+        "Stichtag",
+        value=household.stichtag_pruefen(data.get("stichtag")).stichtag,
+        format="DD.MM.YYYY",
+        help="Datum, zu dem die Beträge gelten. Banken verlangen eine aktuelle, datierte Aufstellung.",
+    )
+    data["stichtag"] = tag.isoformat() if tag else None
+    stand = household.stichtag_pruefen(data["stichtag"])
+    c00.markdown("&nbsp;")
+    c00.markdown(design.marke(design.KNAPP if stand.veraltet else design.OK, stand.hinweis))
     c1, c2 = st.columns(2)
     with c1:
         st.subheader("Haushaltsrechnung (monatlich)")
-        st.markdown("**Einnahmen**")
-        for k in household.EINNAHMEN:
-            data["einnahmen"][k] = st.number_input(
-                k, 0.0, value=float(data["einnahmen"].get(k, 0.0)), step=50.0, key=f"e_{k}"
-            )
-        st.markdown("**Ausgaben**")
-        for k in household.AUSGABEN:
-            data["ausgaben"][k] = st.number_input(
-                k, 0.0, value=float(data["ausgaben"].get(k, 0.0)), step=25.0, key=f"a_{k}"
-            )
+        data = haushalt_tabelle(data, "einnahmen", household.EINNAHMEN, "Einnahmen")
+        data = haushalt_tabelle(data, "ausgaben", household.AUSGABEN, "Ausgaben")
     with c2:
         st.subheader("Vermögensaufstellung")
-        st.markdown("**Vermögen**")
-        for k in household.AKTIVA:
-            data["aktiva"][k] = st.number_input(
-                k, 0.0, value=float(data["aktiva"].get(k, 0.0)), step=500.0, key=f"v_{k}"
-            )
-        st.markdown("**Verbindlichkeiten**")
-        for k in household.PASSIVA:
-            data["passiva"][k] = st.number_input(
-                k, 0.0, value=float(data["passiva"].get(k, 0.0)), step=500.0, key=f"p_{k}"
-            )
-        hs = household.summarize(data["einnahmen"], data["ausgaben"])
-        nw = household.net_worth(data["aktiva"], data["passiva"])
-        st.metric("Haushaltsüberschuss / Monat", eur(hs["ueberschuss_monat"]))
-        st.metric("Nettovermögen", eur(nw["nettovermoegen"], 0))
+        data = haushalt_tabelle(data, "aktiva", household.AKTIVA, "Vermögen")
+        data = haushalt_tabelle(data, "passiva", household.PASSIVA, "Verbindlichkeiten")
+    hs = household.summarize(data["einnahmen"], data["ausgaben"])
+    nw = household.net_worth(data["aktiva"], data["passiva"], data.get("verpfaendet") or [])
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Haushaltsüberschuss / Monat", eur(hs["ueberschuss_monat"]))
+    m2.metric("Nettovermögen", eur(nw["nettovermoegen"], 0))
+    m3.metric(
+        "davon frei (nicht verpfändet)",
+        eur(nw["aktiva_frei"], 0),
+        help="Vermögen ohne die als verpfändet markierten Positionen – nur das kann die Bank als Sicherheit ansetzen.",
+    )
     if st.button("Speichern", type="primary"):
         db.kv_set("bank", data)
         st.success("Gespeichert (lokal).")
     if ss.prop:
         A = run(ss.prop, ss.ass, mit_prognose=False, **objekt_kontext(ss.pid))
-        md = bank_summary(A, hs, nw)
+        md = bank_summary(A, hs, nw, stand.stichtag)
         st.divider()
         st.markdown(md)
         st.download_button(

@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date
+
+from .config import load_defaults
+
+BEREICHE = ("einnahmen", "ausgaben", "aktiva", "passiva")
+
 EINNAHMEN = [
     "Lohn / Gehalt (netto) I",
     "Lohn / Gehalt (netto) II",
@@ -42,9 +50,26 @@ AKTIVA = [
 PASSIVA = ["Immobiliendarlehen (Restschuld)", "Ratenkredite", "Dispo / Kreditkarten", "Sonstige Verbindlichkeiten"]
 
 
-def summarize(einnahmen: dict[str, float], ausgaben: dict[str, float]) -> dict[str, float]:
-    e = sum(v or 0 for v in einnahmen.values())
-    a = sum(v or 0 for v in ausgaben.values())
+def _summe(werte: dict[str, float | None]) -> float | None:
+    """Summe der eingetragenen Beträge; ganz ohne Eintrag ``None`` (nie still 0)."""
+    zahlen = [v for v in werte.values() if v is not None]
+    return float(sum(zahlen)) if zahlen else None
+
+
+def summarize(einnahmen: dict[str, float | None], ausgaben: dict[str, float | None]) -> dict[str, float | None]:
+    e, a = _summe(einnahmen), _summe(ausgaben)
+    if e is None and a is None:  # Haushaltsrechnung nicht ausgefüllt
+        return dict.fromkeys(
+            (
+                "einnahmen_monat",
+                "ausgaben_monat",
+                "ueberschuss_monat",
+                "einnahmen_jahr",
+                "ausgaben_jahr",
+                "ueberschuss_jahr",
+            )
+        )
+    e, a = e or 0.0, a or 0.0  # ein Bereich ausgefüllt, der andere leer = keine Posten
     return {
         "einnahmen_monat": e,
         "ausgaben_monat": a,
@@ -55,7 +80,82 @@ def summarize(einnahmen: dict[str, float], ausgaben: dict[str, float]) -> dict[s
     }
 
 
-def net_worth(aktiva: dict[str, float], passiva: dict[str, float]) -> dict[str, float]:
-    a = sum(v or 0 for v in aktiva.values())
-    p = sum(v or 0 for v in passiva.values())
-    return {"aktiva": a, "passiva": p, "nettovermoegen": a - p}
+def net_worth(
+    aktiva: dict[str, float | None], passiva: dict[str, float | None], verpfaendet: Iterable[str] = ()
+) -> dict[str, float | None]:
+    """Nettovermögen; ``verpfaendet`` = Positionen, die schon als Sicherheit dienen (z. B. für ein anderes Darlehen).
+
+    Banken zählen verpfändete Werte nicht als freie Sicherheit – deshalb zusätzlich ``aktiva_frei``."""
+    a, p = _summe(aktiva), _summe(passiva)
+    if a is None and p is None:  # Vermögensaufstellung nicht ausgefüllt
+        return dict.fromkeys(("aktiva", "passiva", "nettovermoegen", "aktiva_verpfaendet", "aktiva_frei"))
+    a, p = a or 0.0, p or 0.0
+    gebunden = float(sum(aktiva.get(k) or 0 for k in set(verpfaendet)))
+    return {
+        "aktiva": a,
+        "passiva": p,
+        "nettovermoegen": a - p,
+        "aktiva_verpfaendet": gebunden,
+        "aktiva_frei": a - gebunden,
+    }
+
+
+@dataclass
+class Stand:
+    stichtag: date | None
+    alter_tage: int | None
+    veraltet: bool
+    hinweis: str
+
+
+def stichtag_pruefen(stichtag: str | None, heute: date | None = None) -> Stand:
+    """Wie aktuell ist die Aufstellung? Banken wollen eine aktuelle Vermögensaufstellung mit Stichtag."""
+    max_alter = int(load_defaults().get("bank", {}).get("vermoegen_max_alter_tage", 90))
+    heute = heute or date.today()
+    try:
+        tag = date.fromisoformat(stichtag) if stichtag else None
+    except ValueError:
+        tag = None
+    if tag is None:
+        return Stand(None, None, True, "Kein Stichtag eingetragen – Banken verlangen eine datierte Aufstellung.")
+    alter = (heute - tag).days
+    if alter > max_alter:
+        return Stand(
+            tag, alter, True, f"Stichtag {tag:%d.%m.%Y} ist {alter} Tage alt – vor dem Bankgespräch aktualisieren."
+        )
+    return Stand(tag, alter, False, f"Stand {tag:%d.%m.%Y}")
+
+
+def als_zeilen(data: dict, bereich: str, positionen: list[str]) -> list[dict]:
+    """Gespeicherte Werte eines Bereichs als Tabellenzeilen (Position, Betrag, Kommentar, ggf. verpfändet)."""
+    kommentare = (data.get("kommentare") or {}).get(bereich, {})
+    verpfaendet = set(data.get("verpfaendet") or [])
+    werte = data.get(bereich) or {}
+    zeilen = []
+    for k in positionen:
+        z = {"position": k, "betrag": werte.get(k), "kommentar": kommentare.get(k) or ""}
+        if bereich == "aktiva":
+            z["verpfaendet"] = k in verpfaendet
+        zeilen.append(z)
+    return zeilen
+
+
+def aus_zeilen(data: dict, bereich: str, zeilen: list[dict]) -> dict:
+    """Tabellenzeilen zurück in die gespeicherte Struktur (abwärtskompatibel: ``bereich`` bleibt {Position: Betrag})."""
+    neu = {**data}
+    neu[bereich] = {z["position"]: _betrag(z.get("betrag")) for z in zeilen}
+    kommentare = {**(neu.get("kommentare") or {})}
+    kommentare[bereich] = {z["position"]: str(z["kommentar"]).strip() for z in zeilen if _text(z.get("kommentar"))}
+    neu["kommentare"] = kommentare
+    if bereich == "aktiva":
+        neu["verpfaendet"] = [z["position"] for z in zeilen if z.get("verpfaendet") is True]
+    return neu
+
+
+def _betrag(v: object) -> float | None:
+    # Leere Zelle bleibt leer (None, auch NaN aus der Tabelle) – fehlende Werte nie still als 0.
+    return None if v is None or v != v else float(v)  # type: ignore[arg-type]
+
+
+def _text(v: object) -> bool:
+    return isinstance(v, str) and bool(v.strip())

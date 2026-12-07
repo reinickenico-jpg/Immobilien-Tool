@@ -196,6 +196,11 @@ def test_ampel_kopplung_in_hilfe():
     assert "| Bruttorendite | bevorzugte Rendite | Mindestrendite | untere Prüfgrenze |" in HILFE
 
 
+def test_vermoegen_stichtag_in_hilfe():
+    tage = load_defaults()["bank"]["vermoegen_max_alter_tage"]
+    assert f"älter als {tage} Tage ist" in HILFE
+
+
 def test_kreisprognose_schwellen_in_hilfe():
     stufen = load_defaults()["standort"]["schwellen"]["bevoelkerungsprognose_2045"]
     punkte = [f"{p * 100:.0f} %" if p < 1 else "voll" for _, p in stufen]
