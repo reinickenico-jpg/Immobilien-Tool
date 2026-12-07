@@ -16,6 +16,7 @@ from realestate import (
     broker,
     checklists,
     cockpit,
+    fokus,
     household,
     ki,
     marktdaten,
@@ -274,9 +275,52 @@ def page_settings() -> None:
         f"Warnung, wenn älter als {d.get('parameter_max_alter_tage', 180)} Tage. Aktualisierung über einen "
         "Pull Request im Repository (Prüfung alle drei Monate)."
     )
+    fokus_abschnitt()
     beispieldaten_abschnitt()
     anbindungen_abschnitt()
     daten_abschnitt()
+
+
+def fokus_abschnitt() -> None:
+    """Fokus-Modus: Seiten ausblenden (nichts wird gelöscht) und sehen, welche Seiten wirklich genutzt werden."""
+    st.subheader("Fokus-Modus: Seiten ausblenden")
+    st.caption(
+        "Ausgeblendete Seiten verschwinden nur aus der Navigation – Links und Knöpfe auf anderen Seiten führen weiter "
+        "dorthin, und hier lassen sie sich jederzeit wieder einblenden. Dashboard, Einstellungen und Hilfe bleiben "
+        "immer sichtbar."
+    )
+    jetzt = sorted(fokus.ausgeblendet(db))
+    wahl = st.multiselect("Ausgeblendete Seiten", fokus.ausblendbar(), default=jetzt, placeholder="keine")
+    if sorted(wahl) != jetzt:
+        fokus.ausblenden_speichern(db, wahl)
+        st.rerun()  # Navigation sofort neu aufbauen
+    zeilen = fokus.nutzung(db)
+    st.markdown("**Welche Seiten nutzt du?** (wird nur lokal gezählt, je Seitenwechsel)")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Seite": z.titel,
+                    "Bereich": z.bereich,
+                    "Aufrufe": z.anzahl,
+                    "zuletzt": date.fromisoformat(z.zuletzt).strftime("%d.%m.%Y") if z.zuletzt else "nie",
+                    "ausgeblendet": "ja" if z.ausgeblendet else "",
+                }
+                for z in zeilen
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    nie = [z.titel for z in zeilen if z.anzahl == 0 and not z.ausgeblendet and z.titel not in fokus.IMMER_SICHTBAR]
+    if nie and sum(z.anzahl for z in zeilen) >= FOKUS_MIN_AUFRUFE:
+        st.caption("Noch nie geöffnet: " + ", ".join(nie) + " – Kandidaten zum Ausblenden.")
+    if st.button("Zähler zurücksetzen", key="fokus_reset", icon=":material/restart_alt:"):
+        fokus.zaehler_zuruecksetzen(db)
+        st.rerun()
+
+
+FOKUS_MIN_AUFRUFE = 30  # erst nach etwas Nutzung Kandidaten vorschlagen, sonst ist jede Seite „nie geöffnet“
 
 
 def beispieldaten_abschnitt() -> None:
