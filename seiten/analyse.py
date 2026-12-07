@@ -33,10 +33,11 @@ from realestate.config import (
     load_defaults,
     ziele,
 )
-from realestate.finance import TILGUNGSMODI
+from realestate.finance import TILGUNGSMODI, aenderungen_aus_zeilen, empfohlene_ruecklage_qm, operating_costs
 from realestate.formatting import eur, num, pct, qm
 from realestate.models import (
     Assumptions,
+    DarlehensAenderung,
     Property,
 )
 from realestate.pipeline import run
@@ -80,6 +81,84 @@ from seiten.basis import (
     zensus_laden_knopf,
     zensus_lage,
 )
+
+AENDERUNG_SPALTEN = {
+    "jahr": "Ab Jahr",
+    "darlehen": "Darlehen",
+    "zins": "Zins %",
+    "tilgung": "Tilgung %",
+    "sondertilgung": "Sondertilgung €",
+}
+
+
+AENDERUNG_TABELLE_BREITE = 560  # px
+
+
+def aenderungen_editor(alt: list[DarlehensAenderung]) -> list[DarlehensAenderung]:
+    """Zins-, Tilgungs- und Sondertilgungsänderungen je Jahr (wie „Kennzahlen im Verlauf“ der immocation-Excel)."""
+    # Erklärung als Tooltip: Fließtext im Popover der Seitenleiste erbt die dunkle Seitenleisten-Fläche, aber die
+    # Textfarbe der Hauptfläche und wäre kaum lesbar.
+    with st.popover(
+        "Änderungen je Jahr (Zins, Tilgung, Sondertilgung)",
+        width="stretch",
+        help="Ab dem genannten Jahr (2 = zweites Jahr) gilt der neue Zins bei gleicher Rate; mit neuer Tilgung wird "
+        "die Rate aus der Restschuld neu berechnet. Sondertilgung einmalig am Jahresende. Leere Felder bleiben gleich.",
+    ):
+        df = pd.DataFrame(
+            [
+                {
+                    "jahr": x.jahr,
+                    "darlehen": x.darlehen,
+                    "zins": None if x.zinssatz is None else x.zinssatz * 100,
+                    "tilgung": None if x.tilgung is None else x.tilgung * 100,
+                    "sondertilgung": x.sondertilgung,
+                }
+                for x in alt
+            ],
+            columns=list(AENDERUNG_SPALTEN),
+        )
+        neu = st.data_editor(
+            df,
+            num_rows="dynamic",
+            hide_index=True,
+            width=AENDERUNG_TABELLE_BREITE,  # Popover in der schmalen Seitenleiste sonst nur eine Spalte breit
+            key="aenderungen_editor",
+            column_config={
+                "jahr": st.column_config.NumberColumn(AENDERUNG_SPALTEN["jahr"], min_value=2, max_value=60, step=1),
+                "darlehen": st.column_config.SelectboxColumn(AENDERUNG_SPALTEN["darlehen"], options=[1, 2]),
+                "zins": st.column_config.NumberColumn(AENDERUNG_SPALTEN["zins"], min_value=0.0, max_value=20.0),
+                "tilgung": st.column_config.NumberColumn(AENDERUNG_SPALTEN["tilgung"], min_value=0.0, max_value=20.0),
+                "sondertilgung": st.column_config.NumberColumn(AENDERUNG_SPALTEN["sondertilgung"], min_value=0.0),
+            },
+        )
+    return aenderungen_aus_zeilen(neu.to_dict("records"))
+
+
+def ruecklage_eingabe(p: Property, a: Assumptions) -> None:
+    """Eigene Instandhaltungsrücklage: % vom Kaufpreis oder €/m² Wohnfläche, dazu die Empfehlung."""
+    o = a.operating
+    pro_qm = st.radio(
+        "Eigene Rücklage nach",
+        ["% vom Kaufpreis", "€ je m² Wohnfläche"],
+        index=1 if o.private_ruecklage_qm is not None else 0,
+        horizontal=True,
+    )
+    if pro_qm == "% vom Kaufpreis":
+        o.private_ruecklage_qm = None
+        o.private_ruecklage_quote = (
+            st.slider("Private Rücklage % KP p.a.", 0.0, 3.0, o.private_ruecklage_quote * 100, 0.1) / 100
+        )
+    else:
+        o.private_ruecklage_qm = st.slider(
+            "Private Rücklage €/m² p.a.", 0.0, 40.0, float(o.private_ruecklage_qm or 10.0), 0.5
+        )
+    gebaeude = a.tax.gebaeudeanteil * p.kaufpreis if p.kaufpreis else None
+    empf = empfohlene_ruecklage_qm(gebaeude, p.wohnflaeche, operating_costs(p, a).W)
+    if empf is not None:
+        st.caption(
+            f"Empfehlung ca. {num(empf, 1)} €/m² p.a. (Peters'sche Formel aus Gebäudeanteil × Kaufpreis, "
+            "abzüglich WEG-Zuführung im Hausgeld)"
+        )
 
 
 def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Assumptions, float]:
@@ -145,6 +224,7 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
             if f.darlehen2_betrag:
                 f.darlehen2_zins = st.slider("Zins D2 %", 0.0, 10.0, f.darlehen2_zins * 100, 0.05) / 100
                 f.darlehen2_tilgung = st.slider("Tilgung D2 %", 0.0, 10.0, f.darlehen2_tilgung * 100, 0.1) / 100
+            f.aenderungen = aenderungen_editor(f.aenderungen)
         o = a.operating
         with st.expander("Kosten & Rücklagen"):
             if not p.provisionsfrei and p.provision_quote is None and p.provision_fest is None:
@@ -155,9 +235,7 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
                     st.slider("Szenario-Provision %", 0.0, 8.0, 3.57, 0.01) / 100 if use else None
                 )
             o.mietausfall_quote = st.slider("Mietausfallreserve %", 0.0, 15.0, o.mietausfall_quote * 100, 0.5) / 100
-            o.private_ruecklage_quote = (
-                st.slider("Private Rücklage % KP p.a.", 0.0, 3.0, o.private_ruecklage_quote * 100, 0.1) / 100
-            )
+            ruecklage_eingabe(p, a)
             o.verwaltung_je_we = st.slider("Mietverwaltung €/WE/Monat", 0.0, 80.0, o.verwaltung_je_we, 1.0)
             o.verwaltung_im_hausgeld_enthalten = st.checkbox(
                 "Mietverwaltung schon im Hausgeld enthalten", o.verwaltung_im_hausgeld_enthalten
@@ -415,6 +493,19 @@ def page_analysis() -> None:
                                 "Kennzahl": "Max. Anschlusszins für CF vor St. = 0",
                                 "Wert": pct(A.projection.get("kennzahlen", {}).get("max_anschlusszins_cf0")),
                             },
+                            {
+                                "Kennzahl": f"Gleiche Rate nach Zinsbindung bis Zins (bei "
+                                f"{pct(ass.financing.anschluss_tilgung, 1)} Tilgung)",
+                                "Wert": pct(A.projection.get("kennzahlen", {}).get("zins_gleiche_rate")),
+                            },
+                            {
+                                "Kennzahl": "Jeder Prozentpunkt mehr Anschlusszins kostet",
+                                "Wert": (
+                                    eur(A.projection["kennzahlen"]["mehrkosten_je_prozent_monat"], 0) + " / Monat"
+                                    if A.projection.get("kennzahlen", {}).get("mehrkosten_je_prozent_monat") is not None
+                                    else "–"
+                                ),
+                            },
                             {"Kennzahl": "Debt Yield", "Wert": pct(f.debt_yield)},
                         ]
                     ),
@@ -532,6 +623,8 @@ def page_analysis() -> None:
                     pct(kz["eigenkapitalrendite_irr"]) if kz["eigenkapitalrendite_irr"] is not None else "n. def.",
                     help=kz["irr_hinweis"] or "inkl. Verkauf zum Prognosewert am Ende, ohne Verkaufskosten/Steuer",
                 )
+                vermoegenszuwachs_zeile(kz)
+                hochrechnung_abschnitt(rows, prop.wohnflaeche)
                 c1, c2 = st.columns(2)
                 c1.plotly_chart(charts.projection_wealth(rows), width="stretch")
                 c2.plotly_chart(charts.projection_cashflow(rows), width="stretch")
@@ -777,6 +870,45 @@ def page_analysis() -> None:
         st.page_link(
             SEITEN_OBJ["Entscheidung"], label="Zur Kauf-Freigabe (Seite Entscheidung)", icon=":material/gavel:"
         )
+
+
+def vermoegenszuwachs_zeile(kz: dict) -> None:
+    """Vermögenszuwachs pro Jahr mit und ohne Wertsteigerung (Jahr 1 und Durchschnitt)."""
+    if kz.get("vermoegenszuwachs_jahr1") is None:
+        return
+    c = st.columns(4)
+    hilfe = "Wertänderung + Tilgung + Cashflow nach Steuern"
+    c[0].metric("Vermögenszuwachs Jahr 1", eur(kz["vermoegenszuwachs_jahr1"], 0), help=hilfe)
+    c[1].metric(
+        "ohne Wertsteigerung", eur(kz["vermoegenszuwachs_jahr1_ohne_wert"], 0), help="Tilgung + Cashflow nach Steuern"
+    )
+    c[2].metric("Vermögenszuwachs Ø pro Jahr", eur(kz["vermoegenszuwachs_schnitt"], 0), help=hilfe)
+    c[3].metric("Ø ohne Wertsteigerung", eur(kz["vermoegenszuwachs_schnitt_ohne_wert"], 0))
+
+
+def hochrechnung_abschnitt(rows: list[dict], wohnflaeche: float | None) -> None:
+    """Kennzahlen für ein frei gewähltes Jahr (wie „Kennzahlen in der Zukunft“ der immocation-Excel)."""
+    jahre = [r["kalenderjahr"] for r in rows]
+    st.markdown("**Hochrechnung für ein Jahr**")
+    wahl = st.select_slider("Jahr", jahre, value=jahre[min(len(jahre) - 1, 9)], key="hochrechnung_jahr")
+    r = rows[jahre.index(wahl)]
+    c = st.columns(4)
+    c[0].metric(
+        "Nettokaltmiete / Monat",
+        eur(r["miete_monat"], 0),
+        help=f"{num(r['miete_monat'] / wohnflaeche, 2)} €/m²" if wohnflaeche else None,
+    )
+    c[1].metric(
+        "Wert (Jahresende)",
+        eur(r["wert"], 0),
+        help=f"{eur(r['wert'] / wohnflaeche, 0)} je m²" if wohnflaeche else None,
+    )
+    c[2].metric("Cashflow vor Steuern / Monat", eur(r["cf_vor_monat"], 0))
+    c[3].metric("Cashflow nach Steuern / Monat", eur(r["cf_nach_monat"], 0))
+    st.caption(
+        f"Jahr {r['jahr']} nach dem Kauf · Restschuld {eur(r['restschuld'], 0)} · Nettovermögen "
+        f"{eur(r['nettovermoegen'], 0)} · Zinssatz {pct(r['zinssatz'], 2)}"
+    )
 
 
 def workspace_slots() -> dict:

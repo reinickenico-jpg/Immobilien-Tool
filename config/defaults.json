@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.8.0",
+  "model_version": "1.9.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -429,6 +429,11 @@
     "_hinweis": "Kreistabelle aus einem vom Nutzer importierten PDF (Sekundärquelle, nur lokal). In die Standortbewertung geht nur die BBSR-Bevölkerungsprognose 2045 ein (Schwellen: standort.schwellen.bevoelkerungsprognose_2045, A > +5 %, B 0 bis +5 %, C 0 bis −5 %, D unter −5 %).",
     "mindest_kreise": 300,
     "hinweis_direkte_quelle": "Direkte Quelle wäre besser: Die Werte stammen aus der BBSR-Raumordnungsprognose 2045 (Kreisdaten). Das BBSR bietet sie bisher nur als Karten und interaktive Anwendung an, nicht als Tabelle zum Herunterladen. Bis die direkte Quelle eingebunden ist, liest das Tool die Kreistabelle aus einem PDF (Sekundärquelle). Werte im Zweifel beim BBSR oder in INKAR (inkar.de) gegenprüfen."
+  },
+  "ruecklage": {
+    "_hinweis": "Empfohlene eigene Instandhaltungsrücklage (Peters'sche Formel, vereinfacht): Gebäudewert × peters_faktor / peters_jahre pro Jahr, abzüglich der WEG-Zuführung, je m² Wohnfläche. Nur Empfehlung, die Rechnung nutzt den eingestellten Wert.",
+    "peters_faktor": 1.5,
+    "peters_jahre": 80
   },
   "standort": {
     "_hinweis": "Roadmap #13. Punkte 0–1 je Indikator, Teilscores 0–100 als gewichteter Mittelwert der vorhandenen Indikatoren. Schwellen: Wert >= Schwelle (Bevölkerung) bzw. <= Schwelle (Quoten in %) ergibt die Punkte. Faustwerte, editierbar.",

@@ -5,7 +5,7 @@ Alle Steigerungsraten sind Annahmen – keine Prognose der tatsächlichen Entwic
 
 from __future__ import annotations
 
-from .finance import FinanceResult, amortization_schedule, analyze
+from .finance import EPS, FinanceResult, aenderungen_je_jahr, amortization_schedule, analyze
 from .models import Assumptions, Property
 from .steueroptimierung import verlust_verrechnen
 from .tax import afa_satz, gesamtsteuer, zve_schaetzung
@@ -71,9 +71,12 @@ def project(
         f.anschluss_rate_beibehalten,
         f.anschluss_tilgung,
         f.sondertilgung_pa,
+        aenderungen_je_jahr(f, 1),
     )
     s2 = (
-        amortization_schedule(f.darlehen2_betrag, f.darlehen2_zins, f.darlehen2_tilgung, months)
+        amortization_schedule(
+            f.darlehen2_betrag, f.darlehen2_zins, f.darlehen2_tilgung, months, aenderungen=aenderungen_je_jahr(f, 2)
+        )
         if f.darlehen2_betrag
         else []
     )
@@ -166,6 +169,7 @@ def project(
                 "wert": wert,
                 "nettovermoegen": netto,
                 "vermoegenszuwachs": (wert - wert_beginn) + tilg + cf_nach,
+                "vermoegenszuwachs_ohne_wert": tilg + cf_nach,
                 "ltv": rest / wert if wert else None,
                 "dscr": noi / kapitaldienst if kapitaldienst else None,
             }
@@ -188,12 +192,52 @@ def project(
         "max_anschlusszins_cf0": max_follow_up_rate(
             rows, zb, f.anschluss_tilgung if not f.anschluss_rate_beibehalten else None
         ),
+        **vermoegenszuwachs_kennzahlen(rows),
+        **anschluss_kennzahlen(s1, zb, f.anschluss_tilgung),
     }
     if any(r["cf_vor_steuern"] < 0 for r in rows):
         warn.append("In mindestens einem Jahr negativer Cashflow vor Steuern – Liquiditätsreserve einplanen.")
     if any(r["zinssatz"] != f.sollzins for r in rows):
         warn.append(f"Nach {zb} Jahren Anschlusszins {f.anschlusszins:.2%} angesetzt (Stressannahme, editierbar).")
     return {"zeilen": rows, "kennzahlen": kennz, "warnungen": warn}
+
+
+def vermoegenszuwachs_kennzahlen(rows: list[dict]) -> dict:
+    """Vermögenszuwachs = Wertänderung + Tilgung + Cashflow nach Steuern; „ohne Wert“ = nur Tilgung + Cashflow.
+
+    Jahr 1 und Durchschnitt über den Betrachtungszeitraum (€ pro Jahr).
+    """
+    if not rows:
+        return {}
+    n = len(rows)
+    return {
+        "vermoegenszuwachs_jahr1": rows[0]["vermoegenszuwachs"],
+        "vermoegenszuwachs_jahr1_ohne_wert": rows[0]["vermoegenszuwachs_ohne_wert"],
+        "vermoegenszuwachs_schnitt": sum(r["vermoegenszuwachs"] for r in rows) / n,
+        "vermoegenszuwachs_schnitt_ohne_wert": sum(r["vermoegenszuwachs_ohne_wert"] for r in rows) / n,
+    }
+
+
+def anschluss_kennzahlen(s1: list, zb_jahre: int, anschluss_tilgung: float) -> dict:
+    """Hauptdarlehen am Ende der Zinsbindung: Zinssatz für gleiche Rate und Mehrkosten je Prozentpunkt Zins.
+
+    ``zins_gleiche_rate``: bis zu diesem Anschlusszins bleibt die bisherige Rate gleich, wenn danach mindestens
+    ``anschluss_tilgung`` der Restschuld getilgt wird (Rate × 12 / Restschuld − Tilgung). ``mehrkosten_je_prozent_monat``:
+    jeder Prozentpunkt mehr Zins kostet 1 % der Restschuld pro Jahr, hier je Monat.
+    """
+    m = zb_jahre * 12
+    if zb_jahre < 1 or m > len(s1):
+        return {"zins_gleiche_rate": None, "mehrkosten_je_prozent_monat": None, "restschuld_zb_d1": None}
+    rest = s1[m - 1].restschuld_ende
+    if rest <= EPS:
+        return {"zins_gleiche_rate": None, "mehrkosten_je_prozent_monat": 0.0, "restschuld_zb_d1": 0.0}
+    rate_jahr = s1[m - 1].rate * 12
+    zins = rate_jahr / rest - anschluss_tilgung
+    return {
+        "zins_gleiche_rate": zins if zins > 0 else None,
+        "mehrkosten_je_prozent_monat": 0.01 * rest / 12,
+        "restschuld_zb_d1": rest,
+    }
 
 
 def max_follow_up_rate(rows: list[dict], zb_jahre: int, tilgung: float | None) -> float | None:
