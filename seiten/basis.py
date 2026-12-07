@@ -37,6 +37,7 @@ from realestate.config import (
     ROOT,
     default_assumptions,
     model_version,
+    setze_eigene_ampel,
 )
 from realestate.formatting import eur, num, pct, qm
 from realestate.models import (
@@ -95,6 +96,14 @@ class _AktuelleDatenbank:
 
 db = _AktuelleDatenbank()
 SEITEN_OBJ: dict = {}  # Titel → st.Page; app.py füllt es bei jedem Lauf
+
+
+AMPEL_KEY = "ampel_grenzwerte"
+
+
+def ampel_laden() -> None:
+    """Eigene Ampel-Grenzwerte aus der lokalen Datenbank übernehmen (bei jedem Lauf – auch nach Wechsel des Ordners)."""
+    setze_eigene_ampel(db.kv_get(AMPEL_KEY))
 
 
 def auto_sicherung() -> None:

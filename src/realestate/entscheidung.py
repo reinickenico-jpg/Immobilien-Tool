@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from . import __version__, design
-from .config import load_defaults, model_version
+from .config import load_defaults, regelstand
 from .datenqualitaet import Qualitaet
 from .datenqualitaet import bewerten as qualitaet_bewerten
 from .formatting import eur, num, pct
@@ -287,7 +287,7 @@ def memorandum_excel(a: FullAnalysis, e: Entscheidung) -> bytes:
     ws.title = "Memorandum"
     ws.append([f"Investmentmemorandum: {a.prop.name}"])
     ws["A1"].font = Font(bold=True, size=14)
-    ws.append([f"Erstellt am {date.today():%d.%m.%Y} · App {__version__} · Modell {model_version()}"])
+    ws.append([f"Erstellt am {date.today():%d.%m.%Y} · App {__version__} · {regelstand()}"])
     ws.append(["Modellrechnung – keine Steuer-, Rechts- oder Anlageberatung."])
     ws.append([])
     ws.append(["Abschnitt", "Kennzahl", "Wert", "Anzeige"])
@@ -357,7 +357,7 @@ def memorandum_pdf(a: FullAnalysis, e: Entscheidung) -> bytes:
         0,
         5,
         pdf_text(
-            f"Erstellt am {date.today():%d.%m.%Y} · App {__version__} · Modell {model_version()} · "
+            f"Erstellt am {date.today():%d.%m.%Y} · App {__version__} · {regelstand()} · "
             "Modellrechnung, keine Steuer-, Rechts- oder Anlageberatung."
         ),
         new_x="LMARGIN",

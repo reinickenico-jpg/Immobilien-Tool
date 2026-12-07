@@ -201,8 +201,8 @@ oben) und **neue Preis-Meldungen** als Link direkt zur passenden Seite. Ist kein
 | Analyse | Vergleich | Bis zu 4 Objekte nebeneinander auf gleicher Rechenbasis, gewichtete Bewertung, Datenlage belegt/geschätzt/fehlt |
 | Analyse | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | Portfolio | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Kaufwirkung, Fristen nach dem Kauf |
-| Portfolio | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank, Bankangebote vergleichen |
-| Verwaltung | Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Fokus-Modus (Seiten ausblenden), Beispieldaten, externe Anbindungen, Sicherung und Wiederherstellung, Neuberechnung |
+| Portfolio | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung (mit Stichtag, Kommentar, verpfändet), Investitionsübersicht für die Bank, Bankangebote vergleichen |
+| Verwaltung | Einstellungen | Steuerprofil, Ampel-Grenzwerte, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Fokus-Modus (Seiten ausblenden), Beispieldaten, externe Anbindungen, Sicherung und Wiederherstellung, Neuberechnung |
 | Verwaltung | Hilfe | Diese Anleitung |
 
 **Jede Funktion gibt es nur an einem Ort.** Früher standen einige Bereiche doppelt unter *Prozess & Aufgaben*.
@@ -530,6 +530,23 @@ Ampel Beleihungsauslauf (Zeichen an der Kennzahl): grün bis 80 % · gelb bis 10
 fast immer über 100 % – dann rechnen Banken mit Zinsaufschlag oder verlangen Eigenkapital. Marktwert und
 Beleihungswert der Bank kannst du eintragen; sie werden je Objekt gespeichert. Die Faustwerte stehen in
 `config/defaults.json → bank`.
+
+### Haushalt & Vermögen (Seite *Bankgespräch*)
+
+Haushaltsrechnung und Vermögensaufstellung trägst du als Tabellen ein, nur lokal gespeichert:
+
+| Spalte / Feld | Wofür |
+|---|---|
+| Stichtag | Datum, zu dem die Beträge gelten. Ohne Stichtag oder wenn er älter als 90 Tage ist, erscheint ein Hinweis – Banken verlangen eine aktuelle, datierte Aufstellung. |
+| Betrag € | Monatsbetrag (Haushalt) bzw. aktueller Wert (Vermögen, Verbindlichkeiten) |
+| Kommentar | z. B. Bank, Vertrag, Fälligkeit – hilft im Gespräch und beim Nachweis |
+| verpfändet (nur Vermögen) | Position dient schon als Sicherheit, z. B. Grundschuld auf der eigenen Wohnung oder ein abgetretenes Depot |
+
+**davon frei (nicht verpfändet)** = Vermögen ohne die verpfändeten Positionen; nur das kann eine Bank als zusätzliche
+Sicherheit ansetzen. Die Investitionsübersicht für die Bank nennt Nettovermögen, freies Vermögen und Stichtag.
+Ein blasses **„None“** in einer Zelle heißt: noch nichts eingetragen. Leere Zellen zählen nicht als 0. Ist ein ganzer
+Block leer, steht bei der Summe „–“ statt 0 €.
+Die Altersgrenze steht in `config/defaults.json → bank.vermoegen_max_alter_tage`.
 
 ## Sanierungsfahrplan (was kommt in 30 Jahren?)
 
@@ -955,6 +972,24 @@ und siehst Nettokaltmiete, Wert, Cashflow vor und nach Steuern, Restschuld und N
 
 **Ampel** (siehe *Zeichen und Farben*): grün Ziel erreicht · gelb knapp · orange Prüfbereich · rot verfehlt · grau
 Daten fehlen. In der Analyse steht das Zeichen an der Beschriftung der Kennzahl, in Tabellen als Textzeichen vor dem Wert.
+
+### Ampel-Grenzwerte selbst festlegen
+
+Unter **Einstellungen → Ampel-Grenzwerte** trägst du je Kennzahl ein, ab welchem Wert sie **grün**, **gelb** oder
+**orange** ist – darunter ist sie rot. Prozentwerte gibst du in % ein (10 = 10 %), den Cashflow in € pro Monat.
+
+| Kennzahl | grün ab | gelb ab | orange ab (darunter rot) |
+|---|---|---|---|
+| Bruttorendite | bevorzugte Rendite | Mindestrendite | untere Prüfgrenze |
+| DSCR vor Rücklagen | DSCR-Ziel | knapp | Prüfbereich |
+
+- Bei **Bruttorendite** und **DSCR** legen die Grenzen zugleich die **Zielkriterien** fest (Urteil, Verhandlung,
+  Risiken) – Ampel und Urteil laufen so nie auseinander.
+- Die Reihenfolge muss grün ≥ gelb ≥ orange sein, sonst lässt sich nicht speichern. Leere Felder werden nicht als 0
+  gespeichert.
+- Die Grenzen gelten für alle Objekte und werden nur lokal gespeichert. Ist etwas anders als im Standard, steht dort
+  „eigene Grenzwerte aktiv“, und Berichte und Memorandum vermerken „eigene Ampel-Grenzwerte“.
+- **Auf Standardwerte zurücksetzen** holt die Werte aus `config/defaults.json` zurück.
 
 ## Datenqualität
 

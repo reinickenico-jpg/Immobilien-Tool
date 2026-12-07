@@ -24,7 +24,12 @@ from realestate import (
     regionalstatistik,
 )
 from realestate.config import (
+    AMPEL_STUFEN,
     ROOT,
+    ampel_als_tabelle,
+    ampel_aus_tabelle,
+    ampel_pruefen,
+    eigene_ampel,
     grest_table,
     load_defaults,
     model_version,
@@ -38,7 +43,9 @@ from realestate.pipeline import run
 from realestate.report import bank_summary
 from realestate.tax import gesamtsteuer, grenzsteuersatz, zve_schaetzung
 from seiten.basis import (
+    AMPEL_KEY,
     SEITEN_OBJ,
+    ampel_laden,
     bankangebote_abschnitt,
     beispieldaten_knopf,
     db,
@@ -131,43 +138,69 @@ def page_bank() -> None:
         haushalt_abschnitt()
 
 
+def haushalt_tabelle(data: dict, bereich: str, positionen: list[str], titel: str) -> dict:
+    """Ein Bereich der Haushalts- bzw. Vermögensaufstellung als Tabelle mit Kommentar (und „verpfändet“ bei Vermögen)."""
+    st.markdown(f"**{titel}**")
+    spalten = {
+        "position": st.column_config.TextColumn("Position"),
+        "betrag": st.column_config.NumberColumn("Betrag €", min_value=0.0, format="%.0f"),
+        "kommentar": st.column_config.TextColumn("Kommentar", help="z. B. Bank, Vertrag, Fälligkeit"),
+    }
+    if bereich == "aktiva":
+        spalten["verpfaendet"] = st.column_config.CheckboxColumn(
+            "verpfändet", help="Dient schon als Sicherheit (z. B. Grundschuld, abgetretenes Depot)"
+        )
+    df = pd.DataFrame(household.als_zeilen(data, bereich, positionen)).astype({"betrag": "float"})  # leer statt „None“
+    tabelle = st.data_editor(
+        df,
+        hide_index=True,
+        disabled=["position"],
+        column_order=[c for c in ("position", "betrag", "verpfaendet", "kommentar") if c in df.columns],
+        column_config=spalten,
+        key=f"hh_{bereich}",
+        width="stretch",
+    )
+    return household.aus_zeilen(data, bereich, tabelle.to_dict("records"))
+
+
 def haushalt_abschnitt() -> None:
     data = db.kv_get("bank", {"einnahmen": {}, "ausgaben": {}, "aktiva": {}, "passiva": {}})
+    c0, c00 = st.columns([1, 3])
+    tag = c0.date_input(
+        "Stichtag",
+        value=household.stichtag_pruefen(data.get("stichtag")).stichtag,
+        format="DD.MM.YYYY",
+        help="Datum, zu dem die Beträge gelten. Banken verlangen eine aktuelle, datierte Aufstellung.",
+    )
+    data["stichtag"] = tag.isoformat() if tag else None
+    stand = household.stichtag_pruefen(data["stichtag"])
+    c00.markdown("&nbsp;")
+    c00.markdown(design.marke(design.KNAPP if stand.veraltet else design.OK, stand.hinweis))
     c1, c2 = st.columns(2)
     with c1:
         st.subheader("Haushaltsrechnung (monatlich)")
-        st.markdown("**Einnahmen**")
-        for k in household.EINNAHMEN:
-            data["einnahmen"][k] = st.number_input(
-                k, 0.0, value=float(data["einnahmen"].get(k, 0.0)), step=50.0, key=f"e_{k}"
-            )
-        st.markdown("**Ausgaben**")
-        for k in household.AUSGABEN:
-            data["ausgaben"][k] = st.number_input(
-                k, 0.0, value=float(data["ausgaben"].get(k, 0.0)), step=25.0, key=f"a_{k}"
-            )
+        data = haushalt_tabelle(data, "einnahmen", household.EINNAHMEN, "Einnahmen")
+        data = haushalt_tabelle(data, "ausgaben", household.AUSGABEN, "Ausgaben")
     with c2:
         st.subheader("Vermögensaufstellung")
-        st.markdown("**Vermögen**")
-        for k in household.AKTIVA:
-            data["aktiva"][k] = st.number_input(
-                k, 0.0, value=float(data["aktiva"].get(k, 0.0)), step=500.0, key=f"v_{k}"
-            )
-        st.markdown("**Verbindlichkeiten**")
-        for k in household.PASSIVA:
-            data["passiva"][k] = st.number_input(
-                k, 0.0, value=float(data["passiva"].get(k, 0.0)), step=500.0, key=f"p_{k}"
-            )
-        hs = household.summarize(data["einnahmen"], data["ausgaben"])
-        nw = household.net_worth(data["aktiva"], data["passiva"])
-        st.metric("Haushaltsüberschuss / Monat", eur(hs["ueberschuss_monat"]))
-        st.metric("Nettovermögen", eur(nw["nettovermoegen"], 0))
+        data = haushalt_tabelle(data, "aktiva", household.AKTIVA, "Vermögen")
+        data = haushalt_tabelle(data, "passiva", household.PASSIVA, "Verbindlichkeiten")
+    hs = household.summarize(data["einnahmen"], data["ausgaben"])
+    nw = household.net_worth(data["aktiva"], data["passiva"], data.get("verpfaendet") or [])
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Haushaltsüberschuss / Monat", eur(hs["ueberschuss_monat"]))
+    m2.metric("Nettovermögen", eur(nw["nettovermoegen"], 0))
+    m3.metric(
+        "davon frei (nicht verpfändet)",
+        eur(nw["aktiva_frei"], 0),
+        help="Vermögen ohne die als verpfändet markierten Positionen – nur das kann die Bank als Sicherheit ansetzen.",
+    )
     if st.button("Speichern", type="primary"):
         db.kv_set("bank", data)
         st.success("Gespeichert (lokal).")
     if ss.prop:
         A = run(ss.prop, ss.ass, mit_prognose=False, **objekt_kontext(ss.pid))
-        md = bank_summary(A, hs, nw)
+        md = bank_summary(A, hs, nw, stand.stichtag)
         st.divider()
         st.markdown(md)
         st.download_button(
@@ -215,7 +248,8 @@ def page_settings() -> None:
     st.dataframe(
         pd.DataFrame([{"Bundesland": k, "Satz": pct(v, 1)} for k, v in grest_table().items()]), hide_index=True
     )
-    st.caption("Anpassen in config/defaults.json. Dort auch Zielwerte, Ampel-Schwellen und Standardannahmen.")
+    st.caption("Anpassen in config/defaults.json. Dort auch Standardannahmen und die Standard-Ampelgrenzen.")
+    ampel_abschnitt()
     st.subheader("KI")
     st.caption(
         "Kostenlos: Auslese und Recherche über dein Claude-Abo auf claude.ai (Auftragstext kopieren, Antwort einfügen). "
@@ -293,6 +327,46 @@ def page_settings() -> None:
     beispieldaten_abschnitt()
     anbindungen_abschnitt()
     daten_abschnitt()
+
+
+def ampel_abschnitt() -> None:
+    """Eigene Ampel-Grenzwerte (wie die Ampel-Tabelle der immocation-Excel) – lokal gespeichert, Standard jederzeit."""
+    st.subheader("Ampel-Grenzwerte")
+    st.caption(
+        "Ab welchem Wert eine Kennzahl grün, gelb oder orange ist; darunter rot. Bruttorendite und DSCR legen zugleich "
+        "die Zielkriterien fest (grün = bevorzugt bzw. DSCR-Ziel, gelb = Mindestrendite, orange = untere Prüfgrenze). "
+        "Gilt für alle Objekte; Berichte vermerken eigene Grenzwerte."
+    )
+    eigene = eigene_ampel()
+    if eigene:
+        st.markdown(design.marke(design.KNAPP, f"eigene Grenzwerte aktiv ({len(eigene)} Kennzahl(en))"))
+    spalten = {"gruen": "grün ab", "gelb": "gelb ab", "rot": "orange ab (darunter rot)"}
+    tabelle = st.data_editor(
+        pd.DataFrame(ampel_als_tabelle()),
+        hide_index=True,
+        disabled=["kennzahl", "einheit"],
+        column_order=["kennzahl", "einheit", *AMPEL_STUFEN],
+        column_config={
+            "kennzahl": st.column_config.TextColumn("Kennzahl"),
+            "einheit": st.column_config.TextColumn("Einheit"),
+            **{s: st.column_config.NumberColumn(t, format="%.2f") for s, t in spalten.items()},
+        },
+        key="ampel_editor",
+    )
+    werte = ampel_aus_tabelle(tabelle.to_dict("records"))
+    fehler = ampel_pruefen(werte)
+    for f in fehler:
+        st.error(f)
+    c1, c2 = st.columns(2)
+    if c1.button("Grenzwerte speichern", type="primary", disabled=bool(fehler), key="ampel_speichern"):
+        db.kv_set(AMPEL_KEY, werte)
+        ampel_laden()
+        st.success("Gespeichert (lokale Datenbank). Ampeln und Urteil rechnen ab sofort mit diesen Grenzen.")
+    if c2.button("Auf Standardwerte zurücksetzen", disabled=not eigene, key="ampel_standard"):
+        db.kv_set(AMPEL_KEY, None)
+        ampel_laden()
+        st.session_state.pop("ampel_editor", None)
+        st.rerun()
 
 
 def fokus_abschnitt() -> None:

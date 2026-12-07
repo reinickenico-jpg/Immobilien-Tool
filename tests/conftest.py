@@ -1,7 +1,15 @@
 import pytest
 
-from realestate.config import default_assumptions
+from realestate.config import default_assumptions, setze_eigene_ampel
 from realestate.models import Property, RentType, Unit
+
+
+@pytest.fixture(autouse=True)
+def standard_ampel():
+    """Eigene Ampel-Grenzwerte sind Modulzustand – jeder Test beginnt und endet mit den Standardwerten."""
+    setze_eigene_ampel(None)
+    yield
+    setze_eigene_ampel(None)
 
 
 @pytest.fixture

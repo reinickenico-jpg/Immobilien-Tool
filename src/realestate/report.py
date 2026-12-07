@@ -8,7 +8,7 @@ import json
 from datetime import date
 
 from . import __version__
-from .config import model_version
+from .config import model_version, regelstand
 from .formatting import eur, num, pct, qm
 from .pipeline import FullAnalysis
 from .scoring import LAGE_KRITERIEN
@@ -25,7 +25,7 @@ def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str
     L += [
         f"# Immobilienanalyse: {p.name}",
         "",
-        f"*Erstellt am {date.today():%d.%m.%Y} · App {__version__} · Modell {model_version()} · "
+        f"*Erstellt am {date.today():%d.%m.%Y} · App {__version__} · {regelstand()} · "
         "keine Steuer-, Rechts- oder Anlageberatung*",
         "",
     ]
@@ -364,7 +364,9 @@ def csv_projection(a: FullAnalysis) -> str:
     return buf.getvalue()
 
 
-def bank_summary(a: FullAnalysis, haushalt: dict | None = None, vermoegen: dict | None = None) -> str:
+def bank_summary(
+    a: FullAnalysis, haushalt: dict | None = None, vermoegen: dict | None = None, stichtag: date | None = None
+) -> str:
     """Einseitige Investitionsübersicht für das Bankgespräch (Markdown, druckbar)."""
     p, f = a.prop, a.fin
     k = f.kosten
@@ -383,9 +385,14 @@ def bank_summary(a: FullAnalysis, haushalt: dict | None = None, vermoegen: dict 
         f"| Einheiten | {f.miete.anzahl_wohnungen} WE | Restschuld n. ZB | {eur(f.restschuld_zinsbindung, 0)} | Vermietung | {pct(f.miete.vermietungsquote, 0)} |",
         "",
     ]
-    if haushalt:
+    if haushalt and haushalt.get("ueberschuss_monat") is not None:
         L += [f"**Haushaltsüberschuss:** {eur(haushalt.get('ueberschuss_monat'))} / Monat"]
-    if vermoegen:
-        L += [f"**Nettovermögen:** {eur(vermoegen.get('nettovermoegen'), 0)}"]
+    if vermoegen and vermoegen.get("nettovermoegen") is not None:
+        zeile = f"**Nettovermögen:** {eur(vermoegen.get('nettovermoegen'), 0)}"
+        if vermoegen.get("aktiva_verpfaendet"):
+            zeile += f" · davon frei (nicht verpfändet): {eur(vermoegen.get('aktiva_frei'), 0)}"
+        L += [zeile]
+    if stichtag and any(x and any(v is not None for v in x.values()) for x in (haushalt, vermoegen)):
+        L += [f"*Haushalt und Vermögen: Stichtag {stichtag:%d.%m.%Y}*"]
     L += ["", "*Alle Zahlen aus der Modellrechnung; Mieten laut Mietverträgen (Status: " + f.miete.status + ").*"]
     return "\n".join(L)

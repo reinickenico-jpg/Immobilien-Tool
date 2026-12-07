@@ -294,7 +294,8 @@
     "bewirtschaftungskosten_quote": 0.25,
     "mietansatz_haushalt": 0.75,
     "auslauf_gruen": 0.8,
-    "auslauf_gelb": 1.0
+    "auslauf_gelb": 1.0,
+    "vermoegen_max_alter_tage": 90
   },
   "marktwert": {
     "_hinweis": "Faustwerte für Roadmap #9 (vereinfacht nach ImmoWertV, kein Gutachten). Regionale Werte des Gutachterausschusses haben Vorrang.",

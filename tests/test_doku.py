@@ -188,6 +188,19 @@ def test_workspace_bereiche_in_hilfe():
         assert any(all(r in z.split("|", 2)[2] for r in reiter) for z in zeilen), f"Bereich {bereich} unvollständig"
 
 
+def test_ampel_kopplung_in_hilfe():
+    from realestate.config import ZIEL_AUS_AMPEL
+
+    # Kopplung Ampel → Zielkriterien ist in der Hilfe beschrieben
+    assert {k for k, _ in ZIEL_AUS_AMPEL.values()} == {"bruttorendite", "dscr_vor"}
+    assert "| Bruttorendite | bevorzugte Rendite | Mindestrendite | untere Prüfgrenze |" in HILFE
+
+
+def test_vermoegen_stichtag_in_hilfe():
+    tage = load_defaults()["bank"]["vermoegen_max_alter_tage"]
+    assert f"älter als {tage} Tage ist" in HILFE
+
+
 def test_kreisprognose_schwellen_in_hilfe():
     stufen = load_defaults()["standort"]["schwellen"]["bevoelkerungsprognose_2045"]
     punkte = [f"{p * 100:.0f} %" if p < 1 else "voll" for _, p in stufen]

@@ -20,7 +20,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from seiten.akte import page_akte  # noqa: E402
 from seiten.analyse import page_analysis  # noqa: E402
 from seiten.aufgaben import page_process  # noqa: E402
-from seiten.basis import LOGO, LOGO_ICON, SEITEN_OBJ, auto_sicherung, db, init_state, seitenleiste, ss  # noqa: E402
+from seiten.basis import (  # noqa: E402
+    LOGO,
+    LOGO_ICON,
+    SEITEN_OBJ,
+    ampel_laden,
+    auto_sicherung,
+    db,
+    init_state,
+    seitenleiste,
+    ss,
+)
 from seiten.bestand import page_portfolio  # noqa: E402
 from seiten.dashboard import page_dashboard  # noqa: E402
 from seiten.entscheiden import page_decision  # noqa: E402
@@ -43,6 +53,7 @@ st.set_page_config(
 st.markdown(design.CSS, unsafe_allow_html=True)
 
 init_state()
+ampel_laden()
 auto_sicherung()
 
 if ss.get("wiederhergestellt"):

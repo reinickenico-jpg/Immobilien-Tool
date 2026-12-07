@@ -13,6 +13,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   vorliegt. Jahresmieten, Bruttorendite und Preis-Note des Kreises werden nur angezeigt (kommerzielle
   Angebotsdaten). Überall mit Hinweis, dass es eine Sekundärquelle ist und die direkte Quelle besser wäre – das BBSR
   bietet die Kreisdaten bisher nicht als Tabelle zum Herunterladen.
+- **Ampel-Grenzwerte in den Einstellungen änderbar** (wie die Ampel-Tabelle der immocation-Excel): je Kennzahl
+  grün/gelb/orange ab, Prüfung der Reihenfolge, Zurücksetzen auf Standard. Bruttorendite und DSCR legen zugleich die
+  Zielkriterien fest. Berichte, Memorandum und Entscheidungsseite vermerken eigene Grenzwerte.
+- **Haushalt & Vermögen** auf der Seite *Bankgespräch* als Tabellen mit **Stichtag** (Hinweis ab 90 Tagen),
+  **Kommentar** je Position und **verpfändet** bei Vermögen; neu „davon frei (nicht verpfändet)“, auch in der
+  Investitionsübersicht für die Bank.
 
 - **Lücken zur immocation-Excel geschlossen** (nur, wo das Tool es nicht schon besser löst):
   - Zins, Tilgung und einmalige Sondertilgung **je Jahr und Darlehen** ändern (Seitenleiste → *Änderungen je
