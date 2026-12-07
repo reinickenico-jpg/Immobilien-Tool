@@ -15,6 +15,7 @@ from realestate import (
     charts,
     cockpit,
     prozess,
+    rechencache,
     trends,
 )
 from realestate.config import (
@@ -24,7 +25,6 @@ from realestate.formatting import eur, num, pct
 from realestate.models import (
     Property,
 )
-from realestate.pipeline import run
 from seiten.basis import (
     SEITEN_OBJ,
     beispieldaten_knopf,
@@ -268,7 +268,7 @@ def analysen_abschnitt() -> None:
         for i, r in zip(items, latest, strict=True):
             p = Property.model_validate_json(r["property_json"])
             try:
-                fresh = run(p, ss.ass, mit_prognose=False).summary()
+                fresh = rechencache.analyse(p, ss.ass, mit_prognose=False).summary()
                 # Lage und Gesamtbewertung nicht mit fehlenden Lageeingaben überschreiben.
                 fresh.pop("lage_score", None)
                 fresh.pop("bewertung", None)

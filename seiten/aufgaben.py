@@ -16,6 +16,7 @@ from realestate import (
     charts,
     dokumente,
     prozess,
+    rechencache,
 )
 from realestate.config import (
     BUNDESLAENDER,
@@ -24,7 +25,6 @@ from realestate.formatting import eur, num
 from realestate.models import (
     Property,
 )
-from realestate.pipeline import run
 from seiten.basis import SEITEN_OBJ, autosave, db, phase_setzen, ss
 
 
@@ -290,7 +290,7 @@ def page_process() -> None:
         rows = []
         for r in db.latest_analyses():
             pr = Property.model_validate_json(r["property_json"])
-            fin_a = run(pr, ss.ass, mit_prognose=False)
+            fin_a = rechencache.analyse(pr, ss.ass, mit_prognose=False)
             res = prozess.schnellcheck(pr, fin_a.fin, prof, fin_a.tax.cf_nach_steuern_monat)
             rows.append(
                 {

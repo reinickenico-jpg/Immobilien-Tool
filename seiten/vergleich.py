@@ -7,9 +7,8 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from realestate import charts, cockpit, datenqualitaet
+from realestate import charts, cockpit, datenqualitaet, rechencache
 from realestate.formatting import eur, num, pct, qm
-from realestate.pipeline import run
 from seiten.basis import badge, db, lage_punkte, risiko_punkte, ss
 
 MAX_OBJEKTE = 4  # mehr Spalten sind auf dem Bildschirm nicht mehr lesbar
@@ -41,7 +40,7 @@ def page_compare() -> None:
     gerechnet = []
     for name in sel:
         pr = db.load_property(opts[name])
-        a = run(pr, ss.ass, mit_prognose=True)
+        a = rechencache.analyse(pr, ss.ass, mit_prognose=True)
         gerechnet.append((opts[name], pr, a))
         s_ = a.summary()
         kz = a.projection.get("kennzahlen", {})
