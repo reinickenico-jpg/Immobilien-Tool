@@ -686,6 +686,64 @@ def bewerten(
     return Bewertung(gesamt, gm / summe if summe else 0.0, kriterien)
 
 
+KEINE_DATEN = "keine Daten"
+
+
+def stufe(punkte: float | None) -> str:
+    """Punktzahl als Stufe (gut/mittel/schwach) – die Punkte sind Heuristik, eine Stufe täuscht keine Genauigkeit vor."""
+    if punkte is None:
+        return KEINE_DATEN
+    for grenze, text in sorted(_cfg().get("bewertung", {}).get("stufen_anzeige", []), reverse=True):
+        if punkte >= grenze:
+            return str(text)
+    return "schwach"
+
+
+def gesamt_mit(b: Bewertung, gewichte: dict[str, float]) -> float | None:
+    """Gesamtpunkte derselben Kriterien mit anderen Gewichten (ohne neu zu rechnen)."""
+    mit = [(k.punkte, float(gewichte.get(k.name, 0.0))) for k in b.kriterien if k.punkte is not None]
+    summe = sum(g for _, g in mit)
+    return sum(p * g for p, g in mit) / summe if summe else None
+
+
+def _rangfolge(bewertungen: dict[str, Bewertung], gewichte: dict[str, float]) -> list[str]:
+    werte = {n: gesamt_mit(b, gewichte) for n, b in bewertungen.items()}
+    return sorted((n for n, v in werte.items() if v is not None), key=lambda n: -werte[n])  # type: ignore[operator]
+
+
+@dataclass
+class Stabilitaet:
+    stabil: bool
+    knapp: list[tuple[str, str, float]]  # (vorne, dahinter, Abstand in Punkten)
+    kippt: list[str]  # verständliche Sätze, bei welcher Verschiebung sich die Reihenfolge ändert
+
+
+def empfindlichkeit(bewertungen: dict[str, Bewertung], gewichte: dict[str, float]) -> Stabilitaet:
+    """Ändert sich die Reihenfolge, wenn ein Gewicht um ± ``empfindlichkeit_schritt`` verschoben wird?"""
+    c = _cfg().get("bewertung", {})
+    schritt = float(c.get("empfindlichkeit_schritt", 10))
+    knapp_ab = float(c.get("knapp_abstand", 5))
+    basis = _rangfolge(bewertungen, gewichte)
+    werte = {n: gesamt_mit(bewertungen[n], gewichte) for n in basis}
+    knapp = [
+        (a, b, werte[a] - werte[b])  # type: ignore[operator]
+        for a, b in zip(basis, basis[1:], strict=False)
+        if werte[a] - werte[b] < knapp_ab  # type: ignore[operator]
+    ]
+    kippt: list[str] = []
+    for name in gewichte:
+        for richtung in (1, -1):
+            g = {**gewichte, name: max(0.0, gewichte[name] + richtung * schritt)}
+            if g == gewichte or not any(g.values()):
+                continue
+            neu = _rangfolge(bewertungen, g)
+            if neu[:1] != basis[:1]:
+                kippt.append(f"{name} {'+' if richtung > 0 else '−'}{schritt:.0f}: {neu[0]} läge vorn statt {basis[0]}")
+            elif neu != basis:
+                kippt.append(f"{name} {'+' if richtung > 0 else '−'}{schritt:.0f}: Reihenfolge dahinter ändert sich")
+    return Stabilitaet(not kippt, knapp, kippt)
+
+
 # ---------------------------------------------------------------------------
 # Beispieldaten (fiktiv, eindeutig gekennzeichnet)
 # ---------------------------------------------------------------------------
