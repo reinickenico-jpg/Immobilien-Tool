@@ -19,7 +19,7 @@ def test_verpfaendet_kommentar_und_tabelle():
     neu = household.aus_zeilen(data, "aktiva", zeilen)
     assert neu["verpfaendet"] == ["Wertpapierdepot"]
     assert neu["kommentare"]["aktiva"] == {"Girokonten": "Sparkasse", "Wertpapierdepot": "an Bank X abgetreten"}
-    assert neu["aktiva"]["Wertpapierdepot"] == 20000.0 and neu["aktiva"]["Bausparguthaben"] is None
+    assert neu["aktiva"]["Wertpapierdepot"] == 20000.0 and "Bausparguthaben" not in neu["aktiva"]
     nw = household.net_worth(neu["aktiva"], {"Ratenkredite": 3000.0}, neu["verpfaendet"])
     assert (nw["nettovermoegen"], nw["aktiva_verpfaendet"], nw["aktiva_frei"]) == (22000.0, 20000.0, 5000.0)
 
@@ -72,3 +72,13 @@ def test_bankgespraech_in_der_app(tmp_path, monkeypatch):
     assert not at.exception
     assert any("Kein Stichtag" in m.value for m in at.markdown)
     assert "davon frei (nicht verpfändet)" in [m.label for m in at.metric]
+
+
+def test_leere_betraege_bleiben_fuer_alte_versionen_lesbar():
+    """Regression: gespeichertes null brach die Bankgespräch-Seite älterer Versionen (float(None))."""
+    zeilen = household.als_zeilen({}, "einnahmen", household.EINNAHMEN)
+    zeilen[0]["betrag"] = 2500.0
+    gespeichert = household.aus_zeilen({}, "einnahmen", zeilen)
+    assert gespeichert["einnahmen"] == {"Lohn / Gehalt (netto) I": 2500.0}
+    # so liest die bisherige Version die Werte
+    assert [float(gespeichert["einnahmen"].get(k, 0.0)) for k in household.EINNAHMEN][:2] == [2500.0, 0.0]

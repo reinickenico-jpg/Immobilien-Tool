@@ -143,7 +143,9 @@ def als_zeilen(data: dict, bereich: str, positionen: list[str]) -> list[dict]:
 def aus_zeilen(data: dict, bereich: str, zeilen: list[dict]) -> dict:
     """Tabellenzeilen zurück in die gespeicherte Struktur (abwärtskompatibel: ``bereich`` bleibt {Position: Betrag})."""
     neu = {**data}
-    neu[bereich] = {z["position"]: _betrag(z.get("betrag")) for z in zeilen}
+    # Leere Positionen weglassen statt null speichern: ältere Versionen lesen fehlende Schlüssel als 0, an null
+    # (float(None)) scheiterten sie – so bleibt die Rücknahme auf eine alte Version möglich.
+    neu[bereich] = {z["position"]: b for z in zeilen if (b := _betrag(z.get("betrag"))) is not None}
     kommentare = {**(neu.get("kommentare") or {})}
     kommentare[bereich] = {z["position"]: str(z["kommentar"]).strip() for z in zeilen if _text(z.get("kommentar"))}
     neu["kommentare"] = kommentare
