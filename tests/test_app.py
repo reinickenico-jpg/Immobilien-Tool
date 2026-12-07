@@ -205,5 +205,5 @@ def test_seitenleiste_zeigt_frisch_geladenes_objekt_sofort(tmp_path, monkeypatch
     seite_oeffnen(at, "Objekt erfassen")
     [b for b in at.button if b.label == "Beispiel laden"][0].click().run()
     seitenleiste = at.sidebar
-    assert not any("Noch kein Objekt geladen" in i.value for i in seitenleiste.info)
+    assert not any("Kein Objekt" in i.value for i in seitenleiste.info)
     assert any(at.session_state["prop"].name in m.value for m in seitenleiste.markdown)

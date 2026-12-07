@@ -8,7 +8,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from realestate import cockpit, naechster_schritt, prozess
+from realestate import cockpit, design, naechster_schritt, prozess
 from realestate.formatting import eur
 from realestate.models import Property
 from seiten.basis import SEITEN_OBJ, db, dokumente_abschnitt, phase_setzen, set_current, ss
@@ -199,7 +199,7 @@ def unterlagen_tab(pid: int, prop: Property, akte: cockpit.Akte) -> None:
     pflicht = cockpit.pflicht_unterlagen(prop, akte)
     st.markdown(f"**Pflichtunterlagen:** {len(pflicht) - len(fehlend)} von {len(pflicht)} vorhanden")
     for u in pflicht:
-        st.markdown(f"- {'❌ fehlt' if u in fehlend else '✅ vorhanden'}: {u}")
+        st.markdown(design.marke(design.RISIKO, f"fehlt: {u}") if u in fehlend else design.marke(design.OK, u))
     if cockpit.ist_wohnungseigentum(prop, akte):
         st.caption(
             "Eigentumswohnung: Hausgeld, Rücklagenstand, Sonderumlagen und WEG-Protokolle im Reiter "
@@ -238,11 +238,11 @@ def preis_tab(pid: int, prop: Property, akte: cockpit.Akte) -> None:
 
 
 SYMBOL_ART = {
-    naechster_schritt.BLOCKIERT: "⛔",
-    naechster_schritt.CASHFLOW: "💶",
-    naechster_schritt.STEUER: "🧾",
-    naechster_schritt.RISIKO: "🔎",
-    naechster_schritt.GERING: "·",
+    naechster_schritt.BLOCKIERT: ":red[:material/block:]",
+    naechster_schritt.CASHFLOW: ":blue[:material/payments:]",
+    naechster_schritt.STEUER: ":blue[:material/receipt_long:]",
+    naechster_schritt.RISIKO: ":gray[:material/search:]",
+    naechster_schritt.GERING: ":gray[:material/remove:]",
 }
 
 
@@ -291,7 +291,7 @@ def page_akte() -> None:
     akte = cockpit.akte_laden(db, pid)
     status = r["status"] or "Neu"
     if akte.beispiel:
-        st.warning("BEISPIELDATEN – fiktives Objekt zum Ausprobieren, keine echten Angaben.", icon=":material/science:")
+        st.markdown(":orange-badge[Beispieldaten] :gray[fiktives Objekt zum Ausprobieren, keine echten Angaben]")
 
     c = st.columns([1, 2, 2, 2], vertical_alignment="bottom")
     fav = c[0].toggle("Favorit", value=akte.favorit, key=f"akte_fav_{pid}")

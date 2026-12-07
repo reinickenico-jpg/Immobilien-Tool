@@ -45,7 +45,7 @@ from realestate.models import (
 )
 from realestate.pfade import daten_ordner
 from realestate.pipeline import run
-from realestate.scoring import AMPEL_EMOJI, ampel
+from realestate.scoring import AMPEL_STATUS, ampel
 from realestate.storage import Storage
 
 
@@ -159,7 +159,15 @@ def none_if_nan(v):
 
 
 def badge(value, key: str, fmt) -> str:
-    return f"{AMPEL_EMOJI[ampel(value, key)]} {fmt(value)}"
+    """Wert mit Textzeichen der Ampelstufe – für Tabellen (dort wird kein Markdown dargestellt)."""
+    stufe = ampel(value, key)
+    return fmt(value) if stufe == "grau" else design.zeichen(AMPEL_STATUS[stufe], fmt(value))
+
+
+def ampel_label(label: str, value, key: str) -> str:  # noqa: ANN001
+    """Kennzahl-Beschriftung mit farbigem Statusicon; der Wert selbst bleibt schlicht."""
+    stufe = ampel(value, key)
+    return label if stufe == "grau" else design.marke(AMPEL_STATUS[stufe], label)
 
 
 SEITEN = [s.titel for s in design.seiten()]  # Reihenfolge und Gruppen: realestate/design.py
@@ -168,7 +176,7 @@ SEITEN = [s.titel for s in design.seiten()]  # Reihenfolge und Gruppen: realesta
 LOGO, LOGO_ICON = ROOT / "assets" / "logo.svg", ROOT / "assets" / "logo_icon.svg"
 
 
-def seitenleiste(ziel=None) -> None:  # noqa: ANN001 – Streamlit-Container
+def seitenleiste(ziel=None, seite: str | None = None) -> None:  # noqa: ANN001 – Streamlit-Container
     """Arbeitsbereich unter der Navigation: aktuelles Objekt, fällige Aufgaben, Meldungen, Stand.
 
     ``ziel``: vorab reservierter Platz in der Seitenleiste. app.py füllt ihn erst nach der Seite, damit ein im selben
@@ -176,30 +184,54 @@ def seitenleiste(ziel=None) -> None:  # noqa: ANN001 – Streamlit-Container
     with ziel if ziel is not None else st.sidebar:
         if ss.prop:
             with st.container(border=True):
-                st.caption("AKTUELLES OBJEKT")
-                st.markdown(f"**{ss.prop.name}**")
+                st.caption("Aktuelles Objekt")
+                beispiel = ss.prop.name.startswith(cockpit.BEISPIEL_PRAEFIX)
+                st.markdown(
+                    f"**{cockpit.kurzname(ss.prop.name)}**" + ("  \n:orange-badge[Beispiel]" if beispiel else "")
+                )
                 if ss.prop.kaufpreis:
                     st.caption(f"{eur(ss.prop.kaufpreis, 0)} · {ss.prop.ort or 'Ort fehlt'}")
                 st.caption(f"gespeichert (ID {ss.pid})" if ss.pid else "noch nicht gespeichert")
                 if st.button("Objekt speichern", icon=":material/save:", width="stretch"):
                     save_current()
                     st.success("Gespeichert.")
-        else:
-            st.info("Noch kein Objekt geladen.")
-            st.page_link(SEITEN_OBJ["Objekt erfassen"], label="Objekt erfassen", icon=":material/add_home:")
+        # „Objekt erfassen“ steht schon in der Navigation – hier kein zweiter Link (weniger Doppelungen)
         offene = [t for t in db.tasks(offen=True) if t["faellig"] and t["faellig"] <= date.today().isoformat()]
-        if offene:
-            # Erinnerung, kein Fehler – deshalb nicht rot
-            st.warning(f"{len(offene)} fällige Aufgabe(n)", icon=":material/alarm:")
-            st.page_link(SEITEN_OBJ["Prozess & Aufgaben"], label="Zu den Aufgaben", icon=":material/task_alt:")
+        if offene and seite != "Dashboard":  # im Dashboard stehen die Aufgaben ohnehin oben
+            st.page_link(
+                SEITEN_OBJ["Prozess & Aufgaben"], label=f"{len(offene)} fällige Aufgabe(n)", icon=":material/alarm:"
+            )
         meldungen = len(db.ereignisse(nur_ungelesen=True))
         if meldungen:
-            st.info(f"{meldungen} neue Meldung(en) zur Preisüberwachung", icon=":material/notifications:")
-            st.page_link(SEITEN_OBJ["Prozess & Aufgaben"], label="Zur Preisüberwachung", icon=":material/sell:")
+            st.page_link(
+                SEITEN_OBJ["Prozess & Aufgaben"],
+                label=f"{meldungen} neue Preis-Meldung(en)",
+                icon=":material/notifications:",
+            )
         veraltet = marktdaten.parameter_veraltet()
         if veraltet:
             st.warning("Rechts-/Steuerparameter prüfen: " + ", ".join(veraltet))
-        st.caption(f"App {__version__} · Modell {model_version()}")
+        # Einmal hier statt unter jeder Seite
+        st.caption(f"App {__version__} · Modell {model_version()}  \nKeine Rechts-, Steuer- oder Finanzberatung.")
+
+
+def kein_objekt(titel: str) -> None:
+    """Leerzustand für Seiten, die ein geladenes Objekt brauchen: Titel, kurze Erklärung, direkt laden."""
+    st.title(titel)
+    props = db.list_properties()
+    with st.container(border=True):
+        if not props:
+            st.markdown("**Noch kein Objekt gespeichert.**")
+            st.page_link(SEITEN_OBJ["Objekt erfassen"], label="Objekt erfassen", icon=":material/add_home:")
+            return
+        st.markdown("**Welches Objekt?**")
+        wahl_spalte, knopf_spalte = st.columns([3, 1], vertical_alignment="bottom")
+        optionen = {f"{cockpit.kurzname(p['name'])} (ID {p['id']})": p["id"] for p in props}
+        wahl = wahl_spalte.selectbox("Gespeichertes Objekt", list(optionen), key=f"leer_{titel}")
+        if knopf_spalte.button("Öffnen", type="primary", width="stretch", key=f"leer_knopf_{titel}"):
+            set_current(db.load_property(optionen[wahl]), optionen[wahl])
+            st.rerun()
+        st.page_link(SEITEN_OBJ["Objekt erfassen"], label="oder neues Objekt erfassen", icon=":material/add_home:")
 
 
 JA_NEIN_REV = {True: "ja", False: "nein", None: "unbekannt"}
@@ -392,15 +424,15 @@ def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
     funde = db.kv_get(f"dokfunde:{ss.pid}", []) if ss.pid else []
     z = risiken.zusammenfassung(pts)
     c = st.columns(4)
-    c[0].metric("✅ Stärken", z[risiken.GUT])
-    c[1].metric("⚠️ Risiken", z[risiken.SCHLECHT])
-    c[2].metric("➖ neutral", z[risiken.NEUTRAL])
-    c[3].metric("❔ offen/unbekannt", z[risiken.UNBEKANNT])
+    c[0].metric(design.marke(design.OK, "Stärken"), z[risiken.GUT])
+    c[1].metric(design.marke(design.WARNUNG, "Risiken"), z[risiken.SCHLECHT])
+    c[2].metric(design.marke(design.NEUTRAL, "neutral"), z[risiken.NEUTRAL])
+    c[3].metric(design.marke(design.OFFEN, "offen/unbekannt"), z[risiken.UNBEKANNT])
     nur = st.multiselect(
         "Anzeigen",
         ["gut", "schlecht", "neutral", "unbekannt"],
         default=["gut", "schlecht", "unbekannt"],
-        format_func=lambda b: f"{risiken.SYMBOL[b]} {b}",
+        format_func=lambda b: design.zeichen(risiken.ANZEIGE[b], b),
         placeholder="Bitte auswählen",
     )
     for kat in risiken.KATEGORIEN:
@@ -414,7 +446,7 @@ def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
         ):
             for x in sorted(eintraege, key=lambda e: ["schlecht", "unbekannt", "neutral", "gut"].index(e.bewertung)):
                 # Texte stammen teils aus Dokumenten (untrusted): kein HTML
-                st.markdown(f"{risiken.SYMBOL[x.bewertung]} {x.text}")
+                st.markdown(design.marke(risiken.ANZEIGE[x.bewertung], x.text))
                 st.caption(f"Quelle: {x.quelle}")
     if not funde:
         st.caption(
@@ -477,7 +509,11 @@ def marktwert_laden(pid: int | None) -> marktwert.MarktwertEingaben:
 def datenqualitaet_box(prop: Property, A) -> None:  # noqa: ANN001
     """Datenqualität (Roadmap #8): Pflichtfelder mit Belegstatus, Konflikte, kritische Lücken."""
     q = datenqualitaet.bewerten(prop, A.fin)
-    titel = "✅ Entscheidungsreif" if q.entscheidungsreif else f"⚠️ {len(q.kritische_luecken)} kritische Lücke(n)"
+    titel = (
+        design.marke(design.OK, "entscheidungsreif")
+        if q.entscheidungsreif
+        else design.marke(design.WARNUNG, f"{len(q.kritische_luecken)} kritische Lücke(n)")
+    )
     with st.expander(
         f"Datenqualität {pct(q.quote, 0)} · {titel}" + (f" · {len(q.konflikte)} Konflikt(e)" if q.konflikte else ""),
         expanded=not q.entscheidungsreif,
@@ -486,7 +522,7 @@ def datenqualitaet_box(prop: Property, A) -> None:  # noqa: ANN001
             pd.DataFrame(
                 [
                     {
-                        "": datenqualitaet.SYMBOL[f.status],
+                        "": design.zeichen(datenqualitaet.ANZEIGE[f.status]),
                         "Feld": f.bezeichnung,
                         "kritisch": "ja" if f.kritisch else "",
                         "Status": f.status,
@@ -501,9 +537,9 @@ def datenqualitaet_box(prop: Property, A) -> None:  # noqa: ANN001
         for k in q.konflikte:
             st.warning("Widerspruch: " + k, icon=":material/compare_arrows:")
         for h in q.hinweise:
-            st.caption("ℹ️ " + h)
+            st.caption(":material/info: " + h)
         st.caption(
-            "✅ belegt · 🟡 angenommen (bestätigen lassen) · ❌ fehlt · ⚠️ widersprüchlich. "
+            "✓ belegt · ~ angenommen (bestätigen lassen) · ✗ fehlt · ! widersprüchlich. "
             "Kritische Felder zählen doppelt; ohne sie keine belastbare Kaufentscheidung."
         )
 
@@ -652,7 +688,7 @@ def kalkulation_abschnitt(docs: list[dict]) -> None:
                     "Deine Kalkulation": f(z.art, z.deine),
                     "Tool": f(z.art, z.tool) if z.tool is not None else "unbekannt",
                     "Abweichung": abweichung_text(z),
-                    "": "⚠️ abweichend" if z.auffaellig else ("✓ gleich" if z.tool is not None else "❔ offen"),
+                    "": "! abweichend" if z.auffaellig else ("✓ gleich" if z.tool is not None else "? offen"),
                     "Zelle": z.zelle,
                 }
                 for z in zeilen

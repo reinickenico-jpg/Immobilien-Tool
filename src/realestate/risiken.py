@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from . import grundbuch, wegunterlagen
+from . import design, grundbuch, wegunterlagen
 from . import regionalstatistik as rs
 from .config import load_defaults, ziele
 from .finance import FinanceResult
@@ -32,7 +32,7 @@ HINWEIS_SANIERUNGSGEBIET = (
 )
 
 GUT, NEUTRAL, SCHLECHT, UNBEKANNT = "gut", "neutral", "schlecht", "unbekannt"
-SYMBOL = {GUT: "✅", NEUTRAL: "➖", SCHLECHT: "⚠️", UNBEKANNT: "❔"}
+ANZEIGE = {GUT: design.OK, NEUTRAL: design.NEUTRAL, SCHLECHT: design.WARNUNG, UNBEKANNT: design.OFFEN}
 KATEGORIEN = [
     "Objekt & Zustand",
     "Energie & Heizung",

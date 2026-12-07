@@ -19,7 +19,7 @@ import io
 from dataclasses import dataclass, field
 from datetime import date
 
-from . import __version__
+from . import __version__, design
 from .config import load_defaults, model_version
 from .datenqualitaet import Qualitaet
 from .datenqualitaet import bewerten as qualitaet_bewerten
@@ -30,12 +30,18 @@ from .weg import WegAuswertung
 
 NEIN, GESPERRT, VERHANDELN, FREIGABE = "nein", "gesperrt", "verhandeln", "freigabe"
 TITEL = {
-    NEIN: "⛔ Nicht kaufen – Ausschlusskriterium erfüllt",
-    GESPERRT: "🔒 Kauf-Freigabe gesperrt – kritische Daten fehlen",
-    VERHANDELN: "🟠 Nur mit Preisnachlass",
-    FREIGABE: "✅ Freigabe unter Vorbehalt der Due Diligence",
+    NEIN: "Nicht kaufen – Ausschlusskriterium erfüllt",
+    GESPERRT: "Kauf-Freigabe gesperrt – kritische Daten fehlen",
+    VERHANDELN: "Nur mit Preisnachlass",
+    FREIGABE: "Freigabe unter Vorbehalt der Due Diligence",
 }
 EINHEITEN = ("eur", "pct", "num", "text")
+# Ausschlusskriterium greift / greift nicht / nicht prüfbar (Textzeichen, auch für Excel und PDF)
+AUSSCHLUSS_TEXT = {
+    True: design.zeichen(design.RISIKO, "greift"),
+    False: design.zeichen(design.OK, "nein"),
+    None: design.zeichen(design.OFFEN, "nicht prüfbar"),
+}
 
 
 def _cfg() -> dict:
@@ -194,7 +200,7 @@ def memorandum_zeilen(a: FullAnalysis, e: Entscheidung) -> list[Zeile]:
     add(s, "CF nach Steuern / Monat", t.cf_nach_steuern_monat, "eur", 2)
     add(s, "DSCR vor Rücklagen", f.dscr_vor, "num", 2)
     for k in e.ausschluesse:
-        symbol = "⛔ greift" if k.erfuellt else "✅ nein" if k.erfuellt is False else "❔ nicht prüfbar"
+        symbol = AUSSCHLUSS_TEXT[k.erfuellt]
         txt("Ausschlusskriterien", k.name, f"{symbol} – {k.detail}")
     for r in e.risiken:
         txt("Risiken", "Risiko", r)
@@ -322,6 +328,8 @@ _PDF_ERSATZ = {
     "→": "->",
     "²": "2",
     "⛔": "[!]",
+    "✗": "[!]",
+    "✓": "[ok]",
     "✅": "[ok]",
     "❔": "[?]",
     "🔒": "",

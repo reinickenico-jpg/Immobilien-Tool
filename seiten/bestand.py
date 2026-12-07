@@ -160,7 +160,7 @@ def page_portfolio() -> None:
                             "Gruppe": x.gruppe,
                             "Anteil": pct(x.anteil, 0),
                             "Bezug": x.basis,
-                            "Bewertung": "⚠️ Klumpen" if x.kritisch else "✓ unkritisch",
+                            "Bewertung": "! Klumpen" if x.kritisch else "✓ unkritisch",
                         }
                         for x in pf.klumpen
                     ]
@@ -223,9 +223,9 @@ def page_portfolio() -> None:
         st.caption("Der Kandidat wird mit dem Darlehen aus den aktuellen Annahmen gerechnet (Bank offen).")
 
     for h in pf.hinweise:
-        st.caption("ℹ️ " + h)
+        st.caption(":material/info: " + h)
     for h in [h for h in (kw.mit.hinweise if kw else []) if h not in pf.hinweise]:
-        st.caption("ℹ️ Mit Kauf: " + h)
+        st.caption(":material/info: Mit Kauf: " + h)
 
     st.subheader("Fristen nach dem Kauf")
     st.caption("Termine für das aktuell geladene Objekt (Nebenkostenabrechnung, Zinsbindung, Spekulationsfrist …).")

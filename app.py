@@ -33,8 +33,8 @@ from seiten.verwaltung import page_bank, page_broker, page_checklists, page_help
 from realestate import design, fokus  # noqa: E402
 
 st.set_page_config(
-    page_title="Immobilien | Investment Workspace",
-    page_icon="🏠",
+    page_title="Immobilien-Tool",
+    page_icon=":material/home:",
     layout="wide",
     initial_sidebar_state="auto",  # Desktop offen, Handy eingeklappt (sonst verdeckt sie den Inhalt)
 )
@@ -99,10 +99,4 @@ if ss.get("_fokus_letzte_seite") != navigation.title:
 
 leiste = st.sidebar.container()  # Platz direkt unter der Navigation, gefüllt nach der Seite
 navigation.run()
-seitenleiste(leiste)
-
-st.divider()
-
-st.caption(
-    "Keine Gewähr. Dieses Tool ersetzt keine Rechts-, Steuer- oder Finanzberatung. Steuer- und Rechtsparameter vor Nutzung prüfen."
-)
+seitenleiste(leiste, navigation.title)

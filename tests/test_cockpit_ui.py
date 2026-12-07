@@ -27,7 +27,7 @@ def app_mit_beispielen(tmp_path, monkeypatch):  # noqa: ANN001, ANN201
 def test_dashboard_karten_filter_und_status(app_mit_beispielen):
     at, db = app_mit_beispielen
     assert at.metric[0].value == "5"
-    assert any("Beispieldaten" in c.value for c in at.caption)
+    assert any("Beispieldaten" in m.value for m in at.markdown)  # einmal oben gekennzeichnet
     # Filter „nur Favoriten“ → zwei Beispielobjekte
     at.toggle(key="ck_fav").set_value(True).run()
     assert not at.exception

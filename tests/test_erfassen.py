@@ -29,10 +29,10 @@ def _erfassen(tmp_path, monkeypatch) -> AppTest:  # noqa: ANN001
 def test_vier_wege_statt_sieben(tmp_path, monkeypatch):
     at = _erfassen(tmp_path, monkeypatch)
     assert [t.label for t in at.tabs][:4] == [
-        "🔗 Link & Dateien",
-        "📋 Text einfügen",
-        "🤖 KI über claude.ai (kostenlos)",
-        "💾 Laden & Neu",
+        ":material/link: Link & Dateien",
+        ":material/content_paste: Text einfügen",
+        ":material/smart_toy: KI über claude.ai (kostenlos)",
+        ":material/folder_open: Laden & Neu",
     ]
 
 
@@ -66,5 +66,5 @@ def test_ein_link_mit_fortschritt_und_objekt(tmp_path, monkeypatch):
 
 def test_wege_in_hilfe_beschrieben():
     hilfe = (Path(__file__).resolve().parents[1] / "HILFE.md").read_text(encoding="utf-8")
-    for weg in ("🔗 Link & Dateien", "📋 Text einfügen", "🤖 KI über claude.ai", "💾 Laden & Neu"):
+    for weg in ("Link & Dateien", "Text einfügen", "KI über claude.ai", "Laden & Neu"):
         assert f"| {weg} |" in hilfe, weg

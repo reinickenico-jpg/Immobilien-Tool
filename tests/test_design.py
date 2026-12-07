@@ -97,3 +97,42 @@ def test_oberflaeche_ohne_englische_standardtexte():
     assert not ohne, f"Mehrfachauswahl ohne deutschen Platzhalter: {ohne}"
     cfg = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
     assert cfg["client"]["toolbarMode"] == "viewer"
+
+
+# --- Statuszeichen statt Emojis -------------------------------------------------------------
+
+# Emoji-Bereiche; schlichte Textzeichen (✓ ✗ ↳ ↻ → …) sind erlaubt
+_EMOJI = re.compile("[\U0001f300-\U0001faff☀-⛿⬀-⯿️ℹ⏩-⏺✅❌❓-❗➕-➗]")
+
+
+def _ohne_pdf_ersatz(text: str) -> str:
+    # die Ersetzungstabelle für alte PDF-Texte darf Emojis als Schlüssel enthalten
+    return re.sub(r"_PDF_ERSATZ = \{.*?\n\}", "", text, flags=re.S)
+
+
+def test_oberflaeche_ohne_emojis():
+    """Emojis lassen die Oberfläche generiert wirken; Zustände laufen über design.STATUS."""
+    root = Path(__file__).resolve().parents[1]
+    dateien = [
+        root / "app.py",
+        *sorted((root / "seiten").glob("*.py")),
+        *sorted((root / "src/realestate").glob("*.py")),
+    ]
+    funde = [
+        f"{d.name}:{i}: {zeile.strip()[:80]}"
+        for d in dateien
+        for i, zeile in enumerate(_ohne_pdf_ersatz(d.read_text(encoding="utf-8")).splitlines(), 1)
+        if _EMOJI.search(zeile)
+    ]
+    assert not funde, "Emojis gefunden – design.marke()/design.zeichen() nutzen:\n" + "\n".join(funde)
+
+
+def test_statuszeichen_markdown_und_text():
+    assert design.marke(design.OK, "belegt") == ":green[:material/check_circle:] belegt"
+    assert design.zeichen(design.RISIKO, "fehlt") == "✗ fehlt"
+    assert design.marke(design.OFFEN) == ":gray[:material/help:]"
+    # jede Status-Zuordnung der Fachmodule zeigt auf einen bekannten Status
+    from realestate import cockpit, datenqualitaet, risiken, scoring
+
+    for zuordnung in (cockpit.PRIO_STATUS, datenqualitaet.ANZEIGE, risiken.ANZEIGE, scoring.AMPEL_STATUS):
+        assert set(zuordnung.values()) <= set(design.STATUS)

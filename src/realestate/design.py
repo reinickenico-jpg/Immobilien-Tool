@@ -77,6 +77,42 @@ WORKSPACE_ICONS: dict[str, str] = {
 }
 
 
+# --- Statuszeichen ---------------------------------------------------------------------------
+# Eine Stelle für alle Zustände (CLAUDE.md: Statusfarben nur für Zustände, immer mit Text oder Symbol).
+# Keine Emojis: Im Fließtext ein farbiges Linien-Icon (Streamlit-Markdown), in Tabellen, Auswahllisten und Exporten
+# ein schlichtes Textzeichen, weil dort kein Markdown dargestellt wird.
+
+
+@dataclass(frozen=True)
+class Status:
+    farbe: str  # Streamlit-Markdown-Farbe (passt sich hell/dunkel an)
+    icon: str  # Material-Symbol
+    zeichen: str  # Textzeichen für Tabellen und Exporte
+
+
+OK, KNAPP, WARNUNG, RISIKO, OFFEN, NEUTRAL, INFO = "ok", "knapp", "warnung", "risiko", "offen", "neutral", "info"
+STATUS: dict[str, Status] = {
+    OK: Status("green", ":material/check_circle:", "✓"),
+    KNAPP: Status("yellow", ":material/error:", "~"),
+    WARNUNG: Status("orange", ":material/warning:", "!"),
+    RISIKO: Status("red", ":material/cancel:", "✗"),
+    OFFEN: Status("gray", ":material/help:", "?"),
+    NEUTRAL: Status("gray", ":material/remove:", "–"),
+    INFO: Status("blue", ":material/info:", "i"),
+}
+
+
+def marke(status: str, text: str = "") -> str:
+    """Farbiges Icon (plus Text) für st.markdown, Überschriften und Beschriftungen."""
+    s = STATUS[status]
+    return f":{s.farbe}[{s.icon}]" + (f" {text}" if text else "")
+
+
+def zeichen(status: str, text: str = "") -> str:
+    """Textzeichen (plus Text) für Tabellen, Auswahllisten und Exporte."""
+    return STATUS[status].zeichen + (f" {text}" if text else "")
+
+
 def unterreiter() -> list[str]:
     return [u for liste in WORKSPACE.values() for u in liste]
 
@@ -121,24 +157,39 @@ def kontrast(a: str, b: str) -> float:
 CSS = """
 <style>
 .block-container {max-width: 1800px; padding-top: 1.5rem; padding-bottom: 3rem;}
+/* Kennzahlen: Zahl groß und kräftig, Beschriftung klein und gedämpft; Fläche statt Rahmen (ruhiger) */
 [data-testid="stMetric"] {
-    border: 1px solid rgba(128,128,128,.24);
-    border-radius: .5rem; padding: .8rem 1rem;
+    background: rgba(128,128,128,.07);
+    border-radius: .5rem; padding: .75rem 1rem;
 }
-[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: clamp(1.2rem, 1.7vw, 2.1rem);}
+[data-testid="stMetricValue"] {
+    font-variant-numeric: tabular-nums; font-weight: 600; font-size: clamp(1.3rem, 1.9vw, 2.2rem);
+}
+[data-testid="stMetricLabel"] {opacity: .78;}
 /* Werte nie mit „…“ abschneiden (Roadmap #23): lieber umbrechen */
 [data-testid="stMetricValue"], [data-testid="stMetricValue"] *,
 [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
     overflow: visible !important; text-overflow: clip !important; white-space: normal !important;
 }
 [data-testid="stMetricLabel"] p {overflow-wrap: anywhere; hyphens: auto;}
-[data-testid="stMetricLabel"] {font-weight: 500;}
 .stButton button, .stDownloadButton button {min-height: 2.5rem;}
 /* Knopftexte umbrechen statt „…“ (z. B. „Exposé importieren“ bei 1024 px) */
 .stButton button *, .stDownloadButton button *, [data-testid="stPageLink"] * {
     white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
 }
 [data-testid="stDataFrame"] {font-variant-numeric: tabular-nums;}
+/* Auswahl-Etiketten (Mehrfachauswahl) dezent statt Akzentfarbe – die bleibt Hauptaktionen vorbehalten */
+[data-testid="stMultiSelectTagsContainer"] [data-tag] {
+    background-color: rgba(128,128,128,.16) !important; color: inherit !important;
+}
+[data-testid="stMultiSelectTagsContainer"] [data-tag] * {color: inherit !important;}
+/* Tabellen in Markdown (z. B. Objektkarten) über die volle Breite, leere Kopfzeile ausblenden */
+[data-testid="stMarkdownContainer"] table {width: 100%;}
+[data-testid="stMarkdownContainer"] thead:not(:has(th:not(:empty))) {display: none;}
+/* Beschriftungen von Haken (z. B. Aufgaben) umbrechen statt mit „…“ abschneiden */
+[data-testid="stCheckbox"] label * {white-space: normal !important; overflow: visible !important; text-overflow: clip !important;}
+/* Versionszeile unten in der Seitenleiste nicht abschneiden */
+[data-testid="stSidebarUserContent"] {padding-bottom: 3rem;}
 h1, h2, h3 {letter-spacing: -.015em;}
 /* Tastaturbedienung: Fokus immer sichtbar */
 a:focus-visible, button:focus-visible, [role="tab"]:focus-visible, [role="radio"]:focus-visible {
@@ -148,6 +199,14 @@ a:focus-visible, button:focus-visible, [role="tab"]:focus-visible, [role="radio"
     .block-container {padding: 1.25rem 1rem 3rem;}
     /* lange deutsche Seitentitel („Investmentrechner“) nicht mitten im Wort umbrechen */
     h1 {font-size: 2rem !important; overflow-wrap: normal; word-break: normal;}
+    /* Kennzahlen zwei nebeneinander statt vier untereinander (spart den ganzen ersten Bildschirm) */
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) {
+        flex-direction: row !important; flex-wrap: wrap !important; gap: .5rem !important;
+    }
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) > [data-testid="stColumn"] {
+        flex: 1 1 calc(50% - .5rem) !important; min-width: calc(50% - .5rem) !important; width: auto !important;
+    }
+    [data-testid="stMetric"] {padding: .6rem .75rem;}
 }
 </style>
 """

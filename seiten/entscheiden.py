@@ -10,6 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from realestate import (
+    design,
     entscheidung,
     ki,
     komitee,
@@ -26,6 +27,7 @@ from seiten.basis import (
     SEITEN_OBJ,
     datenqualitaet_box,
     db,
+    kein_objekt,
     objekt_kontext,
     objekt_kopf,
     risiko_punkte,
@@ -36,7 +38,7 @@ from seiten.basis import (
 def page_decision() -> None:
     """Entscheidungsdashboard (Roadmap #21): Schnellcheck/Expertenmodus, Kauf-Freigabe, Memorandum."""
     if not ss.prop:
-        st.info("Bitte zuerst ein Objekt erfassen oder laden.")
+        kein_objekt("Entscheidung")
         return
     prop = ss.prop
     kontext = objekt_kontext(ss.pid)
@@ -81,7 +83,7 @@ def page_decision() -> None:
         st.markdown("**Größte Risiken**")
         risk = e.risiken if modus == "Expertenmodus" else e.risiken[:3]
         for x in risk:
-            st.markdown(f"- ⚠️ {x}")
+            st.markdown(design.marke(design.WARNUNG, x))
         if not risk:
             st.caption("Keine automatisch erkannten Risiken – Besichtigung und Unterlagen bleiben nötig.")
     if modus == "Expertenmodus":
@@ -91,11 +93,7 @@ def page_decision() -> None:
                 [
                     {
                         "Kriterium": k.name,
-                        "Ergebnis": "⛔ greift"
-                        if k.erfuellt
-                        else "✅ nein"
-                        if k.erfuellt is False
-                        else "❔ nicht prüfbar",
+                        "Ergebnis": entscheidung.AUSSCHLUSS_TEXT[k.erfuellt],
                         "Detail": k.detail,
                     }
                     for k in e.ausschluesse
@@ -115,16 +113,18 @@ def page_decision() -> None:
     c = st.columns(2)
     name = "".join(ch if ch.isalnum() or ch in "-_ " else "_" for ch in prop.name).strip() or "Objekt"
     c[0].download_button(
-        "⬇️ Memorandum (PDF)",
+        "Memorandum (PDF)",
         entscheidung.memorandum_pdf(A, e),
         file_name=f"Memorandum_{name}.pdf",
         mime="application/pdf",
+        icon=":material/download:",
     )
     c[1].download_button(
-        "⬇️ Memorandum (Excel)",
+        "Memorandum (Excel)",
         entscheidung.memorandum_excel(A, e),
         file_name=f"Memorandum_{name}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        icon=":material/download:",
     )
     st.caption(
         "Gleiche Zahlen wie in der Analyse (eine Rechenfunktion). Modellrechnung – keine Anlage-, Steuer- oder "
@@ -182,7 +182,7 @@ def komitee_abschnitt(prop: Property, e) -> None:  # noqa: ANN001
     for w in erg.widersprueche:
         st.warning("Widerspruch: " + w)
     for h in erg.hinweise:
-        st.caption("ℹ️ " + h)
+        st.caption(":material/info: " + h)
     if erg.fehlende_rollen:
         st.caption("Ohne Antwort: " + ", ".join(erg.fehlende_rollen))
     st.dataframe(

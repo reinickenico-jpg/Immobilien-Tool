@@ -16,6 +16,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from . import design
 from .config import load_defaults
 from .finance import FinanceResult, analyze, annuity_payment, solve_monotone
 from .models import Assumptions, Property, RentType, Unit
@@ -248,7 +249,7 @@ class Eintrag:
 
 
 PRIO_TEXT = {0: "überfällig", 1: "heute", 2: "diese Woche", 3: "später", 4: "ohne Frist"}
-PRIO_SYMBOL = {0: "🔴", 1: "🟠", 2: "🟡", 3: "⚪", 4: "⚪"}
+PRIO_STATUS = {0: design.RISIKO, 1: design.WARNUNG, 2: design.KNAPP, 3: design.OFFEN, 4: design.OFFEN}
 
 
 def _prio(datum: str | None, heute: date) -> int:
@@ -304,6 +305,52 @@ def pflicht_unterlagen(prop: Property, akte: Akte | None = None) -> list[str]:
     if ist_wohnungseigentum(prop, akte):
         liste += c.get("wohnungseigentum", [])
     return liste
+
+
+# Vergleich: welche Richtung „besser“ ist (True = größer ist besser)
+BESSER_GROESSER = {
+    "Kaufpreis": False,
+    "Preis €/m²": False,
+    "Bruttorendite": True,
+    "Faktor": False,
+    "CF vor St./M": True,
+    "CF nach St./M": True,
+    "DSCR": True,
+    "Break-even-Preis": True,
+    "Nettovermögen Ende Prognose": True,
+    "Bewertung (1–5)": True,
+}
+
+
+def bestwerte(werte: dict[str, dict[str, float | None]]) -> dict[str, set[str]]:
+    """Je Kennzahl die Objekte mit dem besten Wert. Fehlende Werte zählen nie mit; sind alle bekannten Werte gleich
+    oder ist nur ein Wert bekannt, wird nichts hervorgehoben (sonst wäre die Markierung ohne Aussage)."""
+    ergebnis: dict[str, set[str]] = {}
+    for zeile, je_objekt in werte.items():
+        bekannt = {o: w for o, w in je_objekt.items() if w is not None}
+        if len(bekannt) < 2 or len(set(bekannt.values())) < 2 or zeile not in BESSER_GROESSER:
+            continue
+        ziel = (max if BESSER_GROESSER[zeile] else min)(bekannt.values())
+        ergebnis[zeile] = {o for o, w in bekannt.items() if w == ziel}
+    return ergebnis
+
+
+def kurzname(name: str) -> str:
+    """Anzeigename ohne „BEISPIEL – “ (Beispieldaten werden einmal oben gekennzeichnet statt in jeder Zeile)."""
+    return name.removeprefix(BEISPIEL_PRAEFIX)
+
+
+def unterlagen_matrix(eintraege: list[tuple[str, list[str], list[str]]]) -> tuple[list[str], dict[str, dict[str, str]]]:
+    """Objekte × Pflichtunterlagen. ``eintraege``: (Name, Pflichtliste, fehlende). Zelle: „✗“ fehlt, „✓“ liegt vor,
+    leer = für dieses Objekt nicht verlangt. Spalten in der Reihenfolge der Konfiguration."""
+    spalten: list[str] = []
+    for _, pflicht, _ in eintraege:
+        spalten += [u for u in pflicht if u not in spalten]
+    zeilen = {
+        name: {u: ("✗" if u in fehlend else "✓") if u in pflicht else "" for u in spalten}
+        for name, pflicht, fehlend in eintraege
+    }
+    return spalten, zeilen
 
 
 def fehlende_unterlagen(prop: Property, dokumente: list[dict], akte: Akte | None = None) -> list[str]:
