@@ -18,6 +18,7 @@ from realestate import (
     design,
     household,
     ki,
+    kreisraster,
     marktdaten,
     marktwert,
     montecarlo,
@@ -699,7 +700,7 @@ def page_analysis() -> None:
             kaufpreisangebot_abschnitt()
     if (box := slot.get("Lage")) is not None:
         with box:
-            location_tab(prop)
+            location_tab(prop, f.kaufpreisfaktor)
     if (box := slot.get("Mietvergleich")) is not None:
         with box:
             rent_tab(prop)
@@ -1795,7 +1796,93 @@ def zensus_panel(prop: Property) -> None:
     )
 
 
-def standort_abschnitt(prop: Property) -> None:
+KREISRASTER_KEY = "kreisraster"  # lokale Kreistabelle aus dem importierten PDF (nie ins Repository)
+
+
+def kreisraster_laden() -> kreisraster.KreisRaster | None:
+    return kreisraster.KreisRaster.aus_dict(db.kv_get(KREISRASTER_KEY))
+
+
+def kreisraster_import() -> None:
+    """PDF mit Kreistabelle hochladen und lokal ablegen."""
+    up = st.file_uploader("PDF mit Kreistabelle (bleibt lokal)", type=["pdf"], key="kreisraster_pdf")
+    if up is not None and st.button("Kreistabelle übernehmen", key="kreisraster_uebernehmen"):
+        try:
+            r = kreisraster.aus_pdf(up.getvalue(), up.name)
+        except kreisraster.FormatFehler as exc:
+            st.error(str(exc))
+            return
+        db.kv_set(KREISRASTER_KEY, r.als_dict())
+        st.success(f"{len(r.werte)} Kreise aus „{up.name}“ übernommen.")
+        st.rerun()
+
+
+def kreisraster_panel(
+    prop: Property, e: standort.StandortEingaben, key: str | None, faktor: float | None
+) -> tuple[kreisraster.KreisWert | None, str | None]:
+    """Kreis-Prognose 2045 aus dem importierten PDF; gibt den bestätigten Kreis und die Quellenangabe zurück."""
+    st.markdown("**Bevölkerungsprognose 2045 des Kreises (BBSR, aus PDF)**")
+    st.caption(design.marke(design.INFO, kreisraster.hinweis_direkte_quelle()))
+    r = kreisraster_laden()
+    if r is None:
+        st.caption(
+            "Noch keine Kreistabelle importiert. Ein PDF mit der Tabelle „Alle 400 Kreise“ (z. B. das Begleit-PDF "
+            "„Wo 2045 noch jemand wohnt“) hochladen – es wird nur lokal gespeichert."
+        )
+        kreisraster_import()
+        return None, None
+    quelle = kreisraster.quelle(r)
+    bestaetigt = r.finden(e.kreis_raster)
+    abg = db.marktdaten_get(marktdaten.cache_key(prop.adresse, prop.plz, prop.ort, prop.lat, prop.lon))
+    ags = ((json.loads(abg).get("gemeinde") or {}).get("ags")) if abg else None
+    vorschlag = bestaetigt or kreisraster.vorschlag(r, prop.bundesland, prop.ort, ags)
+    laender = r.bundeslaender()
+    bl_start = (vorschlag.bundesland if vorschlag else prop.bundesland) or laender[0]
+    c1, c2, c3 = st.columns([2, 3, 1], vertical_alignment="bottom")
+    bl = c1.selectbox(
+        "Bundesland", laender, index=laender.index(bl_start) if bl_start in laender else 0, key=f"kr_bl_{ss.pid}"
+    )
+    kreise = r.kreise(bl)
+    namen = [k.name for k in kreise]
+    idx = namen.index(vorschlag.name) if vorschlag and vorschlag.bundesland == bl else None
+    wahl = c2.selectbox("Kreis", namen, index=idx, placeholder="Kreis wählen", key=f"kr_kreis_{ss.pid}")
+    neu = next((k for k in kreise if k.name == wahl), None)
+    if c3.button("Bestätigen", key=f"kr_ok_{ss.pid}", disabled=not key or neu is None or neu == bestaetigt):
+        db.kv_set(key, {**e.model_dump(), "kreis_raster": neu.schluessel})
+        st.rerun()
+    if bestaetigt is None:
+        st.caption(
+            ("Vorschlag aus dem Ort – " if vorschlag else "")
+            + "Kreis prüfen und bestätigen; erst dann zählt die Prognose in der Standortbewertung."
+            + ("" if key else " Objekt zuerst speichern.")
+        )
+    k = bestaetigt or neu
+    if k is not None:
+        m = st.columns(3)
+        m[0].metric(
+            f"Bevölkerung bis 2045 · Note {k.zukunft_note}",
+            pct(k.bevoelkerung_2045, 1),
+            help="gegenüber 2022, BBSR-Raumordnungsprognose 2045 (Kreisdurchschnitt)",
+        )
+        m[1].metric(
+            f"Kreis-Ø Jahresmieten · Note {k.preis_note}",
+            num(k.jahresmieten, 1),
+            help="Angebots-Kaufpreis geteilt durch Jahres-Angebotsmiete, Kreisdurchschnitt (kommerzielle "
+            "Angebotsdaten laut PDF) – nur zur Orientierung, fließt nicht in die Bewertung ein",
+        )
+        m[2].metric("Kreis-Ø Bruttorendite", pct(k.brutto, 1), help="Angebotsdaten laut PDF, vor Kosten")
+        if vergleich := kreisraster.faktor_vergleich(faktor, k):
+            st.caption(vergleich + ". Kreisdurchschnitte – im selben Kreis liegen sehr unterschiedliche Lagen.")
+    st.caption(f"Quelle: {quelle}. Importiert am {date.fromisoformat(r.importiert):%d.%m.%Y}.")
+    with st.expander("Kreistabelle ersetzen oder entfernen"):
+        kreisraster_import()
+        if st.button("Kreistabelle entfernen", key="kreisraster_entfernen"):
+            db.kv_set(KREISRASTER_KEY, None)
+            st.rerun()
+    return bestaetigt, quelle if bestaetigt else None
+
+
+def standort_abschnitt(prop: Property, faktor: float | None = None) -> None:
     """Roadmap #13: Makro-, Mikro-, Zukunftsscore (Logik in realestate.standort)."""
     st.markdown("#### Standortbewertung: Makro, Mikro, Zukunft")
     key = f"standort:{ss.pid}" if ss.pid else None
@@ -1823,12 +1910,15 @@ def standort_abschnitt(prop: Property) -> None:
                 werte[f] = v if kenn else None
                 quellen[f] = c2.text_input("Quelle", e.quellen.get(f, ""), key=f"sq_{f}", placeholder="Quelle, Stand")
             if st.form_submit_button("Speichern", disabled=not key):
-                e = standort.StandortEingaben(**werte, quellen={k: v for k, v in quellen.items() if v.strip()})
+                e = standort.StandortEingaben(
+                    **werte, quellen={k: v for k, v in quellen.items() if v.strip()}, kreis_raster=e.kreis_raster
+                )
                 db.kv_set(key, e.model_dump())
                 st.rerun()
         if not key:
             st.caption("Objekt zuerst speichern, dann lassen sich die Angaben ablegen.")
-    s = standort.bewerten(prop, abg, daten, e, zensus_lage(prop))
+    kreis, kreis_quelle = kreisraster_panel(prop, e, key, faktor)
+    s = standort.bewerten(prop, abg, daten, e, zensus_lage(prop), kreis, kreis_quelle)
     k = st.columns(4)
     for spalte, t in zip(k, (s.makro, s.mikro, s.zukunft), strict=False):
         spalte.metric(
@@ -1872,9 +1962,9 @@ def standort_abschnitt(prop: Property) -> None:
     st.divider()
 
 
-def location_tab(prop: Property) -> None:
+def location_tab(prop: Property, faktor: float | None = None) -> None:
     live_panel(prop)
-    standort_abschnitt(prop)
+    standort_abschnitt(prop, faktor)
     c1, c2 = st.columns([3, 2])
     with c1:
         st.markdown("**Lage-Score (0–100)** – jede Teilwertung begründen; ohne Adresse nur vorläufig.")

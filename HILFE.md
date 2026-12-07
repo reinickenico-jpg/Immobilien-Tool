@@ -541,7 +541,7 @@ Unter **Analyse → Lage** bewertet das Tool den Standort in drei Teilen, je 0�
 |---|---|---|
 | Makrolage | Einwohnerentwicklung 5 Jahre (30), Arbeitslosenquote (25), Leerstandsquote (30), Marktliquidität (Wiederverkauf) (15) | Live-Abgleich, Regionalstatistik, Zensus 2022, KI-Recherche, eigene Angaben |
 | Mikrolage | ÖPNV (Haltestelle, Bahnhof) (25), Versorgung (Supermarkt, Arzt, Apotheke, Krankenhaus) (20), Kita und Schule (15), Grün und Spielplatz (10), Störfaktoren (Spielhalle, Casino, Wettbüro, Rotlicht) (15), Lärm (20), Hochwasser/Starkregen (20), Mietniveau Umfeld vs. Region (Zensus) (20), Leerstand im Umfeld (Zensus) (15) | OpenStreetMap, Zensus 2022, eigene Angaben |
-| Zukunft | Einwohnerentwicklung 10 Jahre (40), Bevölkerungsprognose (30), Neubau-Konkurrenz (30) | Live-Abgleich, Regionalstatistik, eigene Angaben |
+| Zukunft | Einwohnerentwicklung 10 Jahre (40), Bevölkerungsprognose (30), Neubau-Konkurrenz (30) | Live-Abgleich, Regionalstatistik, Kreistabelle aus PDF (BBSR-Prognose 2045), eigene Angaben |
 
 - **Gesamt** = 40 % Makro + 40 % Mikro + 20 % Zukunft – nur wenn alle drei berechenbar sind.
 - **Abdeckung:** Ein Teilscore entsteht nur, wenn mindestens 50 % des Gewichts mit Daten belegt sind. Fehlende
@@ -624,6 +624,42 @@ hat deine eigene Einschätzung Vorrang.
 Erscheint „Antwort nicht lesbar“, steht die Kopfzeile der Antwort in der Meldung – bitte melden, dann wird das
 Einlesen angepasst. Weitere Tabellen lassen sich in `config/defaults.json → marktdaten.genesis_tabellen` eintragen
 (Code, Wertmerkmal, Ebene). Daten: © Statistische Ämter des Bundes und der Länder, dl-de/by-2-0.
+
+### Bevölkerungsprognose 2045 des Kreises (aus PDF, Sekundärquelle)
+
+> **Direkte Quelle wäre besser.** Die Werte stammen aus der **BBSR-Raumordnungsprognose 2045** (Bundesinstitut für
+> Bau-, Stadt- und Raumforschung, Kreisdaten). Das BBSR bietet sie auf seiner Website bisher nur als Karten (PDF) und
+> interaktive Anwendung an, nicht als Tabelle zum Herunterladen (Stand 07.12.2026). Bis eine direkte Quelle
+> eingebunden ist, liest das Tool die Kreistabelle aus einem PDF, das du selbst bereitstellst. Werte im Zweifel beim
+> BBSR oder in INKAR (inkar.de) gegenprüfen.
+
+**So geht's:**
+1. *Analyse → Lage → Standortbewertung*: unter **Bevölkerungsprognose 2045 des Kreises** das PDF hochladen, z. B.
+   das Begleit-PDF „Wo 2045 noch jemand wohnt“ (immocation) mit dem Anhang „Alle 400 Kreise“, und auf
+   **Kreistabelle übernehmen** klicken. Das Tool liest nur die Tabellenzeilen (ohne KI, lokal) und prüft, dass je
+   Bundesland so viele Kreise erkannt wurden wie im PDF angegeben. Das PDF und die Tabelle bleiben in deiner lokalen
+   Datenbank und kommen nie ins Repository.
+2. **Kreis wählen und bestätigen.** Das Tool schlägt den Kreis nur vor, wenn er aus Ort, Bundesland und
+   Gemeindeschlüssel eindeutig folgt (z. B. „Augsburg“: Stadt oder Landkreis entscheidet der Gemeindeschlüssel).
+   Erst nach **Bestätigen** zählt die Prognose in der Standortbewertung.
+
+**Was davon in die Bewertung eingeht:** nur die Bevölkerungsentwicklung bis 2045 gegenüber 2022 (amtliche
+BBSR-Prognose) als Indikator *Zukunft → Bevölkerungsprognose*, solange du keine eigene Einschätzung einträgst:
+
+| Bevölkerung bis 2045 | Note im PDF | Punkte |
+|---|---|---|
+| über +5 % | A (wächst deutlich) | voll |
+| 0 bis +5 % | B (wächst) | 80 % |
+| 0 bis −5 % | C (schrumpft leicht) | 50 % |
+| unter −5 % | D (schrumpft deutlich) | 20 % |
+
+**Nur zur Orientierung angezeigt:** Kreisdurchschnitt der Jahresmieten (Angebots-Kaufpreis geteilt durch
+Jahres-Angebotsmiete), Bruttorendite und die Preis-Note des PDFs – mit dem Vergleich zum Kaufpreisfaktor deines
+Objekts. Diese Werte beruhen auf kommerziellen Angebotsdaten (laut PDF ImmoMetrica), sind Kreisdurchschnitte und
+fließen **nicht** in die Bewertung ein: Im selben Kreis liegen sehr unterschiedliche Lagen.
+
+Unter **Kreistabelle ersetzen oder entfernen** lädst du eine neuere Fassung hoch oder löschst die Tabelle. Grenzwerte:
+`config/defaults.json → standort.schwellen.bevoelkerungsprognose_2045` und `kreisraster`.
 
 ## Verkauf und ETF-Vergleich (lohnt sich das wirklich?)
 

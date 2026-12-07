@@ -186,3 +186,13 @@ def test_workspace_bereiche_in_hilfe():
         zeilen = [z for z in HILFE.splitlines() if z.startswith(f"| {bereich} |")]
         # Zeile der Workspace-Tabelle: Bereich und alle seine Reiter (Übersicht steht auch in der Seitentabelle)
         assert any(all(r in z.split("|", 2)[2] for r in reiter) for z in zeilen), f"Bereich {bereich} unvollständig"
+
+
+def test_kreisprognose_schwellen_in_hilfe():
+    stufen = load_defaults()["standort"]["schwellen"]["bevoelkerungsprognose_2045"]
+    punkte = [f"{p * 100:.0f} %" if p < 1 else "voll" for _, p in stufen]
+    grenzen = [_pct(g).replace("-", "−") for g, _ in stufen[:3]]
+    assert f"| über +{grenzen[0]} | A (wächst deutlich) | {punkte[0]} |" in HILFE
+    assert f"| 0 bis +{grenzen[0]} | B (wächst) | {punkte[1]} |" in HILFE
+    assert f"| 0 bis {grenzen[2]} | C (schrumpft leicht) | {punkte[2]} |" in HILFE
+    assert f"| unter {grenzen[2]} | D (schrumpft deutlich) | {punkte[3]} |" in HILFE
