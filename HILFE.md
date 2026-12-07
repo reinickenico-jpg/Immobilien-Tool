@@ -202,7 +202,7 @@ oben) und **neue Preis-Meldungen** als Link direkt zur passenden Seite. Ist kein
 | Analyse | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
 | Portfolio | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Kaufwirkung, Fristen nach dem Kauf |
 | Portfolio | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung, Investitionsübersicht für die Bank, Bankangebote vergleichen |
-| Verwaltung | Einstellungen | Steuerprofil, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Fokus-Modus (Seiten ausblenden), Beispieldaten, externe Anbindungen, Sicherung und Wiederherstellung, Neuberechnung |
+| Verwaltung | Einstellungen | Steuerprofil, Ampel-Grenzwerte, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Fokus-Modus (Seiten ausblenden), Beispieldaten, externe Anbindungen, Sicherung und Wiederherstellung, Neuberechnung |
 | Verwaltung | Hilfe | Diese Anleitung |
 
 **Jede Funktion gibt es nur an einem Ort.** Früher standen einige Bereiche doppelt unter *Prozess & Aufgaben*.
@@ -920,6 +920,24 @@ Was das Tool mit der Antwort macht:
 
 **Ampel** (siehe *Zeichen und Farben*): grün Ziel erreicht · gelb knapp · orange Prüfbereich · rot verfehlt · grau
 Daten fehlen. In der Analyse steht das Zeichen an der Beschriftung der Kennzahl, in Tabellen als Textzeichen vor dem Wert.
+
+### Ampel-Grenzwerte selbst festlegen
+
+Unter **Einstellungen → Ampel-Grenzwerte** trägst du je Kennzahl ein, ab welchem Wert sie **grün**, **gelb** oder
+**orange** ist – darunter ist sie rot. Prozentwerte gibst du in % ein (10 = 10 %), den Cashflow in € pro Monat.
+
+| Kennzahl | grün ab | gelb ab | orange ab (darunter rot) |
+|---|---|---|---|
+| Bruttorendite | bevorzugte Rendite | Mindestrendite | untere Prüfgrenze |
+| DSCR vor Rücklagen | DSCR-Ziel | knapp | Prüfbereich |
+
+- Bei **Bruttorendite** und **DSCR** legen die Grenzen zugleich die **Zielkriterien** fest (Urteil, Verhandlung,
+  Risiken) – Ampel und Urteil laufen so nie auseinander.
+- Die Reihenfolge muss grün ≥ gelb ≥ orange sein, sonst lässt sich nicht speichern. Leere Felder werden nicht als 0
+  gespeichert.
+- Die Grenzen gelten für alle Objekte und werden nur lokal gespeichert. Ist etwas anders als im Standard, steht dort
+  „eigene Grenzwerte aktiv“, und Berichte und Memorandum vermerken „eigene Ampel-Grenzwerte“.
+- **Auf Standardwerte zurücksetzen** holt die Werte aus `config/defaults.json` zurück.
 
 ## Datenqualität
 

@@ -8,7 +8,7 @@ import json
 from datetime import date
 
 from . import __version__
-from .config import model_version
+from .config import model_version, regelstand
 from .formatting import eur, num, pct, qm
 from .pipeline import FullAnalysis
 from .scoring import LAGE_KRITERIEN
@@ -25,7 +25,7 @@ def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str
     L += [
         f"# Immobilienanalyse: {p.name}",
         "",
-        f"*Erstellt am {date.today():%d.%m.%Y} · App {__version__} · Modell {model_version()} · "
+        f"*Erstellt am {date.today():%d.%m.%Y} · App {__version__} · {regelstand()} · "
         "keine Steuer-, Rechts- oder Anlageberatung*",
         "",
     ]

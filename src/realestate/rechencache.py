@@ -17,7 +17,7 @@ from dataclasses import asdict, is_dataclass
 from functools import lru_cache
 from typing import Any
 
-from .config import load_defaults
+from .config import eigene_ampel, load_defaults
 from .models import Assumptions, Property
 from .pipeline import FullAnalysis, run
 
@@ -38,9 +38,14 @@ def _text(wert: Any) -> str:
 
 
 @lru_cache(maxsize=1)
-def _regeln() -> str:
+def _standardregeln() -> str:
     """Fingerabdruck der Rechenregeln (gleiche Lebensdauer wie der Konfigurations-Cache in ``load_defaults``)."""
     return hashlib.sha256(_text(load_defaults()).encode("utf-8")).hexdigest()
+
+
+def _regeln() -> str:
+    """Standardregeln plus eigene Ampel-Grenzwerte (sie ändern Urteil und Ampeln, also auch den Schlüssel)."""
+    return _standardregeln() + _text(eigene_ampel())
 
 
 def schluessel(prop: Property, ass: Assumptions, **kwargs: Any) -> str:

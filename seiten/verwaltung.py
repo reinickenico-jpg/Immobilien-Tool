@@ -24,7 +24,12 @@ from realestate import (
     regionalstatistik,
 )
 from realestate.config import (
+    AMPEL_STUFEN,
     ROOT,
+    ampel_als_tabelle,
+    ampel_aus_tabelle,
+    ampel_pruefen,
+    eigene_ampel,
     grest_table,
     load_defaults,
     model_version,
@@ -38,7 +43,9 @@ from realestate.pipeline import run
 from realestate.report import bank_summary
 from realestate.tax import gesamtsteuer, grenzsteuersatz, zve_schaetzung
 from seiten.basis import (
+    AMPEL_KEY,
     SEITEN_OBJ,
+    ampel_laden,
     bankangebote_abschnitt,
     beispieldaten_knopf,
     db,
@@ -215,7 +222,8 @@ def page_settings() -> None:
     st.dataframe(
         pd.DataFrame([{"Bundesland": k, "Satz": pct(v, 1)} for k, v in grest_table().items()]), hide_index=True
     )
-    st.caption("Anpassen in config/defaults.json. Dort auch Zielwerte, Ampel-Schwellen und Standardannahmen.")
+    st.caption("Anpassen in config/defaults.json. Dort auch Standardannahmen und die Standard-Ampelgrenzen.")
+    ampel_abschnitt()
     st.subheader("KI")
     st.caption(
         "Kostenlos: Auslese und Recherche über dein Claude-Abo auf claude.ai (Auftragstext kopieren, Antwort einfügen). "
@@ -293,6 +301,46 @@ def page_settings() -> None:
     beispieldaten_abschnitt()
     anbindungen_abschnitt()
     daten_abschnitt()
+
+
+def ampel_abschnitt() -> None:
+    """Eigene Ampel-Grenzwerte (wie die Ampel-Tabelle der immocation-Excel) – lokal gespeichert, Standard jederzeit."""
+    st.subheader("Ampel-Grenzwerte")
+    st.caption(
+        "Ab welchem Wert eine Kennzahl grün, gelb oder orange ist; darunter rot. Bruttorendite und DSCR legen zugleich "
+        "die Zielkriterien fest (grün = bevorzugt bzw. DSCR-Ziel, gelb = Mindestrendite, orange = untere Prüfgrenze). "
+        "Gilt für alle Objekte; Berichte vermerken eigene Grenzwerte."
+    )
+    eigene = eigene_ampel()
+    if eigene:
+        st.markdown(design.marke(design.KNAPP, f"eigene Grenzwerte aktiv ({len(eigene)} Kennzahl(en))"))
+    spalten = {"gruen": "grün ab", "gelb": "gelb ab", "rot": "orange ab (darunter rot)"}
+    tabelle = st.data_editor(
+        pd.DataFrame(ampel_als_tabelle()),
+        hide_index=True,
+        disabled=["kennzahl", "einheit"],
+        column_order=["kennzahl", "einheit", *AMPEL_STUFEN],
+        column_config={
+            "kennzahl": st.column_config.TextColumn("Kennzahl"),
+            "einheit": st.column_config.TextColumn("Einheit"),
+            **{s: st.column_config.NumberColumn(t, format="%.2f") for s, t in spalten.items()},
+        },
+        key="ampel_editor",
+    )
+    werte = ampel_aus_tabelle(tabelle.to_dict("records"))
+    fehler = ampel_pruefen(werte)
+    for f in fehler:
+        st.error(f)
+    c1, c2 = st.columns(2)
+    if c1.button("Grenzwerte speichern", type="primary", disabled=bool(fehler), key="ampel_speichern"):
+        db.kv_set(AMPEL_KEY, werte)
+        ampel_laden()
+        st.success("Gespeichert (lokale Datenbank). Ampeln und Urteil rechnen ab sofort mit diesen Grenzen.")
+    if c2.button("Auf Standardwerte zurücksetzen", disabled=not eigene, key="ampel_standard"):
+        db.kv_set(AMPEL_KEY, None)
+        ampel_laden()
+        st.session_state.pop("ampel_editor", None)
+        st.rerun()
 
 
 def fokus_abschnitt() -> None:

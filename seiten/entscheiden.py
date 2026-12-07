@@ -16,7 +16,7 @@ from realestate import (
     komitee,
 )
 from realestate.config import (
-    model_version,
+    regelstand,
 )
 from realestate.formatting import eur, pct
 from realestate.models import (
@@ -70,7 +70,7 @@ def page_decision() -> None:
     c[0].metric("Marktwert Mitte", eur(m.band_mitte, 0) if m.band_mitte is not None else "unbekannt")
     c[1].metric("IST-Bruttorendite", pct(f.bruttorendite))
     c[2].metric("CF nach Steuern / Monat", eur(A.tax.cf_nach_steuern_monat, 0))
-    st.caption(f"Datenqualität {pct(e.qualitaet.quote, 0)} · Modell {model_version()}")
+    st.caption(f"Datenqualität {pct(e.qualitaet.quote, 0)} · {regelstand()}")
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("**Nächste Schritte**")
