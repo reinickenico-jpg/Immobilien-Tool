@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.14.0] – 2026-12-07
+
 ### Neu
 - **Bevölkerungsprognose 2045 je Kreis** unter *Analyse → Lage*: Kreistabelle aus einem selbst hochgeladenen PDF
   (z. B. immocation „Wo 2045 noch jemand wohnt“, Anhang „Alle 400 Kreise“) lokal einlesen, Kreis wählen und
@@ -19,7 +21,6 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Haushalt & Vermögen** auf der Seite *Bankgespräch* als Tabellen mit **Stichtag** (Hinweis ab 90 Tagen),
   **Kommentar** je Position und **verpfändet** bei Vermögen; neu „davon frei (nicht verpfändet)“, auch in der
   Investitionsübersicht für die Bank.
-
 - **Lücken zur immocation-Excel geschlossen** (nur, wo das Tool es nicht schon besser löst):
   - Zins, Tilgung und einmalige Sondertilgung **je Jahr und Darlehen** ändern (Seitenleiste → *Änderungen je
     Jahr*), wirkt auf Prognose, Tilgungsplan und Risikosimulation.
