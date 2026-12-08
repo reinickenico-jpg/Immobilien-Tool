@@ -15,6 +15,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ### Geändert
 - **Modell-Version 1.9.1:** neuer Abschnitt `steuer.tarif_fortgeltung` in `config/defaults.json`, Stand-Datum
   Einkommensteuertarif 08.12.2026. Die Rechenergebnisse ändern sich nicht.
+- Interner Umbau der Seite *Analyse*: jeder Bereich (Übersicht, Cashflow, Steuern …) steht in einer eigenen
+  Funktion. Bedienung und Ergebnisse bleiben gleich.
 
 ## [0.14.0] – 2026-12-07
 
