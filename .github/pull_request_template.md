@@ -6,7 +6,7 @@
 
 ## Tests
 - [ ] `ruff check .` und `ruff format --check .` grün
-- [ ] `python -m pytest` grün
+- [ ] `python -m pytest --cov` grün (Testabdeckung nicht unter der Untergrenze)
 - [ ] Neues/geändertes Verhalten durch Tests abgesichert
 - [ ] Oberfläche (falls betroffen) in der laufenden App geprüft
 

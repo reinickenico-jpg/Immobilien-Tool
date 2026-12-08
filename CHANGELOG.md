@@ -17,6 +17,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Einkommensteuertarif 08.12.2026. Die Rechenergebnisse ändern sich nicht.
 - Interner Umbau der Seite *Analyse*: jeder Bereich (Übersicht, Cashflow, Steuern …) steht in einer eigenen
   Funktion. Bedienung und Ergebnisse bleiben gleich.
+- Der GitHub-Check „Tests“ misst jetzt die Testabdeckung (`python -m pytest --cov`, neu: `pytest-cov`) und schlägt
+  unter 88 % fehl (aktuell 89,6 %). Neue Oberflächentests für Portfolio mit Bestand, Preisüberwachung,
+  Aufgaben, Suchprofil, Besichtigungsprotokoll und KI-Komitee.
 
 ### Entfernt
 - Ungenutztes Modul `geocode.py`; die Adresssuche läuft seit Langem über `marktdaten.py`.

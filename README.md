@@ -46,8 +46,11 @@ Prüfungen (wie im GitHub-Check „Tests“):
 ```bash
 ruff check .
 ruff format --check .
-python -m pytest
+python -m pytest --cov
 ```
+
+`--cov` misst die Testabdeckung von `src/realestate` und `seiten`. Der Check schlägt fehl, wenn sie unter die
+Untergrenze `fail_under` in `pyproject.toml` fällt. Die Liste zeigt je Datei die Zeilen, die kein Test erreicht.
 
 ## Funktionen
 
