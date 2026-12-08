@@ -57,7 +57,7 @@ from realestate.stress import (
     special_levy_impact,
     vacancy_stress,
 )
-from realestate.tax import grenzsteuersatz, zve_schaetzung
+from realestate.tax import grenzsteuersatz, tarif_hinweis, zve_schaetzung
 from seiten.basis import (
     JA_NEIN_REV,
     SEITEN_OBJ,
@@ -535,6 +535,8 @@ def page_analysis() -> None:
             bank_sicht_abschnitt(prop, A)
     if (box := slot.get("Steuern")) is not None:
         with box:
+            if hinweis := tarif_hinweis(ass.tax.tarifjahr):
+                st.markdown(design.marke(design.KNAPP, f"Tarifjahr {ass.tax.tarifjahr}: {hinweis}"))
             c1, c2 = st.columns(2)
             with c1:
                 st.dataframe(

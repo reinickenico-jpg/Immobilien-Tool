@@ -1185,6 +1185,12 @@ eine Warnung. Alle drei Monate prüft eine geplante Claude-Aufgabe das Repositor
 Einkommensteuertarif, AfA, Mietrecht, Checklisten) und auf neue amtliche Daten (z. B. neue Zensus-Ergebnisse);
 Anpassungen kommen als Pull Request, den du prüfst und mergst.
 
+**Tarifjahr 2027:** Unter *Einstellungen → Steuerprofil* kannst du 2027 wählen. Die Einkommensteuerreform 2027
+(Grundfreibetrag 12.564 €, neue Spitzensteuerstufe) ist bisher nur ein Regierungsentwurf und noch nicht verkündet.
+Bis zur Verkündung gilt der Tarif 2026 weiter, deshalb rechnet das Tool für 2027 mit dem Tarif 2026. Das steht
+als Hinweis beim Tarifjahr und im Bereich *Steuern* der Analyse. Sobald das Gesetz verkündet ist, kommen die neuen
+Werte per Pull Request.
+
 **Gibt es neuere Lagedaten als den Zensus 2022?** Der Zensus ist eine Vollerhebung, die nur etwa alle zehn Jahre
 stattfindet (nächster voraussichtlich 2031). Kleinräumige amtliche Mieten im 100-m-Raster gibt es daher nur für 2022.
 Jährlich aktualisiert, aber nur je Gemeinde bzw. Kreis, sind z. B. Einwohner (Wikidata/Statistikämter),

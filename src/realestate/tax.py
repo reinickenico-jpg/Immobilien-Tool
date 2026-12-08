@@ -1,6 +1,7 @@
 """Steuerliche Vereinfachungsrechnung (keine Steuerberatung).
 
-Enthält den Einkommensteuertarif nach § 32a EStG (Modellstand 2025/2026),
+Enthält den Einkommensteuertarif nach § 32a EStG (Modellstand 2025/2026; 2027 nach geltendem Recht = 2026,
+solange die Reform nicht verkündet ist),
 Solidaritätszuschlag mit Freigrenze/Milderungszone, Kirchensteuer, AfA,
 das steuerliche Ergebnis aus Vermietung und die Steuerwirkung –
 vereinfacht (konstanter Grenzsteuersatz) oder progressiv (Differenzrechnung
@@ -12,6 +13,7 @@ from __future__ import annotations
 import math
 from dataclasses import asdict, dataclass, field
 
+from .config import load_defaults
 from .finance import FinanceResult
 from .models import Property, TaxProfile
 
@@ -50,9 +52,31 @@ TARIFE: dict[int, dict[str, float]] = {
 }
 
 
+def _fortgeltung() -> dict[int, dict]:
+    raw = load_defaults().get("steuer", {}).get("tarif_fortgeltung", {})
+    return {int(k): v for k, v in raw.items() if not k.startswith("_")}
+
+
+def tarifjahre() -> list[int]:
+    """Wählbare Tarifjahre: verkündete Tarife plus Jahre, für die der Vorjahrestarif fortgilt."""
+    return sorted(set(TARIFE) | set(_fortgeltung()))
+
+
+def tarif_hinweis(year: int) -> str | None:
+    """Hinweis, wenn für das Jahr kein eigener Tarif hinterlegt ist (nie still einen anderen Tarif nehmen)."""
+    if year in TARIFE:
+        return None
+    if f := _fortgeltung().get(year):
+        return str(f.get("hinweis") or f"Gerechnet mit dem Tarif {f['gilt']}.")
+    ersatz = max(TARIFE) if year > max(TARIFE) else min(TARIFE)
+    return f"Für {year} ist kein Tarif hinterlegt – gerechnet mit dem Tarif {ersatz}."
+
+
 def _tarif(year: int) -> dict[str, float]:
     if year in TARIFE:
         return TARIFE[year]
+    if f := _fortgeltung().get(year):
+        return TARIFE[int(f["gilt"])]
     return TARIFE[max(TARIFE)] if year > max(TARIFE) else TARIFE[min(TARIFE)]
 
 
