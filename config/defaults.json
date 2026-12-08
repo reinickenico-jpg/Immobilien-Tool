@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.9.0",
+  "model_version": "1.9.1",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -52,7 +52,14 @@
     "kirchensteuer_satz": 0.08,
     "kirchensteuerpflichtig": true,
     "gesetzlich_versichert": true,
-    "tarifjahr": 2026
+    "tarifjahr": 2026,
+    "tarif_fortgeltung": {
+      "_hinweis": "Tarifjahre ohne verkündeten Tarif: es gilt der Tarif des genannten Jahres weiter (geltendes Recht bis zur Verkündung). Nach Verkündung Tarif in tax.TARIFE eintragen und Eintrag hier löschen.",
+      "2027": {
+        "gilt": 2026,
+        "hinweis": "Einkommensteuerreformgesetz 2027 noch nicht verkündet (Stand 08.12.2026, Regierungsentwurf) – gerechnet mit dem Tarif 2026."
+      }
+    }
   },
   "ziele": {
     "bruttorendite_min": 0.09,
@@ -90,7 +97,7 @@
   },
   "parameter_stand": {
     "Grunderwerbsteuer": "2026-12-02",
-    "Einkommensteuertarif": "2026-12-02",
+    "Einkommensteuertarif": "2026-12-08",
     "AfA-Sätze": "2026-12-02",
     "Mietrecht (Kappung, Fristen)": "2026-12-02",
     "Checklisten": "2026-12-02",

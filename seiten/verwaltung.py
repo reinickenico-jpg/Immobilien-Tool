@@ -41,7 +41,7 @@ from realestate.models import (
 )
 from realestate.pipeline import run
 from realestate.report import bank_summary
-from realestate.tax import gesamtsteuer, grenzsteuersatz, zve_schaetzung
+from realestate.tax import gesamtsteuer, grenzsteuersatz, tarif_hinweis, tarifjahre, zve_schaetzung
 from seiten.basis import (
     AMPEL_KEY,
     SEITEN_OBJ,
@@ -233,7 +233,12 @@ def page_settings() -> None:
         st.slider("Vereinfachter kombinierter Grenzsteuersatz %", 0.0, 50.0, p.grenzsteuersatz_vereinfacht * 100, 0.5)
         / 100
     )
-    p.tarifjahr = st.selectbox("Tarifjahr", [2025, 2026], index=1 if p.tarifjahr >= 2026 else 0)
+    jahre = tarifjahre()
+    p.tarifjahr = st.selectbox(
+        "Tarifjahr", jahre, index=jahre.index(p.tarifjahr) if p.tarifjahr in jahre else len(jahre) - 1
+    )
+    if hinweis := tarif_hinweis(p.tarifjahr):
+        st.markdown(design.marke(design.KNAPP, hinweis))
     zve = zve_schaetzung(p)
     if zve is not None:
         st.info(
