@@ -33,14 +33,21 @@ from realestate.config import (
     load_defaults,
     ziele,
 )
-from realestate.finance import TILGUNGSMODI, aenderungen_aus_zeilen, empfohlene_ruecklage_qm, operating_costs
+from realestate.finance import (
+    TILGUNGSMODI,
+    FinanceResult,
+    OperatingCosts,
+    aenderungen_aus_zeilen,
+    empfohlene_ruecklage_qm,
+    operating_costs,
+)
 from realestate.formatting import eur, num, pct, qm
 from realestate.models import (
     Assumptions,
     DarlehensAenderung,
     Property,
 )
-from realestate.pipeline import run
+from realestate.pipeline import FullAnalysis, run
 from realestate.rentcompare import (
     Comparable,
     comparable_stats,
@@ -57,7 +64,7 @@ from realestate.stress import (
     special_levy_impact,
     vacancy_stress,
 )
-from realestate.tax import grenzsteuersatz, tarif_hinweis, zve_schaetzung
+from realestate.tax import TaxResult, grenzsteuersatz, tarif_hinweis, zve_schaetzung
 from seiten.basis import (
     JA_NEIN_REV,
     SEITEN_OBJ,
@@ -366,512 +373,588 @@ def page_analysis() -> None:
     slot = workspace_slots()
     if (box := slot.get("Übersicht")) is not None:
         with box:
-            datenqualitaet_box(prop, A)
-            c1, c2 = st.columns(2)
-            with c1:
-                st.markdown("**Risiken & Hinweise**")
-                for r in A.risiken or ["Keine automatisch erkannten Risiken – manuelle Prüfung bleibt nötig."]:
-                    st.markdown(design.marke(design.WARNUNG, r))
-                if A.befunde:
-                    st.markdown("**Plausibilitätsprüfung**")
-                    for x in A.befunde:
-                        stufe = {"fehler": design.RISIKO, "warnung": design.WARNUNG, "info": design.INFO}[x["schwere"]]
-                        st.markdown(design.marke(stufe, f"**{x['feld']}**: {x['text']}"))
-            with c2:
-                objekt_fakten(prop)
-                st.markdown("**Einheiten**")
-                st.dataframe(
-                    pd.DataFrame(
-                        [
-                            {
-                                "Einheit": u.bezeichnung,
-                                "Typ": u.typ.value,
-                                "m²": u.wohnflaeche,
-                                "vermietet": JA_NEIN_REV[u.vermietet],
-                                "IST": u.ist_miete,
-                                "Art": u.mietart.value,
-                                "€/m²": (u.ist_kaltmiete / u.wohnflaeche)
-                                if u.ist_kaltmiete and u.wohnflaeche
-                                else None,
-                                "SOLL": u.soll_miete,
-                            }
-                            for u in prop.units
-                        ]
-                    ),
-                    width="stretch",
-                    hide_index=True,
-                )
-                with st.expander("Annahmen & Warnungen"):
-                    for w in sorted(set(f.warnungen + t.warnungen + A.projection.get("warnungen", []))):
-                        st.markdown(f"- {w}")
+            bereich_uebersicht(A, f, prop, t)
     if (box := slot.get("Stärken & Risiken")) is not None:
         with box:
-            staerken_risiken_tab(prop, A)
+            bereich_staerken_und_risiken(A, prop)
     if (box := slot.get("Cashflow")) is not None:
         with box:
-            if f.miete.R is not None and f.rate is not None and b.F is not None:
-                st.plotly_chart(
-                    charts.cashflow_waterfall(
-                        f.miete.R, f.miete.R - f.effektive_miete, b.H - b.W, b.W, b.M, b.U, b.S, b.F, f.rate
-                    ),
-                    width="stretch",
-                )
-            rows = [
-                ("IST-Kaltmiete R", f.miete.R),
-                ("Mietausfallreserve", -(f.miete.R - f.effektive_miete) if f.effektive_miete is not None else None),
-                ("Effektive Miete", f.effektive_miete),
-                ("Nicht umlagef. Hausgeld ohne Rücklage (H−W)", -(b.H - b.W)),
-                ("WEG-Zuführung W" + ("" if b.W_bekannt else " (teilw. illustrativ)"), -b.W),
-                ("Mietverwaltung M", -b.M),
-                ("Leerstandskosten U", -b.U),
-                ("Sonstige Kosten", -b.S),
-                ("Private Rücklage F", -b.F if b.F is not None else None),
-                ("Rate A", -f.rate if f.rate is not None else None),
-                ("CF vor Steuern", f.cf_vor_steuern_monat),
-                ("Steuerwirkung (Ø Monat)", t.steuerwirkung_jahr / 12 if t.steuerwirkung_jahr is not None else None),
-                ("CF nach Steuern", t.cf_nach_steuern_monat),
-                ("NOI", f.noi_monat),
-                ("Operativer Überschuss nach Rücklagen", f.operativer_ueberschuss_nach_ruecklagen),
-            ]
-            st.dataframe(
-                pd.DataFrame(
-                    [{"Position": k, "Monat": eur(v), "Jahr": eur(v * 12 if v is not None else None)} for k, v in rows]
-                ),
-                width="stretch",
-                hide_index=True,
-            )
-            st.caption(
-                f"Hausgeld gesamt: {eur(b.hausgeld_gesamt)} / Monat · Status Hausgeldaufteilung: {b.hausgeld_status}. "
-                "W ist in H enthalten und wird nicht doppelt abgezogen."
-            )
+            bereich_cashflow(b, f, t)
     if (box := slot.get("Finanzierung")) is not None:
         with box:
-            k = f.kosten
-            c1, c2 = st.columns(2)
-            with c1:
-                st.markdown("**Erwerbskosten**")
-                st.dataframe(
-                    pd.DataFrame(
-                        [
-                            {"Position": "Kaufpreis", "Betrag": eur(k.kaufpreis)},
-                            {"Position": f"Grunderwerbsteuer ({pct(k.grest_quote)})", "Betrag": eur(k.grest)},
-                            {"Position": "Notar/Grundbuch (Schätzung)", "Betrag": eur(k.notar_grundbuch)},
-                            {"Position": f"Provision ({k.provision_status})", "Betrag": eur(k.provision)},
-                            {"Position": "Weitere Erwerbskosten", "Betrag": eur(k.weitere)},
-                            {"Position": "Gesamte Erwerbskosten K", "Betrag": eur(k.gesamt)},
-                            {"Position": "Renovierung (gesonderter Bedarf)", "Betrag": eur(f.renovierung)},
-                            {"Position": "Darlehen L (Hauptdarlehen)", "Betrag": eur(f.darlehen)},
-                            {"Position": "Finanzierungsquote L/P", "Betrag": pct(f.finanzierungsquote)},
-                            {"Position": "Erwerbseigenkapital", "Betrag": eur(f.eigenkapital)},
-                        ]
-                    ),
-                    hide_index=True,
-                    width="stretch",
-                )
-                st.caption(
-                    "Finanzierung von Kaufpreis plus tatsächlichen Nebenkosten – keine 110-%-Obergrenze, keine pauschalen 10 %."
-                )
-            with c2:
-                st.markdown("**Darlehen**")
-                st.dataframe(
-                    pd.DataFrame(
-                        [
-                            {"Kennzahl": "Monatsrate gesamt", "Wert": eur(f.rate)},
-                            {"Kennzahl": "Zinsen Jahr 1 (tatsächlich)", "Wert": eur(f.zinsen_jahr1)},
-                            {"Kennzahl": "Tilgung Jahr 1", "Wert": eur(f.tilgung_jahr1)},
-                            {
-                                "Kennzahl": f"Restschuld nach {ass.financing.zinsbindung_jahre} J.",
-                                "Wert": eur(f.restschuld_zinsbindung),
-                            },
-                            {
-                                "Kennzahl": "Volltilgung nach",
-                                "Wert": f"{f.volltilgung_monat / 12:.1f} Jahren".replace(".", ",")
-                                if f.volltilgung_monat
-                                else "> 60 Jahre / nie",
-                            },
-                            {
-                                "Kennzahl": "Max. Anschlusszins für CF vor St. = 0",
-                                "Wert": pct(A.projection.get("kennzahlen", {}).get("max_anschlusszins_cf0")),
-                            },
-                            {
-                                "Kennzahl": f"Gleiche Rate nach Zinsbindung bis Zins (bei "
-                                f"{pct(ass.financing.anschluss_tilgung, 1)} Tilgung)",
-                                "Wert": pct(A.projection.get("kennzahlen", {}).get("zins_gleiche_rate")),
-                            },
-                            {
-                                "Kennzahl": "Jeder Prozentpunkt mehr Anschlusszins kostet",
-                                "Wert": (
-                                    eur(A.projection["kennzahlen"]["mehrkosten_je_prozent_monat"], 0) + " / Monat"
-                                    if A.projection.get("kennzahlen", {}).get("mehrkosten_je_prozent_monat") is not None
-                                    else "–"
-                                ),
-                            },
-                            {"Kennzahl": "Debt Yield", "Wert": pct(f.debt_yield)},
-                        ]
-                    ),
-                    hide_index=True,
-                    width="stretch",
-                )
-            rows = A.projection.get("zeilen", [])
-            if rows:
-                st.plotly_chart(charts.amortization_chart(rows), width="stretch")
-                with st.expander("Tilgungsplan (jährlich)"):
-                    st.dataframe(
-                        pd.DataFrame(
-                            [
-                                {
-                                    "Jahr": r["kalenderjahr"],
-                                    "Zinssatz": pct(r["zinssatz"]),
-                                    "Zinsen": eur(r["zinsen"]),
-                                    "Tilgung": eur(r["tilgung"]),
-                                    "Restschuld": eur(r["restschuld"]),
-                                }
-                                for r in rows
-                            ]
-                        ),
-                        hide_index=True,
-                        width="stretch",
-                    )
-            bank_sicht_abschnitt(prop, A)
+            bereich_finanzierung(A, ass, f, prop)
     if (box := slot.get("Steuern")) is not None:
         with box:
-            if hinweis := tarif_hinweis(ass.tax.tarifjahr):
-                st.markdown(design.marke(design.KNAPP, f"Tarifjahr {ass.tax.tarifjahr}: {hinweis}"))
-            c1, c2 = st.columns(2)
-            with c1:
-                st.dataframe(
-                    pd.DataFrame(
-                        [
-                            {"Position": "Mieteinnahmen (ohne pauschalen Mietausfall)", "Jahr 1": eur(t.mieteinnahmen)},
-                            {"Position": "− Zinsen (tatsächlich)", "Jahr 1": eur(t.zinsen)},
-                            {
-                                "Position": f"− AfA {pct(t.afa_satz, 1)} auf {eur(t.afa_basis, 0)}",
-                                "Jahr 1": eur(t.afa_jahr),
-                            },
-                            {"Position": "− laufende Eigentümerkosten (H−W)", "Jahr 1": eur(t.laufende_kosten)},
-                            {"Position": "− Verwaltung", "Jahr 1": eur(t.verwaltung)},
-                            {"Position": "− Leerstandskosten", "Jahr 1": eur(t.leerstandskosten)},
-                            {"Position": "− sonstige Kosten", "Jahr 1": eur(t.sonstige)},
-                            {"Position": "− Erhaltungsaufwand sofort", "Jahr 1": eur(t.erhaltungsaufwand_sofort)},
-                            {"Position": "= Steuerergebnis V+V", "Jahr 1": eur(t.steuerergebnis)},
-                            {"Position": f"Steuerwirkung ({t.methode})", "Jahr 1": eur(t.steuerwirkung_jahr)},
-                            {"Position": "CF nach Steuern / Monat", "Jahr 1": eur(t.cf_nach_steuern_monat)},
-                        ]
-                    ),
-                    hide_index=True,
-                    width="stretch",
-                )
-                st.caption(
-                    t.afa_hinweis
-                    + ". Tilgung, WEG-Zuführung, private Rücklage und Mietausfallreserve sind nicht sofort abziehbar."
-                )
-            with c2:
-                st.markdown("**Steuersatz-Szenarien**")
-                st.dataframe(
-                    pd.DataFrame(
-                        [
-                            {
-                                "Steuersatz": pct(s["steuersatz"], 1),
-                                "Steuerwirkung p.a.": eur(s["steuerwirkung_jahr"]),
-                                "CF nach Steuern/Monat": eur(s["cf_nach_monat"]),
-                            }
-                            for s in t.szenarien
-                        ]
-                    ),
-                    hide_index=True,
-                    width="stretch",
-                )
-                if t.progressiv:
-                    pr = t.progressiv
-                    st.markdown("**Progressive Vergleichsrechnung** (mit/ohne Vermietung)")
-                    st.dataframe(
-                        pd.DataFrame(
-                            [
-                                {
-                                    "": "zvE",
-                                    "ohne Vermietung": eur(pr["zve_ohne"], 0),
-                                    "mit Vermietung": eur(pr["zve_mit"], 0),
-                                },
-                                {
-                                    "": "ESt + Soli + KiSt",
-                                    "ohne Vermietung": eur(pr["steuer_ohne"]),
-                                    "mit Vermietung": eur(pr["steuer_mit"]),
-                                },
-                            ]
-                        ),
-                        hide_index=True,
-                        width="stretch",
-                    )
-                    st.caption(
-                        f"Entlastung: {eur(pr['entlastung'])} · Grenzsteuersatz ca. {pct(pr['grenzsteuersatz'], 1)} · "
-                        f"zvE geschätzt aus Profil (Einstellungen)."
-                    )
-            for w in t.warnungen:
-                st.caption(":material/info: " + w)
-            steuer_spielraum_abschnitt(prop, ass, A)
+            bereich_steuern(A, ass, prop, t)
     if (box := slot.get("Entwicklung über Jahre")) is not None:
         with box:
-            rows = A.projection.get("zeilen", [])
-            if not rows:
-                st.warning("; ".join(A.projection.get("warnungen", [])))
-            else:
-                kz = A.projection["kennzahlen"]
-                c = st.columns(4)
-                c[0].metric(f"Nettovermögen nach {len(rows)} J.", eur(kz["nettovermoegen_ende"], 0))
-                c[1].metric("Kumulierter CF nach Steuern", eur(kz["kum_cf_nach_ende"], 0))
-                c[2].metric("Volltilgung im Jahr", str(kz["volltilgung_jahr"] or f"nach > {len(rows)} J."))
-                c[3].metric(
-                    "Eigenkapitalrendite (IRR)",
-                    pct(kz["eigenkapitalrendite_irr"]) if kz["eigenkapitalrendite_irr"] is not None else "n. def.",
-                    help=kz["irr_hinweis"] or "inkl. Verkauf zum Prognosewert am Ende, ohne Verkaufskosten/Steuer",
-                )
-                vermoegenszuwachs_zeile(kz)
-                hochrechnung_abschnitt(rows, prop.wohnflaeche)
-                c1, c2 = st.columns(2)
-                c1.plotly_chart(charts.projection_wealth(rows), width="stretch")
-                c2.plotly_chart(charts.projection_cashflow(rows), width="stretch")
-                c1.plotly_chart(charts.projection_cumulative(rows), width="stretch")
-                c2.plotly_chart(charts.projection_rent(rows), width="stretch")
-                df = pd.DataFrame(rows)
-                show = df[
-                    [
-                        "kalenderjahr",
-                        "miete_monat",
-                        "noi",
-                        "zinssatz",
-                        "zinsen",
-                        "tilgung",
-                        "restschuld",
-                        "cf_vor_monat",
-                        "steuerergebnis",
-                        "cf_nach_monat",
-                        "wert",
-                        "nettovermoegen",
-                        "dscr",
-                        "ltv",
-                    ]
-                ].copy()
-                show.columns = [
-                    "Jahr",
-                    "Miete/M",
-                    "NOI p.a.",
-                    "Zins",
-                    "Zinsen",
-                    "Tilgung",
-                    "Restschuld",
-                    "CF vor/M",
-                    "Steuerergebnis",
-                    "CF nach/M",
-                    "Wert",
-                    "Nettovermögen",
-                    "DSCR",
-                    "LTV",
-                ]
-                st.dataframe(
-                    show.style.format(
-                        {
-                            c: "{:,.0f}"
-                            for c in [
-                                "NOI p.a.",
-                                "Zinsen",
-                                "Tilgung",
-                                "Restschuld",
-                                "Steuerergebnis",
-                                "Wert",
-                                "Nettovermögen",
-                            ]
-                        }
-                        | {
-                            "Miete/M": "{:,.2f}",
-                            "CF vor/M": "{:,.2f}",
-                            "CF nach/M": "{:,.2f}",
-                            "Zins": "{:.2%}",
-                            "DSCR": "{:.2f}",
-                            "LTV": "{:.0%}",
-                        },
-                        decimal=",",
-                        thousands=".",
-                    ),
-                    width="stretch",
-                    hide_index=True,
-                )
-                st.caption("Annahmen (Miet-, Kosten-, Wertsteigerung, Anschlusszins) sind Szenarien, keine Prognose.")
-                exit_abschnitt(prop, ass, A, rows)
+            bereich_entwicklung_ueber_jahre(A, ass, prop)
     if (box := slot.get("Stresstests")) is not None:
         with box:
-            c1, c2 = st.columns(2)
-            zs = interest_stress(prop, ass)
-            c1.plotly_chart(
-                charts.line_xy(
-                    [r["sollzins"] for r in zs],
-                    {"CF vor Steuern": [r["cf_vor"] for r in zs], "CF nach Steuern": [r["cf_nach"] for r in zs]},
-                    "Zinsstress 2–8 %",
-                    "Sollzins",
-                    "€ / Monat",
-                    x_pct=True,
-                ),
-                width="stretch",
-            )
-            hs = hausgeld_stress(prop, ass)
-            c2.plotly_chart(
-                charts.line_xy(
-                    [r["hausgeld_je_we"] for r in hs],
-                    {"CF vor Steuern": [r["cf_vor"] for r in hs], "CF nach Steuern": [r["cf_nach"] for r in hs]},
-                    "Hausgeld n.u. je WE",
-                    "€ je WE und Monat",
-                    "€ / Monat",
-                ),
-                width="stretch",
-            )
-            rs = rent_change_stress(prop, ass)
-            c1.plotly_chart(
-                charts.line_xy(
-                    [r["mietaenderung"] for r in rs],
-                    {"CF vor Steuern": [r["cf_vor"] for r in rs], "CF nach Steuern": [r["cf_nach"] for r in rs]},
-                    "Mietänderung",
-                    "Änderung IST-Miete",
-                    "€ / Monat",
-                    x_pct=True,
-                ),
-                width="stretch",
-            )
-            g = price_interest_grid(prop, ass)
-            if g["preise"]:
-                c2.plotly_chart(charts.heatmap_grid(g["preise"], g["zinsen"], g["cf"]), width="stretch")
-            st.markdown("**Leerstand einzelner Einheiten**")
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {
-                            "Szenario": r["szenario"],
-                            "CF vor": eur(r["cf_vor"]),
-                            "CF nach": eur(r["cf_nach"]),
-                            "DSCR": num(r["dscr_vor"]),
-                            "Hinweis": r.get("hinweis", ""),
-                        }
-                        for r in vacancy_stress(prop, ass)
-                    ]
-                ),
-                hide_index=True,
-                width="stretch",
-            )
-            st.markdown("**Sonderumlage**")
-            c1, c2, c3 = st.columns(3)
-            betrag = c1.number_input("Anteil des Objekts €", 0.0, value=10000.0, step=1000.0)
-            jahre = c2.number_input("finanziert über Jahre (0 = aus Liquidität)", 0, 30, 10)
-            hyp = c3.checkbox("hypothetisch (kein Beschluss)", True)
-            si = special_levy_impact(prop, ass, betrag, int(jahre), hyp)
-            st.write(
-                f"Einmaliger Liquiditätsbedarf: **{eur(si['einmalig_liquiditaet'])}** · Rate: **{eur(si['monatsrate_finanziert'])}**/Monat · "
-                f"CF vor Steuern danach: **{eur(si['cf_vor_mit_finanzierung'])}** · {si['hinweis']}"
-            )
-            montecarlo_abschnitt(prop, ass, A)
+            bereich_stresstests(A, ass, prop)
     if (box := slot.get("Sanierungsfahrplan")) is not None:
         with box:
-            sanierung_tab(prop, A)
+            bereich_sanierungsfahrplan(A, prop)
     if (box := slot.get("Marktwert")) is not None:
         with box:
-            marktwert_tab(prop, A)
+            bereich_marktwert(A, prop)
     if (box := slot.get("Zielpreise & Verhandlung")) is not None:
         with box:
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {
-                            "Bruttorendite": pct(r["bruttorendite"], 0),
-                            "Zielpreis": eur(r["zielpreis"], 0),
-                            "Abschlag €": eur(r["abschlag_eur"], 0),
-                            "Abschlag %": pct(r["abschlag_pct"], 1),
-                            "CF vor Steuern bei Zielpreis": eur(r["cf_vor"]),
-                        }
-                        for r in A.preise
-                    ]
-                ),
-                hide_index=True,
-                width="stretch",
-            )
-            verhandlung_abschnitt(prop, A)
-            st.markdown("#### Schriftliches Kaufpreisangebot")
-            kaufpreisangebot_abschnitt()
+            bereich_zielpreise_und_verhandlung(A, prop)
     if (box := slot.get("Lage")) is not None:
         with box:
-            location_tab(prop, f.kaufpreisfaktor)
+            bereich_lage(f, prop)
     if (box := slot.get("Mietvergleich")) is not None:
         with box:
-            rent_tab(prop)
+            bereich_mietvergleich(prop)
     if (box := slot.get("Bewertung & Fazit")) is not None:
         with box:
-            st.markdown(f"### {A.bewertung.fazit}")
-            rows = []
-            for kk, vv in A.bewertung.kriterien.items():
-                rows.append({"Kriterium": kk, "Punkte (1–5)": vv, "Begründung": A.bewertung.begruendung.get(kk, "")})
-            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-            st.metric("Durchschnitt (gleich gewichtet)", num(A.bewertung.durchschnitt, 1))
-            with st.expander("Manuelle Bewertung (überschreibt Automatik)"):
-                for kk in A.bewertung.kriterien:
-                    v = st.select_slider(
-                        kk,
-                        options=[0, 1, 2, 3, 4, 5],
-                        value=int(ss.bewertung_manuell.get(kk, 0)),
-                        format_func=lambda x: "automatisch" if x == 0 else str(x),
-                        key=f"man_{kk}",
-                    )
-                    ss.bewertung_manuell[kk] = v
-            st.caption(
-                "Qualitative Bewertung – keine statistisch validierte Prognose. Gute Lage kompensiert keinen negativen Cashflow."
-            )
+            bereich_bewertung_und_fazit(A)
     if (box := slot.get("Export")) is not None:
         with box:
-            vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
-            md = markdown_report(A, vergleich)
-            c = st.columns(4)
-            c[0].download_button("Report (Markdown)", md, file_name=f"{prop.name}.md", icon=":material/download:")
-            c[1].download_button("JSON", json_export(A), file_name=f"{prop.name}.json", icon=":material/download:")
-            c[2].download_button(
-                "Prognose (CSV)", csv_projection(A), file_name=f"{prop.name}_prognose.csv", icon=":material/download:"
-            )
-            label = c[3].text_input("Versions-Label", value=f"Analyse {date.today():%d.%m.%Y}")
-            if st.button("Analyse versioniert speichern", type="primary", icon=":material/save:"):
-                pid = save_current()
-                db.save_analysis(pid, prop, ass, A.to_dict(), label)
-                st.success("Analyse gespeichert (inkl. Modell- und App-Version).")
-            if ss.pid:
-                hist = db.list_analyses(ss.pid)
-                if hist:
-                    st.markdown("**Versionen dieses Objekts**")
-                    st.dataframe(
-                        pd.DataFrame(
-                            [
-                                {
-                                    "Datum": h["created"],
-                                    "Label": h["label"],
-                                    "Modell": h["model_version"],
-                                    "App": h["app_version"],
-                                    "Brutto": pct(json.loads(h["results_json"])["zusammenfassung"]["bruttorendite"]),
-                                    "CF vor": eur(json.loads(h["results_json"])["zusammenfassung"]["cf_vor_monat"]),
-                                }
-                                for h in hist
-                            ]
-                        ),
-                        hide_index=True,
-                        width="stretch",
-                    )
-            with st.expander("Report-Vorschau"):
-                st.markdown(md)
+            bereich_export(A, ass, prop)
 
     if (box := slot.get("WEG & Sonderumlagen")) is not None:
         with box:
-            weg_tab()
+            bereich_weg_und_sonderumlagen()
     if (box := slot.get("Dokumente")) is not None:
         with box:
-            dokumente_abschnitt()
-            st.caption(
-                "Exposés, Links und Mails mit automatischer Auswertung: Seite „Objekt erfassen → Link & Dateien“."
-            )
+            bereich_dokumente()
     if "Entscheidung" in slot.get("_bereich", ""):
         st.page_link(
             SEITEN_OBJ["Entscheidung"], label="Zur Kauf-Freigabe (Seite Entscheidung)", icon=":material/gavel:"
         )
+
+
+def bereich_uebersicht(A: FullAnalysis, f: FinanceResult, prop: Property, t: TaxResult) -> None:
+    """Bereich „Übersicht“ der Analyse."""
+    datenqualitaet_box(prop, A)
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**Risiken & Hinweise**")
+        for r in A.risiken or ["Keine automatisch erkannten Risiken – manuelle Prüfung bleibt nötig."]:
+            st.markdown(design.marke(design.WARNUNG, r))
+        if A.befunde:
+            st.markdown("**Plausibilitätsprüfung**")
+            for x in A.befunde:
+                stufe = {"fehler": design.RISIKO, "warnung": design.WARNUNG, "info": design.INFO}[x["schwere"]]
+                st.markdown(design.marke(stufe, f"**{x['feld']}**: {x['text']}"))
+    with c2:
+        objekt_fakten(prop)
+        st.markdown("**Einheiten**")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Einheit": u.bezeichnung,
+                        "Typ": u.typ.value,
+                        "m²": u.wohnflaeche,
+                        "vermietet": JA_NEIN_REV[u.vermietet],
+                        "IST": u.ist_miete,
+                        "Art": u.mietart.value,
+                        "€/m²": (u.ist_kaltmiete / u.wohnflaeche) if u.ist_kaltmiete and u.wohnflaeche else None,
+                        "SOLL": u.soll_miete,
+                    }
+                    for u in prop.units
+                ]
+            ),
+            width="stretch",
+            hide_index=True,
+        )
+        with st.expander("Annahmen & Warnungen"):
+            for w in sorted(set(f.warnungen + t.warnungen + A.projection.get("warnungen", []))):
+                st.markdown(f"- {w}")
+
+
+def bereich_staerken_und_risiken(A: FullAnalysis, prop: Property) -> None:
+    """Bereich „Stärken & Risiken“ der Analyse."""
+    staerken_risiken_tab(prop, A)
+
+
+def bereich_cashflow(b: OperatingCosts, f: FinanceResult, t: TaxResult) -> None:
+    """Bereich „Cashflow“ der Analyse."""
+    if f.miete.R is not None and f.rate is not None and b.F is not None:
+        st.plotly_chart(
+            charts.cashflow_waterfall(
+                f.miete.R, f.miete.R - f.effektive_miete, b.H - b.W, b.W, b.M, b.U, b.S, b.F, f.rate
+            ),
+            width="stretch",
+        )
+    rows = [
+        ("IST-Kaltmiete R", f.miete.R),
+        ("Mietausfallreserve", -(f.miete.R - f.effektive_miete) if f.effektive_miete is not None else None),
+        ("Effektive Miete", f.effektive_miete),
+        ("Nicht umlagef. Hausgeld ohne Rücklage (H−W)", -(b.H - b.W)),
+        ("WEG-Zuführung W" + ("" if b.W_bekannt else " (teilw. illustrativ)"), -b.W),
+        ("Mietverwaltung M", -b.M),
+        ("Leerstandskosten U", -b.U),
+        ("Sonstige Kosten", -b.S),
+        ("Private Rücklage F", -b.F if b.F is not None else None),
+        ("Rate A", -f.rate if f.rate is not None else None),
+        ("CF vor Steuern", f.cf_vor_steuern_monat),
+        ("Steuerwirkung (Ø Monat)", t.steuerwirkung_jahr / 12 if t.steuerwirkung_jahr is not None else None),
+        ("CF nach Steuern", t.cf_nach_steuern_monat),
+        ("NOI", f.noi_monat),
+        ("Operativer Überschuss nach Rücklagen", f.operativer_ueberschuss_nach_ruecklagen),
+    ]
+    st.dataframe(
+        pd.DataFrame(
+            [{"Position": k, "Monat": eur(v), "Jahr": eur(v * 12 if v is not None else None)} for k, v in rows]
+        ),
+        width="stretch",
+        hide_index=True,
+    )
+    st.caption(
+        f"Hausgeld gesamt: {eur(b.hausgeld_gesamt)} / Monat · Status Hausgeldaufteilung: {b.hausgeld_status}. "
+        "W ist in H enthalten und wird nicht doppelt abgezogen."
+    )
+
+
+def bereich_finanzierung(A: FullAnalysis, ass: Assumptions, f: FinanceResult, prop: Property) -> None:
+    """Bereich „Finanzierung“ der Analyse."""
+    k = f.kosten
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**Erwerbskosten**")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {"Position": "Kaufpreis", "Betrag": eur(k.kaufpreis)},
+                    {"Position": f"Grunderwerbsteuer ({pct(k.grest_quote)})", "Betrag": eur(k.grest)},
+                    {"Position": "Notar/Grundbuch (Schätzung)", "Betrag": eur(k.notar_grundbuch)},
+                    {"Position": f"Provision ({k.provision_status})", "Betrag": eur(k.provision)},
+                    {"Position": "Weitere Erwerbskosten", "Betrag": eur(k.weitere)},
+                    {"Position": "Gesamte Erwerbskosten K", "Betrag": eur(k.gesamt)},
+                    {"Position": "Renovierung (gesonderter Bedarf)", "Betrag": eur(f.renovierung)},
+                    {"Position": "Darlehen L (Hauptdarlehen)", "Betrag": eur(f.darlehen)},
+                    {"Position": "Finanzierungsquote L/P", "Betrag": pct(f.finanzierungsquote)},
+                    {"Position": "Erwerbseigenkapital", "Betrag": eur(f.eigenkapital)},
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        st.caption(
+            "Finanzierung von Kaufpreis plus tatsächlichen Nebenkosten – keine 110-%-Obergrenze, keine pauschalen 10 %."
+        )
+    with c2:
+        st.markdown("**Darlehen**")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {"Kennzahl": "Monatsrate gesamt", "Wert": eur(f.rate)},
+                    {"Kennzahl": "Zinsen Jahr 1 (tatsächlich)", "Wert": eur(f.zinsen_jahr1)},
+                    {"Kennzahl": "Tilgung Jahr 1", "Wert": eur(f.tilgung_jahr1)},
+                    {
+                        "Kennzahl": f"Restschuld nach {ass.financing.zinsbindung_jahre} J.",
+                        "Wert": eur(f.restschuld_zinsbindung),
+                    },
+                    {
+                        "Kennzahl": "Volltilgung nach",
+                        "Wert": f"{f.volltilgung_monat / 12:.1f} Jahren".replace(".", ",")
+                        if f.volltilgung_monat
+                        else "> 60 Jahre / nie",
+                    },
+                    {
+                        "Kennzahl": "Max. Anschlusszins für CF vor St. = 0",
+                        "Wert": pct(A.projection.get("kennzahlen", {}).get("max_anschlusszins_cf0")),
+                    },
+                    {
+                        "Kennzahl": f"Gleiche Rate nach Zinsbindung bis Zins (bei "
+                        f"{pct(ass.financing.anschluss_tilgung, 1)} Tilgung)",
+                        "Wert": pct(A.projection.get("kennzahlen", {}).get("zins_gleiche_rate")),
+                    },
+                    {
+                        "Kennzahl": "Jeder Prozentpunkt mehr Anschlusszins kostet",
+                        "Wert": (
+                            eur(A.projection["kennzahlen"]["mehrkosten_je_prozent_monat"], 0) + " / Monat"
+                            if A.projection.get("kennzahlen", {}).get("mehrkosten_je_prozent_monat") is not None
+                            else "–"
+                        ),
+                    },
+                    {"Kennzahl": "Debt Yield", "Wert": pct(f.debt_yield)},
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    rows = A.projection.get("zeilen", [])
+    if rows:
+        st.plotly_chart(charts.amortization_chart(rows), width="stretch")
+        with st.expander("Tilgungsplan (jährlich)"):
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Jahr": r["kalenderjahr"],
+                            "Zinssatz": pct(r["zinssatz"]),
+                            "Zinsen": eur(r["zinsen"]),
+                            "Tilgung": eur(r["tilgung"]),
+                            "Restschuld": eur(r["restschuld"]),
+                        }
+                        for r in rows
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+    bank_sicht_abschnitt(prop, A)
+
+
+def bereich_steuern(A: FullAnalysis, ass: Assumptions, prop: Property, t: TaxResult) -> None:
+    """Bereich „Steuern“ der Analyse."""
+    if hinweis := tarif_hinweis(ass.tax.tarifjahr):
+        st.markdown(design.marke(design.KNAPP, f"Tarifjahr {ass.tax.tarifjahr}: {hinweis}"))
+    c1, c2 = st.columns(2)
+    with c1:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {"Position": "Mieteinnahmen (ohne pauschalen Mietausfall)", "Jahr 1": eur(t.mieteinnahmen)},
+                    {"Position": "− Zinsen (tatsächlich)", "Jahr 1": eur(t.zinsen)},
+                    {
+                        "Position": f"− AfA {pct(t.afa_satz, 1)} auf {eur(t.afa_basis, 0)}",
+                        "Jahr 1": eur(t.afa_jahr),
+                    },
+                    {"Position": "− laufende Eigentümerkosten (H−W)", "Jahr 1": eur(t.laufende_kosten)},
+                    {"Position": "− Verwaltung", "Jahr 1": eur(t.verwaltung)},
+                    {"Position": "− Leerstandskosten", "Jahr 1": eur(t.leerstandskosten)},
+                    {"Position": "− sonstige Kosten", "Jahr 1": eur(t.sonstige)},
+                    {"Position": "− Erhaltungsaufwand sofort", "Jahr 1": eur(t.erhaltungsaufwand_sofort)},
+                    {"Position": "= Steuerergebnis V+V", "Jahr 1": eur(t.steuerergebnis)},
+                    {"Position": f"Steuerwirkung ({t.methode})", "Jahr 1": eur(t.steuerwirkung_jahr)},
+                    {"Position": "CF nach Steuern / Monat", "Jahr 1": eur(t.cf_nach_steuern_monat)},
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        st.caption(
+            t.afa_hinweis
+            + ". Tilgung, WEG-Zuführung, private Rücklage und Mietausfallreserve sind nicht sofort abziehbar."
+        )
+    with c2:
+        st.markdown("**Steuersatz-Szenarien**")
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Steuersatz": pct(s["steuersatz"], 1),
+                        "Steuerwirkung p.a.": eur(s["steuerwirkung_jahr"]),
+                        "CF nach Steuern/Monat": eur(s["cf_nach_monat"]),
+                    }
+                    for s in t.szenarien
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+        if t.progressiv:
+            pr = t.progressiv
+            st.markdown("**Progressive Vergleichsrechnung** (mit/ohne Vermietung)")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "": "zvE",
+                            "ohne Vermietung": eur(pr["zve_ohne"], 0),
+                            "mit Vermietung": eur(pr["zve_mit"], 0),
+                        },
+                        {
+                            "": "ESt + Soli + KiSt",
+                            "ohne Vermietung": eur(pr["steuer_ohne"]),
+                            "mit Vermietung": eur(pr["steuer_mit"]),
+                        },
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+            st.caption(
+                f"Entlastung: {eur(pr['entlastung'])} · Grenzsteuersatz ca. {pct(pr['grenzsteuersatz'], 1)} · "
+                f"zvE geschätzt aus Profil (Einstellungen)."
+            )
+    for w in t.warnungen:
+        st.caption(":material/info: " + w)
+    steuer_spielraum_abschnitt(prop, ass, A)
+
+
+def bereich_entwicklung_ueber_jahre(A: FullAnalysis, ass: Assumptions, prop: Property) -> None:
+    """Bereich „Entwicklung über Jahre“ der Analyse."""
+    rows = A.projection.get("zeilen", [])
+    if not rows:
+        st.warning("; ".join(A.projection.get("warnungen", [])))
+    else:
+        kz = A.projection["kennzahlen"]
+        c = st.columns(4)
+        c[0].metric(f"Nettovermögen nach {len(rows)} J.", eur(kz["nettovermoegen_ende"], 0))
+        c[1].metric("Kumulierter CF nach Steuern", eur(kz["kum_cf_nach_ende"], 0))
+        c[2].metric("Volltilgung im Jahr", str(kz["volltilgung_jahr"] or f"nach > {len(rows)} J."))
+        c[3].metric(
+            "Eigenkapitalrendite (IRR)",
+            pct(kz["eigenkapitalrendite_irr"]) if kz["eigenkapitalrendite_irr"] is not None else "n. def.",
+            help=kz["irr_hinweis"] or "inkl. Verkauf zum Prognosewert am Ende, ohne Verkaufskosten/Steuer",
+        )
+        vermoegenszuwachs_zeile(kz)
+        hochrechnung_abschnitt(rows, prop.wohnflaeche)
+        c1, c2 = st.columns(2)
+        c1.plotly_chart(charts.projection_wealth(rows), width="stretch")
+        c2.plotly_chart(charts.projection_cashflow(rows), width="stretch")
+        c1.plotly_chart(charts.projection_cumulative(rows), width="stretch")
+        c2.plotly_chart(charts.projection_rent(rows), width="stretch")
+        df = pd.DataFrame(rows)
+        show = df[
+            [
+                "kalenderjahr",
+                "miete_monat",
+                "noi",
+                "zinssatz",
+                "zinsen",
+                "tilgung",
+                "restschuld",
+                "cf_vor_monat",
+                "steuerergebnis",
+                "cf_nach_monat",
+                "wert",
+                "nettovermoegen",
+                "dscr",
+                "ltv",
+            ]
+        ].copy()
+        show.columns = [
+            "Jahr",
+            "Miete/M",
+            "NOI p.a.",
+            "Zins",
+            "Zinsen",
+            "Tilgung",
+            "Restschuld",
+            "CF vor/M",
+            "Steuerergebnis",
+            "CF nach/M",
+            "Wert",
+            "Nettovermögen",
+            "DSCR",
+            "LTV",
+        ]
+        st.dataframe(
+            show.style.format(
+                {
+                    c: "{:,.0f}"
+                    for c in [
+                        "NOI p.a.",
+                        "Zinsen",
+                        "Tilgung",
+                        "Restschuld",
+                        "Steuerergebnis",
+                        "Wert",
+                        "Nettovermögen",
+                    ]
+                }
+                | {
+                    "Miete/M": "{:,.2f}",
+                    "CF vor/M": "{:,.2f}",
+                    "CF nach/M": "{:,.2f}",
+                    "Zins": "{:.2%}",
+                    "DSCR": "{:.2f}",
+                    "LTV": "{:.0%}",
+                },
+                decimal=",",
+                thousands=".",
+            ),
+            width="stretch",
+            hide_index=True,
+        )
+        st.caption("Annahmen (Miet-, Kosten-, Wertsteigerung, Anschlusszins) sind Szenarien, keine Prognose.")
+        exit_abschnitt(prop, ass, A, rows)
+
+
+def bereich_stresstests(A: FullAnalysis, ass: Assumptions, prop: Property) -> None:
+    """Bereich „Stresstests“ der Analyse."""
+    c1, c2 = st.columns(2)
+    zs = interest_stress(prop, ass)
+    c1.plotly_chart(
+        charts.line_xy(
+            [r["sollzins"] for r in zs],
+            {"CF vor Steuern": [r["cf_vor"] for r in zs], "CF nach Steuern": [r["cf_nach"] for r in zs]},
+            "Zinsstress 2–8 %",
+            "Sollzins",
+            "€ / Monat",
+            x_pct=True,
+        ),
+        width="stretch",
+    )
+    hs = hausgeld_stress(prop, ass)
+    c2.plotly_chart(
+        charts.line_xy(
+            [r["hausgeld_je_we"] for r in hs],
+            {"CF vor Steuern": [r["cf_vor"] for r in hs], "CF nach Steuern": [r["cf_nach"] for r in hs]},
+            "Hausgeld n.u. je WE",
+            "€ je WE und Monat",
+            "€ / Monat",
+        ),
+        width="stretch",
+    )
+    rs = rent_change_stress(prop, ass)
+    c1.plotly_chart(
+        charts.line_xy(
+            [r["mietaenderung"] for r in rs],
+            {"CF vor Steuern": [r["cf_vor"] for r in rs], "CF nach Steuern": [r["cf_nach"] for r in rs]},
+            "Mietänderung",
+            "Änderung IST-Miete",
+            "€ / Monat",
+            x_pct=True,
+        ),
+        width="stretch",
+    )
+    g = price_interest_grid(prop, ass)
+    if g["preise"]:
+        c2.plotly_chart(charts.heatmap_grid(g["preise"], g["zinsen"], g["cf"]), width="stretch")
+    st.markdown("**Leerstand einzelner Einheiten**")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Szenario": r["szenario"],
+                    "CF vor": eur(r["cf_vor"]),
+                    "CF nach": eur(r["cf_nach"]),
+                    "DSCR": num(r["dscr_vor"]),
+                    "Hinweis": r.get("hinweis", ""),
+                }
+                for r in vacancy_stress(prop, ass)
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.markdown("**Sonderumlage**")
+    c1, c2, c3 = st.columns(3)
+    betrag = c1.number_input("Anteil des Objekts €", 0.0, value=10000.0, step=1000.0)
+    jahre = c2.number_input("finanziert über Jahre (0 = aus Liquidität)", 0, 30, 10)
+    hyp = c3.checkbox("hypothetisch (kein Beschluss)", True)
+    si = special_levy_impact(prop, ass, betrag, int(jahre), hyp)
+    st.write(
+        f"Einmaliger Liquiditätsbedarf: **{eur(si['einmalig_liquiditaet'])}** · Rate: **{eur(si['monatsrate_finanziert'])}**/Monat · "
+        f"CF vor Steuern danach: **{eur(si['cf_vor_mit_finanzierung'])}** · {si['hinweis']}"
+    )
+    montecarlo_abschnitt(prop, ass, A)
+
+
+def bereich_sanierungsfahrplan(A: FullAnalysis, prop: Property) -> None:
+    """Bereich „Sanierungsfahrplan“ der Analyse."""
+    sanierung_tab(prop, A)
+
+
+def bereich_marktwert(A: FullAnalysis, prop: Property) -> None:
+    """Bereich „Marktwert“ der Analyse."""
+    marktwert_tab(prop, A)
+
+
+def bereich_zielpreise_und_verhandlung(A: FullAnalysis, prop: Property) -> None:
+    """Bereich „Zielpreise & Verhandlung“ der Analyse."""
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Bruttorendite": pct(r["bruttorendite"], 0),
+                    "Zielpreis": eur(r["zielpreis"], 0),
+                    "Abschlag €": eur(r["abschlag_eur"], 0),
+                    "Abschlag %": pct(r["abschlag_pct"], 1),
+                    "CF vor Steuern bei Zielpreis": eur(r["cf_vor"]),
+                }
+                for r in A.preise
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    verhandlung_abschnitt(prop, A)
+    st.markdown("#### Schriftliches Kaufpreisangebot")
+    kaufpreisangebot_abschnitt()
+
+
+def bereich_lage(f: FinanceResult, prop: Property) -> None:
+    """Bereich „Lage“ der Analyse."""
+    location_tab(prop, f.kaufpreisfaktor)
+
+
+def bereich_mietvergleich(prop: Property) -> None:
+    """Bereich „Mietvergleich“ der Analyse."""
+    rent_tab(prop)
+
+
+def bereich_bewertung_und_fazit(A: FullAnalysis) -> None:
+    """Bereich „Bewertung & Fazit“ der Analyse."""
+    st.markdown(f"### {A.bewertung.fazit}")
+    rows = []
+    for kk, vv in A.bewertung.kriterien.items():
+        rows.append({"Kriterium": kk, "Punkte (1–5)": vv, "Begründung": A.bewertung.begruendung.get(kk, "")})
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.metric("Durchschnitt (gleich gewichtet)", num(A.bewertung.durchschnitt, 1))
+    with st.expander("Manuelle Bewertung (überschreibt Automatik)"):
+        for kk in A.bewertung.kriterien:
+            v = st.select_slider(
+                kk,
+                options=[0, 1, 2, 3, 4, 5],
+                value=int(ss.bewertung_manuell.get(kk, 0)),
+                format_func=lambda x: "automatisch" if x == 0 else str(x),
+                key=f"man_{kk}",
+            )
+            ss.bewertung_manuell[kk] = v
+    st.caption(
+        "Qualitative Bewertung – keine statistisch validierte Prognose. Gute Lage kompensiert keinen negativen Cashflow."
+    )
+
+
+def bereich_export(A: FullAnalysis, ass: Assumptions, prop: Property) -> None:
+    """Bereich „Export“ der Analyse."""
+    vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
+    md = markdown_report(A, vergleich)
+    c = st.columns(4)
+    c[0].download_button("Report (Markdown)", md, file_name=f"{prop.name}.md", icon=":material/download:")
+    c[1].download_button("JSON", json_export(A), file_name=f"{prop.name}.json", icon=":material/download:")
+    c[2].download_button(
+        "Prognose (CSV)", csv_projection(A), file_name=f"{prop.name}_prognose.csv", icon=":material/download:"
+    )
+    label = c[3].text_input("Versions-Label", value=f"Analyse {date.today():%d.%m.%Y}")
+    if st.button("Analyse versioniert speichern", type="primary", icon=":material/save:"):
+        pid = save_current()
+        db.save_analysis(pid, prop, ass, A.to_dict(), label)
+        st.success("Analyse gespeichert (inkl. Modell- und App-Version).")
+    if ss.pid:
+        hist = db.list_analyses(ss.pid)
+        if hist:
+            st.markdown("**Versionen dieses Objekts**")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Datum": h["created"],
+                            "Label": h["label"],
+                            "Modell": h["model_version"],
+                            "App": h["app_version"],
+                            "Brutto": pct(json.loads(h["results_json"])["zusammenfassung"]["bruttorendite"]),
+                            "CF vor": eur(json.loads(h["results_json"])["zusammenfassung"]["cf_vor_monat"]),
+                        }
+                        for h in hist
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+    with st.expander("Report-Vorschau"):
+        st.markdown(md)
+
+
+def bereich_weg_und_sonderumlagen() -> None:
+    """Bereich „WEG & Sonderumlagen“ der Analyse."""
+    weg_tab()
+
+
+def bereich_dokumente() -> None:
+    """Bereich „Dokumente“ der Analyse."""
+    dokumente_abschnitt()
+    st.caption("Exposés, Links und Mails mit automatischer Auswertung: Seite „Objekt erfassen → Link & Dateien“.")
 
 
 def vermoegenszuwachs_zeile(kz: dict) -> None:
