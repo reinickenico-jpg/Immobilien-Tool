@@ -117,7 +117,7 @@ src/realestate/
   stress.py                  Stresstests (alle über finance.analyze)
   scoring.py / validation.py Lage-Score, Gesamtbewertung, Ampel, Red Flags, Plausibilität
   rentcompare.py             Vergleichsmieten, § 558 / § 559 BGB
-  extract.py / geocode.py    URL-/Text-Extraktion, optionales Geocoding (OSM Nominatim)
+  extract.py                 URL-/Text-Extraktion
   wegunterlagen.py           WEG-Kennzahlen aus Protokollen/Wirtschaftsplan
   grundbuch.py               Grundbuchauszug: Erbbaurecht, Lasten Abt. II, Grundschulden Abt. III
   unterlagenpaket.py         alle PDFs eines Objekts als Paket für claude.ai

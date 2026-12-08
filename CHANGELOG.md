@@ -18,6 +18,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - Interner Umbau der Seite *Analyse*: jeder Bereich (Übersicht, Cashflow, Steuern …) steht in einer eigenen
   Funktion. Bedienung und Ergebnisse bleiben gleich.
 
+### Entfernt
+- Ungenutztes Modul `geocode.py`; die Adresssuche läuft seit Langem über `marktdaten.py`.
+
 ## [0.14.0] – 2026-12-07
 
 ### Neu
