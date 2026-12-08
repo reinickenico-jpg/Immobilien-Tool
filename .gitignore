@@ -18,3 +18,7 @@ sicherung_*.zip
 # PyInstaller-Bau
 dist/
 build/
+
+# Testabdeckung (python -m pytest --cov)
+.coverage
+htmlcov/

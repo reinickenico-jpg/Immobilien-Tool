@@ -21,6 +21,17 @@ version = { file = "VERSION" }
 pythonpath = ["src"]
 testpaths = ["tests"]
 
+[tool.coverage.run]
+# Gemessen wird der eigene Code: Rechenkern und Oberfläche (Tests und Skripte nicht)
+source = ["src/realestate", "seiten"]
+
+[tool.coverage.report]
+# Untergrenze für den GitHub-Check „Tests“ (Stand Dezember 2026: 89,6 %). Nur anheben, nie senken –
+# neue Funktionen bringen ihre Tests mit.
+fail_under = 88
+skip_covered = true
+show_missing = true
+
 [tool.ruff]
 target-version = "py311"
 line-length = 120

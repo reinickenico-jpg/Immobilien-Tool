@@ -1,3 +1,4 @@
 -r requirements.txt
 pytest>=8
+pytest-cov>=5  # Testabdeckung im GitHub-Check „Tests“ (Untergrenze in pyproject.toml)
 ruff>=0.6
