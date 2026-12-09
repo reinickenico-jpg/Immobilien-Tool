@@ -1,4 +1,4 @@
-# Prüft jeden Pull Request und jeden Push auf main: Code-Prüfung (ruff), Formatierung und alle Tests (pytest)
+# Prüft jeden Pull Request und jeden Push auf main: Code-Prüfung (ruff), Formatierung, Typprüfung (mypy) und alle Tests (pytest)
 # samt Mindest-Testabdeckung (fail_under in pyproject.toml).
 name: Tests
 
@@ -25,5 +25,7 @@ jobs:
         run: ruff check .
       - name: Formatierung
         run: ruff format --check .
+      - name: Typprüfung
+        run: mypy
       - name: Tests
         run: python -m pytest -q --cov

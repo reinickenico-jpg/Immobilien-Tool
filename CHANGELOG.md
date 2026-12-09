@@ -6,6 +6,17 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- Unterlagen-Paket für claude.ai: Lesezeichen werden so gesetzt, dass es auch mit pypdf 8 funktioniert (bisher
+  veralteter Aufruf, ab pypdf 7 mit Warnung).
+
+### Geändert
+- Der GitHub-Check „Tests“ prüft jetzt auch die Typangaben im Rechenkern (`mypy`, neu in `requirements-dev.txt`).
+  Dafür sind 85 Stellen in `src/realestate` klarer geschrieben worden, vor allem Rechnungen mit Werten, die fehlen
+  können. Die Rechenergebnisse ändern sich nicht.
+
+## [0.15.0] – 2026-12-09
+
 ### Neu
 - **Tarifjahr 2027** im Steuerprofil wählbar. Weil die Einkommensteuerreform 2027 noch nicht verkündet ist
   (Regierungsentwurf), rechnet das Tool nach geltendem Recht mit dem Tarif 2026 und zeigt das als Hinweis beim

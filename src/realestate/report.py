@@ -286,15 +286,15 @@ def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str
             _row("Objekt", "KP", "IST-Miete", "Brutto", "CF vor", "Status Miete"),
             _row("---", "---:", "---:", "---:", "---:", "---"),
         ]
-        for v in vergleich:
+        for vg in vergleich:
             L.append(
                 _row(
-                    v["name"],
-                    eur(v["kaufpreis"], 0),
-                    eur(v["ist_kaltmiete"]),
-                    pct(v["bruttorendite"]),
-                    eur(v["cf_vor_monat"]),
-                    v["miete_status"],
+                    vg["name"],
+                    eur(vg["kaufpreis"], 0),
+                    eur(vg["ist_kaltmiete"]),
+                    pct(vg["bruttorendite"]),
+                    eur(vg["cf_vor_monat"]),
+                    vg["miete_status"],
                 )
             )
         L += ["", "*Nur IST-Mieten verglichen; Szenariomieten werden nicht als IST gewertet.*", ""]

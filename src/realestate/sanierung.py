@@ -155,7 +155,7 @@ def fahrplan(
     massnahmen: list[Massnahme] = []
     for b in bauteile:
         erstes, lebensdauer, ueber = faelligkeit(b, prop.baujahr, jetzt)
-        if erstes is None:
+        if erstes is None or lebensdauer is None:
             nicht_planbar.append(f"{b.name}: Baujahr bzw. letzte Erneuerung oder Lebensdauer fehlt")
             continue
         von, bis, quelle = _kosten(b, wfl)
@@ -196,29 +196,37 @@ def fahrplan(
         weg += b_.W * 12
         privat += f_monat * 12
         kosten = aus_weg = su = aus_priv = eig = 0.0
-        for m in (x for x in massnahmen if x.jahr == j and x.kosten is not None):
-            kosten += m.kosten
+        for m in massnahmen:
+            if m.jahr != j or m.kosten is None:
+                continue
+            k = m.kosten
+            kosten += k
             if m.eigentum == SONDER:
-                t = min(m.kosten, privat)
+                t = min(k, privat)
                 privat -= t
                 aus_priv += t
-                eig += m.kosten - t
+                eig += k - t
             else:
-                t = min(m.kosten, weg)
+                t = min(k, weg)
                 weg -= t
                 aus_weg += t
-                su += m.kosten - t
+                su += k - t
         jahre.append(Jahr(j, kosten, aus_weg, su, aus_priv, eig, weg, privat))
 
-    mit = [m for m in massnahmen if m.kosten is not None]
+    # (von, bis, Mitte) nur für Maßnahmen mit Kosten – die Mitte gibt es nur, wenn von und bis bekannt sind
+    mit = [
+        (m.kosten_von, m.kosten_bis, m.kosten)
+        for m in massnahmen
+        if m.kosten_von is not None and m.kosten_bis is not None and m.kosten is not None
+    ]
     belastung = max(jahre, key=lambda x: x.cashflow_belastung, default=None)
     erste_su = next((x.jahr for x in jahre if x.sonderumlage > 0), None)
     return Fahrplan(
         massnahmen,
         jahre,
-        sum(m.kosten_von for m in mit),
-        sum(m.kosten_bis for m in mit),
-        sum(m.kosten for m in mit),
+        sum(von for von, _, _ in mit),
+        sum(bis for _, bis, _ in mit),
+        sum(mitte for _, _, mitte in mit),
         sum(x.sonderumlage for x in jahre),
         sum(x.eigenmittel for x in jahre),
         erste_su,

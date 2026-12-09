@@ -119,14 +119,14 @@ def tool_werte(prop: Property, ass: Assumptions, A: FullAnalysis) -> dict[str, f
     wohnungen = [u for u in prop.units if u.typ != UnitType.STELLPLATZ]
     nu = [u.hausgeld_nicht_umlagefaehig for u in wohnungen]
     ges = [u.hausgeld_gesamt for u in wohnungen]
-    hg_u = (
-        sum(g - n for g, n in zip(ges, nu, strict=True)) if wohnungen and all(x is not None for x in ges + nu) else None
-    )
+    nu_alle = [x for x in nu if x is not None] if wohnungen and None not in nu else None  # nur wenn je WE bekannt
+    paare = [(g, n) for g, n in zip(ges, nu, strict=True) if g is not None and n is not None]
+    hg_u = sum(g - n for g, n in paare) if wohnungen and len(paare) == len(wohnungen) else None
     return {
         "kaufpreis": f.kosten.kaufpreis,
         "kaltmiete": f.miete.R_wohnen if f.miete.R is not None else None,
         "miete_stellplatz": f.miete.R_stellplatz if f.miete.R is not None else None,
-        "hausgeld_nu": sum(nu) if wohnungen and all(x is not None for x in nu) else None,
+        "hausgeld_nu": sum(nu_alle) if nu_alle is not None else None,
         "hausgeld_u": hg_u,
         "grest": f.kosten.grest_quote,
         "provision": prop.provision_quote,

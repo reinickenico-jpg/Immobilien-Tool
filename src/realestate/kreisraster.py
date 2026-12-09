@@ -152,7 +152,8 @@ def aus_pdf(daten: bytes, dateiname: str = "") -> KreisRaster:
     try:
         reader = PdfReader(io.BytesIO(daten))
         text = "\n".join((s.extract_text() or "") for s in reader.pages)
-        titel = str((reader.metadata or {}).get("/Title") or "")
+        meta = reader.metadata
+        titel = str(meta.get("/Title") or "") if meta else ""
     except (PdfReadError, ValueError, KeyError) as exc:
         raise FormatFehler(f"PDF konnte nicht gelesen werden: {exc}") from exc
     return aus_text(text, titel, dateiname)

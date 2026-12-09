@@ -5,6 +5,7 @@ Alle Texte sind erfunden (keine echten Personen, Adressen oder Beschlüsse)."""
 from __future__ import annotations
 
 import io
+import warnings
 
 from pypdf import PdfReader, PdfWriter
 
@@ -125,6 +126,15 @@ def test_paket_fasst_pdfs_zusammen_mit_lesezeichen(monkeypatch):
     r = PdfReader(io.BytesIO(p.teile[0][1]))
     assert len(r.pages) == 11 and [o.title for o in r.outline] == ["EV 2024.pdf", "WP 2025.pdf"]
     assert p.zusaetzlich == ["Grundriss.jpg"] and "kaputt.pdf" in p.fehler[0]
+
+
+def test_paket_ohne_veraltete_pypdf_aufrufe(monkeypatch):
+    """Regression: ab pypdf 7 sind Positionsargumente in add_outline_item veraltet, ab 8.0 ein Fehler."""
+    monkeypatch.setattr(unterlagenpaket, "_grenzen", lambda: (100, 30))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        p = unterlagenpaket.erstellen([("EV 2024.pdf", _pdf(2))], "U")
+    assert [o.title for o in PdfReader(io.BytesIO(p.teile[0][1])).outline] == ["EV 2024.pdf"]
 
 
 def test_paket_teilt_nach_seitengrenze_ohne_dateien_zu_zerreissen(monkeypatch):

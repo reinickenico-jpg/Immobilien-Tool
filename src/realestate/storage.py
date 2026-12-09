@@ -96,6 +96,13 @@ CREATE TABLE IF NOT EXISTS kv (
 """
 
 
+def _neue_id(cur: sqlite3.Cursor) -> int:
+    """ID der eben eingefügten Zeile. Nach einem INSERT setzt sqlite3 sie immer; sonst ist es ein Programmfehler."""
+    if cur.lastrowid is None:
+        raise RuntimeError("Datenbank hat keine ID für die neue Zeile geliefert.")
+    return int(cur.lastrowid)
+
+
 class Storage:
     def __init__(self, path: Path | str | None = None):
         self.path = Path(path) if path else (DEFAULT_DB or daten_ordner() / "immo.sqlite")
@@ -148,7 +155,7 @@ class Storage:
                     "INSERT INTO properties (listing_id, name, url, created, updated, property_json, raw_json) VALUES (?,?,?,?,?,?,?)",
                     (prop.listing_id, prop.name, prop.url, now, now, pj, json.dumps(raw) if raw else None),
                 )
-                return int(cur.lastrowid)
+                return _neue_id(cur)
             c.execute(
                 "UPDATE properties SET name=?, url=?, listing_id=?, updated=?, property_json=? WHERE id=?",
                 (prop.name, prop.url, prop.listing_id, now, pj, property_id),
@@ -206,7 +213,7 @@ class Storage:
                     json.dumps(results, default=str),
                 ),
             )
-            return int(cur.lastrowid)
+            return _neue_id(cur)
 
     def list_analyses(self, property_id: int | None = None) -> list[dict]:
         q = "SELECT a.*, p.name FROM analyses a JOIN properties p ON p.id = a.property_id"
@@ -317,7 +324,7 @@ class Storage:
                 "INSERT INTO aufgaben (property_id, titel, faellig, phase, quelle, created) VALUES (?,?,?,?,?,?)",
                 (property_id, titel, faellig, phase, quelle, datetime.now().isoformat(timespec="seconds")),
             )
-            return int(cur.lastrowid)
+            return _neue_id(cur)
 
     def tasks(self, property_id: int | None = None, offen: bool | None = None) -> list[dict]:
         q = "SELECT a.*, p.name FROM aufgaben a LEFT JOIN properties p ON p.id = a.property_id WHERE 1=1"
@@ -346,7 +353,7 @@ class Storage:
                 "INSERT INTO dokumente (property_id, dateiname, pfad, typ, checklisten_id, hochgeladen) VALUES (?,?,?,?,?,?)",
                 (property_id, dateiname, pfad, typ, checklisten_id, datetime.now().isoformat(timespec="seconds")),
             )
-            return int(cur.lastrowid)
+            return _neue_id(cur)
 
     def documents(self, property_id: int) -> list[dict]:
         rows = self._conn.execute("SELECT * FROM dokumente WHERE property_id=? ORDER BY id DESC", (property_id,))
@@ -373,10 +380,11 @@ class Storage:
                     a.property_id,
                 ),
             )
-            return int(cur.lastrowid)
+            return _neue_id(cur)
 
     def preisverlauf(self, key: str | None = None) -> list[dict]:
-        q, args = "SELECT * FROM preisverlauf", ()
+        q = "SELECT * FROM preisverlauf"
+        args: tuple[str, ...] = ()
         if key:
             q, args = q + " WHERE key=?", (key,)
         return [dict(r) for r in self._conn.execute(q + " ORDER BY datum, id", args).fetchall()]
@@ -387,7 +395,7 @@ class Storage:
                 "INSERT INTO beobachtung_ereignisse (datum, art, key, text, url) VALUES (?,?,?,?,?)",
                 (datum, art, key, text, url),
             )
-            return int(cur.lastrowid)
+            return _neue_id(cur)
 
     def ereignisse(self, nur_ungelesen: bool = False) -> list[dict]:
         q = "SELECT * FROM beobachtung_ereignisse" + (" WHERE gelesen=0" if nur_ungelesen else "")

@@ -43,7 +43,7 @@ _MEA_GESAMT = re.compile(r"/\s?(1\.?000|10\.?000|100\.?000)\s?(?:stel|tel)\b", r
 MIN_ZUFUEHRUNG_WEG = 1000.0  # €/Jahr; kleinere Beträge sind eher Werte einer einzelnen Einheit
 
 
-def _datum(t: tuple[str, str, str]) -> date | None:
+def _datum(t: tuple[str, ...]) -> date | None:  # (Tag, Monat, Jahr)
     tag, monat, jahr = (int(x) for x in t)
     jahr += 2000 if jahr < 100 else 0
     try:
@@ -69,13 +69,12 @@ def auslesen(text: str) -> dict:
     zuf = [z for z in zuf if z and z >= MIN_ZUFUEHRUNG_WEG]
     if zuf:
         out["weg_zufuehrung_jahr"] = zuf[0]
-    vol = [parse_de_number(m.group(1)) for m in _VOLUMEN.finditer(text)]
-    vol = [v for v in vol if v]
+    vol = [v for v in (parse_de_number(m.group(1)) for m in _VOLUMEN.finditer(text)) if v]
     if vol:
         out["weg_massnahmen_volumen"] = max(vol)
-    m = _MEA_GESAMT.search(text)
-    if m:
-        out["weg_mea_gesamt"] = parse_de_number(m.group(1))
+    mea = _MEA_GESAMT.search(text)
+    if mea:
+        out["weg_mea_gesamt"] = parse_de_number(mea.group(1))
     for m in _ERHOEHUNG.finditer(text):
         if _ANGENOMMEN.search(text[m.end() : m.end() + BESCHLUSS_FENSTER]):
             out["weg_zufuehrung_erhoeht"] = True

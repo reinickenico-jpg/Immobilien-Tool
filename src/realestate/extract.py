@@ -226,7 +226,7 @@ def _baurecht(text: str) -> dict[str, tuple[bool, str]]:
     """Erhaltungssatzung/Sanierungsgebiet: (Wert, Beleg). Widersprüchliche Angaben → kein Wert (nicht raten)."""
     out: dict[str, tuple[bool, str]] = {}
     for feld, muster in _BAURECHT_MUSTER.items():
-        werte = {}
+        werte: dict[bool, str] = {}
         for m in re.finditer(muster, text, re.IGNORECASE):
             zeilenanfang = text.rfind("\n", 0, m.start()) + 1
             davor = text[max(zeilenanfang, m.start() - 40) : m.start()]
@@ -371,13 +371,13 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
     if "heizung" in found:
         prop.heizung = found["heizung"][0].strip()
     if "plz_ort" in found:
-        m = re.search(FIELD_PATTERNS[[k for k, _ in FIELD_PATTERNS].index("plz_ort")][1], text)
-        if m:
-            prop.plz, prop.ort = m.group(1), m.group(2)
+        plz_ort = re.search(FIELD_PATTERNS[[k for k, _ in FIELD_PATTERNS].index("plz_ort")][1], text)
+        if plz_ort:
+            prop.plz, prop.ort = plz_ort.group(1), plz_ort.group(2)
     if "adresse" in found:
-        m = re.search(FIELD_PATTERNS[[k for k, _ in FIELD_PATTERNS].index("adresse")][1], text, re.MULTILINE)
-        if m:
-            prop.adresse = _ADRESS_BEZEICHNUNG.sub("", m.group(1).strip())
+        adr = re.search(FIELD_PATTERNS[[k for k, _ in FIELD_PATTERNS].index("adresse")][1], text, re.MULTILINE)
+        if adr:
+            prop.adresse = _ADRESS_BEZEICHNUNG.sub("", adr.group(1).strip())
     if "stellplaetze" in found:
         prop.stellplaetze = int(found["stellplaetze"][0])
     if "denkmal" in found:
@@ -401,12 +401,12 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
             prop.bundesland = bl
             ev.append(SourceEvidence(feld="bundesland", wert=bl, status=Status.BELEGT, quelle=quelle, abrufdatum=abruf))
             break
-    if prop.bundesland is None and (bl := bundesland_aus_plz(prop.plz)):
-        prop.bundesland = bl
+    if prop.bundesland is None and (bl_plz := bundesland_aus_plz(prop.plz)):
+        prop.bundesland = bl_plz
         ev.append(
             SourceEvidence(
                 feld="bundesland",
-                wert=bl,
+                wert=bl_plz,
                 status=Status.ANGENOMMEN,
                 quelle=quelle,
                 abrufdatum=abruf,
@@ -465,7 +465,7 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
     if n > 1:
         # Nur explizit nummerierte Einheiten zuordnen, niemals nach Reihenfolge raten.
         blocks = list(re.finditer(r"(?im)^\s*(?:WE|Wohnung|Wohneinheit)\s*(\d+)\b", text))
-        assigned = {}
+        assigned: dict[str, tuple[float | None, str]] = {}
         for j, block in enumerate(blocks):
             part = text[block.end() : blocks[j + 1].start() if j + 1 < len(blocks) else len(text)]
             values = _explicit_cold_rents(part)
@@ -486,23 +486,24 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
                     assigned[key] = (value, part)
         for unit in units:
             unit.ist_miete = None
-        if len(assigned) == n and all(v[0] is not None for v in assigned.values()):
-            for unit, (key, (value, part)) in zip(units, assigned.items()):
+        bekannt = {k: (v, teil) for k, (v, teil) in assigned.items() if v is not None}
+        if len(assigned) == n and len(bekannt) == n:
+            for unit, (key, (miete_we, part)) in zip(units, bekannt.items()):
                 unit.bezeichnung = f"WE {key}"
-                unit.ist_miete = value
+                unit.ist_miete = miete_we
                 unit.mietart = RentType.KALT
-                unit.vermietet = True if value > 0 else None
+                unit.vermietet = True if miete_we > 0 else None
                 ev.append(
                     SourceEvidence(
                         feld=f"WE {key}.ist_miete",
-                        wert=str(value),
+                        wert=str(miete_we),
                         status=Status.BELEGT,
                         quelle=quelle,
                         abrufdatum=abruf,
                         auszug=part[:300],
                     )
                 )
-            miete = sum(u.ist_miete for u in units)
+            miete = sum(v for v, _ in bekannt.values())
             # Einzelmieten sind eindeutig zugeordnet – die „mehrere Werte“-Warnung zur Miete ist dann überholt
             hinweise[:] = [h for h in hinweise if not h.startswith("mieteinnahmen:")]
             if miete_jahr is not None:
@@ -564,9 +565,9 @@ def html_to_text(html: str) -> tuple[str, str | None]:
         t.decompose()
     text = soup.get_text("\n", strip=True)
     metas = [
-        m.get("content", "")
+        str(m.get("content") or "")
         for m in soup.find_all("meta")
-        if m.get("name") in ("description",) or (m.get("property") or "").startswith("og:")
+        if m.get("name") in ("description",) or str(m.get("property") or "").startswith("og:")
     ]
     return "\n".join([text, *metas, *ld]), title
 

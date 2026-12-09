@@ -5,6 +5,8 @@ Alle Steigerungsraten sind Annahmen – keine Prognose der tatsächlichen Entwic
 
 from __future__ import annotations
 
+from typing import Any
+
 from .finance import EPS, FinanceResult, aenderungen_je_jahr, amortization_schedule, analyze
 from .models import Assumptions, Property
 from .steueroptimierung import verlust_verrechnen
@@ -97,12 +99,13 @@ def project(
 
     R0 = fin.miete.R
     b = fin.betrieb
+    F_monat = fin.betrieb.F  # oben geprüft: nicht None
     v = op.mietausfall_quote
     P = fin.kosten.kaufpreis or 0.0
     wert = P + reno
     kum_cf_vor = kum_cf_nach = 0.0
     eigenkapital = fin.eigenkapital
-    rows = []
+    rows: list[dict[str, Any]] = []
     irr_flows = [-eigenkapital]  # 0 € bei Vollfinanzierung: irr() startet mit der ersten echten Einzahlung
     for y in range(1, n + 1):
         sl = s1[(y - 1) * 12 : y * 12]
@@ -117,7 +120,7 @@ def project(
         cf_ = (1 + pr.kostensteigerung_pa) ** (y - 1)
         miete = R0 * rf * 12
         eff = miete * (1 - v)
-        H, W, M, U, S, F = (x * 12 * cf_ for x in (b.H, b.W, b.M, b.U, b.S, b.F))
+        H, W, M, U, S, F = (x * 12 * cf_ for x in (b.H, b.W, b.M, b.U, b.S, F_monat))
         noi = eff - (H - W) - M - U - S
         cf_vor = eff - H - M - U - S - F - kapitaldienst
 

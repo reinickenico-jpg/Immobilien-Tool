@@ -119,6 +119,7 @@ erhöhen und im Changelog nennen.
 ## Prüfungen
 
 - `ruff check .` und `ruff format --check .`
+- `mypy` (Typprüfung von `src/realestate`, Einstellungen in `pyproject.toml`)
 - `python -m pytest --cov` (Testabdeckung mindestens `fail_under` in `pyproject.toml`)
 - Oberflächenänderungen zusätzlich in der laufenden App prüfen (`streamlit run app.py`).
 

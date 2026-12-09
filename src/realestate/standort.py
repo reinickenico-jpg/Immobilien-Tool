@@ -145,7 +145,7 @@ def teilscore(name: str, indikatoren: list[Indikator], grund: str | None = None)
         return Teilscore(name, None, abdeckung, indikatoren, grund)
     if not mit or abdeckung < float(_cfg().get("mindest_abdeckung", 0.5)):
         return Teilscore(name, None, abdeckung, indikatoren, f"zu wenig Daten (Abdeckung {abdeckung:.0%})")
-    score = sum(i.punkte * i.gewicht for i in mit) / sum(i.gewicht for i in mit) * 100
+    score = sum(i.punkte * i.gewicht for i in mit if i.punkte is not None) / sum(i.gewicht for i in mit) * 100
     return Teilscore(name, score, abdeckung, indikatoren)
 
 
