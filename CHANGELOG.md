@@ -6,6 +6,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- Unterlagen-Paket für claude.ai: Lesezeichen werden so gesetzt, dass es auch mit pypdf 8 funktioniert (bisher
+  veralteter Aufruf, ab pypdf 7 mit Warnung).
+
 ### Geändert
 - Der GitHub-Check „Tests“ prüft jetzt auch die Typangaben im Rechenkern (`mypy`, neu in `requirements-dev.txt`).
   Dafür sind 85 Stellen in `src/realestate` klarer geschrieben worden, vor allem Rechnungen mit Werten, die fehlen

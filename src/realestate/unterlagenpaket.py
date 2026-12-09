@@ -81,7 +81,7 @@ def erstellen(dateien: list[tuple[str, bytes]], name: str = "Unterlagen") -> Pak
             for s in stueck:
                 writer.add_page(reader.pages[s])
             titel = dateiname if len(stueck) == n else f"{dateiname} (Seiten {stueck.start + 1}–{stueck.stop})"
-            writer.add_outline_item(titel, erste)
+            writer.add_outline_item(title=titel, page_number=erste)
         puffer = io.BytesIO()
         writer.write(puffer)
         teil = f" Teil {i} von {len(gruppen)}" if len(gruppen) > 1 else ""
