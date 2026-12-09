@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.15.0] – 2026-12-09
+
 ### Neu
 - **Tarifjahr 2027** im Steuerprofil wählbar. Weil die Einkommensteuerreform 2027 noch nicht verkündet ist
   (Regierungsentwurf), rechnet das Tool nach geltendem Recht mit dem Tarif 2026 und zeigt das als Hinweis beim
