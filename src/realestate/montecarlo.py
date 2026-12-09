@@ -157,7 +157,9 @@ def simulieren(
         cf_kum = cf_kum + cf
         tiefst = np.minimum(tiefst, cf_kum)
         wert = wert * (1 + z["wertsteigerung"][:, t])
-        faecher.append({"jahr": t + 1, **{q: float(np.quantile(cf_kum, q)) for q in QUANTILE}})
+        zeile: dict[str | float, float] = {"jahr": t + 1}
+        zeile.update({q: float(np.quantile(cf_kum, q)) for q in QUANTILE})
+        faecher.append(zeile)
     vermoegen = wert - rs + cf_kum
     vt = c.get("verteilungen", {})
     annahmen = [

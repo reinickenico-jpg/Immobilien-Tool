@@ -79,6 +79,8 @@ def bank_sicht(
 ) -> BankSicht:
     c = _cfg()
     hinweise: list[str] = ["Modellrechnung – keine Kreditzusage. Maßgeblich sind Wertermittlung und Angebot der Bank."]
+    mw: float | None
+    bw: float | None
     if marktwert:
         mw, mw_q = marktwert, "eigene Angabe/Gutachten"
     else:

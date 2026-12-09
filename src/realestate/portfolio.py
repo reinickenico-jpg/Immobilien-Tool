@@ -18,7 +18,8 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
+from typing import TypeVar
 
 from pydantic import BaseModel, Field
 
@@ -110,7 +111,7 @@ def darlehen_aus_zeilen(zeilen: list[dict]) -> list[Darlehen]:
         zb = r.get("Zinsbindung bis")
         if not _leer(zb) and not isinstance(zb, date):
             zb = date.fromisoformat(str(zb)[:10])
-        elif not _leer(zb) and hasattr(zb, "date") and callable(zb.date):
+        elif isinstance(zb, datetime):  # auch pandas.Timestamp (Datumsspalte im Editor)
             zb = zb.date()
         ids = str(r.get("Objekt-IDs") or "").replace(";", ",").split(",")
         out.append(
@@ -135,7 +136,10 @@ def _weg_schluessel(p: Property) -> str:
     return f"{a} {p.plz or ''}".strip()
 
 
-def _anteile(werte: dict[str, float]) -> dict[str, float]:
+_K = TypeVar("_K")
+
+
+def _anteile(werte: dict[_K, float]) -> dict[_K, float]:
     gesamt = sum(werte.values())
     return {k: v / gesamt for k, v in werte.items()} if gesamt > 0 else {}
 
@@ -240,8 +244,10 @@ def auswerten(
         if not hat:
             hinweise.append(f"„{p.name}“: kein Darlehen zugeordnet – schuldenfrei? Sonst Darlehen erfassen.")
         cf_ohne = fin.cf_vor_steuern_monat + (fin.rate or 0.0) if fin.cf_vor_steuern_monat is not None else None
-        z = zinsen.get(pid, 0.0) if zins_bekannt[pid] else None
-        steuer = tax_analysis(p, fin, ass.tax, zinsen_override=z).steuerergebnis if z is not None else None
+        zins_obj = zinsen.get(pid, 0.0) if zins_bekannt[pid] else None
+        steuer = (
+            tax_analysis(p, fin, ass.tax, zinsen_override=zins_obj).steuerergebnis if zins_obj is not None else None
+        )
         zeilen.append(
             ObjektZeile(
                 pid=pid,
@@ -249,7 +255,7 @@ def auswerten(
                 kaufpreis=fin.kosten.kaufpreis,
                 miete_monat=fin.miete.R,
                 cf_ohne_kredit_monat=cf_ohne,
-                zinsen_jahr=z,
+                zinsen_jahr=zins_obj,
                 steuerergebnis=steuer,
                 ort=p.ort or "unbekannt",
                 region=_region(p),
@@ -426,6 +432,10 @@ class Kaufwirkung:
     delta: dict[str, float | None]
 
 
+def _differenz(a: float | None, b: float | None) -> float | None:
+    return a - b if a is not None and b is not None else None
+
+
 def kaufwirkung(
     objekte: dict[int, Property],
     ass: Assumptions,
@@ -437,9 +447,7 @@ def kaufwirkung(
     ohne = auswerten(objekte, ass, eingaben, heute, None, cfg)
     mit = auswerten(objekte, ass, eingaben, heute, kandidat, cfg)
     delta = {
-        k: (mit.summen[k] - ohne.summen[k])
-        if mit.summen.get(k) is not None and ohne.summen.get(k) is not None
-        else None
+        k: _differenz(mit.summen.get(k), ohne.summen.get(k))
         for k in (
             "objekte",
             "miete_monat",

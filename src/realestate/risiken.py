@@ -419,7 +419,9 @@ def bewerten(
         ref = None
         if recherche:
             v, b2 = recherche.get("vergleichsmiete_qm_von"), recherche.get("vergleichsmiete_qm_bis")
-            ref = ((v or b2) + (b2 or v)) / 2 if (v or b2) else recherche.get("angebotsmiete_qm_median")
+            # Mitte der Vergleichsmiete; ist nur eine Grenze bekannt, gilt sie allein
+            bekannt = [x for x in (v or b2, b2 or v) if x]
+            ref = sum(bekannt) / 2 if len(bekannt) == 2 else recherche.get("angebotsmiete_qm_median")
         if ref:
             abw = fin.miete_je_qm / ref - 1
             p.append(

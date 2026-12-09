@@ -376,9 +376,9 @@ def risiken_suchen(text: str, max_je_kategorie: int = 3) -> list[Fund]:
         for m in treffer:
             funde.append(Fund(kat, schwere, erkl, _auszug(text, m.start(), m.end()), _betrag_nahe(text, m.start())))
     for kat, muster, erkl in POSITIV:
-        m = re.search(muster, text, re.IGNORECASE)
-        if m:
-            funde.append(Fund(kat, 0, erkl, _auszug(text, m.start(), m.end())))
+        positiv = re.search(muster, text, re.IGNORECASE)
+        if positiv:
+            funde.append(Fund(kat, 0, erkl, _auszug(text, positiv.start(), positiv.end())))
     return funde
 
 
@@ -473,7 +473,7 @@ def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = Non
         )
         return a
     a.funde = risiken_suchen(text)
-    a.kennzahlen = kennzahlen_suchen(text)
+    a.kennzahlen = {**kennzahlen_suchen(text)}
     a.kennzahlen.update(wegunterlagen.auslesen(text))
     a.kennzahlen.update(grundbuch.auslesen(text))
     a.links = links_suchen(text)

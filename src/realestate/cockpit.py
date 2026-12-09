@@ -605,14 +605,16 @@ def max_kaufpreis(prop: Property, ass: Assumptions, ziel_cf: float, eigenkapital
         cf = analyze(prop, a, price=preis).cf_vor_steuern_monat
         return None if cf is None else cf - ziel_cf
 
-    if fn(1.0) is None:
+    unten = fn(1.0)
+    if unten is None:
         return MaxPreis(None, None, None, None, None, "Miete oder Kosten fehlen – kein Höchstpreis berechenbar.")
     obergrenze = max(prop.kaufpreis or 100_000.0, 1.0) * 4
-    if fn(1.0) < 0:
+    if unten < 0:
         return MaxPreis(
             None, None, None, None, None, "Ziel-Cashflow ist selbst bei sehr niedrigem Preis nicht erreichbar."
         )
-    if fn(obergrenze) >= 0:
+    oben = fn(obergrenze)
+    if oben is not None and oben >= 0:
         return MaxPreis(None, None, None, None, None, "Ziel-Cashflow wird bei jedem plausiblen Preis erreicht.")
     preis = solve_monotone(fn, 1.0, obergrenze)
     if preis is None:
@@ -729,7 +731,7 @@ def bewerten(
     summe = sum(k.gewicht for k in kriterien)
     mit = [k for k in kriterien if k.punkte is not None and k.gewicht > 0]
     gm = sum(k.gewicht for k in mit)
-    gesamt = sum(k.punkte * k.gewicht for k in mit) / gm if gm else None  # type: ignore[operator]
+    gesamt = sum(k.punkte * k.gewicht for k in mit if k.punkte is not None) / gm if gm else None
     return Bewertung(gesamt, gm / summe if summe else 0.0, kriterien)
 
 

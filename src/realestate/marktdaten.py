@@ -259,7 +259,9 @@ def umfeld(lat: float, lon: float) -> dict[str, dict]:
     teile = "".join(f"nwr{flt}(around:{rad},{lat},{lon});" for _, flts, rad, _ in POI_KATEGORIEN for flt in flts)
     q = f"[out:json][timeout:25];({teile});out center tags;"
     data = _overpass(q)
-    erg = {k: {"bezeichnung": b, "radius_m": rad, "anzahl": 0, "naechste_m": None} for k, _, rad, b in POI_KATEGORIEN}
+    erg: dict[str, dict[str, Any]] = {
+        k: {"bezeichnung": b, "radius_m": rad, "anzahl": 0, "naechste_m": None} for k, _, rad, b in POI_KATEGORIEN
+    }
     for el in data.get("elements", []):
         t = el.get("tags", {})
         plat = el.get("lat") or el.get("center", {}).get("lat")
@@ -469,7 +471,7 @@ def live_abgleich(
             a.quellen.append("Wikidata – Einwohnerzahlen (CC0)")
         except Exception as exc:  # noqa: BLE001
             a.fehler.append(netzfehler_text("Bevölkerungsdaten", exc))
-    if g and g.lat is not None:
+    if g and g.lat is not None and g.lon is not None:
         try:
             a.umfeld = umfeld(g.lat, g.lon)
             a.quellen.append("OpenStreetMap Overpass – Umfeld (ODbL)")

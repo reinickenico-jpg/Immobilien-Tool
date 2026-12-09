@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import Any
 
 from .formatting import eur, num, pct
 from .models import Property
@@ -58,7 +59,7 @@ def _gleich(a: object, b: object) -> bool:
     return " ".join(str(a).casefold().split()) == " ".join(str(b).casefold().split())
 
 
-def text(v: object, art: str) -> str:
+def text(v: Any, art: str) -> str:  # Feldwerte gemischter Typen; leer ist oben abgefangen
     if _leer(v):
         return "unbekannt"
     if art == "eur":
