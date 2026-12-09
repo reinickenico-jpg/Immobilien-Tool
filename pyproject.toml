@@ -32,6 +32,12 @@ fail_under = 88
 skip_covered = true
 show_missing = true
 
+[tool.mypy]
+# Typprüfung des Rechenkerns (GitHub-Check „Tests“): findet z. B. Rechnungen mit Werten, die None sein können
+files = ["src/realestate"]
+ignore_missing_imports = true  # Bibliotheken ohne Typangaben (bs4, pypdf, plotly …) nicht prüfen
+warn_unused_ignores = true
+
 [tool.ruff]
 target-version = "py311"
 line-length = 120

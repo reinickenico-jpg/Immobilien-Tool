@@ -6,6 +6,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Geändert
+- Der GitHub-Check „Tests“ prüft jetzt auch die Typangaben im Rechenkern (`mypy`, neu in `requirements-dev.txt`).
+  Dafür sind 85 Stellen in `src/realestate` klarer geschrieben worden, vor allem Rechnungen mit Werten, die fehlen
+  können. Die Rechenergebnisse ändern sich nicht.
+
 ## [0.15.0] – 2026-12-09
 
 ### Neu

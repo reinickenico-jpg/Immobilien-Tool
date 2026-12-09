@@ -46,8 +46,11 @@ Prüfungen (wie im GitHub-Check „Tests“):
 ```bash
 ruff check .
 ruff format --check .
+mypy
 python -m pytest --cov
 ```
+
+`mypy` prüft die Typangaben in `src/realestate`, vor allem Rechnungen mit Werten, die fehlen (`None`) können.
 
 `--cov` misst die Testabdeckung von `src/realestate` und `seiten`. Der Check schlägt fehl, wenn sie unter die
 Untergrenze `fail_under` in `pyproject.toml` fällt. Die Liste zeigt je Datei die Zeilen, die kein Test erreicht.
