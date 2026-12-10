@@ -140,6 +140,18 @@
       }
     }
   },
+  "mietenstufen": {
+    "_hinweis": "Abweichung des Mietniveaus vom Bundesdurchschnitt je Wohngeld-Mietenstufe, § 12 Abs. 5 WoGG (geprüft 10.12.2026). Tabelle der Gemeinden: data/mietenstufen_wogv.json.",
+    "niveau": {
+      "1": "mehr als 15 % unter dem Bundesdurchschnitt",
+      "2": "5 bis 15 % unter dem Bundesdurchschnitt",
+      "3": "etwa Bundesdurchschnitt (± 5 %)",
+      "4": "5 bis 15 % über dem Bundesdurchschnitt",
+      "5": "15 bis 25 % über dem Bundesdurchschnitt",
+      "6": "25 bis 35 % über dem Bundesdurchschnitt",
+      "7": "35 % und mehr über dem Bundesdurchschnitt"
+    }
+  },
   "bodenrichtwerte": {
     "_hinweis": "Bodenrichtwert am Objektpunkt aus dem amtlichen BORIS-Dienst des Landes (Punktabfrage, nur Koordinaten werden übertragen). Gesucht wird vom neuesten Jahr rückwärts, weil die Gutachterausschüsse teils nur alle zwei Jahre veröffentlichen. Weitere Länder hier ergänzen.",
     "jahre_zurueck": 4,

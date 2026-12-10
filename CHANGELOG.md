@@ -10,6 +10,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Bodenrichtwert** im Bereich *Lage* (Live-Abgleich): amtlicher Wert der Richtwertzone am Objektpunkt aus BORIS
   Sachsen mit Stichtag, Nutzung, Beitragszustand und zuständigem Gutachterausschuss. Weitere Länder lassen sich in
   `config/defaults.json → bodenrichtwerte` ergänzen. Gespeicherte Abgleiche holen den Wert beim nächsten Öffnen nach.
+- **Wohngeld-Mietenstufe** in *Analyse → Lage*: Stufe I–VII der Gemeinde (ab 10.000 Einwohnern) bzw. des
+  Kreises aus der Anlage zur Wohngeldverordnung (gültig ab 1.1.2023) als Anhaltspunkt für das Mietniveau. Die
+  Tabelle liegt als `data/mietenstufen_wogv.json` im Tool (auch in der exe); ohne eindeutigen Treffer rät das
+  Tool nicht. Der Live-Abgleich merkt sich dafür zusätzlich den Kreis.
 
 ### Behoben
 - Adresssuche: Weicht die gefundene PLZ von der eingegebenen ab, erscheint die Warnung wieder (sie wurde bisher

@@ -239,3 +239,9 @@ def test_ruecklage_empfehlung_in_hilfe():
     r = load_defaults()["ruecklage"]
     faktor = f"{r['peters_faktor']:g}".replace(".", ",")
     assert f"× {faktor} ÷ {r['peters_jahre']} pro Jahr" in HILFE
+
+
+def test_mietenstufen_in_hilfe():
+    """Jede Stufe steht mit dem Text aus config/defaults.json in der Hilfe."""
+    for stufe, text in load_defaults()["mietenstufen"]["niveau"].items():
+        assert f"| {stufe} | {text} |" in HILFE, stufe
