@@ -30,6 +30,19 @@ def kein_boris_netz(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def kein_bundesbank_netz(monkeypatch):
+    """Netzabrufe in Tests immer mocken: die Bundesbank ist „nicht erreichbar“, außer ein Test gibt eine Antwort vor."""
+    import requests
+
+    from realestate import bauzinsen
+
+    def _offline(*a, **k):
+        raise requests.ConnectionError("Test: kein Netz")
+
+    monkeypatch.setattr(bauzinsen, "_abruf_http", _offline)
+
+
+@pytest.fixture(autouse=True)
 def standard_ampel():
     """Eigene Ampel-Grenzwerte sind Modulzustand – jeder Test beginnt und endet mit den Standardwerten."""
     setze_eigene_ampel(None)

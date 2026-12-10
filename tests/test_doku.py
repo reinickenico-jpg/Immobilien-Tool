@@ -245,3 +245,13 @@ def test_mietenstufen_in_hilfe():
     """Jede Stufe steht mit dem Text aus config/defaults.json in der Hilfe."""
     for stufe, text in load_defaults()["mietenstufen"]["niveau"].items():
         assert f"| {stufe} | {text} |" in HILFE, stufe
+
+
+def test_bauzinsen_in_hilfe():
+    b = load_defaults()["bauzinsen"]
+    g = f"{b['abweichung_hinweis'] * 100:.1f}".replace(".", ",")
+    assert f"mehr als **{g} Prozentpunkte** darüber" in HILFE
+    assert f"nach {b['cache_tage']} Tagen erneuert" in HILFE
+    for r in b["reihen"]:
+        if r["code"] != b["gesamt_code"]:
+            assert f"| {r['bezeichnung']} |" in HILFE, r["bezeichnung"]

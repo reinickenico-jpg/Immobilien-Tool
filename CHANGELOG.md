@@ -7,6 +7,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Marktvergleich Bauzinsen** in *Analyse → Finanzierung*: Effektivzinsen der Banken für neue
+  Wohnungsbaukredite an private Haushalte (Bundesbank, MFI-Zinsstatistik) je Zinsbindung neben dem eigenen
+  Sollzins, mit Vorjahresvergleich und Hinweis ab 0,5 Prozentpunkten Abstand. Abruf über die öffentliche
+  Bundesbank-Schnittstelle, 7 Tage zwischengespeichert; ohne Abruf kein Ersatzwert
+  (`config/defaults.json → bauzinsen`).
 - **Bodenrichtwert** im Bereich *Lage* (Live-Abgleich): amtlicher Wert der Richtwertzone am Objektpunkt aus BORIS
   Sachsen mit Stichtag, Nutzung, Beitragszustand und zuständigem Gutachterausschuss. Weitere Länder lassen sich in
   `config/defaults.json → bodenrichtwerte` ergänzen. Gespeicherte Abgleiche holen den Wert beim nächsten Öffnen nach.

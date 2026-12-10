@@ -166,6 +166,27 @@
       }
     }
   },
+  "bauzinsen": {
+    "_hinweis": "Effektivzinssätze der Banken im Neugeschäft für Wohnungsbaukredite an private Haushalte (Bundesbank, MFI-Zinsstatistik), monatlich. Durchschnitt über alle privaten Haushalte (überwiegend Eigennutzer), inkl. Nebenkosten – Vergleichsmaßstab, kein Angebot.",
+    "url": "https://api.statistiken.bundesbank.de/rest/data/BBIM1/M.DE.B.A2C.{bindung}.R.A.2250.EUR.N",
+    "schluessel": "BBIM1.M.DE.B.A2C.{bindung}.R.A.2250.EUR.N",
+    "gesamt_code": "A",
+    "reihen": [
+      {"code": "A", "bezeichnung": "insgesamt", "bis_jahre": null},
+      {"code": "F", "bezeichnung": "variabel oder bis 1 Jahr", "bis_jahre": 1},
+      {"code": "I", "bezeichnung": "über 1 bis 5 Jahre", "bis_jahre": 5},
+      {"code": "O", "bezeichnung": "über 5 bis 10 Jahre", "bis_jahre": 10},
+      {"code": "P", "bezeichnung": "über 10 Jahre", "bis_jahre": null}
+    ],
+    "beobachtungen": 13,
+    "cache_tage": 7,
+    "cache_key": "bauzinsen:bundesbank",
+    "zeitlimit_s": 20,
+    "quelle": "Deutsche Bundesbank, MFI-Zinsstatistik: Effektivzinssätze Banken DE, Neugeschäft, Wohnungsbaukredite an private Haushalte",
+    "nutzung": "frei für persönlichen und geschäftlichen Gebrauch mit Angabe „Quelle: Deutsche Bundesbank“ (Nutzungsbedingungen der Bundesbank)",
+    "abweichung_hinweis": 0.005,
+    "geprueft": "2026-12-10"
+  },
   "cockpit": {
     "_hinweis": "Anlage-Cockpit: Kennzahlen-Gruppen der Phasen, Pflichtunterlagen, Szenarien, gewichtete Bewertung. Fehlende Werte zählen nie als 0.",
     "phasen_pruefung": ["Vorauswahl", "Besichtigung", "Prüfung"],
