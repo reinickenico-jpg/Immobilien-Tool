@@ -465,6 +465,29 @@ In der Seitenleiste unter *Finanzierung → Tilgung festlegen über*:
 - **schuldenfrei in n Jahren** – Annuität, die bei gleichem Zins in n Jahren vollständig tilgt. Nach der
   Zinsbindung gilt der Anschlusszins (wahlweise gleiche Rate oder neue Tilgung).
 
+### Ist mein Zins marktüblich? (Bundesbank)
+
+Unter **Analyse → Finanzierung** steht der Block **„Marktvergleich Bauzinsen (Bundesbank)“**. Das Tool holt die
+monatlichen **Effektivzinsen der Banken für neue Wohnungsbaukredite** an private Haushalte von der Deutschen
+Bundesbank (kostenlos, keine Anmeldung) und stellt deinen Sollzins daneben – passend zu deiner Zinsbindung:
+
+| Deine Zinsbindung | Vergleichsreihe |
+|---|---|
+| bis 1 Jahr | variabel oder bis 1 Jahr |
+| über 1 bis 5 Jahre | über 1 bis 5 Jahre |
+| über 5 bis 10 Jahre | über 5 bis 10 Jahre |
+| über 10 Jahre | über 10 Jahre |
+
+- Liegt dein Zins mehr als **0,5 Prozentpunkte** darüber, steht dort „deutlich über dem Durchschnitt – Konditionen
+  vergleichen“; liegt er so weit darunter, fragt das Tool, ob der Zins schon fest zugesagt ist.
+- Daneben: Veränderung zum Vorjahresmonat und unter *Alle Zinsbindungen* die übrigen Reihen.
+- **Einordnung:** Es sind *Effektivzinsen* (mit Nebenkosten) und *Durchschnitte* aller privaten Haushalte, meist
+  Eigennutzer. Für Kapitalanleger liegt ein Angebot oft etwas höher. Ein Vergleichsmaßstab, kein Angebot.
+- Die Werte werden gespeichert und nach 7 Tagen erneuert; „Aktualisieren“ holt sie sofort. Ist die Bundesbank
+  nicht erreichbar, siehst du den zuletzt gespeicherten Stand mit Hinweis – ohne gespeicherten Stand gibt es keinen
+  Vergleich (das Tool schätzt nichts). Ist der automatische Abgleich in den Einstellungen aus, wird erst auf Knopfdruck
+  abgerufen.
+
 ### Zins, Tilgung und Sondertilgung je Jahr ändern
 
 In der Seitenleiste unter *Finanzierung → Änderungen je Jahr* trägst du für **Darlehen 1 oder 2** ein, was sich ab
@@ -1221,6 +1244,9 @@ regionalstatistik.de.
 - **Automatisch und kostenlos:** Gemeinde, Bundesland und Gemeindeschlüssel (OpenStreetMap), Einwohner-Zeitreihe
   (Wikidata), Umfeld im Umkreis (OpenStreetMap). Die Daten werden gespeichert und nach 30 Tagen automatisch
   erneuert; „Jetzt aktualisieren“ holt sie sofort neu.
+- **Bauzinsen (Bundesbank, kostenlos):** Durchschnittliche Effektivzinsen für neue Wohnungsbaukredite je
+  Zinsbindung, im Bereich *Finanzierung* neben deinem Sollzins (siehe „Ist mein Zins marktüblich?“). Übertragen
+  wird nichts über dich oder das Objekt.
 - **Bodenrichtwert (amtlich, kostenlos):** Im Bereich *Lage* unter „Bodenrichtwert (amtlich, BORIS)“. Das Tool fragt
   den Kartendienst des Landes am Objektpunkt ab; übertragen werden nur die Koordinaten. Angebunden ist bisher
   **Sachsen**, weitere Länder lassen sich in `config/defaults.json → bodenrichtwerte` ergänzen.

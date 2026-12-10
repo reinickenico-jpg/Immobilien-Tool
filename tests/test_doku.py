@@ -259,3 +259,13 @@ def test_hochwasser_in_hilfe():
         assert h["einstufung"][stufe] in HILFE, stufe
     for land in h["dienste"]:
         assert f"**{land}**" in HILFE
+
+
+def test_bauzinsen_in_hilfe():
+    b = load_defaults()["bauzinsen"]
+    g = f"{b['abweichung_hinweis'] * 100:.1f}".replace(".", ",")
+    assert f"mehr als **{g} Prozentpunkte** darüber" in HILFE
+    assert f"nach {b['cache_tage']} Tagen erneuert" in HILFE
+    for r in b["reihen"]:
+        if r["code"] != b["gesamt_code"]:
+            assert f"| {r['bezeichnung']} |" in HILFE, r["bezeichnung"]
