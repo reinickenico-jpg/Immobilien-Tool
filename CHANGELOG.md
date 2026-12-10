@@ -7,6 +7,9 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Bodenrichtwert** im Bereich *Lage* (Live-Abgleich): amtlicher Wert der Richtwertzone am Objektpunkt aus BORIS
+  Sachsen mit Stichtag, Nutzung, Beitragszustand und zuständigem Gutachterausschuss. Weitere Länder lassen sich in
+  `config/defaults.json → bodenrichtwerte` ergänzen. Gespeicherte Abgleiche holen den Wert beim nächsten Öffnen nach.
 - **Sensitivität** in *Analyse → Stresstests*: „Was bewegt den Cashflow am stärksten?“ verschiebt Sollzins, Miete,
   Mietausfall, Hausgeld und Kaufpreis je ungünstig und günstig und zeigt die Wirkung auf den Cashflow nach Steuern
   als Tornado-Diagramm mit Tabelle. Modell-Version 1.10.0 (neuer Abschnitt `sensitivitaet` in
