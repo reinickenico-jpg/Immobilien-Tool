@@ -164,10 +164,10 @@ def adresse_aufloesen(adresse: str | None, plz: str | None, ort: str | None) -> 
     g.bundesland = g.bundesland or bl
     g.kreis = g.kreis or addr.get("county")
     g.plz = addr.get("postcode")
-    if plz and g.plz and g.plz != plz:
-        g.anzeige = f"{hit.get('display_name')} – ACHTUNG: gefundene PLZ {g.plz} weicht von {plz} ab"
     g.stadtteil = stadtteil
     g.anzeige = hit.get("display_name")
+    if plz and g.plz and g.plz != plz:  # z. B. Geschäft „Markt 1“ statt der Adresse Markt 1 gefunden
+        g.anzeige = f"{g.anzeige} – ACHTUNG: gefundene PLZ {g.plz} weicht von {plz} ab"
     g.genauigkeit = genauigkeit_aus_treffer(addr, adresse)
     return g
 
@@ -403,6 +403,8 @@ class Abgleich:
     trend_10j: float | None = None
     umfeld: dict | None = None
     genesis: dict | None = None
+    # None = nicht abgefragt (Land nicht angebunden oder alter Cache); [] = abgefragt, Punkt in keiner Bauland-Zone
+    bodenrichtwert: list[dict] | None = None
     vorschlag_lage: dict = field(default_factory=dict)  # key -> (punkte, begründung)
     quellen: list[str] = field(default_factory=list)
     fehler: list[str] = field(default_factory=list)
@@ -446,9 +448,14 @@ def live_abgleich(
             a = Abgleich.from_json(hit)
             if a.alter_tage <= max_alter:
                 ags = (a.gemeinde or {}).get("ags")
+                geaendert = False
                 if genesis_token and ags and not _genesis_aktuell(a.genesis):
                     # Zugang erst nachträglich eingetragen: nur die Regionalstatistik nachholen
                     _genesis_holen(a, genesis_token, ags)
+                    geaendert = True
+                if a.bodenrichtwert is None and _bodenrichtwert_holen(a):
+                    geaendert = True  # Cache von vor der BORIS-Anbindung: nur den Bodenrichtwert nachholen
+                if geaendert:
                     storage.marktdaten_put(key, a.to_json())
                 return a
     a = Abgleich(abgerufen=datetime.now().isoformat(timespec="seconds"))
@@ -482,6 +489,7 @@ def live_abgleich(
             a.fehler.append(netzfehler_text("Umfelddaten (OpenStreetMap)", exc))
     if genesis_token and g and g.ags:
         _genesis_holen(a, genesis_token, g.ags)
+    _bodenrichtwert_holen(a)
     pb = vorschlag_bevoelkerung(a.trend_5j)
     pv = vorschlag_verkehr(a.umfeld)
     if pb[0] is not None:
@@ -491,6 +499,25 @@ def live_abgleich(
     if storage is not None and a.gemeinde:
         storage.marktdaten_put(key, a.to_json())
     return a
+
+
+def _bodenrichtwert_holen(a: Abgleich) -> bool:
+    """Bodenrichtwert am Punkt, falls das Land angebunden ist. True, wenn abgefragt wurde (auch ohne Treffer)."""
+    from . import bodenrichtwert as brw
+
+    g = a.gemeinde or {}
+    if g.get("lat") is None or g.get("lon") is None or brw.dienst(g.get("bundesland")) is None:
+        return False
+    a.fehler = [f for f in a.fehler if not f.startswith("Bodenrichtwert")]
+    try:
+        a.bodenrichtwert = [b.to_dict() for b in brw.abfragen(g["lat"], g["lon"], g.get("bundesland"))]
+    except Exception as exc:  # noqa: BLE001 – Netzfehler sammeln, App läuft weiter
+        a.fehler.append(netzfehler_text("Bodenrichtwert (BORIS)", exc))
+        return False
+    q = f"BORIS {g.get('bundesland')} – Bodenrichtwerte"
+    if q not in a.quellen:
+        a.quellen.append(q)
+    return True
 
 
 def _genesis_aktuell(genesis: dict | None) -> bool:

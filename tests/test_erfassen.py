@@ -141,13 +141,13 @@ def test_adresse_aufloesen_ergaenzt_nur_leere_felder(tmp_path, monkeypatch):
     at = _erfassen(tmp_path, monkeypatch)
     _knopf(at, "Leeres Objekt anlegen").click().run()
     at.session_state["prop"].ort = "Zwickau"
-    at.session_state["prop"].plz = "08000"
+    at.session_state["prop"].bundesland = None
     at.run()
     _knopf(at, "Adresse auflösen (Koordinaten, Bundesland, PLZ)").click().run()
     assert not at.exception
     p = at.session_state["prop"]
     assert (p.lat, p.lon, p.bundesland) == (50.7, 12.5, "Sachsen")
-    assert p.plz == "08000"  # vorhandene Angabe bleibt
+    assert p.plz == "08056"  # leere PLZ wird ergänzt
     assert p.evidence["bundesland"].quelle == "OpenStreetMap Nominatim"
     assert any("Gefunden: Zwickau, Sachsen" in s.value for s in at.success)
 
@@ -194,3 +194,21 @@ def test_mehrere_links_einzeln_gemeldet(tmp_path, monkeypatch):
     _knopf(at, "Einlesen").click().run()  # zweites Mal: dasselbe Inserat wird aktualisiert, nicht doppelt
     tabelle = at.dataframe[0].value
     assert dict(zip(tabelle["Quelle"], tabelle["Ergebnis"], strict=True))[gut].startswith("aktualisiert")
+
+
+def test_adresse_mit_falscher_plz_uebernimmt_keine_koordinaten(tmp_path, monkeypatch):
+    from realestate import marktdaten
+
+    falsch = marktdaten.Gemeinde(
+        "Leipzig", None, "Sachsen", None, 51.3356, 12.4602, plz="04316", anzeige="Markt 1, Paunsdorf, Leipzig"
+    )
+    monkeypatch.setattr(marktdaten, "adresse_aufloesen", lambda *a, **k: falsch)
+    at = _erfassen(tmp_path, monkeypatch)
+    _knopf(at, "Leeres Objekt anlegen").click().run()
+    at.session_state["prop"].plz = "04109"
+    at.session_state["prop"].ort = "Leipzig"
+    at.run()
+    _knopf(at, "Adresse auflösen (Koordinaten, Bundesland, PLZ)").click().run()
+    assert not at.exception
+    assert at.session_state["prop"].lat is None
+    assert any("PLZ 04316 statt 04109" in w.value for w in at.warning)

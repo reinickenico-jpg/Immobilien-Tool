@@ -14,6 +14,7 @@ import streamlit as st
 
 from realestate import (
     bank,
+    bodenrichtwert,
     charts,
     design,
     household,
@@ -1888,6 +1889,43 @@ def mietenstufe_panel(a: marktdaten.Abgleich) -> None:
     )
 
 
+def bodenrichtwert_panel(a: marktdaten.Abgleich) -> None:
+    """Bodenrichtwert am Objektpunkt (BORIS); Rechnung und Abruf in ``realestate.bodenrichtwert``."""
+    bl = (a.gemeinde or {}).get("bundesland")
+    st.markdown("**Bodenrichtwert (amtlich, BORIS)**")
+    if a.bodenrichtwert is None:
+        if bodenrichtwert.dienst(bl) is None:
+            st.caption(
+                f"Für {bl or 'dieses Bundesland'} noch nicht angebunden (bisher: "
+                f"{', '.join(bodenrichtwert.angebundene_laender())}). Wert von Hand im Portal boris.de nachsehen."
+            )
+        return
+    if not a.bodenrichtwert:
+        st.caption(
+            "Am Objektpunkt liegt keine Bauland-Richtwertzone (oder die Koordinaten sind ungenau). "
+            "Im Portal des Landes auf der Karte nachsehen."
+        )
+        return
+    for b in a.bodenrichtwert:
+        c1, c2 = st.columns([1, 3])
+        c1.metric(
+            f"Stichtag {b['stichtag'] or b['jahr']}",
+            f"{eur(b['wert_qm'], 0)}/m²" if b["wert_qm"] is not None else b["wert_text"] or "–",
+        )
+        details = " · ".join(x for x in (b["nutzung"], b["entwicklungszustand"], b["beitragszustand"]) if x)
+        ga = b["gutachterausschuss"] or "Gutachterausschuss"
+        c2.caption(
+            f"{details}  \nZone {b['nummer'] or '–'} · "
+            + (f"[{ga}]({b['gutachterausschuss_web']})" if b["gutachterausschuss_web"] else ga)
+            + (f"  \nBemerkung: {b['bemerkungen']}" if b["bemerkungen"] else "")
+        )
+    st.caption(
+        f"Quelle: {a.bodenrichtwert[0]['quelle']}; Nutzung {a.bodenrichtwert[0]['nutzung_hinweis']}. "
+        "Durchschnittswert der Zone für unbebautes Land – kein Wert für dieses Grundstück. Hilft beim Bodenwertanteil "
+        "(Kaufpreisaufteilung für die AfA): Bodenrichtwert × Grundstücksfläche × Miteigentumsanteil."
+    )
+
+
 def live_panel(prop: Property) -> None:
     st.markdown("#### Live-Abgleich Standort")
     if not (prop.adresse or prop.ort or prop.lat is not None):
@@ -1946,6 +1984,7 @@ def live_panel(prop: Property) -> None:
             hide_index=True,
             width="stretch",
         )
+    bodenrichtwert_panel(a)
     mietenstufe_panel(a)
     zensus_panel(prop)
     regionalstatistik_panel(a)

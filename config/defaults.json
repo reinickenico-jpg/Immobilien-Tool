@@ -152,6 +152,20 @@
       "7": "35 % und mehr über dem Bundesdurchschnitt"
     }
   },
+  "bodenrichtwerte": {
+    "_hinweis": "Bodenrichtwert am Objektpunkt aus dem amtlichen BORIS-Dienst des Landes (Punktabfrage, nur Koordinaten werden übertragen). Gesucht wird vom neuesten Jahr rückwärts, weil die Gutachterausschüsse teils nur alle zwei Jahre veröffentlichen. Weitere Länder hier ergänzen.",
+    "jahre_zurueck": 4,
+    "zeitlimit_s": 20,
+    "dienste": {
+      "Sachsen": {
+        "url": "https://www.landesvermessung.sachsen.de/fp/httpproxy/svcdep/wms/boris_{jahr}",
+        "layer": "brw_bauland_{jahr}",
+        "quelle": "Gutachterausschüsse Sachsen, BORIS Sachsen (Staatsbetrieb Geobasisinformation und Vermessung Sachsen)",
+        "nutzung": "erlaubnis- und gebührenfrei, siehe https://www.boris.sachsen.de/nutzungshinweise-4044.html",
+        "geprueft": "2026-12-10"
+      }
+    }
+  },
   "cockpit": {
     "_hinweis": "Anlage-Cockpit: Kennzahlen-Gruppen der Phasen, Pflichtunterlagen, Szenarien, gewichtete Bewertung. Fehlende Werte zählen nie als 0.",
     "phasen_pruefung": ["Vorauswahl", "Besichtigung", "Prüfung"],
