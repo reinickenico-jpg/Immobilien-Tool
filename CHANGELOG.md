@@ -19,12 +19,23 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Kreises aus der Anlage zur Wohngeldverordnung (gültig ab 1.1.2023) als Anhaltspunkt für das Mietniveau. Die
   Tabelle liegt als `data/mietenstufen_wogv.json` im Tool (auch in der exe); ohne eindeutigen Treffer rät das
   Tool nicht. Der Live-Abgleich merkt sich dafür zusätzlich den Kreis.
+- **Belege im Reiter *Marktwert***: Liegenschaftszins und Sachwertfaktor bekommen Quelle und Stand des
+  Grundstücksmarktberichts, dazu ein Block **Mietspiegel** (ortsübliche Vergleichsmiete mit Quelle, Stand und
+  Kappungsgrenze). Hinweise, wenn Quelle/Stand fehlen oder der Stand älter als 3 Jahre (Bericht) bzw. 2 Jahre
+  (Mietspiegel) ist (`config/defaults.json → marktwert.belege`).
+- **Grundstücksfläche gesamt**: Der Grundstücksanteil für den Bodenwert ergibt sich auch aus Fläche × MEA aus den
+  WEG-Angaben – in Marktwert, Kaufpreisaufteilung und Entscheidung gleich gerechnet. Modell-Version 1.11.0.
+- Knopf **„In Marktwert übernehmen“** beim Bodenrichtwert in der Lage: speichert Wert, Stichtag und Quelle
+  (mit Zone) direkt in die Marktwert-Grundlagen.
 
 ### Behoben
 - Adresssuche: Weicht die gefundene PLZ von der eingegebenen ab, erscheint die Warnung wieder (sie wurde bisher
   sofort überschrieben), und „Adresse auflösen“ übernimmt die Koordinaten nicht mehr still. Vorher landete z. B.
   „Markt 1, 04109 Leipzig“ bei einem Geschäft namens „Markt 1“ in Paunsdorf – mit falschen Lage-, Zensus- und
   Umfelddaten.
+- *Mietsteigerungspotenzial (§ 558 BGB)*: Ohne Mietspiegel, Recherche und Vergleichsmieten stand die
+  Vergleichsmiete still auf 0,0. Jetzt bleibt das Feld leer; ein gespeicherter Mietspiegelwert wird mit Quelle
+  vorbelegt, und die Kappungsgrenze kommt aus den gespeicherten Grundlagen.
 
 ## [0.16.0] – 2026-12-10
 

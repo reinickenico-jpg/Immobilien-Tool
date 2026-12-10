@@ -933,8 +933,10 @@ Wertermittlungsverordnung (ImmoWertV), **kein Gutachten**:
 | DCF | Reinerträge der nächsten 10 Jahre mit Mietsteigerung plus Verkaufswert am Ende, abgezinst mit 5,5 % | nichts zwingend |
 
 - **Restnutzungsdauer** = 80 Jahre − Alter, mindestens 15 Jahre. Ohne Baujahr bleiben Ertrags- und Sachwert „unbekannt“.
-- **Bodenwert** = Bodenrichtwert (kostenlos über BORIS, Stichtag mit eintragen) × anteilige Grundstücksfläche
-  (Miteigentumsanteil × Grundstück). Ohne Bodenwert ist der Wert eher eine Untergrenze.
+- **Bodenwert** = Bodenrichtwert (kostenlos über BORIS, Stichtag mit eintragen) × anteilige Grundstücksfläche.
+  Den Anteil trägst du entweder direkt ein, oder du gibst die **Grundstücksfläche gesamt** (Grundbuch,
+  Teilungserklärung) an – dann rechnet das Tool Fläche × Miteigentumsanteil (MEA aus *Objektakte → WEG*, z. B.
+  85/1.000). Fehlt beides, bleibt der Bodenwert offen. Ohne Bodenwert ist der Wert eher eine Untergrenze.
 - **Marktwertband** = vom kleinsten bis zum größten berechneten Verfahren, Mitte = Median. Daneben steht, ob der
   Kaufpreis über, im oder unter dem Band liegt.
 - **Ertragswert und DCF zählen nur mit, wenn du den Liegenschaftszins einträgst.** Mit dem bloßen Faustwert von
@@ -942,6 +944,15 @@ Wertermittlungsverordnung (ImmoWertV), **kein Gutachten**:
   deutlich höher, und der Wert wäre stark überhöht. Den Liegenschaftszins findest du im Grundstücksmarktbericht
   des Gutachterausschusses (oft kostenlos über BORIS oder die Landesportale).
 - Fehlen Daten, steht dort **„unbekannt“** – das Tool erfindet keine Werte.
+- **Belege mit Quelle und Stand:** Unter *Grundlagen erfassen* gibt es zwei Blöcke:
+  - **Grundstücksmarktbericht** – Liegenschaftszins und Sachwertfaktor mit Quelle (Bericht, Seite) und Stand.
+    Vergleichsfaktoren (€/m² Wohnfläche) aus dem Bericht trägst du oben als Vergleichspreis der Art *Transaktion*
+    ein. Ohne Quelle oder Stand, oder wenn der Bericht älter als 3 Jahre ist, zeigt das Tool einen Hinweis.
+  - **Mietspiegel** – ortsübliche Vergleichsmiete je m² mit Quelle (Mietspiegel, Feld), Stand und Kappungsgrenze
+    (15 % oder 20 %). Der gespeicherte Wert füllt die Rechnung *Mietsteigerungspotenzial (§ 558 BGB)* unter
+    *Miete* vor. Ist der Mietspiegel älter als 2 Jahre, kommt ein Hinweis (Mietspiegel werden nach 2 Jahren
+    angepasst). Ohne Mietspiegel nimmt das Tool die KI-Recherche oder den Median deiner Vergleichsmieten – und
+    sonst gar nichts: Das Feld bleibt leer statt 0.
 - Das Marktwertband ist **nicht** dein Zielpreis: Was du zahlen solltest, ergibt sich aus Rendite und Cashflow
   (Reiter *Zielpreise*). Die Faustwerte stehen in `config/defaults.json → marktwert`.
 
@@ -1244,6 +1255,9 @@ regionalstatistik.de.
   - Der Wert gilt für eine ganze Zone und unbebautes Land – nicht für dein Grundstück. Er hilft, den
     **Bodenwertanteil** für die Kaufpreisaufteilung (AfA) zu prüfen: Bodenrichtwert × Grundstücksfläche ×
     Miteigentumsanteil. In die Rendite fließt er nicht ein.
+  - **In Marktwert übernehmen:** Bei genau einem Treffer mit Zahlenwert speichert der Knopf Wert, Stichtag und
+    Quelle (mit Zonennummer) unter *Marktwert → Grundlagen erfassen*. Liegen mehrere Zonen am Punkt, trägst du den
+    passenden Wert dort von Hand ein.
   - Kein Wert heißt: Am Punkt liegt keine Bauland-Zone oder die Koordinaten sind ungenau. Dann auf der Karte im
     Portal des Landes (boris.de) nachsehen.
 - **Optional mit API-Schlüssel (kostenpflichtig, nicht nötig):** automatische KI-Auslese von Exposés und KI-Standortrecherche per

@@ -507,6 +507,7 @@ def objekt_kontext(pid: int | None) -> dict:
         if db.kv_get(f"weg:{pid}")
         else None,
         "max_eigenzuschuss_monat": vh_raw.get("max_eigenzuschuss_monat"),
+        "mea_quote": weg.mea_quote(weg_laden(pid)),
     }
 
 
