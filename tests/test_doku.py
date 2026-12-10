@@ -105,6 +105,23 @@ def test_montecarlo_streuungen_in_hilfe():
     assert f"{_pct(su['wahrscheinlichkeit_pa'])} Wahrscheinlichkeit, {su['qm_von']}–{su['qm_bis']} € je m²" in HILFE
 
 
+def test_sensitivitaet_in_hilfe():
+    c = load_defaults()["sensitivitaet"]
+
+    def pp(x: float) -> str:
+        return _pct(x).removesuffix(" %")
+
+    zeilen = {
+        "Sollzins": f"± {pp(c['sollzins_prozentpunkte'])} Prozentpunkt",
+        "Miete": f"± {_pct(c['miete_anteil'])}",
+        "Mietausfall": f"± {pp(c['mietausfall_prozentpunkte'])} Prozentpunkte",
+        "Hausgeld": f"± {_pct(c['hausgeld_anteil'])}",
+        "Kaufpreis": f"± {_pct(c['kaufpreis_anteil'])}",
+    }
+    for name, wert in zeilen.items():
+        assert f"| {name} | {wert}" in HILFE, f"Sensitivität {name} in HILFE.md"
+
+
 def test_standort_gewichte_in_hilfe():
     from realestate.standort import NAMEN
 

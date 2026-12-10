@@ -196,6 +196,40 @@ def balken(namen: list[str], werte: list[float], title: str, x_title: str) -> go
     return fig
 
 
+def tornado(namen: list[str], unguenstig: list[float], guenstig: list[float], basis: float, kennzahl: str) -> go.Figure:
+    """Sensitivität als Tornado: je Annahme die Abweichung vom Ausgangs-Cashflow, wenn sie ungünstig bzw. günstig
+    ausfällt. Größter Hebel oben. Serienfarben statt Statusfarben – die Balken zeigen Richtungen, keine Zustände."""
+    fig = go.Figure()
+    for name, werte, farbe in (("ungünstig", unguenstig, SERIES[3]), ("günstig", guenstig, SERIES[0])):
+        fig.add_trace(
+            go.Bar(
+                x=[w - basis for w in werte],
+                y=namen,
+                orientation="h",
+                name=name,
+                marker_color=farbe,
+                customdata=werte,
+                hovertemplate="%{y} " + name + ": %{x:+,.2f} € → %{customdata:,.2f} €/Monat<extra></extra>",
+            )
+        )
+    fig = _layout(
+        fig,
+        f"{kennzahl}: Wirkung je Annahme",
+        height=max(240, 80 + 40 * len(namen)),
+        hovermode="closest",
+        barmode="overlay",
+    )
+    fig.update_xaxes(
+        title=f"Abweichung vom Ausgangswert {basis:,.0f} €/Monat".replace(",", "."),
+        showgrid=True,
+        gridcolor="rgba(150,150,150,0.2)",
+        zeroline=True,
+        zerolinecolor="rgba(150,150,150,0.6)",
+    )
+    fig.update_yaxes(autorange="reversed", automargin=True)
+    return fig
+
+
 def heatmap_grid(prices: list[float], rates: list[float], cf: list[list[float | None]]) -> go.Figure:
     z = [[v if v is not None else float("nan") for v in row] for row in cf]
     absmax = max((abs(v) for row in cf for v in row if v is not None), default=1) or 1
