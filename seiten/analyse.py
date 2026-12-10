@@ -7,13 +7,14 @@ from __future__ import annotations
 import json
 import os
 import time
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import streamlit as st
 
 from realestate import (
     bank,
+    bauzinsen,
     bodenrichtwert,
     charts,
     design,
@@ -581,6 +582,7 @@ def bereich_finanzierung(A: FullAnalysis, ass: Assumptions, f: FinanceResult, pr
             hide_index=True,
             width="stretch",
         )
+    bauzins_panel(ass)
     rows = A.projection.get("zeilen", [])
     if rows:
         st.plotly_chart(charts.amortization_chart(rows), width="stretch")
@@ -602,6 +604,64 @@ def bereich_finanzierung(A: FullAnalysis, ass: Assumptions, f: FinanceResult, pr
                 width="stretch",
             )
     bank_sicht_abschnitt(prop, A)
+
+
+def _pp(diff: float) -> str:
+    """Zinsabstand als Prozentpunkte, deutsch formatiert (z. B. „+0,45 Pp.“)."""
+    return f"{diff * 100:+.2f}".replace(".", ",") + " Pp."
+
+
+def bauzins_panel(ass: Assumptions) -> None:
+    """Eigener Sollzins gegen den Bundesbank-Durchschnitt (Abruf und Vergleich in ``realestate.bauzinsen``)."""
+    st.markdown("**Marktvergleich Bauzinsen (Bundesbank)**")
+    c1, c2 = st.columns([3, 1])
+    erzwingen = c2.button("Aktualisieren", key="bauzins_refresh")
+    if not (db.kv_get("auto_abgleich", True) or erzwingen):
+        c1.caption("Automatischer Abgleich ist in den Einstellungen ausgeschaltet – „Aktualisieren“ holt die Werte.")
+        return
+    daten, fehler = bauzinsen.laden(db.marktdaten_get, db.marktdaten_put, erzwingen=erzwingen)
+    if fehler:
+        c1.caption(fehler)
+    if daten is None:
+        return
+    bindung = ass.financing.zinsbindung_jahre
+    reihe = bauzinsen.passende_reihe(daten, bindung)
+    k = st.columns(3)
+    k[0].metric("Dein Sollzins", pct(ass.financing.sollzins, 2))
+    if reihe is not None and reihe.aktuell is not None:
+        vj = reihe.vor(12)
+        k[1].metric(
+            f"Ø Effektivzins {reihe.bezeichnung}",
+            pct(reihe.aktuell, 2),
+            delta=f"{_pp(reihe.aktuell - vj)} zum Vorjahr" if vj is not None else None,
+            delta_color="inverse",
+            help=f"Neugeschäft im Monat {reihe.monat}",
+        )
+        k[2].metric("Abstand", _pp(ass.financing.sollzins - reihe.aktuell))
+        st.caption(f"Einordnung: {bauzinsen.einordnung(ass.financing.sollzins, reihe)}.")
+    else:
+        k[1].metric("Ø Effektivzins", "unbekannt", help=f"Keine Reihe für {bindung} Jahre Zinsbindung")
+    with st.expander("Alle Zinsbindungen"):
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Zinsbindung": r.bezeichnung,
+                        "Monat": r.monat or "–",
+                        "Effektivzins": pct(r.aktuell, 2) if r.aktuell is not None else "unbekannt",
+                        "Vorjahresmonat": pct(r.vor(12), 2) if r.vor(12) is not None else "–",
+                    }
+                    for r in daten.reihen
+                ]
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+    st.caption(
+        f"Quelle: {daten.quelle}; abgerufen {datetime.fromisoformat(daten.abgerufen):%d.%m.%Y}. Effektivzins inkl. "
+        "Nebenkosten, Durchschnitt aller privaten Haushalte (überwiegend Eigennutzer) – Kapitalanleger zahlen oft "
+        "etwas mehr. Vergleichsmaßstab, kein Angebot."
+    )
 
 
 def bereich_steuern(A: FullAnalysis, ass: Assumptions, prop: Property, t: TaxResult) -> None:
