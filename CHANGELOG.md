@@ -10,6 +10,19 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Bodenrichtwert** im Bereich *Lage* (Live-Abgleich): amtlicher Wert der Richtwertzone am Objektpunkt aus BORIS
   Sachsen mit Stichtag, Nutzung, Beitragszustand und zuständigem Gutachterausschuss. Weitere Länder lassen sich in
   `config/defaults.json → bodenrichtwerte` ergänzen. Gespeicherte Abgleiche holen den Wert beim nächsten Öffnen nach.
+- **Belege im Reiter *Marktwert***: Liegenschaftszins und Sachwertfaktor bekommen Quelle und Stand des
+  Grundstücksmarktberichts, dazu ein Block **Mietspiegel** (ortsübliche Vergleichsmiete mit Quelle, Stand und
+  Kappungsgrenze). Hinweise, wenn Quelle/Stand fehlen oder der Stand älter als 3 Jahre (Bericht) bzw. 2 Jahre
+  (Mietspiegel) ist (`config/defaults.json → marktwert.belege`).
+- **Grundstücksfläche gesamt**: Der Grundstücksanteil für den Bodenwert ergibt sich auch aus Fläche × MEA aus den
+  WEG-Angaben – in Marktwert, Kaufpreisaufteilung und Entscheidung gleich gerechnet. Modell-Version 1.11.0.
+- Knopf **„In Marktwert übernehmen“** beim Bodenrichtwert in der Lage: speichert Wert, Stichtag und Quelle
+  (mit Zone) direkt in die Marktwert-Grundlagen.
+
+### Behoben
+- *Mietsteigerungspotenzial (§ 558 BGB)*: Ohne Mietspiegel, Recherche und Vergleichsmieten stand die
+  Vergleichsmiete still auf 0,0. Jetzt bleibt das Feld leer; ein gespeicherter Mietspiegelwert wird mit Quelle
+  vorbelegt, und die Kappungsgrenze kommt aus den gespeicherten Grundlagen.
 
 ## [0.16.0] – 2026-12-10
 

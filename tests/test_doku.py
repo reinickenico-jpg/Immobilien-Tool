@@ -239,3 +239,9 @@ def test_ruecklage_empfehlung_in_hilfe():
     r = load_defaults()["ruecklage"]
     faktor = f"{r['peters_faktor']:g}".replace(".", ",")
     assert f"× {faktor} ÷ {r['peters_jahre']} pro Jahr" in HILFE
+
+
+def test_marktwert_belege_in_hilfe():
+    b = load_defaults()["marktwert"]["belege"]
+    assert f"Bericht älter als {b['grundstuecksmarktbericht_max_alter_jahre']} Jahre ist" in HILFE
+    assert f"Ist der Mietspiegel älter als {b['mietspiegel_max_alter_jahre']} Jahre" in HILFE

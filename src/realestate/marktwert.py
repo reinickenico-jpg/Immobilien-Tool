@@ -19,13 +19,18 @@ und DCF zählen nur mit, wenn der Liegenschaftszins eingetragen ist – mit dem 
 ausdrücklich getrennt von den strategischen Investitionspreisen (Zielrendite, Cashflow). Fehlen die Daten für
 ein Verfahren, ist es ``unbekannt`` – es wird nie ein Wert erfunden. Faustwerte: ``config/defaults.json →
 marktwert``.
+
+**Belege:** Werte aus dem Grundstücksmarktbericht (Liegenschaftszins, Sachwertfaktor) und aus dem Mietspiegel
+(ortsübliche Vergleichsmiete) tragen Quelle und Stand; fehlt eines oder ist der Stand älter als
+``belege.*_max_alter_jahre``, gibt es einen Hinweis. Der **Grundstücksanteil** kommt aus der direkten Eingabe oder
+aus Grundstücksfläche × Miteigentumsanteil (MEA aus den WEG-Angaben).
 """
 
 from __future__ import annotations
 
 import statistics
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -64,6 +69,14 @@ class MarktwertEingaben(BaseModel):
     marktmiete_qm: float | None = None  # nachhaltig erzielbare Kaltmiete €/m²; leer = IST-Miete
     herstellungskosten_qm: float | None = None  # NHK je m² Wohnfläche, auf heute indexiert
     sachwertfaktor: float | None = None  # Marktanpassung laut Gutachterausschuss; leer = 1,0 (Annahme)
+    # Belege (nur ergänzt, alte Speicherstände bleiben gültig)
+    grundstueck_qm: float | None = None  # Grundstücksfläche gesamt laut Grundbuch/Teilungserklärung
+    gmb_quelle: str | None = None  # Grundstücksmarktbericht für Liegenschaftszins und Sachwertfaktor
+    gmb_stand: date | None = None
+    mietspiegel_qm: float | None = None  # ortsübliche Vergleichsmiete €/m² (Mietspiegel, § 558 BGB)
+    mietspiegel_quelle: str | None = None
+    mietspiegel_stand: date | None = None
+    kappungsgrenze: float | None = None  # 0,15 oder 0,20; leer = 20 % (gesetzlicher Regelfall)
 
 
 @dataclass
@@ -250,22 +263,124 @@ def dcf(prop: Property, fin: FinanceResult, eingaben: MarktwertEingaben) -> Verf
     return Verfahren(name, wert, BERECHNET, f"{roh_text}, {jahre} Jahre + Verkaufswert", annahmen, im_band)
 
 
-def bodenwert(eingaben: MarktwertEingaben) -> float | None:
-    if eingaben.bodenrichtwert_qm and eingaben.grundstuecksanteil_qm:
-        return eingaben.bodenrichtwert_qm * eingaben.grundstuecksanteil_qm
+def grundstuecksanteil(eingaben: MarktwertEingaben, mea_quote: float | None = None) -> tuple[float | None, str]:
+    """Anteilige Grundstücksfläche in m² und woher sie kommt; ``None`` wenn nicht bestimmbar.
+
+    Die direkte Eingabe hat Vorrang; sonst Grundstücksfläche × MEA-Quote (z. B. 85/1.000) aus den WEG-Angaben.
+    """
+    if eingaben.grundstuecksanteil_qm:
+        return eingaben.grundstuecksanteil_qm, "eingetragen"
+    if eingaben.grundstueck_qm and mea_quote and 0 < mea_quote <= 1:
+        return eingaben.grundstueck_qm * mea_quote, (
+            f"Grundstück {eingaben.grundstueck_qm:,.0f} m² × MEA {mea_quote:.2%}".replace(",", ".")
+        )
+    return None, "unbekannt"
+
+
+def bodenwert(eingaben: MarktwertEingaben, mea_quote: float | None = None) -> float | None:
+    anteil, _ = grundstuecksanteil(eingaben, mea_quote)
+    if eingaben.bodenrichtwert_qm and anteil:
+        return eingaben.bodenrichtwert_qm * anteil
     return None
 
 
+def vergleichsmiete_vorschlag(
+    eingaben: MarktwertEingaben,
+    recherche_von: float | None = None,
+    recherche_bis: float | None = None,
+    eigene_median: float | None = None,
+) -> tuple[float | None, str | None]:
+    """Vorbelegung der ortsüblichen Vergleichsmiete und ihre Herkunft; ``(None, None)`` statt 0, wenn nichts da ist.
+
+    Reihenfolge: gespeicherter Mietspiegelwert (Beleg) → KI-Recherche (Mitte der Spanne) → Median der eigenen
+    Vergleichsmieten.
+    """
+    e = eingaben
+    if e.mietspiegel_qm:
+        teile = [
+            t
+            for t in (e.mietspiegel_quelle, f"Stand {e.mietspiegel_stand:%d.%m.%Y}" if e.mietspiegel_stand else None)
+            if t
+        ]
+        return e.mietspiegel_qm, "gespeicherter Mietspiegel" + (f" ({', '.join(teile)})" if teile else "")
+    spanne = [x for x in (recherche_von, recherche_bis) if x]
+    if spanne:
+        von, bis = min(spanne), max(spanne)
+        return (von + bis) / 2, f"KI-Recherche (Mietspiegel {von:.2f}–{bis:.2f} €/m², Mitte)".replace(".", ",")
+    if eigene_median:
+        return eigene_median, "Median der eigenen Vergleichsmieten"
+    return None, None
+
+
+def bodenrichtwert_uebernehmen(eingaben: MarktwertEingaben, brw: dict) -> MarktwertEingaben | None:
+    """Übernimmt einen BORIS-Treffer (``Bodenrichtwert.to_dict()``) mit Stichtag und Quelle in die Grundlagen.
+
+    ``None``, wenn der Treffer keinen Zahlenwert hat (z. B. nur Text wie „bebaut“) – dann wird nichts überschrieben.
+    """
+    wert = brw.get("wert_qm")
+    if not wert:
+        return None
+    stichtag = None
+    if brw.get("stichtag"):
+        try:
+            stichtag = datetime.strptime(str(brw["stichtag"]), "%d.%m.%Y").date()
+        except ValueError:
+            stichtag = None
+    if stichtag is None and brw.get("jahr"):
+        stichtag = date(int(brw["jahr"]), 1, 1)  # BORIS-Stichtag ist der 1. Januar des Richtwertjahres
+    quelle = ", ".join(str(x) for x in (brw.get("quelle"), brw.get("nummer") and f"Zone {brw['nummer']}") if x)
+    return eingaben.model_copy(
+        update={"bodenrichtwert_qm": float(wert), "bodenrichtwert_datum": stichtag, "bodenrichtwert_quelle": quelle}
+    )
+
+
+def _alter_jahre(stand: date, heute: date) -> float:
+    return (heute - stand).days / 365.25
+
+
+def belege_hinweise(eingaben: MarktwertEingaben, heute: date | None = None) -> list[str]:
+    """Hinweise zu Quelle und Stand von Grundstücksmarktbericht und Mietspiegel (keine Rechnung)."""
+    e, heute = eingaben, heute or date.today()
+    b = _cfg().get("belege", {})
+    out: list[str] = []
+    if e.liegenschaftszins or e.sachwertfaktor:
+        if not e.gmb_quelle or not e.gmb_stand:
+            out.append(
+                "Liegenschaftszins/Sachwertfaktor ohne Quelle oder Stand – Grundstücksmarktbericht mit Jahr eintragen."
+            )
+        elif _alter_jahre(e.gmb_stand, heute) > b.get("grundstuecksmarktbericht_max_alter_jahre", 3):
+            out.append(
+                f"Grundstücksmarktbericht vom {e.gmb_stand:%d.%m.%Y} ist älter als "
+                f"{b.get('grundstuecksmarktbericht_max_alter_jahre', 3)} Jahre – aktuellen Bericht prüfen."
+            )
+    if e.mietspiegel_qm:
+        if not e.mietspiegel_quelle or not e.mietspiegel_stand:
+            out.append("Mietspiegelwert ohne Quelle oder Stand – Mietspiegel mit Datum eintragen.")
+        elif _alter_jahre(e.mietspiegel_stand, heute) > b.get("mietspiegel_max_alter_jahre", 2):
+            out.append(
+                f"Mietspiegel vom {e.mietspiegel_stand:%d.%m.%Y} ist älter als "
+                f"{b.get('mietspiegel_max_alter_jahre', 2)} Jahre – prüfen, ob es einen neueren gibt."
+            )
+    return out
+
+
 def bewerten(
-    prop: Property, fin: FinanceResult, eingaben: MarktwertEingaben | None = None, heute: date | None = None
+    prop: Property,
+    fin: FinanceResult,
+    eingaben: MarktwertEingaben | None = None,
+    heute: date | None = None,
+    mea_quote: float | None = None,
 ) -> Marktwert:
     e = eingaben or MarktwertEingaben()
-    bw = bodenwert(e)
+    bw = bodenwert(e, mea_quote)
     hinweise = ["Modellrechnung in Anlehnung an die ImmoWertV – kein Verkehrswertgutachten."]
     if e.bodenrichtwert_qm and not e.bodenrichtwert_datum:
         hinweise.append("Bodenrichtwert ohne Stichtag – Datum aus BORIS ergänzen.")
-    if e.bodenrichtwert_qm and not e.grundstuecksanteil_qm:
-        hinweise.append("Bodenrichtwert erfasst, aber Grundstücksanteil fehlt (MEA × Grundstücksfläche).")
+    if e.bodenrichtwert_qm and grundstuecksanteil(e, mea_quote)[0] is None:
+        hinweise.append(
+            "Bodenrichtwert erfasst, aber Grundstücksanteil fehlt (Anteil direkt oder Grundstücksfläche und MEA)."
+        )
+    hinweise += belege_hinweise(e, heute)
     v = vergleichswert(e, prop.wohnflaeche, heute)
     ew = ertragswert(prop, fin, e, bw, heute)
     sw = sachwert(prop, e, bw, heute)
