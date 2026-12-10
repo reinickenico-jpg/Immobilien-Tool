@@ -121,3 +121,14 @@ def test_trend_and_proposals():
 def test_parameter_stand_warning():
     assert md.parameter_veraltet(date(2026, 12, 2)) == []
     assert md.parameter_veraltet(date(2028, 1, 1))  # nach > 180 Tagen veraltet
+
+
+def test_abweichende_plz_wird_gemeldet(mock_net, monkeypatch):
+    """Regression: Die Warnung zur abweichenden PLZ wurde direkt danach überschrieben und nie angezeigt."""
+    treffer = [dict(NOMI_SEARCH[0], display_name="Markt 1, Gutberletstraße, Leipzig")]
+    treffer[0]["address"] = dict(NOMI_SEARCH[0]["address"], postcode="04316")
+    monkeypatch.setattr(md, "_nominatim", lambda path, params: treffer if path == "search" else NOMI_REVERSE)
+    g = md.adresse_aufloesen("Markt 1", "04109", "Leipzig")
+    assert g.anzeige.startswith("Markt 1, Gutberletstraße, Leipzig")
+    assert "ACHTUNG: gefundene PLZ 04316 weicht von 04109 ab" in g.anzeige
+    assert "ACHTUNG" not in md.adresse_aufloesen("Markt 1", "04316", "Leipzig").anzeige

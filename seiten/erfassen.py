@@ -166,6 +166,12 @@ def lokalisieren(p: Property, anzeigen: bool = False) -> None:
         if anzeigen:
             st.warning("Adresse nicht gefunden – Koordinaten ggf. manuell eintragen.")
         return
+    if p.plz and g.plz and g.plz != p.plz:  # falscher Treffer (z. B. Geschäft gleichen Namens): nicht still übernehmen
+        st.warning(
+            f"Adresssuche unsicher: gefunden wurde „{g.anzeige}“ mit PLZ {g.plz} statt {p.plz}. Koordinaten wurden "
+            "nicht übernommen – bitte unter *Koordinaten* von Hand eintragen (z. B. aus einer Karte)."
+        )
+        return
     p.lat, p.lon = g.lat, g.lon
     if not p.bundesland and g.bundesland:
         p.bundesland = g.bundesland
