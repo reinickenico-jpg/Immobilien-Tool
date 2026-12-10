@@ -12,6 +12,13 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   als Tornado-Diagramm mit Tabelle. Modell-Version 1.10.0 (neuer Abschnitt `sensitivitaet` in
   `config/defaults.json`).
 
+### Geändert
+- Der Check „Tests“ läuft zusätzlich jeden Montag mit den neuesten Bibliotheksversionen, Dependabot schlägt Updates
+  von PyInstaller und GitHub-Actions als eigene Pull Requests vor. So fällt ein Bruch durch ein Update (wie bei
+  pypdf 7) früher und getrennt von anderen Änderungen auf.
+- Tests schließen alle Datenbankverbindungen; offene Verbindungen gelten in den Tests jetzt als Fehler (vorher
+  44 Warnungen).
+
 ## [0.15.0] – 2026-12-09
 
 ### Neu

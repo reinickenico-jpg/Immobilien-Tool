@@ -2,6 +2,23 @@ import pytest
 
 from realestate.config import default_assumptions, setze_eigene_ampel
 from realestate.models import Property, RentType, Unit
+from realestate.storage import Storage
+
+
+@pytest.fixture(autouse=True)
+def datenbanken_schliessen(monkeypatch):
+    """Jede im Test geöffnete Datenbank wird danach geschlossen (sonst ResourceWarning „unclosed database“)."""
+    offen: list[Storage] = []
+    original = Storage.__init__
+
+    def init(self, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN202
+        original(self, *args, **kwargs)
+        offen.append(self)
+
+    monkeypatch.setattr(Storage, "__init__", init)
+    yield
+    for db in offen:
+        db.close()
 
 
 @pytest.fixture(autouse=True)
