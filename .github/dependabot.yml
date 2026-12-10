@@ -1,0 +1,23 @@
+# Schlägt Updates als eigene Pull Requests vor (laufen durch den Check „Tests“, gemergt wird wie immer von Hand).
+# Wirkt nur auf fest gepinnte Versionen (z. B. pyinstaller in requirements-build.txt) und die GitHub-Actions;
+# Mindestversionen (>=) in requirements.txt bleiben unberührt – neue Bibliotheksversionen prüft der wöchentliche
+# Lauf von „Tests“.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "Abhängigkeit"
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "GitHub-Actions"
