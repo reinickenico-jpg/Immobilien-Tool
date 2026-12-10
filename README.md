@@ -52,6 +52,10 @@ python -m pytest --cov
 
 `mypy` prüft die Typangaben in `src/realestate`, vor allem Rechnungen mit Werten, die fehlen (`None`) können.
 
+Der Check „Tests“ läuft zusätzlich jeden Montag mit den neuesten Bibliotheksversionen; schlägt er fehl, hat ein
+Update etwas gebrochen. Dependabot schlägt Updates fest gepinnter Versionen (PyInstaller, GitHub-Actions) als eigene
+Pull Requests vor. Offene Datenbankverbindungen in Tests gelten als Fehler (`filterwarnings` in `pyproject.toml`).
+
 `--cov` misst die Testabdeckung von `src/realestate` und `seiten`. Der Check schlägt fehl, wenn sie unter die
 Untergrenze `fail_under` in `pyproject.toml` fällt. Die Liste zeigt je Datei die Zeilen, die kein Test erreicht.
 
