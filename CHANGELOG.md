@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.16.0] – 2026-12-10
+
 ### Neu
 - **Sensitivität** in *Analyse → Stresstests*: „Was bewegt den Cashflow am stärksten?“ verschiebt Sollzins, Miete,
   Mietausfall, Hausgeld und Kaufpreis je ungünstig und günstig und zeigt die Wirkung auf den Cashflow nach Steuern
@@ -18,6 +20,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   pypdf 7) früher und getrennt von anderen Änderungen auf.
 - Tests schließen alle Datenbankverbindungen; offene Verbindungen gelten in den Tests jetzt als Fehler (vorher
   44 Warnungen).
+- Mindestversionen angehoben (erste Dependabot-Vorschläge): fpdf2 ≥ 2.9.0, openpyxl ≥ 3.1.5; für die Entwicklung
+  pytest ≥ 9.2.0 und mypy ≥ 2.4.1. GitHub-Actions `checkout`, `setup-python` und `upload-artifact` auf v7.
 
 ## [0.15.0] – 2026-12-09
 
