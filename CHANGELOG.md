@@ -6,11 +6,18 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Bodenrichtwert** im Bereich *Lage* (Live-Abgleich): amtlicher Wert der Richtwertzone am Objektpunkt aus BORIS
+  Sachsen mit Stichtag, Nutzung, Beitragszustand und zuständigem Gutachterausschuss. Weitere Länder lassen sich in
+  `config/defaults.json → bodenrichtwerte` ergänzen. Gespeicherte Abgleiche holen den Wert beim nächsten Öffnen nach.
+
 ### Behoben
 - Adresssuche: Weicht die gefundene PLZ von der eingegebenen ab, erscheint die Warnung wieder (sie wurde bisher
   sofort überschrieben), und „Adresse auflösen“ übernimmt die Koordinaten nicht mehr still. Vorher landete z. B.
   „Markt 1, 04109 Leipzig“ bei einem Geschäft namens „Markt 1“ in Paunsdorf – mit falschen Lage-, Zensus- und
   Umfelddaten.
+
+## [0.16.0] – 2026-12-10
 
 ### Neu
 - **Sensitivität** in *Analyse → Stresstests*: „Was bewegt den Cashflow am stärksten?“ verschiebt Sollzins, Miete,
@@ -24,6 +31,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   pypdf 7) früher und getrennt von anderen Änderungen auf.
 - Tests schließen alle Datenbankverbindungen; offene Verbindungen gelten in den Tests jetzt als Fehler (vorher
   44 Warnungen).
+- Mindestversionen angehoben (erste Dependabot-Vorschläge): fpdf2 ≥ 2.9.0, openpyxl ≥ 3.1.5; für die Entwicklung
+  pytest ≥ 9.2.0 und mypy ≥ 2.4.1. GitHub-Actions `checkout`, `setup-python` und `upload-artifact` auf v7.
 
 ## [0.15.0] – 2026-12-09
 

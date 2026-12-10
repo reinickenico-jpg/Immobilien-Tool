@@ -1184,6 +1184,16 @@ regionalstatistik.de.
 - **Automatisch und kostenlos:** Gemeinde, Bundesland und Gemeindeschlüssel (OpenStreetMap), Einwohner-Zeitreihe
   (Wikidata), Umfeld im Umkreis (OpenStreetMap). Die Daten werden gespeichert und nach 30 Tagen automatisch
   erneuert; „Jetzt aktualisieren“ holt sie sofort neu.
+- **Bodenrichtwert (amtlich, kostenlos):** Im Bereich *Lage* unter „Bodenrichtwert (amtlich, BORIS)“. Das Tool fragt
+  den Kartendienst des Landes am Objektpunkt ab; übertragen werden nur die Koordinaten. Angebunden ist bisher
+  **Sachsen**, weitere Länder lassen sich in `config/defaults.json → bodenrichtwerte` ergänzen.
+  - Gesucht wird vom laufenden Jahr bis zu 4 Jahre zurück, weil manche Gutachterausschüsse (z. B. Landkreis Zwickau)
+    nur alle zwei Jahre veröffentlichen. Der **Stichtag** steht immer dabei.
+  - Der Wert gilt für eine ganze Zone und unbebautes Land – nicht für dein Grundstück. Er hilft, den
+    **Bodenwertanteil** für die Kaufpreisaufteilung (AfA) zu prüfen: Bodenrichtwert × Grundstücksfläche ×
+    Miteigentumsanteil. In die Rendite fließt er nicht ein.
+  - Kein Wert heißt: Am Punkt liegt keine Bauland-Zone oder die Koordinaten sind ungenau. Dann auf der Karte im
+    Portal des Landes (boris.de) nachsehen.
 - **Optional mit API-Schlüssel (kostenpflichtig, nicht nötig):** automatische KI-Auslese von Exposés und KI-Standortrecherche per
   Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitslosigkeit) – immer mit Quelle. Den Schlüssel
   bekommst du unter console.anthropic.com; am besten als Umgebungsvariable `ANTHROPIC_API_KEY` setzen.

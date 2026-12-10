@@ -22,6 +22,14 @@ def datenbanken_schliessen(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def kein_boris_netz(monkeypatch):
+    """Netzabrufe in Tests immer mocken: BORIS antwortet „kein Treffer“, außer ein Test setzt eine eigene Antwort."""
+    from realestate import bodenrichtwert
+
+    monkeypatch.setattr(bodenrichtwert, "_abruf_http", lambda *a, **k: "Search returned no results.")
+
+
+@pytest.fixture(autouse=True)
 def standard_ampel():
     """Eigene Ampel-Grenzwerte sind Modulzustand – jeder Test beginnt und endet mit den Standardwerten."""
     setze_eigene_ampel(None)
