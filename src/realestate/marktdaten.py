@@ -162,10 +162,10 @@ def adresse_aufloesen(adresse: str | None, plz: str | None, ort: str | None) -> 
     g.lat, g.lon = lat, lon
     g.bundesland = g.bundesland or bl
     g.plz = addr.get("postcode")
-    if plz and g.plz and g.plz != plz:
-        g.anzeige = f"{hit.get('display_name')} – ACHTUNG: gefundene PLZ {g.plz} weicht von {plz} ab"
     g.stadtteil = stadtteil
     g.anzeige = hit.get("display_name")
+    if plz and g.plz and g.plz != plz:  # z. B. Geschäft „Markt 1“ statt der Adresse Markt 1 gefunden
+        g.anzeige = f"{g.anzeige} – ACHTUNG: gefundene PLZ {g.plz} weicht von {plz} ab"
     g.genauigkeit = genauigkeit_aus_treffer(addr, adresse)
     return g
 

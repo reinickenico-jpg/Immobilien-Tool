@@ -6,6 +6,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- Adresssuche: Weicht die gefundene PLZ von der eingegebenen ab, erscheint die Warnung wieder (sie wurde bisher
+  sofort überschrieben), und „Adresse auflösen“ übernimmt die Koordinaten nicht mehr still. Vorher landete z. B.
+  „Markt 1, 04109 Leipzig“ bei einem Geschäft namens „Markt 1“ in Paunsdorf – mit falschen Lage-, Zensus- und
+  Umfelddaten.
+
 ### Neu
 - **Sensitivität** in *Analyse → Stresstests*: „Was bewegt den Cashflow am stärksten?“ verschiebt Sollzins, Miete,
   Mietausfall, Hausgeld und Kaufpreis je ungünstig und günstig und zeigt die Wirkung auf den Cashflow nach Steuern

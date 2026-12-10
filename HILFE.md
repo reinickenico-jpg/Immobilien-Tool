@@ -1228,5 +1228,8 @@ Angebotsmieten aus Mietspiegeln und der KI-Recherche.
 - **„Mietart unklar“?** Das Exposé sagt nicht eindeutig, ob kalt oder warm. Beim Makler nachfragen; bis dahin
   rechnet das Tool mit einer Warnung so, als wäre es kalt (abschaltbar).
 - **Warum fehlt die Karte?** Ohne Internet oder ohne Koordinaten. Unter *Objekt erfassen* „Adresse auflösen“.
+- **„Adresssuche unsicher … PLZ … statt …“?** Die Suche hat etwas anderes gefunden als deine Adresse (z. B. ein
+  Geschäft namens „Markt 1“ in einem anderen Stadtteil). Das Tool übernimmt diese Koordinaten dann nicht. Trag sie
+  unter *Koordinaten* von Hand ein, z. B. per Rechtsklick in einer Online-Karte.
 - **Wo sind meine Daten?** Windows-Programm: `C:\Users\<Name>\Immobilien-Tool\daten`; aus dem Quellcode:
   `data/local/`. Nie ins Repository hochladen.
