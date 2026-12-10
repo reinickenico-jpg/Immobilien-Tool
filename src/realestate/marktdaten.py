@@ -135,6 +135,7 @@ class Gemeinde:
     plz: str | None = None
     stadtteil: str | None = None
     anzeige: str | None = None
+    kreis: str | None = None  # Landkreis laut OpenStreetMap („county“); bei kreisfreien Städten leer
     # "adresse" (Hausnummer gefunden), "koordinaten" (vom Nutzer), "strasse" oder "ort" – Grundlage für den
     # Mikroscore (standort.py): ohne hausnummerngenauen Punkt kein scheinpräziser Mikroscore.
     genauigkeit: str | None = None
@@ -161,6 +162,7 @@ def adresse_aufloesen(adresse: str | None, plz: str | None, ort: str | None) -> 
         g = Gemeinde(addr.get("city") or addr.get("town") or addr.get("village"), None, bl, None, lat, lon)
     g.lat, g.lon = lat, lon
     g.bundesland = g.bundesland or bl
+    g.kreis = g.kreis or addr.get("county")
     g.plz = addr.get("postcode")
     if plz and g.plz and g.plz != plz:
         g.anzeige = f"{hit.get('display_name')} – ACHTUNG: gefundene PLZ {g.plz} weicht von {plz} ab"
@@ -193,6 +195,7 @@ def gemeinde_aus_koordinaten(lat: float, lon: float) -> Gemeinde | None:
         wikidata=ex.get("wikidata"),
         lat=lat,
         lon=lon,
+        kreis=addr.get("county"),
     )
 
 

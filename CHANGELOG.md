@@ -7,6 +7,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Wohngeld-Mietenstufe** in *Analyse → Lage*: Stufe I–VII der Gemeinde (ab 10.000 Einwohnern) bzw. des
+  Kreises aus der Anlage zur Wohngeldverordnung (gültig ab 1.1.2023) als Anhaltspunkt für das Mietniveau. Die
+  Tabelle liegt als `data/mietenstufen_wogv.json` im Tool (auch in der exe); ohne eindeutigen Treffer rät das
+  Tool nicht. Der Live-Abgleich merkt sich dafür zusätzlich den Kreis.
 - **Sensitivität** in *Analyse → Stresstests*: „Was bewegt den Cashflow am stärksten?“ verschiebt Sollzins, Miete,
   Mietausfall, Hausgeld und Kaufpreis je ungünstig und günstig und zeigt die Wirkung auf den Cashflow nach Steuern
   als Tornado-Diagramm mit Tabelle. Modell-Version 1.10.0 (neuer Abschnitt `sensitivitaet` in

@@ -34,6 +34,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
    Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
    Leerstand und Arbeitsmarkt mit Quellen. „Vorschläge übernehmen“ setzt Punkte im Lage-Score.
+   Außerdem zeigt die Lage die **Wohngeld-Mietenstufe** der Gemeinde (I bis VII, siehe unten).
 4. **Objektakte** oder **Prozess & Aufgaben** – Phase setzen (z. B. „Besichtigung“); passende Aufgaben mit Fristen entstehen
    automatisch. Dort auch Suchprofil/Schnellcheck, Preisüberwachung und Besichtigungsprotokoll.
 5. **Vergleich** – mehrere Angebote nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
@@ -639,6 +640,31 @@ zeigen, ob eine Lage teurer oder günstiger ist als die Umgebung – nicht, welc
 Für die Mikrolage braucht es eine Adresse mit Hausnummer (sonst wäre es nur der Ortsmittelpunkt). Quadrate mit
 geheim gehaltenen Werten fehlen, sie zählen nie als 0. Kaufpreise je m² gibt es nicht als freie amtliche Daten –
 dafür bleiben eigene Analysen, Gutachterausschuss und Recherche im Preisatlas.
+
+### Wohngeld-Mietenstufe
+
+Die Analyse zeigt im Reiter **Lage** die **Mietenstufe nach Wohngeldverordnung** (Anlage zu § 1 Abs. 3 WoGV,
+gültig ab 1.1.2023). Sie sagt, wie hoch das Mietniveau der Gemeinde im Vergleich zum Bundesdurchschnitt ist
+(§ 12 Abs. 5 WoGG):
+
+| Stufe | Mietniveau gegenüber dem Bundesdurchschnitt |
+|---|---|
+| 1 | mehr als 15 % unter dem Bundesdurchschnitt |
+| 2 | 5 bis 15 % unter dem Bundesdurchschnitt |
+| 3 | etwa Bundesdurchschnitt (± 5 %) |
+| 4 | 5 bis 15 % über dem Bundesdurchschnitt |
+| 5 | 15 bis 25 % über dem Bundesdurchschnitt |
+| 6 | 25 bis 35 % über dem Bundesdurchschnitt |
+| 7 | 35 % und mehr über dem Bundesdurchschnitt |
+
+- **Gemeinde oder Kreis:** Gemeinden ab 10.000 Einwohnern haben eine eigene Stufe. Kleinere Gemeinden bekommen die
+  Stufe ihres Kreises – das Tool sagt dazu, welche Ebene gilt.
+- **Nur ein Anhaltspunkt:** Die Stufe ersetzt keinen Mietspiegel und keine Vergleichsmieten. Sie hilft, eine
+  Mietannahme grob einzuordnen (z. B. hohe Miete bei Stufe I → genauer prüfen).
+- **Keine Stufe gefunden?** Das Tool rät nicht. Findet es den Gemeinde- oder Kreisnamen nicht eindeutig in der
+  Anlage, steht dort ein Hinweis; dann *Live-Abgleich aktualisieren* oder die Anlage selbst nachschlagen.
+- Die Tabelle liegt im Tool (`data/mietenstufen_wogv.json`, amtliches Werk); ändert der Gesetzgeber die Stufen,
+  wird die Datei mit einer neuen Version aktualisiert.
 
 ### Regionalstatistik: Arbeitslosenquote und Neubau des Kreises (kostenloses Konto)
 
