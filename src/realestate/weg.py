@@ -52,6 +52,13 @@ class WegDaten(BaseModel):
     massnahmen: list[Massnahme] = Field(default_factory=list)
 
 
+def mea_quote(w: WegDaten) -> float | None:
+    """Miteigentumsanteil des Objekts als Quote (0..1); ``None`` wenn MEA fehlen oder unplausibel sind."""
+    if w.mea_objekt and w.mea_gesamt and 0 < w.mea_objekt <= w.mea_gesamt:
+        return w.mea_objekt / w.mea_gesamt
+    return None
+
+
 def anteil(m: Massnahme, w: WegDaten) -> tuple[float | None, str]:
     """Anteil des Objekts (0..1) nach dem Schlüssel der Maßnahme; ``None`` wenn Angaben fehlen."""
     s = m.schluessel

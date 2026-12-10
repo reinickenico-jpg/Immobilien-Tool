@@ -1237,7 +1237,7 @@ def steuer_spielraum_abschnitt(prop: Property, ass: Assumptions, A) -> None:  # 
         A.fin.kosten.kaufpreis,
         A.fin.kosten.gesamt,
         prop.inventar_kaufpreis,
-        marktwert.bodenwert(marktwert_laden(ss.pid)),
+        marktwert.bodenwert(marktwert_laden(ss.pid), objekt_kontext(ss.pid).get("mea_quote")),
         ass.tax.gebaeudeanteil,
     )
     if auf.gebaeudeanteil is not None:
@@ -1605,10 +1605,14 @@ def sanierung_tab(prop: Property, A) -> None:  # noqa: ANN001
 def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
     """Marktwert (Roadmap #9): Vergleichs-, Ertrags-, Sachwert und DCF getrennt; Band ≠ Investitionspreis."""
     e = marktwert_laden(ss.pid)
-    with st.expander("Grundlagen erfassen (Vergleichspreise, BORIS, Liegenschaftszins)", expanded=not e.vergleiche):
+    mea_q = objekt_kontext(ss.pid).get("mea_quote")
+    with st.expander(
+        "Grundlagen erfassen (Vergleichspreise, BORIS, Grundstücksmarktbericht, Mietspiegel)", expanded=not e.vergleiche
+    ):
         st.caption(
             "Transaktionen = tatsächlich gezahlte Preise (Grundstücksmarktbericht, Kaufpreissammlung, Gutachten); "
-            "Angebote = Inseratspreise. Bodenrichtwert kostenlos über BORIS (Stichtag mit erfassen)."
+            "Angebote = Inseratspreise. Vergleichsfaktoren €/m² Wohnfläche aus dem Grundstücksmarktbericht als "
+            "Transaktion mit Quelle eintragen. Bodenrichtwert kostenlos über BORIS (Stichtag mit erfassen)."
         )
         df = pd.DataFrame(
             [v.model_dump() for v in e.vergleiche] or [],
@@ -1634,18 +1638,47 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
         brw_d = c[1].date_input("Stichtag Bodenrichtwert", value=e.bodenrichtwert_datum, format="DD.MM.YYYY")
         brw_q = c[2].text_input("Quelle Bodenrichtwert", value=e.bodenrichtwert_quelle or "BORIS")
         c = st.columns(3)
-        gst = c[0].number_input("Grundstücksanteil m² (MEA × Fläche)", 0.0, value=e.grundstuecksanteil_qm) or None
-        lz = c[1].number_input(
+        gfl = c[0].number_input(
+            "Grundstücksfläche gesamt m²",
+            0.0,
+            value=e.grundstueck_qm,
+            help="Laut Grundbuch oder Teilungserklärung. Mit dem MEA aus den WEG-Angaben ergibt sich der Anteil.",
+        )
+        gst = c[1].number_input("Grundstücksanteil m² (leer = Fläche × MEA)", 0.0, value=e.grundstuecksanteil_qm)
+        mm = c[2].number_input("Marktmiete €/m² (leer = IST-Miete)", 0.0, value=e.marktmiete_qm, step=0.1) or None
+        anteil, herkunft = marktwert.grundstuecksanteil(
+            marktwert.MarktwertEingaben(grundstueck_qm=gfl or None, grundstuecksanteil_qm=gst or None), mea_q
+        )
+        if anteil and herkunft != "eingetragen":
+            st.caption(f"Grundstücksanteil {num(anteil)} m² ({herkunft}).")
+        elif gfl and not gst and mea_q is None:
+            st.caption("Für den Anteil fehlt der MEA – unter *Objektakte → WEG* eintragen oder Anteil direkt angeben.")
+        st.markdown("**Grundstücksmarktbericht** (Gutachterausschuss)")
+        c = st.columns(4)
+        lz = c[0].number_input(
             "Liegenschaftszins % (leer = Faustwert)",
             0.0,
             15.0,
             value=e.liegenschaftszins * 100 if e.liegenschaftszins else None,
             step=0.1,
         )
-        mm = c[2].number_input("Marktmiete €/m² (leer = IST-Miete)", 0.0, value=e.marktmiete_qm, step=0.1) or None
-        c = st.columns(2)
-        nhk = c[0].number_input("Herstellungskosten €/m² (für Sachwert)", 0.0, value=e.herstellungskosten_qm) or None
         swf = c[1].number_input("Sachwertfaktor (leer = 1,0)", 0.0, 3.0, value=e.sachwertfaktor, step=0.05) or None
+        gmb_q = c[2].text_input("Quelle (Bericht, Seite)", value=e.gmb_quelle or "", key="mw_gmb_q")
+        gmb_d = c[3].date_input("Stand des Berichts", value=e.gmb_stand, format="DD.MM.YYYY", key="mw_gmb_d")
+        nhk = st.number_input("Herstellungskosten €/m² (für Sachwert)", 0.0, value=e.herstellungskosten_qm) or None
+        st.markdown("**Mietspiegel** (ortsübliche Vergleichsmiete, § 558 BGB)")
+        c = st.columns(4)
+        msp = c[0].number_input("Vergleichsmiete €/m²", 0.0, value=e.mietspiegel_qm, step=0.1, key="mw_msp") or None
+        msp_q = c[1].text_input("Quelle (Mietspiegel, Feld)", value=e.mietspiegel_quelle or "", key="mw_msp_q")
+        msp_d = c[2].date_input("Stand", value=e.mietspiegel_stand, format="DD.MM.YYYY", key="mw_msp_d")
+        kapp = c[3].selectbox(
+            "Kappungsgrenze",
+            [None, 0.20, 0.15],
+            index=[None, 0.20, 0.15].index(e.kappungsgrenze) if e.kappungsgrenze in (0.20, 0.15) else 0,
+            format_func=lambda x: "nicht festgelegt" if x is None else f"{int(x * 100)} %",
+            help="15 % in Gebieten mit Kappungsgrenzenverordnung, sonst 20 %",
+            key="mw_kapp",
+        )
         vergleiche = []
         for r in neu.to_dict("records"):
             preis = none_if_nan(r.get("preis_qm"))
@@ -1665,11 +1698,18 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
             bodenrichtwert_qm=brw,
             bodenrichtwert_datum=brw_d,
             bodenrichtwert_quelle=brw_q or None,
-            grundstuecksanteil_qm=gst,
+            grundstuecksanteil_qm=gst or None,
             liegenschaftszins=lz / 100 if lz else None,
             marktmiete_qm=mm,
             herstellungskosten_qm=nhk,
             sachwertfaktor=swf,
+            grundstueck_qm=gfl or None,
+            gmb_quelle=gmb_q.strip() or None,
+            gmb_stand=gmb_d,
+            mietspiegel_qm=msp,
+            mietspiegel_quelle=msp_q.strip() or None,
+            mietspiegel_stand=msp_d,
+            kappungsgrenze=kapp,
         )
         if ss.pid:
             if st.button("Grundlagen speichern", key="mw_save", icon=":material/save:"):
@@ -1677,7 +1717,7 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
                 st.rerun()
         else:
             st.caption("Objekt speichern, um die Grundlagen dauerhaft abzulegen.")
-    r = marktwert.bewerten(prop, A.fin, e)
+    r = marktwert.bewerten(prop, A.fin, e, mea_quote=mea_q)
     c = st.columns(4)
     c[0].metric("Marktwert unten", eur(r.band_unten, 0))
     c[1].metric("Marktwert Mitte", eur(r.band_mitte, 0))
@@ -1924,6 +1964,16 @@ def bodenrichtwert_panel(a: marktdaten.Abgleich) -> None:
         "Durchschnittswert der Zone für unbebautes Land – kein Wert für dieses Grundstück. Hilft beim Bodenwertanteil "
         "(Kaufpreisaufteilung für die AfA): Bodenrichtwert × Grundstücksfläche × Miteigentumsanteil."
     )
+    zahlen = [b for b in a.bodenrichtwert if b["wert_qm"]]
+    if ss.pid and len(zahlen) == 1:
+        if st.button("In Marktwert übernehmen", key="brw_uebernehmen", icon=":material/input:"):
+            neu = marktwert.bodenrichtwert_uebernehmen(marktwert_laden(ss.pid), zahlen[0])
+            if neu is not None:
+                db.kv_set(f"marktwert:{ss.pid}", json.loads(neu.model_dump_json()))
+                st.toast("Bodenrichtwert mit Stichtag und Quelle unter Marktwert gespeichert.")
+                st.rerun()
+    elif len(zahlen) > 1:
+        st.caption("Mehrere Richtwertzonen am Punkt – den passenden Wert unter *Marktwert* von Hand eintragen.")
 
 
 def live_panel(prop: Property) -> None:
@@ -2463,19 +2513,27 @@ def rent_tab(prop: Property) -> None:
             st.plotly_chart(fig, width="stretch")
     with c2:
         st.markdown("**Mietsteigerungspotenzial (§ 558 BGB)** – theoretisch, keine garantierte Erhöhung")
+        mw_e = marktwert_laden(ss.pid)
         rech = (recherche_laden(prop) or {}).get("daten", {})
-        rv, rb = rech.get("vergleichsmiete_qm_von"), rech.get("vergleichsmiete_qm_bis")
-        if rv or rb:
-            default_vgl = ((rv or rb) + (rb or rv)) / 2
-            st.caption(f"Vorbelegt aus KI-Recherche (Mietspiegel {num(rv)}–{num(rb)} €/m², Mitte) – bitte prüfen.")
-        else:
-            default_vgl = stats["median"] if stats else 0.0
+        default_vgl, herkunft = marktwert.vergleichsmiete_vorschlag(
+            mw_e,
+            rech.get("vergleichsmiete_qm_von"),
+            rech.get("vergleichsmiete_qm_bis"),
+            stats["median"] if stats else None,
+        )
+        if herkunft:
+            st.caption(f"Vorbelegt: {herkunft} – bitte prüfen.")
         vgl = st.number_input(
-            "Ortsübliche Vergleichsmiete €/m² (Mietspiegel)", 0.0, value=float(round(default_vgl, 2)), step=0.1
+            "Ortsübliche Vergleichsmiete €/m² (Mietspiegel)",
+            0.0,
+            value=round(default_vgl, 2) if default_vgl is not None else None,
+            step=0.1,
+            help="Dauerhaft mit Quelle und Stand unter *Marktwert → Grundlagen erfassen* speichern.",
         )
         kapp = st.radio(
             "Kappungsgrenze",
             [0.20, 0.15],
+            index=1 if mw_e.kappungsgrenze == 0.15 else 0,
             format_func=lambda x: f"{int(x * 100)} %",
             horizontal=True,
             help="15 % in Gebieten mit Kappungsgrenzenverordnung",

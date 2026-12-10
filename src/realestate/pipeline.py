@@ -92,6 +92,7 @@ def run(
     marktwert_eingaben: MarktwertEingaben | None = None,
     weg_auswertung: WegAuswertung | None = None,
     max_eigenzuschuss_monat: float | None = None,
+    mea_quote: float | None = None,
 ) -> FullAnalysis:
     """Komplette Analyse. Marktwert und Verhandlungsrahmen (Roadmap #9/#16) gehören dazu, damit Oberfläche,
     Report und Memorandum dieselben Preisgrenzen zeigen."""
@@ -102,7 +103,7 @@ def run(
     if lage_punkte:
         lage = location_score(lage_punkte, lage_begruendung or {}, adresse_bekannt=bool(prop.adresse))
     bewertung = overall_rating(prop, fin, tax, lage, bewertung_manuell)
-    mw = marktwert_bewerten(prop, fin, marktwert_eingaben)
+    mw = marktwert_bewerten(prop, fin, marktwert_eingaben, mea_quote=mea_quote)
     vr = rahmen(prop, ass, mw, weg_auswertung, max_eigenzuschuss_monat)
     strategie = {
         "erstangebot": vr.erstangebot,

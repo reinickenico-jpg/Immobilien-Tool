@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.10.0",
+  "model_version": "1.11.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -341,7 +341,12 @@
     "vergleich_max_alter_jahre": 3,
     "dcf_jahre": 10,
     "diskontzins": 0.055,
-    "exit_aufschlag": 0.005
+    "exit_aufschlag": 0.005,
+    "belege": {
+      "_hinweis": "Ab diesem Alter des Stands gibt das Tool einen Hinweis. Grundstücksmarktberichte erscheinen meist jährlich oder alle 2 Jahre; Mietspiegel werden nach 2 Jahren angepasst (§ 558c/§ 558d BGB).",
+      "grundstuecksmarktbericht_max_alter_jahre": 3,
+      "mietspiegel_max_alter_jahre": 2
+    }
   },
   "verhandlung": {
     "_hinweis": "Roadmap #16. Kein fester maximaler Eigenzuschuss (Spezifikation) – Nutzer kann ihn je Objekt setzen.",
