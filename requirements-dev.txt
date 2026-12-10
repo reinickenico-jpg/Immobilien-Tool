@@ -1,5 +1,5 @@
 -r requirements.txt
-pytest>=8
+pytest>=9.2.0
 pytest-cov>=5  # Testabdeckung im GitHub-Check „Tests“ (Untergrenze in pyproject.toml)
 ruff>=0.6
 mypy>=2.4.1      # Typprüfung von src/realestate im GitHub-Check „Tests“ (Einstellungen in pyproject.toml)
