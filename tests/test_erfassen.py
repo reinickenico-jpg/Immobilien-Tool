@@ -68,3 +68,129 @@ def test_wege_in_hilfe_beschrieben():
     hilfe = (Path(__file__).resolve().parents[1] / "HILFE.md").read_text(encoding="utf-8")
     for weg in ("Link & Dateien", "Text einfügen", "KI über claude.ai", "Laden & Neu"):
         assert f"| {weg} |" in hilfe, weg
+
+
+def _knopf(at: AppTest, label: str):  # noqa: ANN201
+    return next(b for b in at.button if b.label == label)
+
+
+def _offline(monkeypatch) -> None:  # noqa: ANN001
+    import realestate.marktdaten as md
+
+    def offline(*a, **k):  # noqa: ANN002, ANN003, ANN202
+        raise md.DatenquelleFehler("offline (Test)")
+
+    monkeypatch.setattr(md, "_nominatim", offline)
+    monkeypatch.setattr(md, "_get", offline)
+
+
+def test_einheiten_tabelle_hin_und_zurueck():
+    """Die Einheitentabelle der Maske verliert beim Speichern nichts; leere Zellen bleiben leer, nicht 0."""
+    from datetime import date
+
+    import pandas as pd
+    from seiten.erfassen import df_to_units, units_to_df
+
+    from realestate.models import LeaseType, RentType, Unit
+
+    units = [
+        Unit(bezeichnung="WE 1", ist_miete=410.5, mietart=RentType.KALT, mietbeginn=date(2019, 3, 1), vermietet=True),
+        Unit(bezeichnung="WE 2", vertragsart=LeaseType.STAFFEL, vermietet=False),
+    ]
+    zurueck = df_to_units(units_to_df(units))
+    assert [u.bezeichnung for u in zurueck] == ["WE 1", "WE 2"]
+    assert zurueck[0].ist_miete == 410.5 and zurueck[0].mietbeginn == date(2019, 3, 1)
+    assert zurueck[0].vermietet is True and zurueck[1].vermietet is False
+    assert zurueck[1].ist_miete is None and zurueck[1].vertragsart == LeaseType.STAFFEL
+
+    df = units_to_df(units)
+    df.loc[1, "bezeichnung"] = None  # neue Zeile ohne Namen
+    df.loc[0, "mietbeginn"] = pd.Timestamp("2020-01-15")
+    zurueck = df_to_units(df)
+    assert zurueck[1].bezeichnung == "Einheit 2"
+    assert zurueck[0].mietbeginn == date(2020, 1, 15)
+
+
+def test_leeres_objekt_anlegen_und_formular_uebernehmen(tmp_path, monkeypatch):
+    _offline(monkeypatch)
+    at = _erfassen(tmp_path, monkeypatch)
+    next(n for n in at.number_input if n.label == "Anzahl Wohnungen").set_value(3).run()
+    _knopf(at, "Leeres Objekt anlegen").click().run()
+    assert len(at.session_state["prop"].units) == 3
+    assert at.session_state["pid"] is None
+
+    next(t for t in at.text_input if t.label == "Bezeichnung").set_value("Paket Nord")
+    next(t for t in at.text_input if t.label == "Ort / Stadtteil").set_value("Zwickau")
+    next(n for n in at.number_input if n.label == "Kaufpreis €").set_value(120000.0)
+    _knopf(at, "Übernehmen").click().run()
+    assert not at.exception
+    p = at.session_state["prop"]
+    assert (p.name, p.ort, p.kaufpreis) == ("Paket Nord", "Zwickau", 120000.0)
+    assert len(p.units) == 3
+    assert any("Übernommen" in s.value for s in at.success)
+    # Adresse ohne Netz nicht auflösbar: Hinweis statt Absturz, Koordinaten bleiben leer
+    assert p.lat is None
+    assert any("Adresse nicht auflösbar" in w.value for w in at.warning)
+
+
+def test_adresse_aufloesen_ergaenzt_nur_leere_felder(tmp_path, monkeypatch):
+    from realestate import marktdaten
+
+    treffer = marktdaten.Gemeinde("Zwickau", None, "Sachsen", None, 50.7, 12.5, plz="08056", anzeige="Zwickau, Sachsen")
+    monkeypatch.setattr(marktdaten, "adresse_aufloesen", lambda *a, **k: treffer)
+    at = _erfassen(tmp_path, monkeypatch)
+    _knopf(at, "Leeres Objekt anlegen").click().run()
+    at.session_state["prop"].ort = "Zwickau"
+    at.session_state["prop"].plz = "08000"
+    at.run()
+    _knopf(at, "Adresse auflösen (Koordinaten, Bundesland, PLZ)").click().run()
+    assert not at.exception
+    p = at.session_state["prop"]
+    assert (p.lat, p.lon, p.bundesland) == (50.7, 12.5, "Sachsen")
+    assert p.plz == "08000"  # vorhandene Angabe bleibt
+    assert p.evidence["bundesland"].quelle == "OpenStreetMap Nominatim"
+    assert any("Gefunden: Zwickau, Sachsen" in s.value for s in at.success)
+
+
+def test_adresse_nicht_gefunden_meldet_hinweis(tmp_path, monkeypatch):
+    from realestate import marktdaten
+
+    monkeypatch.setattr(marktdaten, "adresse_aufloesen", lambda *a, **k: None)
+    at = _erfassen(tmp_path, monkeypatch)
+    _knopf(at, "Leeres Objekt anlegen").click().run()
+    _knopf(at, "Adresse auflösen (Koordinaten, Bundesland, PLZ)").click().run()
+    assert not at.exception
+    assert any("Adresse nicht gefunden" in w.value for w in at.warning)
+    assert at.session_state["prop"].lat is None
+
+
+def test_mehrere_links_einzeln_gemeldet(tmp_path, monkeypatch):
+    """Mehrere Links: jedes Inserat eigene Zeile; verbotene und unlesbare Links blockieren die anderen nicht."""
+    from realestate import betrieb, extract
+    from realestate.models import Property
+
+    gut = "https://www.immobilienscout24.de/expose/111"
+    leer = "https://www.immobilienscout24.de/expose/222"
+    verboten = "http://192.168.0.1/expose"
+
+    def abruf(u: str, *a, **k) -> extract.Extracted:  # noqa: ANN002, ANN003
+        prop = Property(name=u[-3:], kaufpreis=99000, url=u, listing_id=extract.listing_id_from_url(u))
+        return extract.Extracted(prop, hinweise=["Seite gesperrt"], erfolgreich=u == gut)
+
+    monkeypatch.setattr(extract, "fetch_url", abruf)
+    monkeypatch.setattr(betrieb, "url_pruefen", lambda u, *a, **k: "lokales Netz" if "192.168" in u else None)
+    at = _erfassen(tmp_path, monkeypatch)
+    next(x for x in at.text_area if x.label == "Inserats-Links (einer pro Zeile)").set_value(
+        "\n".join([gut, leer, verboten])
+    )
+    _knopf(at, "Einlesen").click().run()
+    assert not at.exception
+    tabelle = at.dataframe[0].value
+    ergebnis = dict(zip(tabelle["Quelle"], tabelle["Ergebnis"], strict=True))
+    assert ergebnis[gut].startswith("neu angelegt")
+    assert ergebnis[leer].startswith("nicht lesbar – Seite gesperrt")
+    assert ergebnis[verboten] == "nicht erlaubt – lokales Netz"
+
+    _knopf(at, "Einlesen").click().run()  # zweites Mal: dasselbe Inserat wird aktualisiert, nicht doppelt
+    tabelle = at.dataframe[0].value
+    assert dict(zip(tabelle["Quelle"], tabelle["Ergebnis"], strict=True))[gut].startswith("aktualisiert")
