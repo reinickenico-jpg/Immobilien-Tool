@@ -110,12 +110,14 @@ def test_migration_ergaenzend_und_mit_sicherung(tmp_path, monkeypatch):
     monkeypatch.setitem(betrieb.MIGRATIONEN, 3, ["DROP TABLE properties"])
     with pytest.raises(ValueError, match="nicht rein ergänzend"):
         migrieren(con, None, ziel=3)
+    con.close()
 
 
 def test_neuere_datenbank_bleibt_unveraendert(tmp_path):
     con = sqlite3.connect(str(tmp_path / "neu.sqlite"))
     con.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 5}")
     assert migrieren(con) == [] and schema_version_von(con) == SCHEMA_VERSION + 5
+    con.close()
 
 
 def test_neue_datenbank_bekommt_schema_version(tmp_path):
