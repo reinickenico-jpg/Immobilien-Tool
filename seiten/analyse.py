@@ -22,6 +22,7 @@ from realestate import (
     kreisraster,
     marktdaten,
     marktwert,
+    mietenstufe,
     montecarlo,
     regionalstatistik,
     sanierung,
@@ -1899,6 +1900,35 @@ def regionalstatistik_panel(a: marktdaten.Abgleich) -> None:
     st.caption(f"Kreis {eintraege[0]['schluessel']} · Quelle: {regionalstatistik.QUELLE}")
 
 
+def mietenstufe_panel(a: marktdaten.Abgleich) -> None:
+    """Wohngeld-Mietenstufe der Gemeinde (amtliche Tabelle, ``realestate.mietenstufe``)."""
+    g = a.gemeinde or {}
+    if not g.get("bundesland"):
+        return
+    st.markdown("**Mietniveau laut Wohngeld-Mietenstufe (amtlich)**")
+    m = mietenstufe.ermitteln(g.get("name"), g.get("kreis"), g.get("bundesland"))
+    if m is None:
+        st.caption(
+            f"Für „{g.get('name') or '–'}“ nicht eindeutig zuzuordnen"
+            + ("" if g.get("kreis") else " (Kreis unbekannt – „Jetzt aktualisieren“ ergänzt ihn)")
+            + ". In der Anlage zur Wohngeldverordnung nachsehen: gesetze-im-internet.de/wogv/anlage.html"
+        )
+        return
+    c1, c2 = st.columns([1, 3])
+    c1.metric("Mietenstufe", f"{m.roemisch} von VII")
+    c2.caption(
+        f"Mietniveau {m.niveau}. "
+        + (
+            f"Eigener Eintrag der Gemeinde „{m.name}“."
+            if m.ebene == "Gemeinde"
+            else f"Gemeinde unter 10.000 Einwohnern: Stufe des Kreises „{m.name}“."
+        )
+        + f"  \nQuelle: {m.quelle}, gültig ab {date.fromisoformat(m.gueltig_ab):%d.%m.%Y}. Grundlage sind Mieten von "
+        "Wohngeldhaushalten (Bestandsmieten, älterer Datenstand) – ein Anhaltspunkt, kein Ersatz für Mietspiegel "
+        "oder Angebotsmieten."
+    )
+
+
 def bodenrichtwert_panel(a: marktdaten.Abgleich) -> None:
     """Bodenrichtwert am Objektpunkt (BORIS); Rechnung und Abruf in ``realestate.bodenrichtwert``."""
     bl = (a.gemeinde or {}).get("bundesland")
@@ -2005,6 +2035,7 @@ def live_panel(prop: Property) -> None:
             width="stretch",
         )
     bodenrichtwert_panel(a)
+    mietenstufe_panel(a)
     zensus_panel(prop)
     regionalstatistik_panel(a)
     if a.vorschlag_lage:

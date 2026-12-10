@@ -10,6 +10,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Bodenrichtwert** im Bereich *Lage* (Live-Abgleich): amtlicher Wert der Richtwertzone am Objektpunkt aus BORIS
   Sachsen mit Stichtag, Nutzung, Beitragszustand und zuständigem Gutachterausschuss. Weitere Länder lassen sich in
   `config/defaults.json → bodenrichtwerte` ergänzen. Gespeicherte Abgleiche holen den Wert beim nächsten Öffnen nach.
+- **Wohngeld-Mietenstufe** in *Analyse → Lage*: Stufe I–VII der Gemeinde (ab 10.000 Einwohnern) bzw. des
+  Kreises aus der Anlage zur Wohngeldverordnung (gültig ab 1.1.2023) als Anhaltspunkt für das Mietniveau. Die
+  Tabelle liegt als `data/mietenstufen_wogv.json` im Tool (auch in der exe); ohne eindeutigen Treffer rät das
+  Tool nicht. Der Live-Abgleich merkt sich dafür zusätzlich den Kreis.
 - **Belege im Reiter *Marktwert***: Liegenschaftszins und Sachwertfaktor bekommen Quelle und Stand des
   Grundstücksmarktberichts, dazu ein Block **Mietspiegel** (ortsübliche Vergleichsmiete mit Quelle, Stand und
   Kappungsgrenze). Hinweise, wenn Quelle/Stand fehlen oder der Stand älter als 3 Jahre (Bericht) bzw. 2 Jahre
@@ -20,6 +24,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   (mit Zone) direkt in die Marktwert-Grundlagen.
 
 ### Behoben
+- Adresssuche: Weicht die gefundene PLZ von der eingegebenen ab, erscheint die Warnung wieder (sie wurde bisher
+  sofort überschrieben), und „Adresse auflösen“ übernimmt die Koordinaten nicht mehr still. Vorher landete z. B.
+  „Markt 1, 04109 Leipzig“ bei einem Geschäft namens „Markt 1“ in Paunsdorf – mit falschen Lage-, Zensus- und
+  Umfelddaten.
 - *Mietsteigerungspotenzial (§ 558 BGB)*: Ohne Mietspiegel, Recherche und Vergleichsmieten stand die
   Vergleichsmiete still auf 0,0. Jetzt bleibt das Feld leer; ein gespeicherter Mietspiegelwert wird mit Quelle
   vorbelegt, und die Kappungsgrenze kommt aus den gespeicherten Grundlagen.
