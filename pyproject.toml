@@ -20,6 +20,8 @@ version = { file = "VERSION" }
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+# Offene Datenbankverbindungen u. Ä. sollen auffallen, nicht in einer Warnungsliste untergehen
+filterwarnings = ["error::ResourceWarning", "error::pytest.PytestUnraisableExceptionWarning"]
 
 [tool.coverage.run]
 # Gemessen wird der eigene Code: Rechenkern und Oberfläche (Tests und Skripte nicht)
