@@ -35,7 +35,7 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
       - name: Bauplan im Tag vorhanden
@@ -53,7 +53,7 @@ jobs:
           if ($env:TAG -ne "v$version") {
             throw "Tag $env:TAG passt nicht zur Datei VERSION ($version). Erst den Release-PR mergen, der VERSION erhöht, dann das Release mit passendem Tag anlegen."
           }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -93,7 +93,7 @@ jobs:
           Copy-Item START_HIER.txt "dist\Immobilien-Tool\"
           Compress-Archive -Path "dist\Immobilien-Tool" -DestinationPath $name
           "name=$name" >> $env:GITHUB_OUTPUT
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Immobilien-Tool-windows
           path: ${{ steps.zip.outputs.name }}
