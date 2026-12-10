@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import streamlit as st
@@ -17,6 +17,7 @@ from realestate import (
     bodenrichtwert,
     charts,
     design,
+    hochwasser,
     household,
     ki,
     kreisraster,
@@ -1976,6 +1977,36 @@ def bodenrichtwert_panel(a: marktdaten.Abgleich) -> None:
         st.caption("Mehrere Richtwertzonen am Punkt – den passenden Wert unter *Marktwert* von Hand eintragen.")
 
 
+def hochwasser_panel(a: marktdaten.Abgleich) -> None:
+    """Überschwemmungsgebiete am Objektpunkt (amtlich); Abfrage und Einstufung in ``realestate.hochwasser``."""
+    bl = (a.gemeinde or {}).get("bundesland")
+    st.markdown("**Hochwasser: Überschwemmungsgebiete (amtlich)**")
+    if a.hochwasser is None:
+        if hochwasser.dienst(bl) is None:
+            st.caption(
+                f"Für {bl or 'dieses Bundesland'} noch nicht angebunden (bisher: "
+                f"{', '.join(hochwasser.angebundene_laender())}). Hochwassergefahrenkarten im Umweltportal des Landes "
+                "ansehen."
+            )
+        return
+    lage = hochwasser.Hochwasserlage.from_dict(a.hochwasser)
+    stufe, text = hochwasser.einstufung(lage)
+    status = {"hoch": design.RISIKO, "mittel": design.WARNUNG}.get(stufe, design.OK)
+    st.markdown(design.marke(status, text))
+    for g in lage.gebiete:
+        if g.betroffen:
+            namen = ", ".join(sorted({t["gewaesser"] or t["name"] or "Gewässer unbekannt" for t in g.treffer}))
+            nummern = ", ".join(t["nummer"] for t in g.treffer if t["nummer"])
+            st.caption(f"{g.titel}: **{namen}**" + (f" (Gebiet {nummern})" if nummern else ""))
+        else:
+            st.caption(f"{g.titel}: am Punkt nicht verzeichnet.")
+    st.caption(
+        f"Quelle: {lage.quelle}; Lizenz: {lage.lizenz}; abgefragt {datetime.fromisoformat(lage.abgerufen):%d.%m.%Y}. "
+        "Punktabfrage an den Objektkoordinaten – Grundstücksgrenzen und Starkregen sind nicht berücksichtigt. "
+        "Verbindlich ist die Auskunft der unteren Wasserbehörde."
+    )
+
+
 def live_panel(prop: Property) -> None:
     st.markdown("#### Live-Abgleich Standort")
     if not (prop.adresse or prop.ort or prop.lat is not None):
@@ -2035,6 +2066,7 @@ def live_panel(prop: Property) -> None:
             width="stretch",
         )
     bodenrichtwert_panel(a)
+    hochwasser_panel(a)
     mietenstufe_panel(a)
     zensus_panel(prop)
     regionalstatistik_panel(a)

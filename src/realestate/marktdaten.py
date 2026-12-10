@@ -405,6 +405,7 @@ class Abgleich:
     genesis: dict | None = None
     # None = nicht abgefragt (Land nicht angebunden oder alter Cache); [] = abgefragt, Punkt in keiner Bauland-Zone
     bodenrichtwert: list[dict] | None = None
+    hochwasser: dict | None = None  # Hochwasserlage.to_dict(); None = nicht abgefragt/Land nicht angebunden
     vorschlag_lage: dict = field(default_factory=dict)  # key -> (punkte, begründung)
     quellen: list[str] = field(default_factory=list)
     fehler: list[str] = field(default_factory=list)
@@ -455,6 +456,8 @@ def live_abgleich(
                     geaendert = True
                 if a.bodenrichtwert is None and _bodenrichtwert_holen(a):
                     geaendert = True  # Cache von vor der BORIS-Anbindung: nur den Bodenrichtwert nachholen
+                if a.hochwasser is None and _hochwasser_holen(a):
+                    geaendert = True  # Cache von vor der Hochwasser-Anbindung: nur die Überschwemmungsgebiete nachholen
                 if geaendert:
                     storage.marktdaten_put(key, a.to_json())
                 return a
@@ -490,6 +493,7 @@ def live_abgleich(
     if genesis_token and g and g.ags:
         _genesis_holen(a, genesis_token, g.ags)
     _bodenrichtwert_holen(a)
+    _hochwasser_holen(a)
     pb = vorschlag_bevoelkerung(a.trend_5j)
     pv = vorschlag_verkehr(a.umfeld)
     if pb[0] is not None:
@@ -563,3 +567,31 @@ def parameter_veraltet(heute: date | None = None) -> list[str]:
         if (heute - date.fromisoformat(stand)).days > max_tage:
             out.append(f"{name} (Stand {date.fromisoformat(stand):%d.%m.%Y})")
     return out
+
+
+def _hochwasser_holen(a: Abgleich) -> bool:
+    """Überschwemmungsgebiete am Punkt, falls das Land angebunden ist. True, wenn abgefragt wurde."""
+    from . import hochwasser as hw
+
+    g = a.gemeinde or {}
+    if g.get("lat") is None or g.get("lon") is None or hw.dienst(g.get("bundesland")) is None:
+        return False
+    a.fehler = [f for f in a.fehler if not f.startswith("Hochwasser")]
+    try:
+        lage = hw.abfragen(g["lat"], g["lon"], g.get("bundesland"))
+    except hw.HochwasserFehler as exc:
+        a.fehler.append(
+            f"Hochwasser (Überschwemmungsgebiete): {exc} – später „Jetzt aktualisieren“ klicken. "
+            "Das heißt nicht, dass keine Gefahr besteht."
+        )
+        return False
+    except Exception as exc:  # noqa: BLE001 – Netzfehler sammeln, App läuft weiter
+        a.fehler.append(netzfehler_text("Hochwasser (Überschwemmungsgebiete)", exc))
+        return False
+    if lage is None:
+        return False
+    a.hochwasser = lage.to_dict()
+    q = f"Überschwemmungsgebiete {g.get('bundesland')} (amtlich)"
+    if q not in a.quellen:
+        a.quellen.append(q)
+    return True

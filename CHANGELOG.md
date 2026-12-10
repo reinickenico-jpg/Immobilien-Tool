@@ -7,6 +7,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Hochwasser** im Bereich *Lage* (Live-Abgleich): Liegt der Objektpunkt in einem festgesetzten oder
+  überschwemmungsgefährdeten Gebiet? Amtliche Punktabfrage beim Kartendienst des Landes (bisher Sachsen, LfULG,
+  dl-de/by-2-0) mit Gewässer, Gebietsnummer und Einstufung; ein nicht erreichbarer Dienst gilt nie als „kein Risiko“.
+  Gespeicherte Abgleiche holen den Wert beim nächsten Öffnen nach (`config/defaults.json → hochwasser`).
 - **Bodenrichtwert** im Bereich *Lage* (Live-Abgleich): amtlicher Wert der Richtwertzone am Objektpunkt aus BORIS
   Sachsen mit Stichtag, Nutzung, Beitragszustand und zuständigem Gutachterausschuss. Weitere Länder lassen sich in
   `config/defaults.json → bodenrichtwerte` ergänzen. Gespeicherte Abgleiche holen den Wert beim nächsten Öffnen nach.

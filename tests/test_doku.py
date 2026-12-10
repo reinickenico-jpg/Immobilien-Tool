@@ -251,3 +251,11 @@ def test_mietenstufen_in_hilfe():
     """Jede Stufe steht mit dem Text aus config/defaults.json in der Hilfe."""
     for stufe, text in load_defaults()["mietenstufen"]["niveau"].items():
         assert f"| {stufe} | {text} |" in HILFE, stufe
+
+
+def test_hochwasser_in_hilfe():
+    h = load_defaults()["hochwasser"]
+    for stufe in ("hoch", "mittel", "unauffällig"):
+        assert h["einstufung"][stufe] in HILFE, stufe
+    for land in h["dienste"]:
+        assert f"**{land}**" in HILFE

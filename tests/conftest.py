@@ -30,6 +30,14 @@ def kein_boris_netz(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def kein_hochwasser_netz(monkeypatch):
+    """Netzabrufe in Tests immer mocken: Kartendienst antwortet „kein Gebiet am Punkt“, außer ein Test setzt etwas."""
+    from realestate import hochwasser
+
+    monkeypatch.setattr(hochwasser, "_abruf_http", lambda *a, **k: {"features": []})
+
+
+@pytest.fixture(autouse=True)
 def standard_ampel():
     """Eigene Ampel-Grenzwerte sind Modulzustand – jeder Test beginnt und endet mit den Standardwerten."""
     setze_eigene_ampel(None)
