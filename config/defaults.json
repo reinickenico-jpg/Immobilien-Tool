@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.9.1",
+  "model_version": "1.10.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -394,6 +394,14 @@
         ]
       }
     }
+  },
+  "sensitivitaet": {
+    "_hinweis": "Je Annahme eine ungünstige und eine günstige Abweichung vom Ausgangswert; das Tool sortiert nach der Wirkung auf den Cashflow nach Steuern.",
+    "sollzins_prozentpunkte": 0.01,
+    "miete_anteil": 0.10,
+    "mietausfall_prozentpunkte": 0.02,
+    "hausgeld_anteil": 0.20,
+    "kaufpreis_anteil": 0.10
   },
   "montecarlo": {
     "_hinweis": "Roadmap #14. Mittelwerte = Annahmen der Analyse; hier nur Streuung (Standardabweichung p. a.), Grenzen, Sonderumlagen und Ladung auf den Marktfaktor (+ = steigt in schlechten Jahren). Faustwerte, editierbar.",

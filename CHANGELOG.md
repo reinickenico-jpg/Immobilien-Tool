@@ -6,6 +6,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Sensitivität** in *Analyse → Stresstests*: „Was bewegt den Cashflow am stärksten?“ verschiebt Sollzins, Miete,
+  Mietausfall, Hausgeld und Kaufpreis je ungünstig und günstig und zeigt die Wirkung auf den Cashflow nach Steuern
+  als Tornado-Diagramm mit Tabelle. Modell-Version 1.10.0 (neuer Abschnitt `sensitivitaet` in
+  `config/defaults.json`).
+
 ### Geändert
 - Der Check „Tests“ läuft zusätzlich jeden Montag mit den neuesten Bibliotheksversionen, Dependabot schlägt Updates
   von PyInstaller und GitHub-Actions als eigene Pull Requests vor. So fällt ein Bruch durch ein Update (wie bei

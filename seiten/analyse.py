@@ -61,6 +61,7 @@ from realestate.stress import (
     interest_stress,
     price_interest_grid,
     rent_change_stress,
+    sensitivitaet,
     special_levy_impact,
     vacancy_stress,
 )
@@ -769,8 +770,60 @@ def bereich_entwicklung_ueber_jahre(A: FullAnalysis, ass: Assumptions, prop: Pro
         exit_abschnitt(prop, ass, A, rows)
 
 
+def sensitivitaet_abschnitt(prop: Property, ass: Assumptions) -> None:
+    """Tornado: welche Annahme bewegt den Cashflow am stärksten (Rechnung in ``stress.sensitivitaet``)."""
+    st.markdown("##### Was bewegt den Cashflow am stärksten?")
+    s = sensitivitaet(prop, ass)
+    for h in s.hinweise:
+        st.caption(h)
+    if s.basis is None:
+        return
+    fertig = [h for h in s.hebel if h.cf_unguenstig is not None and h.cf_guenstig is not None]
+    if fertig:
+        st.plotly_chart(
+            charts.tornado(
+                [f"{h.name} ({h.variation})" for h in fertig],
+                [h.cf_unguenstig for h in fertig if h.cf_unguenstig is not None],
+                [h.cf_guenstig for h in fertig if h.cf_guenstig is not None],
+                s.basis,
+                s.kennzahl,
+            ),
+            width="stretch",
+        )
+        top = fertig[0]
+        st.markdown(
+            f"Größter Hebel: **{top.name}** – {top.variation} verschiebt den {s.kennzahl} um "
+            f"**{eur(top.spanne)}/Monat** (zwischen {eur(top.cf_unguenstig)} und {eur(top.cf_guenstig)})."
+        )
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Annahme": h.name,
+                    "Variation": h.variation,
+                    "ungünstig €/Monat": h.cf_unguenstig,
+                    "günstig €/Monat": h.cf_guenstig,
+                    "Spanne €/Monat": h.spanne,
+                }
+                for h in s.hebel
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+        column_config={
+            c: st.column_config.NumberColumn(format="%.2f")
+            for c in ("ungünstig €/Monat", "günstig €/Monat", "Spanne €/Monat")
+        },
+    )
+    st.caption(
+        f"Ausgangswert {s.kennzahl}: {eur(s.basis)}/Monat. Jede Zeile verändert nur eine Annahme. "
+        "Größen der Abweichungen: `config/defaults.json → sensitivitaet`."
+    )
+
+
 def bereich_stresstests(A: FullAnalysis, ass: Assumptions, prop: Property) -> None:
     """Bereich „Stresstests“ der Analyse."""
+    sensitivitaet_abschnitt(prop, ass)
     c1, c2 = st.columns(2)
     zs = interest_stress(prop, ass)
     c1.plotly_chart(

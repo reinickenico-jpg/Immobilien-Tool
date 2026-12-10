@@ -827,6 +827,26 @@ Unter **Einstellungen → Daten sichern und wiederherstellen**.
 - Sicherungen enthalten persönliche Daten (Steuerprofil, Dokumente). Lege sie nur an einem geschützten Ort ab.
 - Einstellungen: `config/defaults.json → datensicherung`.
 
+## Was bewegt den Cashflow am stärksten? (Sensitivität)
+
+Ganz oben in **Analyse → Stresstests**. Das Tool verschiebt jede wichtige Annahme einmal ungünstig und einmal
+günstig und rechnet den Cashflow nach Steuern neu (ist die Steuer nicht berechenbar, den Cashflow vor Steuern).
+Das Balkendiagramm („Tornado“) zeigt den größten Hebel oben; darunter stehen die genauen Werte.
+
+| Annahme | Abweichung |
+|---|---|
+| Sollzins | ± 1 Prozentpunkt |
+| Miete | ± 10 % |
+| Mietausfall | ± 2 Prozentpunkte |
+| Hausgeld | ± 20 % |
+| Kaufpreis | ± 10 % |
+
+- So siehst du, welche Zahl du vor dem Kauf am genauesten prüfen solltest: Steht der Zins oben, lohnt sich ein
+  zweites Finanzierungsangebot; steht die Miete oben, der Blick in die Mietverträge und den Mietspiegel.
+- Jede Zeile verändert nur eine Annahme; alles läuft über dieselbe Rechnung wie die Analyse.
+- Zins und Mietausfall werden nie negativ. Fehlen Kaufpreis oder Miete, erscheint ein Hinweis statt Zahlen.
+- Einstellungen: `config/defaults.json → sensitivitaet`.
+
 ## Risikosimulation (Monte Carlo)
 
 Ganz unten in **Analyse → Stresstests**. Die einzelnen Stresstests verändern immer nur eine Größe. Die

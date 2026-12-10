@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from .config import load_defaults
 from .finance import analyze
 from .models import Assumptions, Property, UnitType
 from .tax import tax_analysis
@@ -113,3 +117,123 @@ def price_interest_grid(
         a.financing.sollzins = r
         grid.append([analyze(prop, a, price=p).cf_vor_steuern_monat for p in prices])
     return {"preise": prices, "zinsen": list(rates), "cf": grid}
+
+
+# ---------------------------------------------------------------------------
+# Sensitivität: welche Annahme bewegt den Cashflow am stärksten?
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Hebel:
+    """Eine Annahme, ungünstig und günstig verschoben. Cashflows in €/Monat, ``None`` = nicht berechenbar."""
+
+    name: str
+    variation: str
+    cf_unguenstig: float | None
+    cf_guenstig: float | None
+
+    @property
+    def spanne(self) -> float | None:
+        if self.cf_unguenstig is None or self.cf_guenstig is None:
+            return None
+        return abs(self.cf_guenstig - self.cf_unguenstig)
+
+
+@dataclass
+class Sensitivitaet:
+    kennzahl: str  # "CF nach Steuern" oder "CF vor Steuern"
+    basis: float | None
+    hebel: list[Hebel] = field(default_factory=list)  # nach Spanne absteigend, nicht berechenbare zuletzt
+    hinweise: list[str] = field(default_factory=list)
+
+
+def _sens_cfg() -> dict:
+    return load_defaults().get("sensitivitaet", {})
+
+
+def _pct(x: float) -> str:
+    return f"{x * 100:.0f}".replace(".", ",")
+
+
+def _miete(prop: Property, faktor: float) -> Property:
+    p = prop.model_copy(deep=True)
+    for u in p.units:
+        if u.ist_miete is not None:
+            u.ist_miete *= faktor
+            if u.nebenkosten_vorauszahlung is not None:
+                u.nebenkosten_vorauszahlung *= faktor
+    return p
+
+
+def _hausgeld(prop: Property, ass: Assumptions, faktor: float) -> tuple[Property, Assumptions]:
+    """Hausgeld je Einheit skaliert; Einheiten ohne Angabe über den Standardwert je WE."""
+    p, a = prop.model_copy(deep=True), ass.model_copy(deep=True)
+    for u in p.units:
+        for feld in ("hausgeld_nicht_umlagefaehig", "weg_zufuehrung", "hausgeld_gesamt"):
+            wert = getattr(u, feld)
+            if wert is not None:
+                setattr(u, feld, wert * faktor)
+    a.operating.hausgeld_default_je_we *= faktor
+    return p, a
+
+
+def sensitivitaet(prop: Property, ass: Assumptions, cfg: dict | None = None) -> Sensitivitaet:
+    """Verschiebt je eine Annahme ungünstig und günstig (Größen in ``config/defaults.json → sensitivitaet``).
+
+    Alles läuft über dieselbe Rechenfunktion wie die Analyse. Kennzahl ist der Cashflow nach Steuern; ist er nicht
+    berechenbar, der Cashflow vor Steuern. Fehlende Werte werden nie als 0 gerechnet: Hebel ohne Ergebnis stehen
+    am Ende mit ``None``."""
+    c = cfg if cfg is not None else _sens_cfg()
+    basis = _cf(prop, ass)
+    schluessel, kennzahl = (
+        ("cf_nach", "CF nach Steuern") if basis["cf_nach"] is not None else ("cf_vor", "CF vor Steuern")
+    )
+    erg = Sensitivitaet(kennzahl, basis[schluessel])
+    if erg.basis is None:
+        erg.hinweise.append("Cashflow nicht berechenbar (Kaufpreis, Miete oder Kosten fehlen) – keine Sensitivität.")
+        return erg
+    if kennzahl == "CF vor Steuern":
+        erg.hinweise.append("Steuer nicht berechenbar – Sensitivität auf den Cashflow vor Steuern.")
+
+    def cf(p: Property, a: Assumptions) -> float | None:
+        return _cf(p, a)[schluessel]
+
+    def mit_ass(aendern: Callable[[Assumptions], None]) -> float | None:
+        a = ass.model_copy(deep=True)
+        aendern(a)
+        return cf(prop, a)
+
+    dz = float(c.get("sollzins_prozentpunkte", 0.01))
+    zins = ass.financing.sollzins
+    erg.hebel.append(
+        Hebel(
+            "Sollzins",
+            f"± {_pct(dz)} Prozentpunkt(e)",
+            mit_ass(lambda a: setattr(a.financing, "sollzins", zins + dz)),
+            mit_ass(lambda a: setattr(a.financing, "sollzins", max(zins - dz, 0.0))),
+        )
+    )
+    dm = float(c.get("miete_anteil", 0.10))
+    erg.hebel.append(Hebel("Miete", f"± {_pct(dm)} %", cf(_miete(prop, 1 - dm), ass), cf(_miete(prop, 1 + dm), ass)))
+    da = float(c.get("mietausfall_prozentpunkte", 0.02))
+    quote = ass.operating.mietausfall_quote
+    erg.hebel.append(
+        Hebel(
+            "Mietausfall",
+            f"± {_pct(da)} Prozentpunkt(e)",
+            mit_ass(lambda a: setattr(a.operating, "mietausfall_quote", min(quote + da, 1.0))),
+            mit_ass(lambda a: setattr(a.operating, "mietausfall_quote", max(quote - da, 0.0))),
+        )
+    )
+    dh = float(c.get("hausgeld_anteil", 0.20))
+    erg.hebel.append(
+        Hebel("Hausgeld", f"± {_pct(dh)} %", cf(*_hausgeld(prop, ass, 1 + dh)), cf(*_hausgeld(prop, ass, 1 - dh)))
+    )
+    dk = float(c.get("kaufpreis_anteil", 0.10))
+    if prop.kaufpreis:
+        hoch, tief = prop.model_copy(deep=True), prop.model_copy(deep=True)
+        hoch.kaufpreis, tief.kaufpreis = prop.kaufpreis * (1 + dk), prop.kaufpreis * (1 - dk)
+        erg.hebel.append(Hebel("Kaufpreis", f"± {_pct(dk)} %", cf(hoch, ass), cf(tief, ass)))
+    erg.hebel.sort(key=lambda h: (h.spanne is None, -(h.spanne or 0.0)))
+    return erg
