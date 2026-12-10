@@ -122,6 +122,13 @@ def test_sensitivitaet_in_hilfe():
         assert f"| {name} | {wert}" in HILFE, f"Sensitivität {name} in HILFE.md"
 
 
+def test_bodenrichtwerte_in_hilfe():
+    c = load_defaults()["bodenrichtwerte"]
+    for land in c["dienste"]:
+        assert f"**{land}**" in HILFE, f"angebundenes Land {land} in HILFE.md"
+    assert f"bis zu {c['jahre_zurueck']} Jahre zurück" in HILFE
+
+
 def test_standort_gewichte_in_hilfe():
     from realestate.standort import NAMEN
 
