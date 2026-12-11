@@ -22,8 +22,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from .config import load_defaults
+from .pfade import programmordner
 
-DATEI = Path(__file__).resolve().parents[2] / "data" / "mietenstufen_wogv.json"
+DATEINAME = "mietenstufen_wogv.json"
 ROEMISCH = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7}
 
 # Zusätze, die in der Anlage am Gemeindenamen hängen („Leipzig, Stadt“, „Aachen, Stadt“, „Wiesbaden, Landeshauptstadt“)
@@ -53,9 +54,24 @@ def _norm(name: str) -> str:
     return re.sub(r"\s+", " ", n.replace("–", "-")).strip().casefold()
 
 
+class MietenstufeFehler(RuntimeError):
+    """Tabelle fehlt oder ist unlesbar – wird in der Oberfläche als Hinweis gezeigt, nie als Absturz."""
+
+
+def datei() -> Path:
+    """Ort der Tabelle: im Programmordner – im Windows-Programm der Entpack-Ordner (``_internal``), nicht neben der exe."""
+    return programmordner() / "data" / DATEINAME
+
+
 @lru_cache(maxsize=1)
 def tabelle() -> dict:
-    return json.loads(DATEI.read_text(encoding="utf-8"))
+    pfad = datei()
+    try:
+        return json.loads(pfad.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise MietenstufeFehler(
+            f"Tabelle der Mietenstufen nicht lesbar ({pfad.name}): {exc.__class__.__name__}"
+        ) from exc
 
 
 def ermitteln(gemeinde: str | None, kreis: str | None, bundesland: str | None) -> Mietenstufe | None:
