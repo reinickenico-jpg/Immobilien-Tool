@@ -59,7 +59,7 @@ WORKSPACE: dict[str, list[str]] = {
     "Finanzierung": ["Finanzierung", "Entwicklung über Jahre"],
     "Steuern": ["Steuern"],
     "Lage": ["Lage"],
-    "Technik & WEG": ["Sanierungsfahrplan", "WEG & Sonderumlagen"],
+    "Technik & WEG": ["Sanierungsfahrplan", "Maßnahmenplan", "WEG & Sonderumlagen"],
     "Dokumente": ["Dokumente"],
     "Risiken": ["Stärken & Risiken", "Stresstests"],
     "Entscheidung": ["Marktwert", "Zielpreise & Verhandlung", "Bewertung & Fazit", "Export"],

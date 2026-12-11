@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from .finance import EPS, FinanceResult, aenderungen_je_jahr, amortization_schedule, analyze
+from .massnahmen import plan as massnahmen_plan
 from .models import Assumptions, Property
 from .steueroptimierung import verlust_verrechnen
 from .tax import afa_satz, gesamtsteuer, zve_schaetzung
@@ -93,6 +94,11 @@ def project(
     reno_sofort = reno if 0 < reno <= grenze else 0.0
     if reno > grenze:
         afa_basis += reno
+    mplan = massnahmen_plan(prop.massnahmen, op.massnahmen_puffer_quote, pr.kostensteigerung_pa, n, grenze, reno_sofort)
+    warn.extend(mplan.hinweise)
+    if mplan.anschaffungsnah and reno_sofort:
+        afa_basis += reno_sofort  # zusammen mit den Maßnahmen über der 15-%-Grenze
+        reno_sofort = 0.0
     afa_rest = afa_basis
     zve = zve_schaetzung(tp)
     verlustvortrag = 0.0
@@ -118,18 +124,24 @@ def project(
 
         rf = rent_factor(y, ass)
         cf_ = (1 + pr.kostensteigerung_pa) ** (y - 1)
-        miete = R0 * rf * 12
+        mw = mplan.im_jahr(y)
+        miete = (R0 + mplan.mietplus_bis(y)) * rf * 12
         eff = miete * (1 - v)
         H, W, M, U, S, F = (x * 12 * cf_ for x in (b.H, b.W, b.M, b.U, b.S, F_monat))
-        noi = eff - (H - W) - M - U - S
-        cf_vor = eff - H - M - U - S - F - kapitaldienst
+        einsparung = mplan.einsparung_bis(y) * cf_
+        noi = eff - (H - W) - M - U - S + einsparung
+        cf_vor = eff - H - M - U - S - F - kapitaldienst + einsparung - mw.kosten
 
+        if mw.herstellung:
+            afa_basis += mw.herstellung
+            afa_rest += mw.herstellung
+            wert += mw.herstellung
         afa = min(afa_basis * satz, max(afa_rest, 0.0))
         afa_rest -= afa
         # Jahr 1: sofort abziehbarer Erhaltungsaufwand und Geldbeschaffungskosten (Finanzierungsnebenkosten,
         # Bereitstellungszinsen) als Werbungskosten
-        einmalig = (reno_sofort + fin.finanzierungskosten_einmalig) if y == 1 else 0.0
-        steuer_ergebnis = miete - zins - afa - (H - W) - M - U - S - einmalig
+        einmalig = ((reno_sofort + fin.finanzierungskosten_einmalig) if y == 1 else 0.0) + mw.sofort_abziehbar
+        steuer_ergebnis = miete - zins - afa - (H - W) - M - U - S + einsparung - einmalig
         if tp.methode == "progressiv" and zve is not None:
             # § 10d EStG: Verlust über dem zvE wird vorgetragen statt zu verfallen
             zve_eff, verlustvortrag, _ = verlust_verrechnen(zve, steuer_ergebnis, verlustvortrag, pr.startjahr + y - 1)
@@ -156,6 +168,8 @@ def project(
                 "leerstandskosten": U,
                 "sonstige_kosten": S,
                 "private_ruecklage": F,
+                "massnahmen_kosten": mw.kosten,
+                "massnahmen_einsparung": einsparung,
                 "noi": noi,
                 "zinssatz": zinssatz,
                 "zinsen": zins,
