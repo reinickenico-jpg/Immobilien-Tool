@@ -7,6 +7,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Behoben
+- **Hinweis „Bundesland … aus PLZ abgeleitet“** nannte ein falsches Land (z. B. „Hessen“ für 08324 Bockau), weil die
+  Meldung eine Hilfsvariable der Textsuche las. Der gespeicherte Wert war richtig; jetzt stimmt auch die Meldung.
 - **Spekulationsfrist** (Modell-Version 1.18.0): Ein Verkauf am Ende von Jahr 10 liegt genau 10 Jahre nach dem Kauf und
   ist nach § 23 EStG („nicht mehr als zehn Jahre“) noch steuerpflichtig. Bisher galt er als steuerfrei; steuerfrei ist
   jetzt ein Verkauf ab Jahr 11. Betrifft Exit-Rechnung, IRR und Kapitalwert nach 10 Jahren.
@@ -34,7 +36,17 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Monat* und *Zusammensetzung der Kaufnebenkosten*, dazu Cashflow-Verlauf, Vermögen, Szenarien und Zins/Tilgung.
   Unbekannte Teile (z. B. Provision) werden genannt statt als 0 gezeigt.
 
+- **Neue Analyse in sechs Schritten** (*Objekt erfassen*): Objekt, Kaufpreis & Nebenkosten, Einheiten & Mieten,
+  Gebäude & Zustand, Finanzierung, Prüfen & Ergebnis – mit Fortschrittsbalken, Zwischenspeichern je Schritt und
+  Ergebnis am Rand (Cashflow, Nettomietrendite, Gesamtinvestition, Eigenkapitalbedarf).
+- **Exposé rein, Analyse raus:** Nach jedem Import öffnet sich die Analyse; oben stehen, was eingelesen wurde, und die
+  Lücken mit einem Knopf in den passenden Erfassungsschritt.
+
 ### Geändert
+- **Erfassungsmaske** in Schritte statt eines langen Formulars; der Knopf heißt **Schritt speichern** (vorher
+  „Übernehmen“, das es im KI-Reiter ein zweites Mal gab). Euro-Beträge ohne Nachkommastellen.
+- **Unbekannte Provision** steht jetzt als wichtige Lücke in den offenen Angaben (ohne sie gibt es keine
+  Gesamtinvestition).
 - **Kopf der Analyse:** sechs Kennzahlen statt zwölf; die übrigen (DSCR, Rate, Darlehen, Break-even-Preis …) stehen
   in den Zusammenfassungen der Übersicht. Die Datenqualität steht unter den Diagrammen (der Kopf zeigt die Lücken).
 - **Navigation in acht Bereichen** statt fünf: Dashboard, Meine Immobilien, Neue Analyse, Immobilienvergleich,

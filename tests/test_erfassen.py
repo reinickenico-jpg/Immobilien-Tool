@@ -124,18 +124,26 @@ def test_leeres_objekt_anlegen_und_formular_uebernehmen(tmp_path, monkeypatch):
     assert len(at.session_state["prop"].units) == 3
     assert at.session_state["pid"] is None
 
+    # Schritt 1 „Objekt“ (erster Schritt mit wichtiger Lücke: Bundesland fehlt)
+    assert at.session_state["erf_schritt"] == "Objekt"
     next(t for t in at.text_input if t.label == "Bezeichnung").set_value("Paket Nord")
     next(t for t in at.text_input if t.label == "Ort / Stadtteil").set_value("Zwickau")
+    _knopf(at, "Schritt speichern").click().run()
+    assert not at.exception
+    assert any("Übernommen" in s.value for s in at.success)
+    # Adresse ohne Netz nicht auflösbar: Hinweis statt Absturz, Koordinaten bleiben leer
+    assert at.session_state["prop"].lat is None
+    assert any("Adresse nicht auflösbar" in w.value for w in at.warning)
+    # Schritt 2 „Kaufpreis & Nebenkosten“ über „Weiter“
+    _knopf(at, "Weiter: Kaufpreis & Nebenkosten").click().run()
+    assert at.session_state["erf_schritt"] == "Kaufpreis & Nebenkosten"
     next(n for n in at.number_input if n.label == "Kaufpreis €").set_value(120000.0)
-    _knopf(at, "Übernehmen").click().run()
+    _knopf(at, "Schritt speichern").click().run()
     assert not at.exception
     p = at.session_state["prop"]
     assert (p.name, p.ort, p.kaufpreis) == ("Paket Nord", "Zwickau", 120000.0)
     assert len(p.units) == 3
-    assert any("Übernommen" in s.value for s in at.success)
-    # Adresse ohne Netz nicht auflösbar: Hinweis statt Absturz, Koordinaten bleiben leer
-    assert p.lat is None
-    assert any("Adresse nicht auflösbar" in w.value for w in at.warning)
+    assert set(at.session_state["_erf_gespeichert"]) == {"Objekt", "Kaufpreis & Nebenkosten"}
 
 
 def test_adresse_aufloesen_ergaenzt_nur_leere_felder(tmp_path, monkeypatch):

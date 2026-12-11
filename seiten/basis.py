@@ -134,6 +134,9 @@ def load_examples() -> list[Property]:
 def set_current(prop: Property, pid: int | None = None) -> None:
     ss.prop = prop
     ss.pid = pid
+    # anderes Objekt: Erfassung beginnt beim ersten offenen Schritt, alter Import-Hinweis verschwindet
+    for k in ("_erf_gespeichert", "erf_schritt", "_erf_schritt_zuletzt", "_import_hinweis"):
+        ss.pop(k, None)
     lage = db.kv_get(f"lage:{pid}") if pid else None
     ss.lage = (lage or {}).get("punkte", {})
     ss.lage_text = (lage or {}).get("text", {})

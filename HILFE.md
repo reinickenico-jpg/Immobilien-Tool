@@ -25,8 +25,10 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
    (Exposé, WEG-Protokolle, Wirtschaftsplan, Abrechnungen, Makler-Mails) → **Einlesen**. Welcher Weg wann passt,
    steht in der Tabelle unten. Große Portale sperren automatische Abrufe oft – dann Link **und** Exposé-PDF
    zusammen einlesen.
-   Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
-   (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
+   Nach dem Einlesen öffnet sich sofort die **Analyse**; oben stehen die **Lücken** mit einem Knopf, der dich in den
+   passenden Erfassungsschritt bringt. Prüfe vor allem in *Einheiten & Mieten* für jede Wohnung die **IST-Miete laut
+   Mietvertrag** und die **Mietart** (kalt/warm/unklar) und speichere den Schritt – das Objekt wird automatisch
+   gespeichert und ist sofort vergleichbar.
 2. **Analyse** – oben sechs Kennzahlen (Objekt, Kaufpreis, Gesamtinvestition, Cashflow, Nettomietrendite,
    Eigenkapitalbedarf), darunter der **Objekt-Arbeitsbereich** mit neun Bereichen
    (Übersicht, Mieten, Finanzierung, Steuern, Lage, Technik & WEG, Dokumente, Risiken, Entscheidung; Tabelle
@@ -56,7 +58,7 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 Ist ein Inserat schon gespeichert, wird nie still überschrieben: Lücken werden ergänzt, Widersprüche entscheidest du
 je Feld.
 
-**Stammdaten im Formular** (*Gebäude, Energie und WEG*): neben Baujahr, Heizung und Energie auch **letzte
+**Stammdaten** (Schritt *Gebäude & Zustand*): neben Baujahr, Heizung und Energie auch **letzte
 Modernisierung** (Jahr), **Geschosse im Haus**, **Aufzug** und **Grundstücksfläche**. Die Grundstücksfläche dient als
 Vorgabe für den Bodenwert unter *Marktwert*; eine Angabe dort hat Vorrang. **Etage** (0 = Erdgeschoss) und
 **Balkon/Terrasse/Garten** stehen je Wohnung in der Einheitentabelle, sichtbar über den Schalter *Alle Spalten der
@@ -77,8 +79,8 @@ Einheitentabelle zeigen*. Zustand und Objektart pflegst du in der **Objektakte**
    **eigene Kalkulation** wird dort neben die Rechnung des Tools gestellt (Werte werden nicht übernommen und nicht als
    Risiko gewertet).
 4. Die Tabelle zeigt je Datei, was passiert ist; der grüne Kasten **Nächste Schritte** sagt, was noch fehlt – z. B.
-   gescannte PDFs ohne Text (dann über **KI über claude.ai** auslesen) und die Liste *Noch offen* im Formular. Oben auf
-   der Seite steht nach dem Einlesen das aktuelle Objekt mit dem Knopf **Analyse öffnen** – kein Scrollen nötig.
+   gescannte PDFs ohne Text (dann über **KI über claude.ai** auslesen). Beides steht nach dem Einlesen oben in der
+   **Analyse** unter *Was eingelesen wurde*, zusammen mit den Lücken je Erfassungsschritt.
 5. Denselben Ordner noch einmal einlesen legt **kein zweites Objekt** an: Lücken werden ergänzt, deine Korrekturen
    bleiben.
 
@@ -126,18 +128,34 @@ Objekte auswählen, das Häkchen **„Ja, endgültig löschen“** setzen → **
 das Objekt, seine gespeicherten Analysen, Aufgaben, Notizen und die hochgeladenen Unterlagen. Das lässt sich nicht
 rückgängig machen – außer über eine Datensicherung (*Einstellungen*).
 
-Nach dem Import (oder „Leeres Objekt anlegen“) siehst du unter den Reitern die Objektdaten:
+**Neue Analyse in sechs Schritten.** Nach „Leeres Objekt anlegen“ oder „Laden“ (und über die Lücken-Knöpfe nach
+einem Import) erfasst du die Objektdaten Schritt für Schritt. Oben zeigt ein **Fortschrittsbalken**, wie viele
+Schritte erledigt sind; im Umschalter steht ✓ (gespeichert und vollständig), ! (wichtige Angabe fehlt) oder die
+Nummer. Du kannst jeden Schritt direkt anklicken.
 
-1. **Noch offen** – eine Liste, was für eine belastbare Rechnung fehlt. **Fett** = wichtig (Kaufpreis, Bundesland,
-   Wohnfläche, IST-Miete), normal = sinnvoll (Mietart, nicht umlagefähiges Hausgeld, Baujahr, Adresse mit
-   Hausnummer). Darunter stehen **auffällige Werte**, z. B. eine Miete über 30 €/m² (oft eine Jahres- statt
-   Monatsmiete) oder ein Hausgeld höher als die Miete. Die Liste aktualisiert sich nach „Übernehmen“.
-2. **Grunddaten** – Bezeichnung, Adresse, Bundesland, Kaufpreis, Baujahr, Provision.
-3. **Einheiten** – eine Zeile je Wohnung. Standardmäßig nur die Spalten, die für die Rechnung zählen. Mit dem
-   Schalter **„Alle Spalten … zeigen“** kommen Mietbeginn, Vertragsart, WEG-Zuführung, Leerstandskosten und MEA
-   dazu. Ausgeblendete Werte bleiben erhalten. Negative Werte sind nicht möglich.
-4. **Weitere Angaben** – zum Aufklappen: Erwerb (Provision-Details, Inventar, Renovierung), Gebäude/Energie/WEG,
-   Angaben laut Inserat, Mängel und Notizen, Koordinaten.
+| Schritt | Was du einträgst |
+|---|---|
+| 1 Objekt | Bezeichnung, Inserats-Link, Adresse, PLZ, Ort, Bundesland, Baujahr, Koordinaten; Knopf *Adresse auflösen* |
+| 2 Kaufpreis & Nebenkosten | Kaufpreis, provisionsfrei oder Provision (% oder fester Betrag, Mindestprovision), weitere Erwerbskosten, Inventar |
+| 3 Einheiten & Mieten | eine Zeile je Wohnung: Fläche, IST-Miete, Mietart, Hausgeld; Wohnfläche und Miete laut Inserat zum Abgleich |
+| 4 Gebäude & Zustand | Heizung, Energie, Stellplätze, WEG-Rücklage, Renovierung (sofort, mitfinanziert), Denkmal, Erbbaurecht, Satzungen, Modernisierung, Geschosse, Aufzug, Grundstück, Mängel |
+| 5 Finanzierung | Eigenkapital, Sollzins, Anfangstilgung, Zinsbindung (gilt für diese Sitzung; Feinheiten in der Analyse links) |
+| 6 Prüfen & Ergebnis | auffällige Werte, Sprung zu den Schritten mit Lücken, Notizen, *Analyse öffnen* |
+
+- **Schritt speichern** prüft die Eingaben, speichert das Objekt (Zwischenstand, auch wenn noch etwas fehlt) und
+  rechnet neu. Danach führt **Weiter: …** zum nächsten Schritt.
+- **Ergebnis (live)** rechts zeigt nach jedem Speichern Cashflow (vor und nach Steuern), Nettomietrendite,
+  Gesamtinvestition und Eigenkapitalbedarf – dieselbe Rechnung wie im Investmentrechner. Fehlt z. B. die Provision,
+  steht dort „fehlt“ statt einer geschönten Zahl.
+- Über jedem Schritt stehen seine **offenen Angaben**: Warnsymbol = wichtig (Kaufpreis, Bundesland, Provision,
+  Wohnfläche, IST-Miete), Info-Symbol = sinnvoll (Mietart, nicht umlagefähiges Hausgeld, Baujahr, Adresse mit
+  Hausnummer). Im letzten Schritt stehen **auffällige Werte**, z. B. eine Miete über 30 €/m² (oft eine Jahres- statt
+  Monatsmiete) oder ein Hausgeld höher als die Miete.
+- Euro-Beträge gibst du ohne Nachkommastellen ein (Kaufpreis in 1.000er-Schritten); Mieten und Hausgeld in der
+  Einheitentabelle mit Cent.
+- Einheitentabelle: standardmäßig nur die Spalten, die für die Rechnung zählen. Mit dem Schalter **„Alle Spalten …
+  zeigen“** kommen Mietbeginn, Vertragsart, WEG-Zuführung, Leerstandskosten, MEA, Etage und Balkon dazu.
+  Ausgeblendete Werte bleiben erhalten. Negative Werte sind nicht möglich.
 
 Gut zu wissen:
 
@@ -149,7 +167,7 @@ Gut zu wissen:
   Zimmer, Kaltmiete 520 €“ werden Fläche, Zimmer und Miete je Wohnung zugeordnet.
 - Antworten von claude.ai werden auch übernommen, wenn Claude einzelne Felder weglässt, Zahlen deutsch schreibt
   („89.000“) oder „ja/nein“ verwendet. Fehlendes gilt als unbekannt, nie als 0.
-- Die Knöpfe „Text auswerten“, „Übernehmen“ usw. sind immer anklickbar. Ist das Feld leer, sagt das Tool Bescheid.
+- Die Knöpfe „Text auswerten“, „Schritt speichern“ usw. sind immer anklickbar. Ist das Feld leer, sagt das Tool Bescheid.
 
 ### Import per Link: Fortschritt, Belege, Abgleich
 
@@ -204,7 +222,7 @@ Seite. Ist kein Objekt geladen, bieten *Analyse* und *Entscheidung* eine Auswahl
 | Meine Immobilien | Objektakte | Alles zu einem Objekt: Kaufprozess mit Verantwortlichen und Fristen, Aufgaben, Kontakte, Notizen, Unterlagen, Preisverlauf |
 | Meine Immobilien | Prozess & Aufgaben | Pipeline (Phasen), Aufgaben, Suchprofil & Schnellcheck, Preisüberwachung, Besichtigungsprotokoll |
 | Meine Immobilien | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Kaufwirkung, Fristen nach dem Kauf |
-| Neue Analyse | Objekt erfassen | Link & Dateien (einzeln oder gemischt), Text einfügen, KI über claude.ai, Laden & Neu, Formular |
+| Neue Analyse | Objekt erfassen | Link & Dateien (einzeln oder gemischt), Text einfügen, KI über claude.ai, Laden & Neu, Erfassung in sechs Schritten mit Ergebnis am Rand |
 | Neue Analyse | Investmentrechner | Schnellrechnung mit offenen Formeln, Szenarien (optimistisch/Basis/vorsichtig, anpassbar, mit Langfristvergleich), Stresstest, maximaler Kaufpreis |
 | Neue Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Maßnahmenplan, Marktwert, Diagramme, Live-Regler (Kaufpreis, Miete, Eigenkapital, Zins …), Export |
 | Immobilienvergleich | Vergleich | Bis zu 4 Objekte nebeneinander auf gleicher Rechenbasis, gewichtete Bewertung, Datenlage belegt/geschätzt/fehlt |

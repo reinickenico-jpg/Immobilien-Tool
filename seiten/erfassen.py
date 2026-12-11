@@ -25,11 +25,12 @@ from realestate import (
     unterlagenpaket,
     wegunterlagen,
 )
+from realestate import erfassung_schritte as schritte
 from realestate.config import (
     BUNDESLAENDER,
 )
 from realestate.extract import extract_from_text, links_aus_text, listing_id_from_url
-from realestate.formatting import eur
+from realestate.formatting import eur, pct
 from realestate.models import (
     LeaseType,
     Property,
@@ -43,9 +44,11 @@ from realestate.pipeline import run
 from seiten.basis import (
     JA_NEIN_REV,
     SEITEN_OBJ,
+    ampel_label,
     autosave,
     db,
     dokument_ablegen,
+    info,
     knopf,
     load_examples,
     loeschen_ui,
@@ -263,9 +266,7 @@ def naechste_schritte(zeilen: list[dict]) -> None:
     schritte = []
     if not ss.prop:
         return
-    schritte.append(
-        f"Objekt **{ss.prop.name}** ist gespeichert (ID {ss.pid}) – unten unter *Noch offen* die Lücken füllen."
-    )
+    schritte.append(f"Objekt **{ss.prop.name}** ist gespeichert (ID {ss.pid}) – die markierten Lücken ergänzen.")
     if gescannt:
         schritte.append(
             f"{len(gescannt)} gescannte PDF(s) ohne Text ({', '.join(gescannt)[:160]}): im Reiter **KI über claude.ai** "
@@ -570,10 +571,52 @@ def opt_bool_select(label: str, value, key: str):
     return JA_NEIN[st.selectbox(label, list(JA_NEIN), index=list(JA_NEIN).index(JA_NEIN_REV[value]), key=key)]
 
 
-def nach_import(meldungen: list[tuple[str, str]]) -> None:
-    """Neu laden, damit Seitenleiste und Maske das importierte Objekt zeigen; Meldungen bleiben erhalten."""
+def nach_import(meldungen: list[tuple[str, str]], zur_analyse: bool = True) -> None:
+    """Nach dem Einlesen: Exposé rein, Analyse raus – direkt ins Objekt-Dashboard; dort stehen oben die Meldungen,
+    was eingelesen wurde und die Lücken je Erfassungsschritt (``import_hinweis``). Ohne Objekt (oder beim
+    Verwerfen) bleibt die Seite stehen und zeigt die Meldungen hier."""
+    if zur_analyse and ss.prop:
+        ss["_import_hinweis"] = {"meldungen": meldungen, "ergebnis": ss.pop("_einlese_ergebnis", None)}
+        ss["_erf_gespeichert"] = []
+        st.switch_page(SEITEN_OBJ["Analyse"])
     ss["_import_meldungen"] = meldungen
     st.rerun()
+
+
+def import_hinweis() -> None:
+    """Oben in der Analyse nach einem Import: Meldungen, eingelesene Quellen und markierte Lücken mit Sprung in den
+    passenden Erfassungsschritt. Bleibt stehen, bis man ihn schließt oder ein anderes Objekt lädt."""
+    h = ss.get("_import_hinweis")
+    if not h or not ss.prop:
+        return
+    with st.container(border=True):
+        kopf, zu = st.columns([6, 1], vertical_alignment="center")
+        kopf.markdown(f"**:material/download_done: Eingelesen: {ss.prop.name}** – bitte die markierten Lücken prüfen.")
+        if zu.button("Schließen", key="import_hinweis_zu", icon=":material/close:"):
+            ss.pop("_import_hinweis", None)
+            st.rerun()
+        for art, text in h.get("meldungen", []):
+            getattr(st, art)(text)
+        erg = h.get("ergebnis")
+        if erg:
+            with st.expander("Was eingelesen wurde"):
+                if erg.get("zeilen"):
+                    st.dataframe(pd.DataFrame(erg["zeilen"]), hide_index=True, width="stretch")
+                    naechste_schritte(erg["zeilen"])
+                if erg.get("links"):
+                    st.info("In den Dokumenten gefundene Angebots-Links:\n" + "\n".join(erg["links"]))
+        offen = schritte.offene_je_schritt(ss.prop)
+        luecken = [(t, f) for t in schritte.TITEL for f in offen[t]]
+        if not luecken:
+            st.success("Keine Lücken bei den Pflichtangaben.", icon=":material/check_circle:")
+            return
+        for t, f in luecken:
+            st.markdown(design.marke(design.WARNUNG if f.kritisch else design.INFO, f"**{f.feld}** – {f.warum} ({t})"))
+        spalten = st.columns(min(len({t for t, _ in luecken}), 3))
+        for i, t in enumerate(dict.fromkeys(t for t, _ in luecken)):
+            if spalten[i % len(spalten)].button(f"„{t}“ ergänzen", key=f"import_luecke_{t}", icon=":material/edit:"):
+                ss["_erf_schritt_ziel"] = t
+                st.switch_page(SEITEN_OBJ["Objekt erfassen"])
 
 
 # Beleg-Schlüssel aus extract.FIELD_PATTERNS → Anzeige; fehlt einer, wird er als unbekannt gemeldet
@@ -697,7 +740,7 @@ def import_abgleich_ui(quelle: str) -> None:
             )
         if c2.button("Verwerfen", key=f"abgleich_weg_{quelle}"):
             ss.pop("_import_abgleich", None)
-            nach_import([("info", "Import verworfen – das gespeicherte Objekt ist unverändert.")])
+            nach_import([("info", "Import verworfen – das gespeicherte Objekt ist unverändert.")], zur_analyse=False)
 
 
 def belege_anzeigen() -> None:
@@ -863,7 +906,79 @@ def laden_und_neu() -> None:
         st.success(f"{len(exs)} Beispiele gespeichert und analysiert.")
 
 
+def _gespeichert() -> set[str]:
+    """Schritte, die für das aktuelle Objekt schon gespeichert wurden (je Objekt lokal im kv-Speicher)."""
+    sitzung = set(ss.get("_erf_gespeichert", []))
+    if ss.pid:
+        return sitzung | set(db.kv_get(f"{schritte.KV_PRAEFIX}{ss.pid}", []) or [])
+    return sitzung
+
+
+def _gespeichert_merken(titel: str) -> None:
+    alle = sorted(_gespeichert() | {titel})
+    ss["_erf_gespeichert"] = alle
+    if ss.pid:
+        db.kv_set(f"{schritte.KV_PRAEFIX}{ss.pid}", alle)
+
+
+def _schritt_speichern(new: Property, titel: str) -> None:
+    """Zwischenspeichern je Schritt: prüfen, speichern, Ergebnis neu rechnen, nächsten Schritt vormerken."""
+    try:
+        ss.prop = Property.model_validate(new.model_dump())
+    except Exception as exc:  # noqa: BLE001 – Eingabefehler verständlich melden, nicht abbrechen
+        st.warning(eingabe.fehlertext(exc), icon=":material/edit_note:")
+        return
+    if titel == schritte.TITEL[0] and (ss.prop.adresse or ss.prop.ort) and ss.prop.lat is None:
+        lokalisieren(ss.prop)
+    pid = autosave(f"Erfassung: {titel}")
+    _gespeichert_merken(titel)
+    weiter = schritte.naechster(titel)
+    st.success(
+        f"Übernommen{f' und gespeichert (ID {pid})' if pid else ''}. Das Ergebnis rechts ist aktualisiert."
+        + ("" if weiter == titel else f" Weiter mit **{weiter}**.")
+    )
+    if weiter != titel:
+        ss["_erf_schritt_ziel"] = weiter
+        st.button(f"Weiter: {weiter}", type="primary", icon=":material/arrow_forward:", key="erf_weiter")
+
+
+def _schritt_knopf() -> bool:
+    return st.form_submit_button("Schritt speichern", type="primary", icon=":material/save:")
+
+
+def live_ergebnis(p: Property) -> None:
+    """Ergebnis am Rand: rechnet nach jedem gespeicherten Schritt neu (gleiche Rechnung wie Investmentrechner)."""
+    with st.container(border=True):
+        st.markdown("**Ergebnis (live)**")
+        if not p.kaufpreis or not p.wohnungen:
+            st.caption("Erscheint, sobald Kaufpreis und mindestens eine Wohnung eingetragen sind.")
+            return
+        try:
+            e = cockpit.rechnen(p, ss.ass)
+        except Exception as exc:  # noqa: BLE001 – unvollständige Eingaben dürfen die Maske nicht abbrechen
+            st.caption(eingabe.fehlertext(exc))
+            return
+        st.metric(
+            ampel_label("Cashflow / Monat", e.cf_nach_steuern_monat, "cf_nach_steuern_monat"),
+            eur(e.cf_monat, 0, "fehlt"),
+            delta=f"nach Steuern {eur(e.cf_nach_steuern_monat, 0, 'fehlt')}",
+            delta_color="off",
+            delta_arrow="off",
+            help=info("Cashflow monatlich (nach Finanzierung)"),
+        )
+        st.metric(
+            ampel_label("Nettomietrendite", e.nettorendite, "nettorendite_nach_ruecklagen"),
+            pct(e.nettorendite, 2, "fehlt"),
+            help=info("Nettomietrendite"),
+        )
+        st.metric("Gesamtinvestition", eur(e.gesamtinvestition, 0, "fehlt"), help=info("Gesamtinvestition"))
+        st.metric("Eigenkapitalbedarf", eur(e.eigenkapitalbedarf, 0, "fehlt"), help=info("Eigenkapitalbedarf"))
+        st.caption("Fehlende Mieten oder Kosten zählen nicht als 0 – siehe *Prüfen & Ergebnis*.")
+
+
 def property_form() -> None:
+    """Neue Analyse in sechs Schritten: Fortschritt oben, je Schritt ein Formular mit Zwischenspeichern, Ergebnis
+    am Rand (Teil 2 der Anforderungen)."""
     p: Property = ss.prop
     st.subheader(f"Objektdaten: {p.name}")
     if p.evidence:
@@ -885,65 +1000,156 @@ def property_form() -> None:
                 width="stretch",
                 hide_index=True,
             )
-    fehlend = eingabe.fehlende_angaben(p)
-    plausi = eingabe.plausibilitaet(p)
-    if fehlend or plausi:
-        krit = [f for f in fehlend if f.kritisch]
-        with st.container(border=True):
-            st.markdown(
-                f"**:material/checklist: Noch offen:** {len(krit)} wichtige, {len(fehlend) - len(krit)} weitere Angaben"
-                + (f" · {len(plausi)} auffällige Werte" if plausi else "")
-            )
-            for f in fehlend:
-                st.markdown(f"- {'**' + f.feld + '**' if f.kritisch else f.feld} – {f.warum}")
-            for t in plausi:
-                st.markdown(f"- :material/warning: {t}")
-    else:
-        st.success("Alle wichtigen Angaben sind erfasst.", icon=":material/check_circle:")
+    gespeichert = _gespeichert()
+    fertig = schritte.erledigt(p, gespeichert)
+    offen = schritte.offene_je_schritt(p)
+    if "_erf_schritt_ziel" in ss:  # vor dem Widget setzen (danach verbietet Streamlit die Änderung)
+        ss["erf_schritt"] = ss.pop("_erf_schritt_ziel")
+    if ss.get("erf_schritt") not in schritte.TITEL:
+        ss["erf_schritt"] = schritte.erster_offener(p, gespeichert)
+    st.progress(
+        len(fertig) / len(schritte.SCHRITTE), text=f"{len(fertig)} von {len(schritte.SCHRITTE)} Schritten erledigt"
+    )
 
-    # Wertebereiche der Eingabefelder: Ausreißer (z. B. aus Importen) würden die Maske sonst abstürzen lassen
+    def beschriftung(t: str) -> str:
+        nr = schritte.TITEL.index(t) + 1
+        zeichen = "✓" if t in fertig else ("!" if any(f.kritisch for f in offen[t]) else str(nr))
+        return f"{zeichen} {t}"
+
+    titel = (
+        st.segmented_control(
+            "Schritt", schritte.TITEL, format_func=beschriftung, key="erf_schritt", label_visibility="collapsed"
+        )
+        or ss.get("_erf_schritt_zuletzt")
+        or schritte.TITEL[0]
+    )
+    ss["_erf_schritt_zuletzt"] = titel
+    st.caption(
+        f"Schritt {schritte.TITEL.index(titel) + 1} von {len(schritte.SCHRITTE)}: {schritte.schritt(titel).kurz}. "
+        "✓ = gespeichert und vollständig, ! = wichtige Angabe fehlt."
+    )
+    haupt, rand = st.columns([3, 1.1])
+    with rand:
+        live_ergebnis(p)
+    with haupt:
+        for f in offen[titel]:
+            st.markdown(design.marke(design.WARNUNG if f.kritisch else design.INFO, f"**{f.feld}** – {f.warum}"))
+        {
+            "Objekt": _schritt_objekt,
+            "Kaufpreis & Nebenkosten": _schritt_kaufpreis,
+            "Einheiten & Mieten": _schritt_einheiten,
+            "Gebäude & Zustand": _schritt_gebaeude,
+            "Finanzierung": _schritt_finanzierung,
+            "Prüfen & Ergebnis": _schritt_pruefen,
+        }[titel](p, titel)
+
+
+def _schritt_objekt(p: Property, titel: str) -> None:
     bj_wert, bj_hinweis = eingabe.im_bereich(p.baujahr, eingabe.BAUJAHR_MIN, eingabe.BAUJAHR_MAX, "Baujahr")
+    if bj_hinweis:
+        st.warning(bj_hinweis)
+    with st.form("schritt_objekt"):
+        c1, c2 = st.columns(2)
+        name = c1.text_input("Bezeichnung", p.name)
+        url = c2.text_input("Inserats-URL", p.url or "", help="Link zum Inserat (optional).")
+        c1, c2, c3 = st.columns([3, 1, 2])
+        adresse = c1.text_input("Adresse (Straße Nr.)", p.adresse or "", help="Mit Hausnummer für Mikrolage und Karte.")
+        plz = c2.text_input("PLZ", p.plz or "")
+        ort = c3.text_input("Ort / Stadtteil", p.ort or "")
+        c1, c2 = st.columns(2)
+        bl_opts = ["unbekannt"] + BUNDESLAENDER
+        bl = c1.selectbox(
+            "Bundesland",
+            bl_opts,
+            index=bl_opts.index(p.bundesland) if p.bundesland in bl_opts else 0,
+            help="Bestimmt die Grunderwerbsteuer.",
+        )
+        baujahr = c2.number_input(
+            "Baujahr",
+            min_value=eingabe.BAUJAHR_MIN,
+            max_value=eingabe.BAUJAHR_MAX,
+            value=bj_wert,
+            step=1,
+            help="Für AfA, Sanierungsfahrplan und Sachwert.",
+        )
+        with st.expander("Koordinaten (werden sonst aus der Adresse ermittelt)"):
+            c1, c2 = st.columns(2)
+            lat = c1.number_input("Breitengrad (lat)", min_value=-90.0, max_value=90.0, value=p.lat, format="%.6f")
+            lon = c2.number_input("Längengrad (lon)", min_value=-180.0, max_value=180.0, value=p.lon, format="%.6f")
+        ok = _schritt_knopf()
+    if ok:
+        new = p.model_copy(deep=True)
+        new.name, new.url, new.adresse, new.plz, new.ort = name, url or None, adresse or None, plz or None, ort or None
+        new.listing_id = new.listing_id or (listing_id_from_url(url) if url else None)
+        new.bundesland = None if bl == "unbekannt" else bl
+        new.baujahr = int(baujahr) if baujahr else None
+        new.lat, new.lon = lat, lon
+        _schritt_speichern(new, titel)
+    c1, c2 = st.columns([1, 3])
+    if c1.button("Adresse auflösen (Koordinaten, Bundesland, PLZ)", icon=":material/location_on:"):
+        lokalisieren(p, anzeigen=True)
+    c2.caption("Es wird nur die Objektadresse an OpenStreetMap Nominatim übertragen; Ergebnisse werden lokal gecacht.")
+
+
+def _schritt_kaufpreis(p: Property, titel: str) -> None:
     prov_wert, prov_hinweis = eingabe.im_bereich(
         p.provision_quote * 100 if p.provision_quote is not None else None,
         0.0,
         eingabe.PROVISION_MAX_PROZENT,
         "Provision %",
     )
-    for h in (bj_hinweis, prov_hinweis):
-        if h:
-            st.warning(h)
-    alle_spalten = st.toggle(
-        "Alle Spalten der Einheitentabelle zeigen (Verträge, WEG-Zuführung, MEA …)",
-        value=False,
-        key="unit_alle_spalten",
-    )
-
-    with st.form("objekt"):
-        st.markdown("##### 1 · Grunddaten")
-        c1, c2, c3, c4 = st.columns([2, 2, 1, 2])
-        name = c1.text_input("Bezeichnung", p.name)
-        adresse = c2.text_input("Adresse (Straße Nr.)", p.adresse or "")
-        plz = c3.text_input("PLZ", p.plz or "")
-        ort = c4.text_input("Ort / Stadtteil", p.ort or "")
-        c1, c2, c3, c4 = st.columns(4)
-        bl_opts = ["unbekannt"] + BUNDESLAENDER
-        bl = c1.selectbox("Bundesland", bl_opts, index=bl_opts.index(p.bundesland) if p.bundesland in bl_opts else 0)
-        kaufpreis = c2.number_input("Kaufpreis €", min_value=0.0, value=p.kaufpreis, step=1000.0, format="%.2f")
-        baujahr = c3.number_input(
-            "Baujahr", min_value=eingabe.BAUJAHR_MIN, max_value=eingabe.BAUJAHR_MAX, value=bj_wert, step=1
+    if prov_hinweis:
+        st.warning(prov_hinweis)
+    with st.form("schritt_kaufpreis"):
+        c1, c2, c3 = st.columns(3)
+        kaufpreis = c1.number_input(
+            "Kaufpreis €",
+            min_value=0.0,
+            value=p.kaufpreis,
+            step=1000.0,
+            format="%.0f",
+            help="Angebotspreis laut Inserat.",
         )
-        frei = c4.checkbox("provisionsfrei", p.provisionsfrei)
-        prov = c4.number_input(
+        frei = c2.checkbox("provisionsfrei", p.provisionsfrei)
+        prov = c2.number_input(
             "Provision % inkl. USt",
             min_value=0.0,
             max_value=eingabe.PROVISION_MAX_PROZENT,
             value=prov_wert,
             step=0.01,
             format="%.2f",
+            help="Leer = unbekannt (wird nicht als 0 gerechnet).",
         )
+        weitere = c3.number_input(
+            "Weitere Erwerbskosten €", min_value=0.0, value=float(p.weitere_erwerbskosten), step=100.0, format="%.0f"
+        )
+        c1, c2, c3 = st.columns(3)
+        prov_min = c1.number_input(
+            "Mindestprovision €", min_value=0.0, value=p.provision_mindestbetrag, step=100.0, format="%.0f"
+        )
+        prov_fix = c2.number_input("Provision fest €", min_value=0.0, value=p.provision_fest, step=100.0, format="%.0f")
+        inventar = c3.number_input(
+            "davon Inventar € (ohne GrESt)", min_value=0.0, value=p.inventar_kaufpreis, step=100.0, format="%.0f"
+        )
+        st.caption("Grunderwerbsteuer, Notar und Grundbuch rechnet das Tool aus Bundesland und Kaufpreis.")
+        ok = _schritt_knopf()
+    if ok:
+        new = p.model_copy(deep=True)
+        new.kaufpreis, new.provisionsfrei = kaufpreis, frei
+        new.provision_quote = prov / 100 if prov is not None else None
+        new.provision_mindestbetrag, new.provision_fest = prov_min or None, prov_fix
+        new.weitere_erwerbskosten, new.inventar_kaufpreis = weitere, inventar or None
+        _schritt_speichern(new, titel)
 
-        st.markdown(
-            "##### 2 · Einheiten\n"
+
+def _schritt_einheiten(p: Property, titel: str) -> None:
+    alle_spalten = st.toggle(
+        "Alle Spalten der Einheitentabelle zeigen (Verträge, WEG-Zuführung, MEA, Etage, Balkon …)",
+        value=False,
+        key="unit_alle_spalten",
+    )
+    with st.form("schritt_einheiten"):
+        st.caption(
             "IST-Miete nur laut Vertrag; SOLL-Miete ist nie gesicherter Ertrag. Nicht umlagefähiges Hausgeld *inkl.* "
             "WEG-Zuführung eintragen. Zeilen über das ＋ unter der Tabelle hinzufügen."
         )
@@ -956,135 +1162,161 @@ def property_form() -> None:
             hide_index=True,
             key=f"units_{id(p)}",
         )
-
-        st.markdown("##### 3 · Weitere Angaben (aufklappen)")
-        with st.expander("Erwerb: Provision-Details, Inventar, Renovierung"):
-            c1, c2, c3 = st.columns(3)
-            prov_min = c1.number_input(
-                "Mindestprovision €", min_value=0.0, value=p.provision_mindestbetrag, format="%.2f"
-            )
-            prov_fix = c2.number_input("Provision fest €", min_value=0.0, value=p.provision_fest, format="%.2f")
-            weitere = c3.number_input(
-                "Weitere Erwerbskosten €", min_value=0.0, value=float(p.weitere_erwerbskosten), format="%.2f"
-            )
-            c1, c2, c3 = st.columns(3)
-            inventar = c1.number_input(
-                "davon Inventar € (ohne GrESt)", min_value=0.0, value=p.inventar_kaufpreis, format="%.2f"
-            )
-            reno = c2.number_input(
-                "Renovierung sofort € (gesondert)", min_value=0.0, value=float(p.renovierung_sofort), format="%.2f"
-            )
-            reno_fin = c3.checkbox("Renovierung mitfinanzieren", p.renovierung_finanziert)
-        with st.expander("Gebäude, Energie und WEG"):
-            c1, c2, c3 = st.columns(3)
-            heizung = c1.text_input("Heizung", p.heizung or "")
-            ek_opts = ["unbekannt", "A+", "A", "B", "C", "D", "E", "F", "G", "H"]
-            ek = c2.selectbox(
-                "Energieklasse", ek_opts, index=ek_opts.index(p.energieklasse) if p.energieklasse in ek_opts else 0
-            )
-            kennwert = c3.number_input("Kennwert kWh/(m²a)", min_value=0.0, value=p.energiekennwert, format="%.1f")
-            c1, c2, c3 = st.columns(3)
-            stellpl = c1.number_input("Stellplätze", min_value=0, value=p.stellplaetze, step=1)
-            einheiten = c2.number_input("Rechtliche Einheiten", min_value=0, value=p.rechtliche_einheiten, step=1)
-            ruecklage = c3.number_input(
-                "WEG-Rücklage Bestand (anteilig) €", min_value=0.0, value=p.weg_ruecklage_bestand, format="%.2f"
-            )
-            c1, c2, c3 = st.columns(3)
-            with c1:
-                erbbau = opt_bool_select("Erbbaurecht", p.erbbaurecht, "erbbau")
-            with c2:
-                denkmal = opt_bool_select("Denkmal", p.denkmal, "denkmal")
-            sanierung = c3.text_input("Sanierungen", p.sanierung or "")
-            c1, c2, c3 = st.columns(3)
-            with c1:
-                erhaltung = opt_bool_select("Erhaltungs-/Milieuschutzsatzung", p.erhaltungssatzung, "erhaltung")
-            with c2:
-                sangebiet = opt_bool_select("Sanierungsgebiet", p.sanierungsgebiet, "sanierungsgebiet")
-            letzte_mod = c3.number_input(
-                "Letzte Modernisierung (Jahr)",
-                min_value=eingabe.BAUJAHR_MIN,
-                max_value=eingabe.BAUJAHR_MAX,
-                value=eingabe.im_bereich(
-                    p.letzte_modernisierung, eingabe.BAUJAHR_MIN, eingabe.BAUJAHR_MAX, "Modernisierung"
-                )[0],
-                step=1,
-            )
-            c1, c2, c3 = st.columns(3)
-            geschosse = c1.number_input(
-                "Geschosse im Haus",
-                min_value=1,
-                max_value=GESCHOSSE_MAX,
-                value=eingabe.im_bereich(p.gesamtetagen, 1, GESCHOSSE_MAX, "Geschosse")[0],
-                step=1,
-            )
-            with c2:
-                aufzug = opt_bool_select("Aufzug", p.aufzug, "aufzug")
-            grundstueck = c3.number_input(
-                "Grundstücksfläche gesamt m²", min_value=0.0, value=p.grundstueck_qm, format="%.0f"
-            )
-            st.caption(
-                "Etage und Balkon/Terrasse/Garten je Wohnung: in der Einheitentabelle unter „Alle Spalten … zeigen“."
-            )
-        with st.expander("Angaben laut Inserat (zum Abgleich), Link, Mängel und Notizen"):
-            c1, c2, c3 = st.columns(3)
-            url = c1.text_input("Inserats-URL", p.url or "")
-            wfl_ang = c2.number_input(
-                "Wohnfläche lt. Inserat m²", min_value=0.0, value=p.angegebene_wohnflaeche_gesamt, format="%.2f"
-            )
-            miete_ang = c3.number_input(
-                "Miete lt. Inserat €/Monat", min_value=0.0, value=p.angegebene_miete_gesamt, format="%.2f"
-            )
-            c1, c2 = st.columns(2)
-            maengel = c1.text_area("Bekannte Mängel (eine Zeile je Mangel)", "\n".join(p.maengel), height=90)
-            beschr = c2.text_area("Notizen / Beschreibung", p.beschreibung or "", height=90)
-        with st.expander("Koordinaten (werden sonst aus der Adresse ermittelt)"):
-            c1, c2 = st.columns(2)
-            lat = c1.number_input("Breitengrad (lat)", min_value=-90.0, max_value=90.0, value=p.lat, format="%.6f")
-            lon = c2.number_input("Längengrad (lon)", min_value=-180.0, max_value=180.0, value=p.lon, format="%.6f")
-        submitted = st.form_submit_button("Übernehmen", type="primary", icon=":material/check:")
-    if submitted:
+        c1, c2 = st.columns(2)
+        wfl_ang = c1.number_input(
+            "Wohnfläche lt. Inserat m² (zum Abgleich)",
+            min_value=0.0,
+            value=p.angegebene_wohnflaeche_gesamt,
+            format="%.2f",
+        )
+        miete_ang = c2.number_input(
+            "Miete lt. Inserat €/Monat (zum Abgleich)", min_value=0.0, value=p.angegebene_miete_gesamt, format="%.2f"
+        )
+        ok = _schritt_knopf()
+    if ok:
+        new = p.model_copy(deep=True)
         try:
-            new = p.model_copy(deep=True)
-            new.name, new.url, new.adresse, new.plz, new.ort = (
-                name,
-                url or None,
-                adresse or None,
-                plz or None,
-                ort or None,
-            )
-            new.listing_id = new.listing_id or (listing_id_from_url(url) if url else None)
-            new.bundesland = None if bl == "unbekannt" else bl
-            new.kaufpreis, new.baujahr = kaufpreis, int(baujahr) if baujahr else None
-            new.provisionsfrei = frei
-            new.provision_quote = prov / 100 if prov is not None else None
-            new.provision_mindestbetrag, new.provision_fest = prov_min or None, prov_fix
-            new.weitere_erwerbskosten, new.inventar_kaufpreis = weitere, inventar or None
-            new.renovierung_sofort, new.renovierung_finanziert = reno, reno_fin
-            new.rechtliche_einheiten = int(einheiten) if einheiten is not None else None
-            new.heizung, new.energieklasse, new.energiekennwert = (
-                heizung or None,
-                None if ek == "unbekannt" else ek,
-                kennwert,
-            )
-            new.stellplaetze, new.sanierung = stellpl, sanierung or None
-            new.erbbaurecht, new.denkmal, new.weg_ruecklage_bestand = erbbau, denkmal, ruecklage
-            new.erhaltungssatzung, new.sanierungsgebiet = erhaltung, sangebiet
-            new.letzte_modernisierung = int(letzte_mod) if letzte_mod else None
-            new.gesamtetagen = int(geschosse) if geschosse else None
-            new.aufzug, new.grundstueck_qm = aufzug, grundstueck or None
-            new.angegebene_wohnflaeche_gesamt, new.angegebene_miete_gesamt = wfl_ang, miete_ang
-            new.maengel = [m.strip() for m in maengel.splitlines() if m.strip()]
-            new.beschreibung = beschr or None
-            new.lat, new.lon = lat, lon
             new.units = df_to_units(df)
-            ss.prop = Property.model_validate(new.model_dump())
-            if (ss.prop.adresse or ss.prop.ort) and ss.prop.lat is None:
-                lokalisieren(ss.prop)
-            pid = autosave("Erfassung")
-            st.success("Übernommen" + (f" und gespeichert (ID {pid})" if pid else "") + ". Weiter unter „Analyse“.")
-        except Exception as exc:  # noqa: BLE001 – Eingabefehler verständlich melden, nicht abbrechen
+        except Exception as exc:  # noqa: BLE001 – Eingabefehler verständlich melden
             st.warning(eingabe.fehlertext(exc), icon=":material/edit_note:")
-    c1, c2 = st.columns([1, 3])
-    if c1.button("Adresse auflösen (Koordinaten, Bundesland, PLZ)", icon=":material/location_on:"):
-        lokalisieren(p, anzeigen=True)
-    c2.caption("Es wird nur die Objektadresse an OpenStreetMap Nominatim übertragen; Ergebnisse werden lokal gecacht.")
+            return
+        new.angegebene_wohnflaeche_gesamt, new.angegebene_miete_gesamt = wfl_ang, miete_ang
+        _schritt_speichern(new, titel)
+
+
+def _schritt_gebaeude(p: Property, titel: str) -> None:
+    with st.form("schritt_gebaeude"):
+        c1, c2, c3 = st.columns(3)
+        heizung = c1.text_input("Heizung", p.heizung or "")
+        ek_opts = ["unbekannt", "A+", "A", "B", "C", "D", "E", "F", "G", "H"]
+        ek = c2.selectbox(
+            "Energieklasse", ek_opts, index=ek_opts.index(p.energieklasse) if p.energieklasse in ek_opts else 0
+        )
+        kennwert = c3.number_input("Kennwert kWh/(m²a)", min_value=0.0, value=p.energiekennwert, format="%.1f")
+        c1, c2, c3 = st.columns(3)
+        stellpl = c1.number_input("Stellplätze", min_value=0, value=p.stellplaetze, step=1)
+        einheiten = c2.number_input("Rechtliche Einheiten", min_value=0, value=p.rechtliche_einheiten, step=1)
+        ruecklage = c3.number_input(
+            "WEG-Rücklage Bestand (anteilig) €", min_value=0.0, value=p.weg_ruecklage_bestand, step=100.0, format="%.0f"
+        )
+        c1, c2, c3 = st.columns(3)
+        reno = c1.number_input(
+            "Renovierung sofort €",
+            min_value=0.0,
+            value=float(p.renovierung_sofort),
+            step=500.0,
+            format="%.0f",
+            help="Gesondert zum Kaufpreis; zählt zur Gesamtinvestition.",
+        )
+        reno_fin = c2.checkbox("Renovierung mitfinanzieren", p.renovierung_finanziert)
+        sanierung = c3.text_input("Sanierungen", p.sanierung or "")
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            erbbau = opt_bool_select("Erbbaurecht", p.erbbaurecht, "erbbau")
+        with c2:
+            denkmal = opt_bool_select("Denkmal", p.denkmal, "denkmal")
+        letzte_mod = c3.number_input(
+            "Letzte Modernisierung (Jahr)",
+            min_value=eingabe.BAUJAHR_MIN,
+            max_value=eingabe.BAUJAHR_MAX,
+            value=eingabe.im_bereich(
+                p.letzte_modernisierung, eingabe.BAUJAHR_MIN, eingabe.BAUJAHR_MAX, "Modernisierung"
+            )[0],
+            step=1,
+        )
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            erhaltung = opt_bool_select("Erhaltungs-/Milieuschutzsatzung", p.erhaltungssatzung, "erhaltung")
+        with c2:
+            sangebiet = opt_bool_select("Sanierungsgebiet", p.sanierungsgebiet, "sanierungsgebiet")
+        geschosse = c3.number_input(
+            "Geschosse im Haus",
+            min_value=1,
+            max_value=GESCHOSSE_MAX,
+            value=eingabe.im_bereich(p.gesamtetagen, 1, GESCHOSSE_MAX, "Geschosse")[0],
+            step=1,
+        )
+        c1, c2 = st.columns(2)
+        with c1:
+            aufzug = opt_bool_select("Aufzug", p.aufzug, "aufzug")
+        grundstueck = c2.number_input(
+            "Grundstücksfläche gesamt m²", min_value=0.0, value=p.grundstueck_qm, format="%.0f"
+        )
+        maengel = st.text_area("Bekannte Mängel (eine Zeile je Mangel)", "\n".join(p.maengel), height=90)
+        ok = _schritt_knopf()
+    if ok:
+        new = p.model_copy(deep=True)
+        new.heizung, new.energieklasse, new.energiekennwert = (
+            heizung or None,
+            None if ek == "unbekannt" else ek,
+            kennwert,
+        )
+        new.stellplaetze, new.sanierung = stellpl, sanierung or None
+        new.rechtliche_einheiten = int(einheiten) if einheiten is not None else None
+        new.weg_ruecklage_bestand = ruecklage
+        new.renovierung_sofort, new.renovierung_finanziert = reno, reno_fin
+        new.erbbaurecht, new.denkmal = erbbau, denkmal
+        new.erhaltungssatzung, new.sanierungsgebiet = erhaltung, sangebiet
+        new.letzte_modernisierung = int(letzte_mod) if letzte_mod else None
+        new.gesamtetagen = int(geschosse) if geschosse else None
+        new.aufzug, new.grundstueck_qm = aufzug, grundstueck or None
+        new.maengel = [m.strip() for m in maengel.splitlines() if m.strip()]
+        _schritt_speichern(new, titel)
+
+
+def _schritt_finanzierung(p: Property, titel: str) -> None:
+    """Finanzierung gilt für die Sitzung (wie die Regler in der Analyse); Feinheiten dort in der Seitenleiste."""
+    f = ss.ass.financing
+    with st.form("schritt_finanzierung"):
+        c1, c2 = st.columns(2)
+        ek = c1.number_input(
+            "Eigenkapital €",
+            min_value=0.0,
+            value=float(f.eigenkapital),
+            step=1000.0,
+            format="%.0f",
+            help=info("Eigenkapitalbedarf"),
+        )
+        zins = c2.number_input(
+            "Sollzins %", min_value=0.0, max_value=15.0, value=f.sollzins * 100, step=0.05, format="%.2f"
+        )
+        c1, c2 = st.columns(2)
+        tilgung = c1.number_input(
+            "Anfangstilgung %", min_value=0.0, max_value=15.0, value=f.anfangstilgung * 100, step=0.1, format="%.1f"
+        )
+        bindung = c2.number_input(
+            "Zinsbindung Jahre", min_value=1, max_value=40, value=int(f.zinsbindung_jahre), step=1
+        )
+        st.caption(
+            "Gilt für diese Sitzung und alle Objekte. Anschlusszins, zweites Darlehen, Wunschrate und Sondertilgung "
+            "stellst du in der *Analyse* links unter *Finanzierung* ein."
+        )
+        ok = st.form_submit_button("Schritt speichern", type="primary", icon=":material/save:")
+    if ok:
+        f.eigenkapital, f.sollzins = ek, zins / 100
+        f.tilgungsmodus, f.anfangstilgung = "prozent", tilgung / 100
+        f.zinsbindung_jahre = int(bindung)
+        _schritt_speichern(p.model_copy(deep=True), titel)
+
+
+def _schritt_pruefen(p: Property, titel: str) -> None:
+    fehlend = eingabe.fehlende_angaben(p)
+    plausi = eingabe.plausibilitaet(p)
+    if not fehlend and not plausi:
+        st.success("Alle wichtigen Angaben sind erfasst.", icon=":material/check_circle:")
+    for t in plausi:
+        st.markdown(design.marke(design.WARNUNG, t))
+    offen = schritte.offene_je_schritt(p)
+    for t in schritte.TITEL[:-1]:
+        if offen[t] and st.button(f"Lücken in „{t}“ ergänzen", key=f"erf_luecke_{t}", icon=":material/edit:"):
+            ss["_erf_schritt_ziel"] = t
+            st.rerun()
+    with st.form("schritt_pruefen"):
+        beschr = st.text_area("Notizen / Beschreibung", p.beschreibung or "", height=110)
+        ok = _schritt_knopf()
+    if ok:
+        new = p.model_copy(deep=True)
+        new.beschreibung = beschr or None
+        _schritt_speichern(new, titel)
+    if st.button("Analyse öffnen", type="primary", icon=":material/calculate:", key="erf_analyse"):
+        st.switch_page(SEITEN_OBJ["Analyse"])

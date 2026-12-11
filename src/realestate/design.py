@@ -256,11 +256,12 @@ a:focus-visible, button:focus-visible, [role="tab"]:focus-visible, [role="radio"
     .block-container {padding: 3.5rem 1rem 3rem;}
     /* lange deutsche Seitentitel („Investmentrechner“) nicht mitten im Wort umbrechen */
     h1 {font-size: 2rem !important; overflow-wrap: normal; word-break: normal;}
-    /* Kennzahlen zwei nebeneinander statt vier untereinander (spart den ganzen ersten Bildschirm) */
-    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) {
+    /* Kennzahlen zwei nebeneinander statt vier untereinander (spart den ganzen ersten Bildschirm);
+       Spalten mit Formular (Erfassung + Live-Ergebnis) bleiben untereinander */
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]):not(:has([data-testid="stForm"])) {
         flex-direction: row !important; flex-wrap: wrap !important; gap: .5rem !important;
     }
-    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) > [data-testid="stColumn"] {
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]):not(:has([data-testid="stForm"])) > [data-testid="stColumn"] {
         flex: 1 1 calc(50% - .5rem) !important; min-width: calc(50% - .5rem) !important; width: auto !important;
     }
     [data-testid="stMetric"] {padding: .6rem .75rem;}
