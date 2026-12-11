@@ -6,6 +6,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Einwohner-Diagramm in *Lage*** reichte bei alten Städten vom Jahr 0 bis heute (z. B. Köln), weil Wikidata auch
+  historische Schätzwerte enthält; die letzten Jahrzehnte waren nur noch eine flache Linie. Es zeigt jetzt die letzten
+  30 Jahre bis zum jüngsten Wert (`marktdaten.bevoelkerung_diagramm_jahre`). Trends und Lage-Score unverändert.
+
 ## [0.19.0] – 2026-12-11
 
 ### Behoben

@@ -146,3 +146,25 @@ def test_abweichende_plz_wird_gemeldet(mock_net, monkeypatch):
 def test_bundesland_auch_fuer_stadtstaaten(addr, land):
     """Regression: Hamburg/Berlin/Bremen hatten kein Bundesland – Bodenrichtwert und Hinweise fehlten."""
     assert md.land_aus_adresse(addr) == land
+
+
+def test_bevoelkerung_diagramm_ohne_historische_schaetzwerte():
+    """Regression: Köln-Reihe aus Wikidata beginnt im Jahr 50 – Diagramm zeigte 0 bis 2025 als flache Linie."""
+    reihe = [
+        (50, 15000),
+        (1000, 20000),
+        (1800, 42000),
+        (1990, 953551),
+        (2000, 962884),
+        (2010, 1007119),
+        (2024, 1084831),
+    ]
+    verlauf = md.bevoelkerung_fuer_diagramm(reihe, 30)
+    assert verlauf == [(2000, 962884), (2010, 1007119), (2024, 1084831)]
+    # Standard kommt aus config/defaults.json
+    assert md.bevoelkerung_fuer_diagramm(reihe) == md.bevoelkerung_fuer_diagramm(
+        reihe, md.bevoelkerung_diagramm_jahre()
+    )
+    assert md.bevoelkerung_fuer_diagramm([]) == []
+    # Trends rechnen weiter mit der vollständigen Reihe
+    assert md.trend(reihe, 10) == pytest.approx(1084831 / 1007119 - 1)

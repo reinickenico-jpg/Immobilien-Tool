@@ -235,6 +235,26 @@ def bevoelkerung_zeitreihe(ags: str | None = None, wikidata_id: str | None = Non
     return sorted((y, v[1]) for y, v in per_year.items())
 
 
+BEVOELKERUNG_DIAGRAMM_JAHRE = 30  # Ausweichwert, falls in config/defaults.json nicht gesetzt
+
+
+def bevoelkerung_diagramm_jahre() -> int:
+    return int(_cfg().get("bevoelkerung_diagramm_jahre", BEVOELKERUNG_DIAGRAMM_JAHRE))
+
+
+def bevoelkerung_fuer_diagramm(reihe: list[tuple[int, int]], jahre: int | None = None) -> list[tuple[int, int]]:
+    """Nur die letzten ``jahre`` Jahre bis zum jüngsten Wert.
+
+    Wikidata führt für alte Städte auch historische Schätzungen (Köln: Jahr 50, 1000 …); im Diagramm würden sie die
+    Entwicklung der letzten Jahrzehnte zu einer flachen Linie stauchen.
+    """
+    if not reihe:
+        return []
+    spanne = bevoelkerung_diagramm_jahre() if jahre is None else jahre
+    ab = reihe[-1][0] - spanne
+    return [(j, v) for j, v in reihe if j >= ab]
+
+
 def trend(reihe: list[tuple[int, int]], jahre: int) -> float | None:
     """Relative Veränderung über ``jahre`` Jahre bis zum letzten Wert (oder nächstliegendem älteren Wert)."""
     if len(reihe) < 2:
