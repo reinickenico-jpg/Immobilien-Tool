@@ -18,6 +18,9 @@ from pydantic import BaseModel
 
 from .models import LeaseType, Unit
 
+KAPPUNGSGRENZE_REGEL = 0.20  # § 558 Abs. 3 BGB: höchstens 20 % in drei Jahren (15 % per Landesverordnung)
+KAPPUNG_ZEITRAUM_JAHRE = 3
+
 
 class Comparable(BaseModel):
     quelle: str
@@ -90,7 +93,7 @@ class IncreasePotential:
 def rent_increase_potential(
     u: Unit,
     vergleichsmiete_qm: float | None,
-    kappung: float = 0.20,
+    kappung: float = KAPPUNGSGRENZE_REGEL,
     stichtag: date | None = None,
     erhoehungen_3j: float = 0.0,
 ) -> IncreasePotential:

@@ -7,11 +7,14 @@ neu gerechnet, nur zusammengestellt. Fehlende Werte bleiben ``None`` und werden 
 
 from __future__ import annotations
 
+import statistics
 from dataclasses import dataclass
+from datetime import datetime
 
 from . import cockpit
 from .finance import AcquisitionCosts, FinanceResult
 from .formatting import eur, num, pct
+from .marktwert import TRANSAKTION, MarktwertEingaben
 from .models import Property, UnitType
 from .pipeline import FullAnalysis
 
@@ -33,6 +36,49 @@ class Zeile:
     titel: str
     wert: str
     glossar: str | None = None
+
+
+@dataclass(frozen=True)
+class LageVergleich:
+    """Vergleichswerte für die Lage-Kachel – nur, was erfasst oder abgerufen ist (nie geschätzt)."""
+
+    miete_umfeld_qm: float | None = None  # Zensus 2022, Bestandsmiete im Umfeld
+    miete_region_qm: float | None = None  # Zensus 2022, Bestandsmiete in der Region
+    mietspiegel_qm: float | None = None  # ortsübliche Vergleichsmiete (Eingabe unter Marktwert)
+    preis_qm: float | None = None  # Median der erfassten Vergleichspreise
+    preis_art: str = ""  # „Kaufpreise“ oder „Angebote“
+    preis_anzahl: int = 0
+    abgleich_stand: str | None = None  # Zeitpunkt des letzten Live-Abgleichs (ISO)
+
+
+def lage_vergleich(
+    zensus: dict | None, eingaben: MarktwertEingaben | None, abgleich_stand: str | None
+) -> LageVergleich:
+    """Vergleichswerte aus Zensus-Umfeld, Mietspiegel und erfassten Vergleichspreisen (Kaufpreise vor Angeboten)."""
+    z = zensus or {}
+    e = eingaben or MarktwertEingaben()
+    trans = [v.preis_qm for v in e.vergleiche if v.art == TRANSAKTION]
+    basis, art = (trans, "Kaufpreise") if trans else ([v.preis_qm for v in e.vergleiche], "Angebote")
+    return LageVergleich(
+        miete_umfeld_qm=(z.get("miete_mikro") or {}).get("wert"),
+        miete_region_qm=(z.get("miete_makro") or {}).get("wert"),
+        mietspiegel_qm=e.mietspiegel_qm,
+        preis_qm=statistics.median(basis) if basis else None,
+        preis_art=art if basis else "",
+        preis_anzahl=len(basis),
+        abgleich_stand=abgleich_stand,
+    )
+
+
+def _abweichung(eigen: float | None, vergleich: float) -> str:
+    if eigen is None or vergleich <= 0:
+        return ""
+    return f" ({(eigen / vergleich - 1) * 100:+.0f} %)".replace("-", "−")
+
+
+def _vergleichstext(eigen: float | None, werte: list[tuple[str, float | None]], stellen: int) -> str:
+    teile = [f"{name} {eur(w, stellen)}{_abweichung(eigen, w)}" for name, w in werte if w is not None]
+    return " · ".join(teile) if teile else "keiner erfasst"
 
 
 def objektart(prop: Property) -> str:
@@ -127,9 +173,13 @@ def einnahmen_ausgaben(f: FinanceResult) -> tuple[list[tuple[str, float | None]]
     return einnahmen, ausgaben
 
 
-def zusammenfassung(A: FullAnalysis) -> dict[str, list[Zeile]]:
-    """Kurzfassung je Thema; Details stehen in den jeweiligen Bereichen der Analyse."""
+def zusammenfassung(A: FullAnalysis, vergleich: LageVergleich | None = None) -> dict[str, list[Zeile]]:
+    """Kurzfassung je Thema; Details stehen in den jeweiligen Bereichen der Analyse.
+
+    ``vergleich``: Vergleichswerte für Miete und Preis je m²; Abweichung in Klammern (eigener Wert ÷ Vergleich − 1)."""
     f, t, kz = A.fin, A.tax, A.projection.get("kennzahlen", {})
+    v = vergleich or LageVergleich()
+    stand = f"{datetime.fromisoformat(v.abgleich_stand):%d.%m.%Y}" if v.abgleich_stand else "noch nicht abgefragt"
     zinsbindung = A.ass.financing.zinsbindung_jahre
     lage = A.lage
     fehler = sum(1 for b in A.befunde if b.get("schwere") == "fehler")
@@ -168,8 +218,29 @@ def zusammenfassung(A: FullAnalysis) -> dict[str, list[Zeile]]:
                 else f"{num(lage.gesamt, 0)} von {lage.erreichbar}" + (" (vorläufig)" if lage.vorlaeufig else ""),
             ),
             Zeile("Hochwasser", A.hochwasser_stufe or "nicht abgefragt"),
+            Zeile("Live-Abgleich vom", stand),
             Zeile("Miete / m²", eur(f.miete_je_qm, 2, FEHLT)),
+            Zeile(
+                "Vergleich Miete",
+                _vergleichstext(
+                    f.miete_je_qm,
+                    [
+                        ("Zensus Umfeld", v.miete_umfeld_qm),
+                        ("Zensus Region", v.miete_region_qm),
+                        ("Mietspiegel", v.mietspiegel_qm),
+                    ],
+                    2,
+                ),
+            ),
             Zeile("Preis / m²", eur(f.preis_je_qm, 0, FEHLT)),
+            Zeile(
+                "Vergleich Preis",
+                _vergleichstext(
+                    f.preis_je_qm,
+                    [(f"Median {v.preis_anzahl} {v.preis_art}", v.preis_qm)],
+                    0,
+                ),
+            ),
         ],
         "Risiko": [
             Zeile("Erkannte Risiken", str(len(A.risiken))),
@@ -182,6 +253,18 @@ def zusammenfassung(A: FullAnalysis) -> dict[str, list[Zeile]]:
             ),
         ],
     }
+
+
+RISIKO_KURZ_ZEICHEN = 110  # Risiken in der Kachel gekürzt; voller Text unter „Risiken → Stärken & Risiken“
+
+
+def risiken_kurz(risiken: list[str], max_zeichen: int = RISIKO_KURZ_ZEICHEN) -> list[str]:
+    """Risiken für die Kachel: erster Satz, notfalls gekürzt – damit man sieht, *welche* es sind."""
+    out = []
+    for r in risiken:
+        satz = r.split(". ")[0].rstrip(".")
+        out.append(satz if len(satz) <= max_zeichen else satz[: max_zeichen - 1].rstrip() + "…")
+    return out
 
 
 def _bewirtschaftung(f: FinanceResult) -> float | None:

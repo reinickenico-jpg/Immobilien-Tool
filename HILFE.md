@@ -290,6 +290,14 @@ Kennzahl. In der *Übersicht* folgen:
 
 - fünf Zusammenfassungen: **Finanzierung**, **Einnahmen & Ausgaben**, **Rendite**, **Lage**, **Risiko** – die Details
   stehen in den gleichnamigen Bereichen;
+  - **Lage** zeigt das Datum des letzten Live-Abgleichs („noch nicht abgefragt“: unter *Lage* auf „Jetzt
+    aktualisieren“) und **Vergleichswerte**: deine Miete/m² gegenüber der Zensus-2022-Bestandsmiete im Umfeld und in
+    der Region sowie dem Mietspiegel, dein Preis/m² gegenüber dem Median deiner Vergleichspreise (gezahlte Kaufpreise
+    vor Angeboten). In Klammern die Abweichung, z. B. „+7 %“ = deine Miete liegt 7 % über dem Vergleich. Mietspiegel
+    und Vergleichspreise trägst du unter *Entscheidung → Marktwert* ein; fehlt alles, steht „keiner erfasst“ – es
+    wird nichts geschätzt. Eine freie amtliche Quelle für Kaufpreise je m² gibt es nicht (Grundstücksmarktbericht
+    des Gutachterausschusses selbst eintragen).
+  - **Risiko** listet die erkannten Risiken (erster Satz); den vollen Text zeigt *Risiken → Stärken & Risiken*.
 - Diagramme: **Einnahmen und Ausgaben je Monat** (Ausgaben nach Art gestapelt, Zins und Tilgung getrennt, weil die
   Tilgung Vermögen aufbaut), **Zusammensetzung der Kaufnebenkosten**, **Cashflow im Jahresverlauf**, **Wert,
   Restschuld und Nettovermögen**, **Cashflow je Szenario** (wie im Investmentrechner, dort anpassbar) und
@@ -521,6 +529,18 @@ lassen sie sich mit einem Klick wieder entfernen (nur die Beispielobjekte).
 Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 
 ## Standardannahmen (alle änderbar)
+
+**Mietsteigerung und Wertsteigerung** stellst du links unter *Annahmen (live) → Prognose* ein:
+
+- *jährlich*: fester Satz pro Jahr (Standard 1,5 %);
+- *in Stufen*: z. B. „alle 3 Jahre“ und „Erhöhung je Stufe 10 %“ – die Miete steigt dann in Jahr 4, 7, 10 … um 10 %.
+- Steigt die angenommene Miete in drei Jahren um mehr als die **Kappungsgrenze** (20 %, in Gebieten mit
+  Kappungsgrenzenverordnung 15 % – einstellbar unter *Marktwert*), erscheint ein Hinweis: Bei bestehenden Verträgen
+  ist das nur mit Staffel- oder Indexmiete oder bei Neuvermietung erreichbar, und höchstens bis zur ortsüblichen
+  Vergleichsmiete (§ 558 BGB).
+- Die **Wertsteigerung** ist ein fester Satz pro Jahr auf Kaufpreis plus Renovierung (Standard 1 %) – sie wird
+  nicht aus der regionalen Preisentwicklung abgeleitet. Was das Objekt heute wert ist, zeigt *Entscheidung →
+  Marktwert* (Vergleichs-, Ertrags-, Sachwert, DCF aus deinen regionalen Angaben und dem Bodenrichtwert).
 
 | Annahme | Standard |
 |---|---|

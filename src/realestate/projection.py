@@ -10,6 +10,7 @@ from typing import Any
 from .finance import EPS, FinanceResult, aenderungen_je_jahr, amortization_schedule, analyze
 from .massnahmen import plan as massnahmen_plan
 from .models import Assumptions, Property
+from .rentcompare import KAPPUNG_ZEITRAUM_JAHRE, KAPPUNGSGRENZE_REGEL
 from .steueroptimierung import verlust_verrechnen
 from .tax import afa_satz, gesamtsteuer, zve_schaetzung
 
@@ -20,6 +21,29 @@ def rent_factor(year: int, ass: Assumptions) -> float:
         n = (year - 1) // max(pr.stufen_intervall_jahre, 1)
         return (1 + pr.stufen_erhoehung) ** n
     return (1 + pr.mietsteigerung_pa) ** (year - 1)
+
+
+def max_mietsteigerung(ass: Assumptions, zeitraum: int = KAPPUNG_ZEITRAUM_JAHRE) -> float:
+    """Größte angenommene Mietsteigerung innerhalb von ``zeitraum`` Jahren über die Prognose (0,1 = +10 %)."""
+    jahre = max(ass.projection.jahre, zeitraum + 1)
+    return max(rent_factor(y + zeitraum, ass) / rent_factor(y, ass) - 1 for y in range(1, jahre - zeitraum + 1))
+
+
+def kappung_hinweis(ass: Assumptions, kappung: float | None = None) -> str | None:
+    """Warnung, wenn die angenommene Mietsteigerung die Kappungsgrenze (§ 558 Abs. 3 BGB) überschreitet; sonst None.
+
+    Gilt für Bestandsmieten mit Erhöhung nach § 558 BGB – nicht für Staffel-/Indexmiete oder Neuvermietung."""
+    grenze = kappung if kappung is not None else KAPPUNGSGRENZE_REGEL
+    steigerung = max_mietsteigerung(ass)
+    if steigerung <= grenze + EPS:
+        return None
+    prozent = f"{steigerung * 100:.1f}".replace(".", ",")
+    return (
+        f"Angenommene Mietsteigerung: bis {prozent} % in {KAPPUNG_ZEITRAUM_JAHRE} Jahren – mehr als die "
+        f"Kappungsgrenze von {grenze * 100:.0f} % (§ 558 Abs. 3 BGB). Bei bestehenden Mietverträgen ist das nur mit "
+        "Staffel- oder Indexmiete oder bei Neuvermietung erreichbar; zudem höchstens bis zur ortsüblichen "
+        "Vergleichsmiete."
+    )
 
 
 def irr(cashflows: list[float], lo: float = -0.99, hi: float = 1.0) -> float | None:
