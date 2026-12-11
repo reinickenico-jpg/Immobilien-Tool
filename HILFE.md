@@ -27,7 +27,8 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
    zusammen einlesen.
    Prüfe die Tabelle **Einheiten**: Für jede Wohnung die **IST-Miete laut Mietvertrag** und die **Mietart**
    (kalt/warm/unklar). Dann **Übernehmen** – das Objekt wird automatisch gespeichert und ist sofort vergleichbar.
-2. **Analyse** – oben die wichtigsten Zahlen mit Ampel, darunter der **Objekt-Arbeitsbereich** mit neun Bereichen
+2. **Analyse** – oben sechs Kennzahlen (Objekt, Kaufpreis, Gesamtinvestition, Cashflow, Nettomietrendite,
+   Eigenkapitalbedarf), darunter der **Objekt-Arbeitsbereich** mit neun Bereichen
    (Übersicht, Mieten, Finanzierung, Steuern, Lage, Technik & WEG, Dokumente, Risiken, Entscheidung; Tabelle
    unter *Die Seiten*). Links in der Seitenleiste verstellst du alle Annahmen live (Kaufpreis, Zins, **Tilgung**,
    Kosten, Steuer, Prognose).
@@ -219,8 +220,7 @@ Seite. Ist kein Objekt geladen, bieten *Analyse* und *Entscheidung* eine Auswahl
 
 **Farben:** Dunkelblau ist die Akzentfarbe für Hauptknöpfe, aktive Navigation und Links; Kennzahlen, aufklappbare
 Abschnitte und Formulare liegen auf weißen Karten (im dunklen Modus dunkelblaue Karten). Grün, Gelb, Orange und Rot
-stehen nur für Zustände und immer mit Text oder Symbol. Hell oder dunkel wählst du oben rechts im Menü (⋮):
-*System* (wie dein Rechner), *Light* oder *Dark*.
+stehen nur für Zustände und immer mit Text oder Symbol. Hell oder dunkel: siehe unten.
 
 **Jede Funktion gibt es nur an einem Ort** (Ausnahme: *Lage* und *Finanzierungsplan* zeigen denselben
 Bereich wie in der Analyse, nur ohne Umweg). Früher standen einige Bereiche doppelt unter *Prozess & Aufgaben*.
@@ -238,7 +238,7 @@ Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
 
 | Bereich | Reiter |
 |---|---|
-| Übersicht | Übersicht (Datenqualität, Risiken & Hinweise, Kennzahlen), Kennzahlen (alle Kennzahlen mit Formel, Meilensteine) |
+| Übersicht | Übersicht (Objekt-Dashboard, siehe unten), Kennzahlen (alle Kennzahlen mit Formel, Meilensteine) |
 | Mieten | Mietvergleich, Cashflow |
 | Finanzierung | Finanzierung, Entwicklung über Jahre |
 | Steuern | Steuern |
@@ -247,6 +247,23 @@ Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
 | Dokumente | Dokumente (hochladen, Checklistenpunkt abhaken) |
 | Risiken | Stärken & Risiken, Stresstests |
 | Entscheidung | Marktwert, Zielpreise & Verhandlung, Bewertung & Fazit, Export – plus Link zur Kauf-Freigabe |
+
+**Objekt-Dashboard (Analyse → Übersicht):** Über jedem Bereich stehen sechs Kennzahlen als Karten: **Objekt**
+(Art und Adresse), **Kaufpreis** (mit Faktor), **Gesamtinvestition** (mit Nebenkosten), **Cashflow / Monat** (vor
+Steuern, darunter nach Steuern), **Nettomietrendite** (darunter brutto) und **Eigenkapitalbedarf** (darunter das
+Darlehen). Cashflow und Nettomietrendite tragen ein Ampel-Symbol nach deinen Zielwerten, das ⓘ erklärt jede
+Kennzahl. In der *Übersicht* folgen:
+
+- fünf Zusammenfassungen: **Finanzierung**, **Einnahmen & Ausgaben**, **Rendite**, **Lage**, **Risiko** – die Details
+  stehen in den gleichnamigen Bereichen;
+- Diagramme: **Einnahmen und Ausgaben je Monat** (Ausgaben nach Art gestapelt, Zins und Tilgung getrennt, weil die
+  Tilgung Vermögen aufbaut), **Zusammensetzung der Kaufnebenkosten**, **Cashflow im Jahresverlauf**, **Wert,
+  Restschuld und Nettovermögen**, **Cashflow je Szenario** (wie im Investmentrechner, dort anpassbar) und
+  **Zins- und Tilgungsanteil**. Beim Überfahren zeigt jedes Diagramm die genauen Werte;
+- die **Datenqualität** und aufklappbar Risiken, Plausibilität, Einheiten und Annahmen.
+
+Fehlt ein Wert (z. B. die Maklerprovision), steht er als „fehlt“ bzw. „noch offen“ unter dem Diagramm und wird nie
+als 0 gezählt.
 
 **Hell oder dunkel:** Das Tool folgt der Einstellung deines Systems. Umschalten oben rechts unter **⋮** → *System* / *Light* /
 *Dark*. Beide Varianten haben einen Kontrast von mindestens 4,5:1.
