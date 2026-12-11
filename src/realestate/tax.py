@@ -176,8 +176,9 @@ class TaxResult:
     methode: str
     steuersatz_verwendet: float | None
     steuerwirkung_jahr: float | None  # + = Entlastung/Erstattung, - = Mehrsteuer
-    cf_nach_steuern_monat: float | None
+    cf_nach_steuern_monat: float | None  # laufend: ohne einmaligen Erhaltungsaufwand des Jahres 1
     szenarien: list[dict] = field(default_factory=list)
+    steuerwirkung_einmalig: float = 0.0  # Entlastung im Jahr 1 aus sofort abziehbarer Renovierung
     progressiv: dict | None = None
     warnungen: list[str] = field(default_factory=list)
 
@@ -282,17 +283,30 @@ def tax_analysis(
                 "Hoher Verlust: konstanter Grenzsteuersatz überschätzt die Entlastung – progressive Rechnung beachten."
             )
 
+    # Der Monats-Cashflow nach Steuern zeigt die laufende Wirkung. Sofort abziehbarer Erhaltungsaufwand wirkt nur
+    # einmal (Jahr 1) und wird getrennt ausgewiesen – sonst sähe ein Objekt mit Reparatur monatlich besser aus.
+    laufend_wirkung = wirkung
+    einmalig = 0.0
+    if sofort and wirkung is not None:
+        laufend_wirkung = tax_analysis(prop, fin, profil, (), zinsen_override, jahr=2).steuerwirkung_jahr
+        if laufend_wirkung is not None:
+            einmalig = wirkung - laufend_wirkung
+            warn.append(
+                f"Einmalige Steuerwirkung im Jahr 1 aus Erhaltungsaufwand: {einmalig:,.0f} € – nicht im monatlichen "
+                "Cashflow nach Steuern enthalten.".replace(",", ".")
+            )
     cf_vor = fin.cf_vor_steuern_monat
-    cf_nach = cf_vor + wirkung / 12 if cf_vor is not None and wirkung is not None else None
+    cf_nach = cf_vor + laufend_wirkung / 12 if cf_vor is not None and laufend_wirkung is not None else None
     szen = []
     if ergebnis is not None:
         for r in sorted(set(scenario_rates)):
             w = -ergebnis * r
+            w_laufend = -(ergebnis + sofort) * r  # Monatswert ohne einmaligen Erhaltungsaufwand (wie oben)
             szen.append(
                 {
                     "steuersatz": r,
                     "steuerwirkung_jahr": w,
-                    "cf_nach_monat": cf_vor + w / 12 if cf_vor is not None else None,
+                    "cf_nach_monat": cf_vor + w_laufend / 12 if cf_vor is not None else None,
                 }
             )
     warn.append(
@@ -319,6 +333,7 @@ def tax_analysis(
         steuerwirkung_jahr=wirkung,
         cf_nach_steuern_monat=cf_nach,
         szenarien=szen,
+        steuerwirkung_einmalig=einmalig,
         progressiv=prog,
         warnungen=warn,
     )

@@ -7,7 +7,8 @@ Für jedes mögliche Verkaufsjahr t aus der Jahresprognose (``projection.project
 - **Vorfälligkeitsentschädigung** (vereinfacht): Verkauf innerhalb der Zinsbindung und vor Ablauf von 10 Jahren
   (§ 489 Abs. 1 Nr. 2 BGB) kostet Restschuld × (Sollzins − Wiederanlagezins) × verbleibende Jahre, nicht abgezinst.
   Danach kann mit 6 Monaten Frist gekündigt werden – keine Entschädigung.
-- **Steuer auf den Veräußerungsgewinn** (§ 23 EStG) nur innerhalb der Spekulationsfrist von 10 Jahren:
+- **Steuer auf den Veräußerungsgewinn** (§ 23 EStG) nur innerhalb der Spekulationsfrist von 10 Jahren (ein
+  Verkauf am Ende von Jahr 10 liegt noch darin, steuerfrei erst ab Jahr 11):
   Gewinn = Verkaufspreis − Verkaufskosten − (Anschaffungskosten − bisherige AfA). Ein Verlust ergibt keine
   Erstattung (nur mit anderen privaten Veräußerungsgewinnen verrechenbar).
 - **Nettoerlös** = Verkaufspreis − Verkaufskosten − Restschuld − Vorfälligkeit − Steuer. Er kann **negativ** sein;
@@ -140,7 +141,9 @@ def berechnen(
         vfe = vorfaelligkeit(rest, f.sollzins, t, f.zinsbindung_jahre, c)
         buchwert = ak - afa_kum
         gewinn = preis - kosten - buchwert
-        frei = t >= frist
+        # § 23 Abs. 1 Nr. 1 EStG: steuerpflichtig, wenn zwischen Anschaffung und Veräußerung „nicht mehr als zehn
+        # Jahre“ liegen. Verkauf am Ende von Jahr t = genau t Jahre nach dem Kauf → erst ab Jahr frist + 1 steuerfrei.
+        frei = t > frist
         steuer = 0.0 if frei else _steuer_auf(gewinn, ass)
         netto = preis - kosten - rest - vfe - steuer
         fluss = [*zahlungen[:-1], zahlungen[-1] + netto]

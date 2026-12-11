@@ -457,6 +457,8 @@ def page_rechner() -> None:
             else f"{r.steuer_effekt_monat:+,.0f} € Steuereffekt".replace(",", "."),
         )
         st.caption("Aus AfA, Zinsen und Werbungskosten mit deinem Steuerprofil (Einstellungen). Keine Steuerberatung.")
+        if r.steuer_einmalig:
+            st.caption(f"Zusätzlich einmalig im Jahr 1 (Renovierung als Erhaltungsaufwand): {_e(r.steuer_einmalig)}")
     for w in r.warnungen:
         st.caption(f"Hinweis: {w}")
     formeln(e, r)

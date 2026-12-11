@@ -90,18 +90,33 @@ SEITEN_OBJ.update(
             SEITEN_FUNKTIONEN[s.titel],
             title=s.titel,
             icon=s.icon,
-            url_path=s.pfad,
-            default=s.titel == "Dashboard",
+            # Die Startseite reserviert ihren Pfad, wird aber nur unter „/“ ausgeliefert – daher ein interner Pfad
+            url_path=design.STARTSEITE_INTERN if s.titel == design.STARTSEITE else s.pfad,
+            default=s.titel == design.STARTSEITE,
             visibility="hidden" if s.titel in _ausgeblendet else "visible",
         )
         for s in design.seiten()
     }
 )
 
-# expanded=True: alle Seiten sichtbar, kein „View more“ (keine versteckten Seiten)
-navigation = st.navigation(
-    {gruppe: [SEITEN_OBJ[s.titel] for s in liste] for gruppe, liste in design.NAVIGATION.items()}, expanded=True
+
+def _zur_startseite() -> None:
+    st.switch_page(SEITEN_OBJ[design.STARTSEITE])
+
+
+# Die Startseite liegt unter „/“. Damit Lesezeichen wie „/dashboard“ nicht
+# auf „Page not found“ führen, leitet eine unsichtbare Seite mit diesem Pfad auf die Startseite um.
+_start_alias = st.Page(
+    _zur_startseite,
+    title=design.STARTSEITE,
+    url_path=design.seite(design.STARTSEITE).pfad,
+    visibility="hidden",
 )
+
+# expanded=True: alle Seiten sichtbar, kein „View more“ (keine versteckten Seiten)
+_gruppen = {gruppe: [SEITEN_OBJ[s.titel] for s in liste] for gruppe, liste in design.NAVIGATION.items()}
+_gruppen[next(iter(_gruppen))].append(_start_alias)
+navigation = st.navigation(_gruppen, expanded=True)
 
 # Seitenaufrufe lokal zählen (nur beim Wechsel der Seite, nicht bei jedem Klick auf derselben Seite)
 if ss.get("_fokus_letzte_seite") != navigation.title:

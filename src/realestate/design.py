@@ -52,6 +52,10 @@ NAVIGATION: dict[str, list[Seite]] = {
 }
 
 
+STARTSEITE = "Dashboard"  # Standardseite unter „/“; ihr Pfad bleibt als Lesezeichen gültig (Weiterleitung in app.py)
+STARTSEITE_INTERN = "start"  # von Streamlit reservierter Pfad der Startseite (nie verlinkt)
+
+
 # Objekt-Workspace (Seite „Analyse“): Bereich → Unterreiter. Nur der gewählte Bereich wird gerechnet und gezeigt.
 WORKSPACE: dict[str, list[str]] = {
     "Übersicht": ["Übersicht", "Kennzahlen"],
