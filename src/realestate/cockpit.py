@@ -420,6 +420,28 @@ def moegliche_duplikate(
     return out
 
 
+def sicheres_duplikat(
+    prop: Property, vorhandene: list[tuple[int, Property]], eigene_id: int | None = None
+) -> tuple[int, str, str] | None:
+    """Gespeichertes Objekt, das sicher dasselbe ist: gleiche Inserats-ID, gleicher Link oder gleiche Adresse mit
+    fast gleicher Wohnfläche. Ein Import ergänzt dann dieses Objekt, statt ein zweites anzulegen.
+
+    Gleiche Adresse allein reicht nicht: in einem Haus kann es mehrere Wohnungen geben (Wohnungspakete)."""
+    tol = float(_cfg().get("duplikat_toleranz", 0.03))
+    for pid, name, grund in moegliche_duplikate(prop, vorhandene, eigene_id):
+        if grund in ("gleiche Inserats-ID", "gleicher Inseratslink"):
+            return pid, name, grund
+        if grund == "gleiche Adresse":
+            alt = next(p for i, p in vorhandene if i == pid)
+            if (
+                prop.wohnflaeche
+                and alt.wohnflaeche
+                and abs(prop.wohnflaeche - alt.wohnflaeche) <= tol * alt.wohnflaeche
+            ):
+                return pid, name, "gleiche Adresse und Wohnfläche"
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Investmentrechner, Szenarien, maximaler Kaufpreis
 # ---------------------------------------------------------------------------

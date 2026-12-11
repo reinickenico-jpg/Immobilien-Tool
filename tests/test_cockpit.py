@@ -380,3 +380,23 @@ def test_bestwerte_je_richtung_und_ohne_scheinmarkierung():
         }
     )
     assert beste == {"Bruttorendite": {"B"}, "Kaufpreis": {"B", "C"}}
+
+
+def test_sicheres_duplikat_nur_bei_eindeutigem_treffer():
+    """Regression: Importe legten dasselbe Objekt doppelt an, wenn nur Link oder Adresse übereinstimmten."""
+    from realestate.models import Property, Unit
+
+    vorhanden = [
+        (1, Property(name="Haus A WE 1", adresse="Musterweg 1", plz="01001", units=[Unit(wohnflaeche=60)])),
+        (2, Property(name="Inserat", url="https://x.de/expose/7?ref=a", listing_id="x:7")),
+    ]
+    gleiche_we = Property(adresse="Musterweg 1", plz="01001", units=[Unit(wohnflaeche=61)])
+    assert ck.sicheres_duplikat(gleiche_we, vorhanden)[0] == 1
+    # andere Wohnung im selben Haus (Paket): nur Hinweis, kein Zusammenführen
+    andere_we = Property(adresse="Musterweg 1", plz="01001", units=[Unit(wohnflaeche=90)])
+    assert ck.sicheres_duplikat(andere_we, vorhanden) is None
+    assert ck.moegliche_duplikate(andere_we, vorhanden)[0][2] == "gleiche Adresse"
+    assert ck.sicheres_duplikat(Property(url="https://x.de/expose/7"), vorhanden)[0] == 2
+    assert ck.sicheres_duplikat(Property(listing_id="x:7"), vorhanden)[2] == "gleiche Inserats-ID"
+    assert ck.sicheres_duplikat(gleiche_we, vorhanden, eigene_id=1) is None
+    assert ck.sicheres_duplikat(Property(ort="Leipzig"), vorhanden) is None
