@@ -5,6 +5,7 @@ fragt den Kartendienst (WMS ``GetFeatureInfo``) des Landes am Objektpunkt ab –
 Welche Länder angebunden sind, steht in ``config/defaults.json → bodenrichtwerte.dienste``. Die Länder liefern
 unterschiedliche Antwortformate (``format``: MapServer-Text, GeoServer-Text, Esri-XML, GML nach AdV-Standard) und
 Feldnamen (``felder``); beides steht je Dienst in der Konfiguration, die Auswertung hier ist für alle gleich.
+Rheinland-Pfalz liefert die Merkmale nur als HTML-Tabelle (``html_tabelle``, Feldname = Zeilenbeschriftung).
 
 Regeln:
 
@@ -14,6 +15,8 @@ Regeln:
   dem Stichtag.
 - **Schlüssel statt Klartext:** Manche Länder liefern Entwicklungs- und Beitragszustand nur als AdV-Schlüssel. Diese
   werden unverändert mit dem Zusatz „Schlüssel“ gezeigt, nicht geraten.
+- **Nur Bauland:** Liefert ein Land Acker- und Waldzonen in derselben Ebene, werden sie über ``ausschliessen``
+  herausgefiltert (Hessen, Thüringen).
 - **Kein Treffer ist kein Fehler:** Liegt der Punkt in keiner Bauland-Zone, gibt es keinen Wert – nie 0.
 - **Nur Information.** Der Bodenrichtwert ist ein Durchschnittswert für eine Zone, kein Wert für das konkrete
   Grundstück; er fließt nicht in die Rendite ein, sondern dient der Plausibilisierung (z. B. Bodenwertanteil für die
@@ -104,6 +107,7 @@ def merkmale_lesen(text: str, format_: str = "mapserver_text") -> list[dict[str,
         "geoserver_text": _geoserver_text,
         "esri_xml": _esri_xml,
         "gml": _gml,
+        "html_tabelle": _html_tabelle,
     }
     if format_ not in leser:
         raise ValueError(f"Unbekanntes Antwortformat {format_!r}")
@@ -111,13 +115,13 @@ def merkmale_lesen(text: str, format_: str = "mapserver_text") -> list[dict[str,
 
 
 def _mapserver_text(text: str) -> list[dict[str, str]]:
-    """MapServer ``text/plain``: je Feature ``SCHLUESSEL = 'wert'``-Zeilen."""
+    """MapServer ``text/plain``: je Feature ``schluessel = 'wert'``-Zeilen (Groß- oder Kleinschreibung je Land)."""
     features: list[dict[str, str]] = []
     for zeile in text.splitlines():
         if re.match(r"\s*Feature\s+\S+:", zeile):
             features.append({})
             continue
-        m = re.match(r"\s+([A-Z0-9_]+)\s*=\s*'(.*)'\s*$", zeile)
+        m = re.match(r"\s+([A-Za-z0-9_]+)\s*=\s*'(.*)'\s*$", zeile)
         if m and features:
             features[-1][m.group(1)] = m.group(2).strip()
     return features
@@ -163,12 +167,32 @@ def _gml(text: str) -> list[dict[str, str]]:
     return features
 
 
+def _html_tabelle(text: str) -> list[dict[str, str]]:
+    """HTML-Antwort mit zweispaltiger Tabelle (Beschriftung | Wert) je Zone, z. B. VBORIS Rheinland-Pfalz."""
+
+    def rein(x: str) -> str:
+        return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", x))).strip()
+
+    features = []
+    for tabelle in re.findall(r"<table\b.*?</table>", text, flags=re.S | re.I):
+        paare = re.findall(r"<tr[^>]*>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>\s*</tr>", tabelle, flags=re.S | re.I)
+        f = {rein(k): rein(v) for k, v in paare if rein(k)}
+        if f:
+            features.append(f)
+    return features
+
+
+# Einheit hinter dem Wert („6800 EUR/m²“, „5015 €/m²“) – nur diese wird entfernt, sonst bleibt der Text ungedeutet.
+_EINHEIT = re.compile(r"\s*(?:€|EUR|Euro)\s*(?:/\s*(?:m²|m2|qm))?\s*$", re.I)
+
+
 def zahl(text: str | None, dezimalpunkt: bool = False) -> float | None:
-    """„2400“, „1.250“, „12,50“ → Zahl; mit ``dezimalpunkt`` „10500.0“ → 10500. Alles andere (leer, „ohne Wert“)
-    → None, nie 0."""
+    """„2400“, „1.250“, „12,50“, „6800 EUR/m²“ → Zahl; mit ``dezimalpunkt`` „10500.0“ → 10500. Alles andere (leer,
+    „ohne Wert“, mehrere Werte in einem Text) → None, nie 0."""
     if not text:
         return None
-    t = text.strip() if dezimalpunkt else text.strip().replace(".", "").replace(",", ".")
+    t = _EINHEIT.sub("", text.strip())
+    t = t if dezimalpunkt else t.replace(".", "").replace(",", ".")
     try:
         return float(t)
     except ValueError:
@@ -176,7 +200,7 @@ def zahl(text: str | None, dezimalpunkt: bool = False) -> float | None:
 
 
 def _leer(x: str | None) -> str | None:
-    return x if x and x.strip() not in ("", "---") else None
+    return x if x and x.strip() not in ("", "-", "---") else None  # Hessen: „-“ = leer
 
 
 def _schluessel(x: str | None, d: dict) -> str | None:
@@ -262,6 +286,16 @@ def abfrage_parameter(layer: str, lat: float, lon: float, info_format: str = "te
     }
 
 
+def _ausgeschlossen(f: dict[str, str], d: dict) -> bool:
+    """Zonen, die kein Bauland sind (Acker, Wald), bei Diensten, die alle Zonen in einer Ebene liefern
+    (``ausschliessen``: Feldname → Textteile)."""
+    return any(
+        teil.lower() in (f.get(feldname) or "").lower()
+        for feldname, teile in d.get("ausschliessen", {}).items()
+        for teil in teile
+    )
+
+
 def abfragen(
     lat: float,
     lon: float,
@@ -290,7 +324,7 @@ def abfragen(
         except Exception as exc:  # noqa: BLE001 – ein Jahr ohne Dienst ist normal, weitersuchen
             fehler = exc
             continue
-        treffer = [f for f in merkmale_lesen(text, fmt) if _leer(f.get(wert_feld))]
+        treffer = [f for f in merkmale_lesen(text, fmt) if _leer(f.get(wert_feld)) and not _ausgeschlossen(f, d)]
         if treffer:
             return [aus_merkmalen(f, jahr, d) for f in treffer]
     if fehler is not None and (not jahresweise or not isinstance(fehler, BodenrichtwertFehler)):

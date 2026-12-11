@@ -243,7 +243,7 @@ def test_dienst_ohne_jahr_netzfehler_wird_gemeldet():
 def test_unbekanntes_format_und_leere_antworten():
     with pytest.raises(ValueError):
         brw.merkmale_lesen("", "csv")
-    for fmt in ("mapserver_text", "geoserver_text", "esri_xml", "gml"):
+    for fmt in ("mapserver_text", "geoserver_text", "esri_xml", "gml", "html_tabelle"):
         assert brw.merkmale_lesen("Search returned no results.", fmt) == []
 
 
@@ -254,5 +254,154 @@ def test_zahl_mit_dezimalpunkt(text, wert):
 
 def test_grund_fuer_nicht_angebundene_laender():
     assert "kostenpflichtig" in (brw.nicht_angebunden_grund("Bayern") or "")
-    assert brw.nicht_angebunden_grund("Saarland")  # Gruppe mehrerer Länder in einem Eintrag
+    assert "Nutzungsbedingungen" in (brw.nicht_angebunden_grund("Saarland") or "")
+    assert "Vereinbarung" in (brw.nicht_angebunden_grund("Schleswig-Holstein") or "")
+    assert brw.nicht_angebunden_grund("Bremen")
+    for land in ("Hessen", "Rheinland-Pfalz", "Sachsen-Anhalt", "Mecklenburg-Vorpommern", "Thüringen"):
+        assert brw.dienst(land) and brw.nicht_angebunden_grund(land) is None
     assert brw.nicht_angebunden_grund("Sachsen") is None and brw.nicht_angebunden_grund(None) is None
+
+
+# Gekürzte echte Antworten der Landesdienste vom 11.12.2026 (Geometrien entfernt).
+FRANKFURT_TEXT = """GetFeatureInfo results:
+
+Layer 'hboris_feature'
+  Feature 19921:
+    GENA = 'Frankfurt am Main'
+    BRW = '6800 EUR/m²'
+    WNUM = '43290991'
+    STAG = '01.01.2026'
+    ENTW_KLART = 'Baureifes Land'
+    BEIT_KLART = 'erschließungsbeitragsfrei'
+    NUTA_KLART = 'Wohnbaufläche  Mehrfamilienhäuser (MFH)'
+    GABE = 'Gutachterausschuss für Immobilienwerte für den Bereich der Stadt Frankfurt am Main'
+    URL = 'https://hvbg.hessen.de/sites/hvbg.hessen.de/files/2022-08/gaa_stadt_frankfurt_am_main.pdf'
+    BEM = '-'
+  Feature 20001:
+    BRW = 'Acker: 0,90 EUR/m²;Grünland: 0,70 EUR/m²'
+    STAG = '01.01.2026'
+    ENTW_KLART = 'Fläche der Land- und Forstwirtschaft'
+    NUTA_KLART = 'Acker'
+"""
+
+ROSTOCK_TEXT = """GetFeatureInfo results:
+
+Layer 'sanierungsgebiet'
+  Feature 41618:
+    brwkon = '1580'
+    stag = '01.01.2026'
+    class = 'Sanierungsgebiet '
+    otn = 'Stadtmitte'
+    gas_name = 'Gutachterausschuss für Grundstückswerte in der Hanse- und Universitätsstadt Rostock'
+    ewzkuerzel = 'B'
+    anukuerzel = 'MK'
+    bazkuerzel = 'frei'
+"""
+
+MAINZ_HTML = """<html><body><div id="table_all">
+<table class="tableStyle blueScheme" summary="Bodenrichtwertsystem">
+<thead><tr><th scope="col" colspan="2">Die beschreibenden Merkmale zur ausgew&auml;hlten Bodenrichtwertzone</th></tr></thead>
+<tbody>
+<tr class="bluecell"><td>Wertermittlungsstichtag</td><td><b>01.01.2026</b></td></tr>
+<tr><td>Nummer der Bodenrichtwertzone</td><td>1011</td></tr>
+<tr><td>Bodenrichtwert</td><td><b>5015 &#8364;/m&sup2;</b></td></tr>
+<tr><td>Entwicklungszustand</td><td>B</td></tr>
+<tr><td>Beitragsrechtlicher Zustand</td><td>bf</td></tr>
+<tr><td>Nutzungsart</td><td>MI</td></tr>
+<tr><td>Gemeinde</td><td>Mainz</td></tr>
+<tr><td>Gemarkung</td><td>Mainz</td></tr>
+</tbody></table></div></body></html>"""
+
+MAGDEBURG_GML32 = """<?xml version="1.0" encoding="utf-8"?>
+<gml:FeatureCollection gml:id="collection.0" xmlns:br="http://www.adv-online.de/namespaces/adv/boris/2.0"
+ xmlns:adv="http://www.adv-online.de/namespaces/adv/gid/6.0" xmlns:gml="http://www.opengis.net/gml/3.2">
+<gml:featureMember>
+<br:BR_Bodenrichtwert gml:id="DESTBR3226B00104">
+<br:basiskarte><br:BR_Basiskarte_Bodenrichtwert><br:bezeichnung>Geobasis-IS</br:bezeichnung>
+<br:massstabszahl>5000</br:massstabszahl></br:BR_Basiskarte_Bodenrichtwert></br:basiskarte>
+<br:beitragsrechtlicherZustand>1000</br:beitragsrechtlicherZustand>
+<br:bodenrichtwert>1100</br:bodenrichtwert>
+<br:bodenrichtwertNummer>03200104</br:bodenrichtwertNummer>
+<br:bodenrichtwertzoneName>Breiter Weg-Alter Markt</br:bodenrichtwertzoneName>
+<br:entwicklungszustand>1000</br:entwicklungszustand>
+<br:stichtag>2026-01-01</br:stichtag>
+</br:BR_Bodenrichtwert>
+</gml:featureMember>
+</gml:FeatureCollection>"""
+
+JENA_GML = """<?xml version='1.0' encoding='UTF-8'?><FeatureCollection xmlns="http://www.opengis.net/wfs"
+ xmlns:gml="http://www.opengis.net/gml">
+  <gml:featureMember>
+    <boris:bodenrichtwertzone xmlns:boris="http://www.geoproxy.geoportal-th.de/boris" fid="ID_1">
+      <boris:BODENRICHTWERT>1580</boris:BODENRICHTWERT>
+      <boris:BODENRICHTWERTNUMMER>182001</boris:BODENRICHTWERTNUMMER>
+      <boris:STICHTAG>2026-01-01</boris:STICHTAG>
+      <boris:ENTWICKLUNGSZUSTAND>Baureifes Land (B)</boris:ENTWICKLUNGSZUSTAND>
+      <boris:BEITRAGSRECHTLICHERZUSTAND>beitragsfrei (frei)</boris:BEITRAGSRECHTLICHERZUSTAND>
+      <boris:NUTZUNG_ART>Mischgebiet (MI)</boris:NUTZUNG_ART>
+      <boris:BODENRICHTWERTZONENAME>Jena &quot;Mittelalterliche Altstadt&quot;</boris:BODENRICHTWERTZONENAME>
+      <boris:GUTACHTERAUSSCHUSSBEZEICHNUNG>Gutachterausschuss für Grundstückswerte für das Gebiet der kreisfreien Stadt Jena</boris:GUTACHTERAUSSCHUSSBEZEICHNUNG>
+    </boris:bodenrichtwertzone>
+  </gml:featureMember>
+  <gml:featureMember>
+    <boris:bodenrichtwertzone xmlns:boris="http://www.geoproxy.geoportal-th.de/boris" fid="ID_2">
+      <boris:BODENRICHTWERT>0.25</boris:BODENRICHTWERT>
+      <boris:STICHTAG>2026-01-01</boris:STICHTAG>
+      <boris:ENTWICKLUNGSZUSTAND>Fläche der Land- und Forstwirtschaft (LF)</boris:ENTWICKLUNGSZUSTAND>
+      <boris:NUTZUNG_ART>forstwirtschaftliche Fläche (F)</boris:NUTZUNG_ART>
+    </boris:bodenrichtwertzone>
+  </gml:featureMember>
+</FeatureCollection>"""
+
+
+def test_hessen_einheit_im_wert_und_acker_ausgeschlossen():
+    [b] = brw.abfragen(50.11, 8.68, "Hessen", abruf=lambda *a: FRANKFURT_TEXT)
+    assert (b.wert_qm, b.wert_text, b.stichtag, b.jahr) == (6800.0, "6800 EUR/m²", "01.01.2026", 2026)
+    assert (b.entwicklungszustand, b.beitragszustand) == ("Baureifes Land", "erschließungsbeitragsfrei")
+    assert b.gutachterausschuss_web.endswith(".pdf") and b.nummer == "43290991"
+    assert b.bemerkungen is None  # „-“ im Dienst heißt leer
+
+
+def test_mehrere_werte_in_einem_text_werden_nicht_geraten():
+    assert brw.zahl("Acker: 0,90 EUR/m²;Grünland: 0,70 EUR/m²") is None
+    assert brw.zahl("5015 €/m²") == 5015.0 and brw.zahl("12,50 EUR") == 12.5
+
+
+def test_mecklenburg_vorpommern_kleingeschriebene_feldnamen():
+    gefragt: list[dict] = []
+
+    def abruf(url: str, params: dict, timeout: float) -> str:
+        gefragt.append(params)
+        return ROSTOCK_TEXT
+
+    [b] = brw.abfragen(54.09, 12.14, "Mecklenburg-Vorpommern", abruf=abruf)
+    assert "wohnbauflaeche" in gefragt[0]["LAYERS"] and "ackerland" not in gefragt[0]["LAYERS"]
+    assert (b.wert_qm, b.nutzung, b.beitragszustand, b.bemerkungen) == (1580.0, "MK", "frei", "Sanierungsgebiet")
+    assert b.gutachterausschuss.endswith("Rostock")
+
+
+def test_rheinland_pfalz_html_tabelle_jahresweise():
+    def abruf(url: str, params: dict, timeout: float) -> str:
+        if "2026" not in url:
+            raise brw.BodenrichtwertFehler("BORIS antwortet mit HTTP 404")
+        return MAINZ_HTML
+
+    [b] = brw.abfragen(49.999, 8.273, "Rheinland-Pfalz", heute=date(2027, 3, 1), abruf=abruf)
+    assert (b.wert_qm, b.stichtag, b.jahr, b.nutzung, b.nummer) == (5015.0, "01.01.2026", 2026, "MI", "1011")
+    assert b.gutachterausschuss == "Gutachterausschüsse für Grundstückswerte in Rheinland-Pfalz"
+
+
+def test_sachsen_anhalt_gml_basiskarte_ist_kein_gutachterausschuss():
+    def abruf(url: str, params: dict, timeout: float) -> str:
+        return MAGDEBURG_GML32 if url.endswith("2026") else "<html>404</html>"
+
+    [b] = brw.abfragen(52.13, 11.64, "Sachsen-Anhalt", heute=date(2026, 12, 11), abruf=abruf)
+    assert (b.wert_qm, b.stichtag, b.entwicklungszustand) == (1100.0, "01.01.2026", "Schlüssel 1000")
+    assert b.gutachterausschuss == "Gutachterausschüsse für Grundstückswerte in Sachsen-Anhalt"
+    assert b.bemerkungen == "Breiter Weg-Alter Markt"
+
+
+def test_thueringen_ohne_forstzone():
+    [b] = brw.abfragen(50.93, 11.59, "Thüringen", abruf=lambda *a: JENA_GML)
+    assert (b.wert_qm, b.nutzung, b.stichtag) == (1580.0, "Mischgebiet (MI)", "01.01.2026")
+    assert b.bemerkungen == 'Jena "Mittelalterliche Altstadt"' and b.gutachterausschuss.endswith("Stadt Jena")
