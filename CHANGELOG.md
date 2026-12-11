@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.19.0] – 2026-12-11
+
 ### Behoben
 - **Hinweis „Bundesland … aus PLZ abgeleitet“** nannte ein falsches Land (z. B. „Hessen“ für 08324 Bockau), weil die
   Meldung eine Hilfsvariable der Textsuche las. Der gespeicherte Wert war richtig; jetzt stimmt auch die Meldung.
