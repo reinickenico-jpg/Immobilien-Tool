@@ -160,7 +160,7 @@
     }
   },
   "bodenrichtwerte": {
-    "_hinweis": "Bodenrichtwert am Objektpunkt aus dem amtlichen BORIS-Dienst des Landes (Punktabfrage, nur Koordinaten werden übertragen). Dienste mit {jahr} in Adresse oder Ebene werden vom neuesten Jahr rückwärts abgefragt, weil die Gutachterausschüsse teils nur alle zwei Jahre veröffentlichen. Je Dienst: Antwortformat (format, info_format), Feldnamen (felder; ohne Angabe die sächsischen), dezimalpunkt für Werte wie „10500.0“. Nicht angebunden: Länder ohne frei abfragbaren Dienst oder mit abweichendem Modell (siehe nicht_angebunden).",
+    "_hinweis": "Bodenrichtwert am Objektpunkt aus dem amtlichen BORIS-Dienst des Landes (Punktabfrage, nur Koordinaten werden übertragen). Dienste mit {jahr} in Adresse oder Ebene werden vom neuesten Jahr rückwärts abgefragt, weil die Gutachterausschüsse teils nur alle zwei Jahre veröffentlichen. Je Dienst: Antwortformat (format, info_format), Feldnamen (felder; ohne Angabe die sächsischen), dezimalpunkt für Werte wie „10500.0“. Nicht angebunden: Länder ohne frei abfragbaren Dienst oder mit abweichendem Modell (siehe nicht_angebunden). ausschliessen: Feldname → Textteile für Zonen, die kein Bauland sind (Acker, Wald), wenn ein Land alle Zonen in einer Ebene liefert.",
     "jahre_zurueck": 4,
     "zeitlimit_s": 20,
     "dienste": {
@@ -258,14 +258,130 @@
         "quelle": "Gutachterausschüsse im Land Brandenburg, BORIS Brandenburg (LGB), © GeoBasis-DE/LGB",
         "nutzung": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), Quellenvermerk „© GeoBasis-DE/LGB“, laut Dienstbeschreibung",
         "geprueft": "2026-12-11"
+      },
+      "Hessen": {
+        "url": "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-maps.ows",
+        "layer": "hboris_feature",
+        "format": "mapserver_text",
+        "info_format": "text/plain",
+        "felder": {
+          "wert": "BRW",
+          "stichtag": "STAG",
+          "nutzung": "NUTA_KLART",
+          "entwicklungszustand": "ENTW_KLART",
+          "beitragszustand": "BEIT_KLART",
+          "gutachterausschuss": "GABE",
+          "gutachterausschuss_web": "URL",
+          "nummer": "WNUM",
+          "bemerkungen": "BEM"
+        },
+        "quelle": "Gutachterausschüsse für Immobilienwerte in Hessen, BORIS Hessen (HVBG)",
+        "nutzung": "kostenfrei, Nutzung ohne Einschränkung oder Bedingung erlaubt (§ 24 HVGG), laut Dienstbeschreibung; Quelle „HVBG“ nennen",
+        "geprueft": "2026-12-11",
+        "ausschliessen": {
+          "ENTW_KLART": [
+            "Land- und Forstwirtschaft"
+          ]
+        }
+      },
+      "Mecklenburg-Vorpommern": {
+        "url": "https://www.geodaten-mv.de/dienste/bodenrichtwerte_wms",
+        "layer": "wohnbauflaeche,gemischte_bauflaeche,gewerbliche_bauflaeche,sonderbauflaeche,sanierungsgebiet,entwicklungsbereich,soziale_stadt,stadtumbau,bebaute_flaeche_im_aussenbereich",
+        "format": "mapserver_text",
+        "info_format": "text/plain",
+        "felder": {
+          "wert": "brwkon",
+          "stichtag": "stag",
+          "nutzung": "anukuerzel",
+          "entwicklungszustand": "ewzkuerzel",
+          "beitragszustand": "bazkuerzel",
+          "gutachterausschuss": "gas_name",
+          "gutachterausschuss_web": null,
+          "nummer": null,
+          "bemerkungen": "class"
+        },
+        "quelle": "Gutachterausschüsse für Grundstückswerte in Mecklenburg-Vorpommern, VBoris M-V, © GeoBasis-DE/M-V",
+        "nutzung": "Creative Commons Namensnennung 4.0 (CC BY 4.0), Namensnennung „© GeoBasis-DE/M-V <Jahr>“, laut Dienstbeschreibung",
+        "geprueft": "2026-12-11"
+      },
+      "Rheinland-Pfalz": {
+        "url": "https://geo5.service24.rlp.de/wms/RLP_VBORISFREE{jahr}.fcgi",
+        "layer": "RLP_1",
+        "format": "html_tabelle",
+        "info_format": "text/html",
+        "felder": {
+          "wert": "Bodenrichtwert",
+          "stichtag": "Wertermittlungsstichtag",
+          "nutzung": "Nutzungsart",
+          "entwicklungszustand": "Entwicklungszustand",
+          "beitragszustand": "Beitragsrechtlicher Zustand",
+          "gutachterausschuss": null,
+          "gutachterausschuss_web": null,
+          "nummer": "Nummer der Bodenrichtwertzone",
+          "bemerkungen": "Gemarkung"
+        },
+        "gutachterausschuss": "Gutachterausschüsse für Grundstückswerte in Rheinland-Pfalz",
+        "quelle": "Gutachterausschüsse für Grundstückswerte in Rheinland-Pfalz, VBORIS RLP Basisdienst, ©GeoBasis-DE / LVermGeoRP",
+        "nutzung": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), Quellenvermerk „©GeoBasis-DE / LVermGeoRP (Jahr)“, laut Dienstbeschreibung. Basisdienst: zonaler Wert ohne weitere Merkmale",
+        "geprueft": "2026-12-11"
+      },
+      "Sachsen-Anhalt": {
+        "url": "https://www.geodatenportal.sachsen-anhalt.de/ows_st_lvermgeo_brw{jahr}",
+        "layer": "Bauland",
+        "format": "gml",
+        "info_format": "text/xml;subtype=gml/3.2.1",
+        "felder": {
+          "wert": "bodenrichtwert",
+          "stichtag": "stichtag",
+          "nutzung": null,
+          "entwicklungszustand": "entwicklungszustand",
+          "beitragszustand": "beitragsrechtlicherZustand",
+          "gutachterausschuss": null,
+          "gutachterausschuss_web": null,
+          "nummer": "bodenrichtwertNummer",
+          "bemerkungen": "bodenrichtwertzoneName"
+        },
+        "dezimalpunkt": true,
+        "schluessel_kennzeichnen": true,
+        "gutachterausschuss": "Gutachterausschüsse für Grundstückswerte in Sachsen-Anhalt",
+        "quelle": "Gutachterausschüsse für Grundstückswerte in Sachsen-Anhalt, BORIS ST (LVermGeo), © GeoBasis-DE / LVermGeo ST",
+        "nutzung": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0) laut Open-Data-Seite des Geodatenportals",
+        "geprueft": "2026-12-11"
+      },
+      "Thüringen": {
+        "url": "https://www.geoproxy.geoportal-th.de/geoproxy/services/boris/boris_wms",
+        "layer": "BODENRICHTWERTZONE_aktuell",
+        "format": "gml",
+        "info_format": "text/xml",
+        "felder": {
+          "wert": "BODENRICHTWERT",
+          "stichtag": "STICHTAG",
+          "nutzung": "NUTZUNG_ART",
+          "entwicklungszustand": "ENTWICKLUNGSZUSTAND",
+          "beitragszustand": "BEITRAGSRECHTLICHERZUSTAND",
+          "gutachterausschuss": "GUTACHTERAUSSCHUSSBEZEICHNUNG",
+          "gutachterausschuss_web": null,
+          "nummer": "BODENRICHTWERTNUMMER",
+          "bemerkungen": "BODENRICHTWERTZONENAME"
+        },
+        "dezimalpunkt": true,
+        "quelle": "Gutachterausschüsse für Grundstückswerte in Thüringen, BORIS Thüringen (TLBG), © GDI-Th",
+        "nutzung": "Creative Commons Namensnennung 4.0 (CC BY 4.0), Namensnennung „© GDI-Th“, laut Dienstbeschreibung",
+        "geprueft": "2026-12-11",
+        "ausschliessen": {
+          "ENTWICKLUNGSZUSTAND": [
+            "Land- und Forstwirtschaft"
+          ]
+        }
       }
     },
     "nicht_angebunden": {
       "Hamburg": "Dienst liefert lagetypische Richtwerte je Normgrundstück statt Zonenwerten – im Portal geoportal-hamburg.de nachsehen",
       "Bayern": "BORIS-Bayern ist kostenpflichtig – Auskunft beim örtlichen Gutachterausschuss",
       "Baden-Württemberg": "kein landesweiter frei abfragbarer Dienst – Gutachterausschuss der Gemeinde fragen",
-      "Thüringen": "Landesdienst (geoproxy.geoportal-th.de) zeigt die Zonen nur als Karte, Punktabfragen sind gesperrt – Wert im Portal bodenrichtwerte-boris.de nachsehen",
-      "Hessen, Rheinland-Pfalz, Saarland, Bremen, Schleswig-Holstein, Mecklenburg-Vorpommern, Sachsen-Anhalt": "noch nicht geprüft – Wert im Portal bodenrichtwerte-boris.de nachsehen"
+      "Bremen": "kein frei abfragbarer Dienst gefunden (frühere Dienste beim LGLN abgeschaltet) – Wert in Immobilienmarkt.NI nachsehen",
+      "Saarland": "Nutzungsbedingungen erlauben nur das Ansehen im Geoportal Saarland, keine Abfrage durch andere Anwendungen – Wert im Geoportal Saarland nachsehen",
+      "Schleswig-Holstein": "Kartendienst nur nach Registrierung und schriftlicher Vereinbarung mit dem LVermGeo SH – Wert im DigitalerAtlasNord nachsehen"
     }
   },
   "hochwasser": {

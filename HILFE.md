@@ -1442,18 +1442,25 @@ regionalstatistik.de.
   wird nichts über dich oder das Objekt.
 - **Bodenrichtwert (amtlich, kostenlos):** Im Bereich *Lage* unter „Bodenrichtwert (amtlich, BORIS)“. Das Tool fragt
   den Kartendienst des Landes am Objektpunkt ab; übertragen werden nur die Koordinaten. Angebunden sind
-  **Sachsen**, **Nordrhein-Westfalen**, **Niedersachsen**, **Berlin** und **Brandenburg**; weitere Länder lassen
-  sich in `config/defaults.json → bodenrichtwerte` ergänzen.
+  **Sachsen**, **Nordrhein-Westfalen**, **Niedersachsen**, **Berlin**, **Brandenburg**, **Hessen**,
+  **Rheinland-Pfalz**, **Sachsen-Anhalt**, **Mecklenburg-Vorpommern** und **Thüringen** (13 von 16 Ländern). Weitere
+  Länder lassen sich in `config/defaults.json → bodenrichtwerte` ergänzen.
 
   | Land | Warum (noch) nicht angebunden |
   |---|---|
   | Hamburg | Dienst liefert lagetypische Richtwerte je Normgrundstück statt Zonenwerten – im Portal geoportal-hamburg.de nachsehen |
   | Bayern | BORIS-Bayern ist kostenpflichtig – Auskunft beim örtlichen Gutachterausschuss |
   | Baden-Württemberg | kein landesweiter frei abfragbarer Dienst – Gutachterausschuss der Gemeinde fragen |
-  | Thüringen | Landesdienst (geoproxy.geoportal-th.de) zeigt die Zonen nur als Karte, Punktabfragen sind gesperrt – Wert im Portal bodenrichtwerte-boris.de nachsehen |
-  | Hessen, Rheinland-Pfalz, Saarland, Bremen, Schleswig-Holstein, Mecklenburg-Vorpommern, Sachsen-Anhalt | noch nicht geprüft – Wert im Portal bodenrichtwerte-boris.de nachsehen |
+  | Bremen | kein frei abfragbarer Dienst gefunden (frühere Dienste beim LGLN abgeschaltet) – Wert in Immobilienmarkt.NI nachsehen |
+  | Saarland | Nutzungsbedingungen erlauben nur das Ansehen im Geoportal Saarland, keine Abfrage durch andere Anwendungen – Wert im Geoportal Saarland nachsehen |
+  | Schleswig-Holstein | Kartendienst nur nach Registrierung und schriftlicher Vereinbarung mit dem LVermGeo SH – Wert im DigitalerAtlasNord nachsehen |
 
-  - Manche Länder (NRW, Niedersachsen, Brandenburg) liefern Entwicklungs- und Beitragszustand nur als Schlüssel der
+  - **Rheinland-Pfalz** liefert im freien Basisdienst nur Wert, Stichtag, Nutzungsart, Entwicklungs- und
+    Beitragszustand als Kürzel (z. B. „B“, „bf“); den Premiumdienst mit allen Merkmalen gibt es nur mit Konto.
+  - **Hessen** und **Thüringen** liefern Acker- und Waldzonen in derselben Ebene; das Tool zeigt nur Bauland-Zonen.
+    In Hessen stehen bei Ackerland teils mehrere Werte in einem Text („Acker: 0,90 EUR/m²; Grünland: …“) – das
+    Tool rechnet dann nicht damit, sondern zeigt den Text.
+  - Manche Länder (NRW, Niedersachsen, Brandenburg, Sachsen-Anhalt) liefern Entwicklungs- und Beitragszustand nur als Schlüssel der
     Vermessungsverwaltung. Das Tool zeigt dann z. B. „Schlüssel 1“ statt eines geratenen Klartextes – die Bedeutung
     steht in der Erläuterung des Gutachterausschusses (Link beim Wert, sofern geliefert).
   - Gesucht wird vom laufenden Jahr bis zu 4 Jahre zurück, weil manche Gutachterausschüsse (z. B. Landkreis Zwickau)
