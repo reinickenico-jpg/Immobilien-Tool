@@ -150,4 +150,81 @@ Vorhanden: Text, PDF, Link, ZIP/RAR-Ordner, Unterlagenpaket für Claude, Abgleic
 | D | Szenarien in der Oberfläche anpassbar, Langfristvergleich, Finanzierung je Objekt im Vergleich | baut auf A und C auf |
 | E | Stammdaten (Objektart, Etage, Ausstattung, Zustand, Grundstücksfläche), SWOT, Bericht vollständig | Datenmodell ergänzend, zuletzt |
 
-Teil 2 des Auftrags (Design, Benutzerfreundlichkeit) lag beim Abgleich nicht vor und ist hier nicht bewertet.
+
+# Teil 2 und 3: Design, Bedienung, Qualitätssicherung (Bestandsaufnahme 11.12.2026, App 0.18.0)
+
+Grundlage: Code auf `main` (0.18.0), Sichtprüfung der laufenden App (Desktop 1440 px und Handy 390 px) und eine
+Nachrechnung des Investmentrechners von Hand (Kaufpreis 200.000 €, Sachsen, 3,57 % Provision, 2 % Notar,
+40.000 € Eigenkapital, 3,5 % Zins, 2 % Tilgung, 800 € Miete, 100 € Hausgeld: Gesamtinvestition 222.140 €,
+Rate 834,81 €, Cashflow −134,81 € – stimmt mit dem Tool überein).
+
+## Übersicht
+
+| Funktion | Vorhanden | Vollständig | Verbesserungsbedarf |
+|---|---|---|---|
+| Immobilien-Stammdaten | Ja | Ja | Formular ist eine lange Seite mit „Übernehmen“-Knopf; keine Schritte, kein Fortschritt |
+| Finanzierung | Ja | Ja | Zwei Darlehen, Sondertilgung, Anschluss, Bereitstellungszinsen; Zins-/Tilgungsverlauf als Diagramm vorhanden |
+| Renditeberechnung | Ja | Ja | 19 Kennzahlen mit Formel; Erklärungen nur als Tabelle, nicht an jeder Kachel |
+| Standortanalyse | Ja | teilweise | Lage-Score, Zensus, OSM, Hochwasser, Bodenrichtwert – amtliche Daten bisher nur Sachsen |
+| Marktpreisbewertung | Ja | Ja | Vergleichs-/Ertragswert, Band; braucht eigene Vergleichsdaten |
+| Szenarioanalyse | Ja | Ja | „Vorsichtig“: finanzierte Reparatur wird sofort abgesetzt und hebt den Cashflow nach Steuern im Jahr 1 (siehe P1) |
+| Langfristige Prognose | Ja | Ja | bis 60 Jahre, Verkauf je Jahr, IRR, ETF-Vergleich |
+| Immobilienvergleich | Ja | Ja | Tabelle ohne Erklärungen (ⓘ) und ohne Diagramm |
+| PDF-Export | Ja | Ja | Memorandum als PDF und Excel; Bericht als Markdown |
+| Modernes Dashboard | teilweise | Nein | Dashboard ist eine Portfolio-Liste; ein Objekt-Dashboard mit den geforderten KPIs oben und Diagrammen darunter fehlt |
+| Designrichtung (minimalistisch, FinTech) | teilweise | Nein | ruhig, aber Petrol statt Dunkelblau, weiße Fläche mit grauen Karten (umgekehrt zur Vorgabe) |
+| Farbschema zentral, Dark Mode | Ja | teilweise | zentral in `config.toml`/`charts.py`, Dark Mode vorhanden; Farben müssen auf die Vorgabe umgestellt werden |
+| Navigation (8 Hauptbereiche) | Ja | Nein | 14 Seiten in 5 Gruppen; Bereiche wie „Standortanalyse“, „Finanzierung“, „Berichte“ liegen als Reiter in *Analyse* |
+| Objekt-Dashboard: KPIs oben | teilweise | Nein | *Analyse → Übersicht* zeigt 12 Kacheln; Nettomietrendite und Immobilienart fehlen oben, Fachkürzel („Erwerbskosten K“, „DSCR“) |
+| Objekt-Dashboard: Finanzierung, Einnahmen/Ausgaben, Rendite, Lage, Risiko | Ja | Nein | vorhanden, aber auf 9 Bereiche verteilt, nicht als Übersicht |
+| Objekt-Dashboard: Verläufe (Cashflow, Restschuld, Vermögen, Szenarien) | Ja | Nein | Diagramme existieren, aber nicht gebündelt auf einer Seite |
+| Eingabe in 6 Schritten mit Fortschritt | Nein | Nein | Formular hat Abschnitte 1–n, aber keinen Schrittablauf und keine Fortschrittsanzeige |
+| Standardwerte, Plausibilität, Hilfetexte, Zwischenspeichern | Ja | teilweise | Plausibilität und „Noch offen“ vorhanden; Autosave; Hilfetexte nur an wenigen Feldern |
+| Einheiten am Feld, Zahlenformat | teilweise | Nein | Einheit steht im Label; Zahlen im englischen Format („150000.00“, „3.57“) |
+| Sofortige Neuberechnung | teilweise | Nein | Rechner und Regler in *Analyse* sofort; das Erfassungsformular erst nach „Übernehmen“ |
+| Interaktive Diagramme mit Tooltips | Ja | teilweise | Plotly mit Tooltips und deutscher Zahlendarstellung; Zusammensetzung der Kaufnebenkosten und Einnahmen vs. Ausgaben fehlen |
+| Kontext-Erklärungen ⓘ (Bedeutung, Formel, Kosten, Interpretation, Grenzen) | teilweise | Nein | Formel + Erklärung zu 19 Kennzahlen in `kennzahlen.py`; an Kacheln nur kurze Tooltips, Vergleichsseite ohne |
+| Exposé rein, Analyse raus | Ja | teilweise | Link, PDF, Text, Unterlagenpaket; fehlende Angaben markiert; danach Umweg über das Formular |
+| Maximal sinnvoller Kaufpreis | Ja | teilweise | nur Kriterium Cashflow + Eigenkapital; Nettomietrendite und „Kriterien nicht gleichzeitig erreichbar“ fehlen |
+| Investment-Simulator mit Reglern | Ja | teilweise | Regler für Kaufpreis, Miete, Zins in *Analyse*; Eigenkapital als Regler fehlt; Rechner nutzt Zahlenfelder |
+| Barrierearm | teilweise | teilweise | Kontraste ≥ 4,5:1 geprüft, Status immer mit Text; Tastaturbedienung nicht geprüft |
+| Responsive | Ja | teilweise | Handy nutzbar; lange Formulare und breite Tabellen |
+| Saubere Architektur, Tests | Ja | Ja | Logik in `src/realestate`, 666 Tests, Abdeckung 90 % |
+| Externe Daten transparent | Ja | Ja | Quelle, Abrufdatum, Lizenz je Wert; kostenpflichtige Quellen nicht angebunden (nur eigene Eingabe) |
+
+## Phase 2: Fehler und Lücken
+
+| Prüffrage | Ergebnis |
+|---|---|
+| Berechnungen mathematisch korrekt? | Stichprobe von Hand stimmt; Kernformeln durch Regressionstests abgesichert |
+| Kaufnebenkosten richtig? | ja: GrESt je Land mit Stand-Datum, Notar/Grundbuch getrennt, Provision mit USt |
+| Finanzierung und Tilgungsplan konsistent? | ja: Restschuld Zinsbindung und Tilgungsplan aus derselben Funktion |
+| Kosten doppelt berücksichtigt? | nein: WEG-Zuführung wird nur einmal abgezogen, private Rücklage ist getrennt |
+| Steuer plausibel? | ja, als Schätzung gekennzeichnet; **Auffälligkeit**: im Szenario „vorsichtig“ wird die zusätzliche Reparatur finanziert und sofort abgesetzt – der Cashflow nach Steuern im Jahr 1 wirkt dadurch besser als im Basisfall |
+| Fehlende Daten korrekt? | ja: „–“ statt 0, Hinweise je Kennzahl |
+| Externe Daten angebunden? | ja: Wikidata, Regionalstatistik, Zensus 2022, OSM, Bundesbank, BORIS/Hochwasser Sachsen; Kaufkraft und Lärm nur per Eingabe |
+| Datenquellen transparent? | ja |
+| Funktionieren alle Eingabefelder? | ja; **Fehler**: der Link `…/dashboard` (Lesezeichen) führt zu „Page not found“, weil die Startseite keinen eigenen Pfad hat |
+| Ergebnisse automatisch aktualisiert? | Rechner und Analyse ja, Erfassungsformular nein |
+| Diagramme korrekt? | ja (Achsen, Einheiten, Tooltips) |
+| Unübersichtliche Elemente? | 12 KPI-Kacheln oben, 9 Bereiche + Unterreiter, Fachkürzel, Zahlenformat |
+
+## Phase 3: Priorisierte Änderungen
+
+| Prio | Änderung | PR |
+|---|---|---|
+| 1 | Pfad `/dashboard` reparieren (Regressionstest) | F |
+| 1 | Szenario „vorsichtig“: Reparatur als Eigenkapital oder über die Laufzeit verteilt rechnen statt finanziert und sofort abgesetzt; Modell-Version erhöhen | F |
+| 1 | QS-Testfälle aus Teil 3 Phase 5 als automatisierte Tests (positive Rendite, negativer Cashflow, Sanierung, Sondertilgung, höherer Anschlusszins, Leerstand, Vergleich, fehlende Lage, Preisänderung, Verkauf, Grenzfälle) | F |
+| 2 | Maximaler Kaufpreis mit mehreren Kriterien (Cashflow, Nettomietrendite, Eigenkapital) und Anzeige, welches Kriterium bindet bzw. dass sie nicht gleichzeitig erreichbar sind | G |
+| 2 | Kennzahl-Erklärungen zentral (Bedeutung, Formel, berücksichtigte Kosten, Interpretation, Grenzen) und als ⓘ an jeder KPI-Kachel, im Rechner und im Vergleich | G |
+| 3 | Farbschema nach Vorgabe (hellgrauer Hintergrund, weiße Karten, Dunkelblau, Blau-Akzent, Status grün/rot/orange), hell und dunkel, Kontraste geprüft | H |
+| 3 | Navigation auf 8 Bereiche: Dashboard · Meine Immobilien · Neue Analyse · Immobilienvergleich · Standortanalyse · Finanzierung · Berichte · Einstellungen; übrige Seiten als Reiter darin, alte Pfade leiten weiter | H |
+| 3 | Objekt-Dashboard: 6 KPI-Karten oben, darunter Finanzierung, Einnahmen/Ausgaben, Rendite, Lage, Risiko, unten Verläufe und Szenarien; Details aufklappbar | I |
+| 3 | Neue Analyse in 6 Schritten mit Fortschritt, Live-Ergebnis am Rand, Zwischenspeichern je Schritt, Zahlenformat ohne Nachkommastellen bei Euro | J |
+| 3 | Diagramme ergänzen: Zusammensetzung Kaufnebenkosten, Einnahmen vs. Ausgaben je Monat | I |
+| 4 | Simulator: Eigenkapital-Regler, Rechner wahlweise mit Reglern | G |
+| 4 | Exposé rein, Analyse raus: nach dem Import direkt ins Objekt-Dashboard mit markierten Lücken | J |
+
+Jeder PR erhält Tests, Live-Prüfung und Doku (HILFE, README, CHANGELOG). Keine neue Bibliothek nötig: Streamlit
+und Plotly bleiben, kein Technologiewechsel.
