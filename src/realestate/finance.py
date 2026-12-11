@@ -13,7 +13,15 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from .config import grest_table, load_defaults
-from .models import Assumptions, DarlehensAenderung, Financing, Property, RentType, UnitType
+from .models import (
+    Assumptions,
+    DarlehensAenderung,
+    Financing,
+    OperatingAssumptions,
+    Property,
+    RentType,
+    UnitType,
+)
 
 EPS = 1e-9
 
@@ -48,6 +56,8 @@ class AcquisitionCosts:
     nebenkosten: float | None  # K - P
     proportional: bool  # True, wenn alle Nebenkosten proportional zu P
     warnungen: list[str] = field(default_factory=list)
+    notar: float | None = None  # Teil von notar_grundbuch
+    grundbuch: float | None = None  # Teil von notar_grundbuch
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -99,7 +109,9 @@ def acquisition_costs(prop: Property, ass: Assumptions, price: float | None = No
             )
     grest_basis = P - (prop.inventar_kaufpreis or 0.0)
     grest = grest_basis * grest_quote if grest_quote is not None else None
-    notar = P * op.notar_grundbuch_quote
+    notar_q, grundbuch_q = notar_grundbuch_quoten(op)
+    notar_betrag, grundbuch_betrag = P * notar_q, P * grundbuch_q
+    notar = notar_betrag + grundbuch_betrag
 
     prov, prov_status = provision_amount(prop, P, op.provision_quote_szenario)
     if prov_status == "unbekannt":
@@ -126,7 +138,25 @@ def acquisition_costs(prop: Property, ass: Assumptions, price: float | None = No
         nebenkosten=(gesamt - P) if gesamt is not None else None,
         proportional=proportional,
         warnungen=warn,
+        notar=notar_betrag,
+        grundbuch=grundbuch_betrag,
     )
+
+
+def notar_grundbuch_quoten(op: OperatingAssumptions) -> tuple[float, float]:
+    """(Notar, Grundbuch) in % vom Kaufpreis: eigene Sätze, sonst Aufteilung von ``notar_grundbuch_quote``."""
+    anteil = float(load_defaults().get("erwerb", {}).get("notar_anteil", 0.75))
+    notar = op.notar_quote if op.notar_quote is not None else op.notar_grundbuch_quote * anteil
+    grundbuch = op.grundbuch_quote if op.grundbuch_quote is not None else op.notar_grundbuch_quote * (1 - anteil)
+    return notar, grundbuch
+
+
+def bereitstellungszinsen(darlehen: float | None, fin: Financing) -> float:
+    """Bereitstellungszinsen bis zur Auszahlung (vereinfacht: voller Betrag bis zur Auszahlung in einer Summe)."""
+    if not darlehen:
+        return 0.0
+    monate = max(fin.auszahlung_nach_monaten - fin.bereitstellungsfreie_monate, 0)
+    return darlehen * fin.bereitstellungszins_monat * monate
 
 
 # ---------------------------------------------------------------------------
@@ -570,6 +600,17 @@ class FinanceResult:
     preis_je_qm: float | None
     miete_je_qm: float | None
     warnungen: list[str] = field(default_factory=list)
+    bereitstellungszinsen: float = 0.0
+    finanzierungskosten_einmalig: float = 0.0  # Finanzierungsnebenkosten + Bereitstellungszinsen (aus Eigenmitteln)
+    zinsen_zinsbindung: float | None = None  # Summe der Zinsen bis Ende der Zinsbindung
+    zinsen_gesamt: float | None = None  # Summe der Zinsen bis zur Volltilgung (max. 60 Jahre, mit Anschlusszins)
+
+    @property
+    def gesamtkapitalbedarf(self) -> float | None:
+        """Erwerbskosten + Renovierung + einmalige Finanzierungskosten."""
+        if self.kosten.gesamt is None:
+            return None
+        return self.kosten.gesamt + (self.renovierung or 0.0) + self.finanzierungskosten_einmalig
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -592,7 +633,10 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         if L < 0:
             warn.append("Eigenkapital übersteigt den Finanzierungsbedarf – Darlehen auf 0 gesetzt.")
             L = 0.0
-    eigenkapital = fin.eigenkapital + (0.0 if prop.renovierung_finanziert else reno)
+    bereitstellung = bereitstellungszinsen(L, fin)
+    fin_kosten = float(fin.finanzierungsnebenkosten or 0.0) + bereitstellung
+    # einmalige Finanzierungskosten zahlt der Käufer aus Eigenmitteln (Banken finanzieren sie in der Regel nicht)
+    eigenkapital = fin.eigenkapital + (0.0 if prop.renovierung_finanziert else reno) + fin_kosten
 
     tilgung, tilg_warn = effektive_anfangstilgung(L, fin)
     if tilg_warn:
@@ -606,6 +650,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
     A = (rate_d1 + rate_d2) if rate_d1 is not None else None
 
     zinsen1 = tilg1 = rest_zb = None
+    zinsen_zb = zinsen_ges = None
     volltilgung = None
     if L is not None:
         months = max(fin.zinsbindung_jahre * 12, 12)
@@ -625,6 +670,8 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         tilg1 = sum(r.tilgung + r.sondertilgung for r in sched[:12])
         rest_zb = sched[months - 1].restschuld_ende
         volltilgung = payoff_month(sched)
+        zinsen_zb = sum(r.zins for r in sched[:months])
+        zinsen_ges = sum(r.zins for r in sched)
         if fin.darlehen2_betrag:
             s2 = amortization_schedule(
                 fin.darlehen2_betrag,
@@ -636,6 +683,17 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
             zinsen1 += sum(r.zins for r in s2[:12])
             tilg1 += sum(r.tilgung for r in s2[:12])
             rest_zb += s2[-1].restschuld_ende
+            zinsen_zb += sum(r.zins for r in s2)
+            zinsen_ges += sum(
+                r.zins
+                for r in amortization_schedule(
+                    fin.darlehen2_betrag,
+                    fin.darlehen2_zins,
+                    fin.darlehen2_tilgung,
+                    12 * 60,
+                    aenderungen=aenderungen_je_jahr(fin, 2),
+                )
+            )
 
     R = miete.R
     v = ass.operating.mietausfall_quote
@@ -692,6 +750,10 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         preis_je_qm=safe_div(P, wfl),
         miete_je_qm=safe_div(R, wfl) if R is not None else None,
         warnungen=warn,
+        bereitstellungszinsen=bereitstellung,
+        finanzierungskosten_einmalig=fin_kosten,
+        zinsen_zinsbindung=zinsen_zb,
+        zinsen_gesamt=zinsen_ges,
     )
 
 

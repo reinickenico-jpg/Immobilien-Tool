@@ -148,8 +148,7 @@ def meilensteine(rows: list[dict], exit_: ExitErgebnis | None) -> list[Meilenste
 def uebersicht(a, rows: list[dict], exit_: ExitErgebnis | None) -> list[Kennzahl]:  # noqa: ANN001
     """Alle Kennzahlen mit Formel und Erklärung. ``a`` = ``pipeline.FullAnalysis``."""
     f, t, vr = a.fin, a.tax, a.verhandlung
-    K = f.kosten.gesamt
-    invest = K + (f.renovierung or 0.0) if K is not None else None
+    invest = f.gesamtkapitalbedarf
     ek = f.coc_nenner
     noi = f.noi_monat * 12 if f.noi_monat is not None else None
     op_nach = f.operativer_ueberschuss_nach_ruecklagen
@@ -200,7 +199,7 @@ def uebersicht(a, rows: list[dict], exit_: ExitErgebnis | None) -> list[Kennzahl
             "Gesamtkapitalrendite",
             _div(cf_vor_fin, invest),
             "pct",
-            "Cashflow vor Finanzierung ÷ Gesamtinvestition (Kaufpreis + Nebenkosten + Renovierung)",
+            "Cashflow vor Finanzierung ÷ Gesamtkapitalbedarf (Kaufpreis + Nebenkosten + Renovierung + Finanzierungskosten)",
             "Rendite des gesamten eingesetzten Kapitals, egal ob Eigen- oder Fremdkapital.",
             ohne_miete,
         ),
@@ -336,8 +335,8 @@ def uebersicht(a, rows: list[dict], exit_: ExitErgebnis | None) -> list[Kennzahl
             "Eigenkapitalquote",
             _div(f.eigenkapital, invest),
             "pct",
-            "Eigenkapital ÷ Gesamtinvestition",
-            "Anteil des eigenen Geldes an der Gesamtinvestition.",
+            "Eigenkapital ÷ Gesamtkapitalbedarf",
+            "Anteil des eigenen Geldes am Gesamtkapitalbedarf.",
             "",
         ),
         Kennzahl(

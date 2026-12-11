@@ -194,6 +194,12 @@ class Financing(BaseModel):
     eigenkapital: float = 0.0  # Erwerbseigenkapital, Standard 0
     liquiditaetsreserve: float = 0.0  # separat, nicht Teil des Darlehens
     sondertilgung_pa: float = 0.0
+    # Einmalige Finanzierungskosten, aus Eigenmitteln bezahlt (Schätzgebühr, Kontoführung, Wertgutachten …)
+    finanzierungsnebenkosten: float = 0.0
+    # Bereitstellungszinsen: Darlehen × Satz/Monat × Monate nach Ende der bereitstellungsfreien Zeit bis Auszahlung
+    auszahlung_nach_monaten: int = Field(default=0, ge=0, le=60)
+    bereitstellungszins_monat: float = Field(default=0.0025, ge=0, le=0.02)
+    bereitstellungsfreie_monate: int = Field(default=3, ge=0, le=60)
     # Optionales zweites Darlehen (z. B. Renovierung/KfW)
     darlehen2_betrag: float = 0.0
     darlehen2_zins: float = 0.0
@@ -210,7 +216,9 @@ class OperatingAssumptions(BaseModel):
     verwaltung_im_hausgeld_enthalten: bool = False
     hausgeld_default_je_we: float = 60.0  # nicht umlagefähig inkl. WEG-Rücklage
     hausgeld_default_anteil_ruecklage: float = 0.5
-    notar_grundbuch_quote: float = 0.02
+    notar_grundbuch_quote: float = 0.02  # zusammen; Aufteilung nach erwerb.notar_anteil
+    notar_quote: float | None = None  # eigener Satz Notar (überschreibt den Anteil an notar_grundbuch_quote)
+    grundbuch_quote: float | None = None  # eigener Satz Grundbuchamt
     grest_quote_override: float | None = None
     provision_quote_szenario: float | None = None  # nur wenn Provision unbekannt
     unklare_miete_als_kalt: bool = True  # mit Warnung, Status "angenommen"

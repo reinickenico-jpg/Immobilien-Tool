@@ -51,7 +51,7 @@ class SteuerEingaben(BaseModel):
     erwerb_im_fertigstellungsjahr: bool = False
     denkmal_bescheinigung: bool = False
     denkmal_massnahmen: float | None = None  # begünstigte Modernisierungskosten nach Kaufvertrag
-    finanzierungsnebenkosten: float | None = None  # Grundschuld (Notar + Grundbuch), Bereitstellungszinsen …
+    finanzierungsnebenkosten: float | None = None  # Grundschuld (Notar + Grundbuch), in den Erwerbskosten enthalten
     erhaltung_geplant_3j: float | None = None  # weitere geplante Erhaltung in den ersten 3 Jahren (brutto)
 
 
@@ -365,8 +365,9 @@ def finanzierungsnebenkosten(
         afa_minus,
         (betrag - afa_minus) * steuersatz,
         "Notar- und Grundbuchkosten der Grundschuld getrennt von denen des Kaufs abrechnen lassen und als "
-        "Werbungskosten im Jahr der Zahlung ansetzen (nicht über die AfA). Ebenso: Bereitstellungszinsen, "
-        "Schätzgebühren der Bank, Disagio im marktüblichen Rahmen.",
+        "Werbungskosten im Jahr der Zahlung ansetzen (nicht über die AfA). Bankgebühren und Bereitstellungszinsen "
+        "aus *Finanzierung* zieht das Tool bereits im ersten Jahr ab; ein Disagio im marktüblichen Rahmen ebenfalls "
+        "sofort abziehbar.",
     )
 
 

@@ -133,9 +133,9 @@ class Karte:
 
 
 def kennzahlen(prop: Property, fin: FinanceResult) -> dict[str, float | None]:
-    """Gesamtinvestition und Eigenkapitalbedarf ohne Doppelzählung: Renovierung zählt einmal, egal ob finanziert."""
-    k = fin.kosten.gesamt
-    gesamt = None if k is None else k + float(prop.renovierung_sofort or 0.0)
+    """Gesamtinvestition und Eigenkapitalbedarf ohne Doppelzählung: Renovierung zählt einmal, egal ob finanziert;
+    einmalige Finanzierungskosten (aus Eigenmitteln) gehören dazu."""
+    gesamt = fin.gesamtkapitalbedarf
     darlehen = None if fin.darlehen is None else fin.darlehen + fin.darlehen2
     ek = None if gesamt is None or darlehen is None else max(gesamt - darlehen, 0.0)
     return {"gesamtinvestition": gesamt, "eigenkapitalbedarf": ek, "darlehen": darlehen}
