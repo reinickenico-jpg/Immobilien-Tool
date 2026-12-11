@@ -6,6 +6,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Bodenrichtwert Thüringen:** Hinweis korrigiert. Der Landesdienst ist erreichbar, erlaubt aber keine Abfrage am
+  Objektpunkt (nur Kartenbild, Rückmeldung „Missing WMS:GetFeatureInfo right“). Thüringen bleibt daher nicht
+  angebunden; der Hinweis verweist auf das Portal bodenrichtwerte-boris.de statt auf eine fehlende Freigabe.
+
 ## [0.19.0] – 2026-12-11
 
 ### Behoben
