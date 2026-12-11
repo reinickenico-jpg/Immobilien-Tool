@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.18.0] – 2026-12-11
+
 ### Neu
 - **Stammdaten ergänzt** (Modell-Version 1.17.0): letzte Modernisierung, Geschosse, Aufzug, Grundstücksfläche (Vorgabe
   für den Bodenwert im Marktwert), je Wohnung Etage und Balkon/Terrasse/Garten. Ohne Aufzug gilt eine Wohnung ab dem
