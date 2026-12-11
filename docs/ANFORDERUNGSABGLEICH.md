@@ -201,6 +201,7 @@ Rate 834,81 €, Cashflow −134,81 € – stimmt mit dem Tool überein).
 | Finanzierung und Tilgungsplan konsistent? | ja: Restschuld Zinsbindung und Tilgungsplan aus derselben Funktion |
 | Kosten doppelt berücksichtigt? | nein: WEG-Zuführung wird nur einmal abgezogen, private Rücklage ist getrennt |
 | Steuer plausibel? | ja, als Schätzung gekennzeichnet; **Auffälligkeit**: im Szenario „vorsichtig“ wird die zusätzliche Reparatur finanziert und sofort abgesetzt – der Cashflow nach Steuern im Jahr 1 wirkt dadurch besser als im Basisfall |
+| Spekulationsfrist korrekt? | **Fehler** (bei den QS-Testfällen gefunden): Verkauf am Ende von Jahr 10 galt als steuerfrei, obwohl genau 10 Jahre nach dem Kauf noch steuerpflichtig sind (§ 23 EStG) – behoben in PR F ✓ |
 | Fehlende Daten korrekt? | ja: „–“ statt 0, Hinweise je Kennzahl |
 | Externe Daten angebunden? | ja: Wikidata, Regionalstatistik, Zensus 2022, OSM, Bundesbank, BORIS/Hochwasser Sachsen; Kaufkraft und Lärm nur per Eingabe |
 | Datenquellen transparent? | ja |
@@ -213,9 +214,10 @@ Rate 834,81 €, Cashflow −134,81 € – stimmt mit dem Tool überein).
 
 | Prio | Änderung | PR |
 |---|---|---|
-| 1 | Pfad `/dashboard` reparieren (Regressionstest) | F |
-| 1 | Szenario „vorsichtig“: Reparatur als Eigenkapital oder über die Laufzeit verteilt rechnen statt finanziert und sofort abgesetzt; Modell-Version erhöhen | F |
-| 1 | QS-Testfälle aus Teil 3 Phase 5 als automatisierte Tests (positive Rendite, negativer Cashflow, Sanierung, Sondertilgung, höherer Anschlusszins, Leerstand, Vergleich, fehlende Lage, Preisänderung, Verkauf, Grenzfälle) | F |
+| 1 | Pfad `/dashboard` reparieren (Regressionstest) | F ✓ |
+| 1 | Spekulationsfrist: steuerfrei erst ab Jahr 11 | F ✓ |
+| 1 | Szenario „vorsichtig“: Reparatur als Eigenkapital oder über die Laufzeit verteilt rechnen statt finanziert und sofort abgesetzt; Modell-Version erhöhen | F ✓ (einmalige Steuerwirkung getrennt vom Monatswert) |
+| 1 | QS-Testfälle aus Teil 3 Phase 5 als automatisierte Tests (positive Rendite, negativer Cashflow, Sanierung, Sondertilgung, höherer Anschlusszins, Leerstand, Vergleich, fehlende Lage, Preisänderung, Verkauf, Grenzfälle) | F ✓ |
 | 2 | Maximaler Kaufpreis mit mehreren Kriterien (Cashflow, Nettomietrendite, Eigenkapital) und Anzeige, welches Kriterium bindet bzw. dass sie nicht gleichzeitig erreichbar sind | G |
 | 2 | Kennzahl-Erklärungen zentral (Bedeutung, Formel, berücksichtigte Kosten, Interpretation, Grenzen) und als ⓘ an jeder KPI-Kachel, im Rechner und im Vergleich | G |
 | 3 | Farbschema nach Vorgabe (hellgrauer Hintergrund, weiße Karten, Dunkelblau, Blau-Akzent, Status grün/rot/orange), hell und dunkel, Kontraste geprüft | H |
