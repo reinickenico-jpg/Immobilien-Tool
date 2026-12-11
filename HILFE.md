@@ -221,7 +221,7 @@ Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
 
 | Bereich | Reiter |
 |---|---|
-| Übersicht | Übersicht (Datenqualität, Risiken & Hinweise, Kennzahlen) |
+| Übersicht | Übersicht (Datenqualität, Risiken & Hinweise, Kennzahlen), Kennzahlen (alle Kennzahlen mit Formel, Meilensteine) |
 | Mieten | Mietvergleich, Cashflow |
 | Finanzierung | Finanzierung, Entwicklung über Jahre |
 | Steuern | Steuern |
@@ -1049,6 +1049,46 @@ Was das Tool mit der Antwort macht:
 | Max. Anschlusszins für CF = 0 | Anschlusszins, bei dem der CF vor Steuern nach der Zinsbindung genau 0 ist |
 | Gleiche Rate bis Zins | bis zu diesem Anschlusszins bleibt die bisherige Rate des Hauptdarlehens gleich, wenn du danach mindestens die Anschlusstilgung tilgst |
 | Jeder Prozentpunkt mehr kostet | 1 % der Restschuld nach der Zinsbindung pro Jahr, als Betrag je Monat |
+
+### Alle Kennzahlen auf einen Blick (Reiter *Kennzahlen*)
+
+Unter **Analyse → Übersicht → Kennzahlen** stehen alle Kennzahlen in zwei Tabellen, jede mit Formel und
+Bedeutung. Fehlt eine Eingabe, steht „–“ mit dem Grund da – nie eine 0. Bericht (Abschnitt 13) und App nutzen
+dieselbe Rechnung.
+
+| Kennzahl | So wird gerechnet |
+|---|---|
+| Bruttomietrendite | IST-Jahreskaltmiete ÷ Kaufpreis |
+| Nettomietrendite | (Miete nach Ausfall − nicht umlagefähige Kosten − Rücklagen) × 12 ÷ Kaufpreis inkl. Nebenkosten |
+| Kapitalisierungsrate (Cap Rate) | NOI ÷ Kaufpreis |
+| Gesamtkapitalrendite | Cashflow vor Finanzierung ÷ Gesamtinvestition (Kaufpreis + Nebenkosten + Renovierung) |
+| Eigenkapitalrendite (Jahr 1) | (Cashflow nach Steuern + Tilgung) ÷ (Eigenkapital + Reserve) |
+| Cash-on-Cash-Return | Cashflow vor Steuern × 12 ÷ (Eigenkapital + Reserve) |
+| Interner Zinsfuß (IRR) | Zinssatz, bei dem der Kapitalwert aller Zahlungen 0 ist (Verkauf nach dem Horizont) |
+| Kapitalwert (NPV) | abgezinste Zahlungen: −Eigenkapital, Cashflows nach Steuern, Nettoerlös beim Verkauf |
+| Eigenkapitalmultiplikator | Summe aller Rückflüsse ÷ eingesetztes Geld (Eigenkapital und Zuschüsse) |
+| Cashflow monatlich / jährlich (nach Finanzierung) | Miete nach Ausfall − Eigentümerkosten − Rücklagen − Kreditrate, vor Steuern |
+| Cashflow vor Finanzierung | NOI − WEG-Zuführung − private Rücklage |
+| Cashflow nach Steuern | Cashflow nach Finanzierung − Steuer bzw. + Erstattung (Schätzung) |
+| Operatives Nettoergebnis (NOI) | Miete nach Ausfall − nicht umlagefähige Kosten ohne Rücklagen − Verwaltung − Leerstand |
+| Schuldendienstdeckungsgrad (DSCR) | NOI ÷ Kreditrate |
+| Break-even-Miete | Miete, ab der der Cashflow vor Steuern nicht negativ ist |
+| Break-even-Kaufpreis | Kaufpreis, bei dem der Cashflow vor Steuern genau 0 ist |
+| Kaufpreisfaktor | Kaufpreis ÷ IST-Jahreskaltmiete |
+| Eigenkapitalquote | Eigenkapital ÷ Gesamtinvestition |
+| Amortisationsdauer | erstes Jahr, in dem die kumulierten Cashflows nach Steuern das eingesetzte Geld decken (ohne Verkauf) |
+
+IRR, Kapitalwert und Multiplikator gelten für einen Verkauf nach **10 Jahren** (ab dann steuerfrei), bei kürzerer
+Prognose für das letzte Jahr (`config/defaults.json → kennzahlen.horizont_jahre`). Ohne Eigenkapital sind
+Cash-on-Cash, Eigenkapitalrendite und Multiplikator nicht definiert.
+
+**Meilensteine bei Verkauf:** Stand nach **5, 10, 15, 20 und 30 Jahren**, soweit die Prognose reicht
+(`kennzahlen.meilensteine_jahre`). Getrennt wird:
+
+- **realisiert** – Geld, das tatsächlich fließt: kumulierter Cashflow nach Steuern, Nettoerlös beim Verkauf (nach
+  Verkaufskosten, Restschuld, Vorfälligkeit und Steuer innerhalb der Spekulationsfrist) und Gesamtergebnis
+  (Nettoerlös + kumulierter Cashflow − eingesetztes Eigenkapital);
+- **nicht realisiert** – geschätzter Wert, Wertsteigerung und Equity (Wert − Restschuld), solange du nicht verkaufst.
 
 **Hochrechnung für ein Jahr:** Unter *Analyse → Finanzierung → Entwicklung über Jahre* wählst du ein Kalenderjahr
 und siehst Nettokaltmiete, Wert, Cashflow vor und nach Steuern, Restschuld und Nettovermögen in diesem Jahr (wie

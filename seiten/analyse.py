@@ -20,6 +20,7 @@ from realestate import (
     design,
     hochwasser,
     household,
+    kennzahlen,
     ki,
     kreisraster,
     marktdaten,
@@ -379,6 +380,9 @@ def page_analysis() -> None:
     if (box := slot.get("Übersicht")) is not None:
         with box:
             bereich_uebersicht(A, f, prop, t)
+    if (box := slot.get("Kennzahlen")) is not None:
+        with box:
+            bereich_kennzahlen(A, ass, prop)
     if (box := slot.get("Stärken & Risiken")) is not None:
         with box:
             bereich_staerken_und_risiken(A, prop)
@@ -469,6 +473,65 @@ def bereich_uebersicht(A: FullAnalysis, f: FinanceResult, prop: Property, t: Tax
         with st.expander("Annahmen & Warnungen"):
             for w in sorted(set(f.warnungen + t.warnungen + A.projection.get("warnungen", []))):
                 st.markdown(f"- {w}")
+
+
+def bereich_kennzahlen(A: FullAnalysis, ass: Assumptions, prop: Property) -> None:
+    """Alle Rendite- und Wirtschaftlichkeitskennzahlen mit Formel und Erklärung, dazu Meilensteine (5–30 Jahre)."""
+    rows = A.projection.get("zeilen", [])
+    ex = verkauf.berechnen(prop, ass, A.fin, zeilen=rows) if rows else None
+    liste = kennzahlen.uebersicht(A, rows, ex)
+    for gruppe in (kennzahlen.RENDITE, kennzahlen.WIRTSCHAFTLICHKEIT):
+        st.markdown(f"#### {gruppe}")
+        st.table(  # statisch: lange Formeln und Erklärungen brechen um statt abgeschnitten zu werden
+            pd.DataFrame(
+                [
+                    {
+                        "Kennzahl": k.name,
+                        "Wert": kennzahlen.anzeige(k),
+                        "Formel": k.formel,
+                        "Bedeutung": k.erklaerung + (f" ({k.hinweis})" if k.hinweis else ""),
+                    }
+                    for k in liste
+                    if k.gruppe == gruppe
+                ]
+            ).set_index("Kennzahl")
+        )
+    st.caption(
+        "Werte aus denselben Rechenfunktionen wie Übersicht, Bericht und Export. „–“ = Eingabe fehlt, nie als 0 "
+        "gerechnet. Steuern sind eine vereinfachte Schätzung, keine Steuerberatung."
+    )
+    st.markdown("#### Meilensteine bei Verkauf")
+    ms = kennzahlen.meilensteine(rows, ex)
+    if not ms:
+        st.info("Keine Prognose möglich – Kaufpreis, Miete und Finanzierung erfassen.")
+        return
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Nach Jahren": m.jahr,
+                    "Kum. Cashflow n. St. (realisiert)": eur(m.kum_cf_nach_steuern, 0),
+                    "Nettoerlös Verkauf (realisiert)": eur(m.nettoerloes, 0),
+                    "Gesamtergebnis (realisiert)": eur(m.gesamtergebnis, 0),
+                    "Wert (geschätzt)": eur(m.wert, 0),
+                    "Wertsteigerung (nicht realisiert)": eur(m.wertsteigerung, 0),
+                    "Restschuld": eur(m.restschuld, 0),
+                    "Equity (nicht realisiert)": eur(m.equity, 0),
+                    "IRR": pct(m.irr) if m.irr is not None else "–",
+                    "EK-Multiplikator": num(m.multiplikator, 2) if m.multiplikator is not None else "–",
+                }
+                for m in ms
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "Realisiert = Geld, das tatsächlich fließt (Cashflows nach Steuern, Nettoerlös nach Verkaufskosten, "
+        "Restschuld, Vorfälligkeit und Steuer). Nicht realisiert = Wertsteigerung und Equity, solange du nicht "
+        "verkaufst. Gesamtergebnis = Nettoerlös + kumulierter Cashflow − eingesetztes Eigenkapital. Annahmen: "
+        + "; ".join(ex.annahmen[:3] if ex else [])
+    )
 
 
 def bereich_staerken_und_risiken(A: FullAnalysis, prop: Property) -> None:

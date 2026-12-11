@@ -54,7 +54,7 @@ NAVIGATION: dict[str, list[Seite]] = {
 
 # Objekt-Workspace (Seite „Analyse“): Bereich → Unterreiter. Nur der gewählte Bereich wird gerechnet und gezeigt.
 WORKSPACE: dict[str, list[str]] = {
-    "Übersicht": ["Übersicht"],
+    "Übersicht": ["Übersicht", "Kennzahlen"],
     "Mieten": ["Mietvergleich", "Cashflow"],
     "Finanzierung": ["Finanzierung", "Entwicklung über Jahre"],
     "Steuern": ["Steuern"],
