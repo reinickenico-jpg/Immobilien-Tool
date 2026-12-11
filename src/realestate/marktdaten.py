@@ -88,7 +88,9 @@ def netzfehler_text(was: str, exc: Exception) -> str:
     if "Timeout" in name or "Connection" in name or "Proxy" in name:
         grund = "Dienst gerade nicht erreichbar (Verbindungsproblem)"
     elif isinstance(exc, DatenquelleFehler):
-        grund = str(exc)[:120]
+        grund = str(exc)[:240]
+    elif getattr(getattr(exc, "response", None), "status_code", None):  # requests.HTTPError: Status nennen
+        grund = f"Abruf fehlgeschlagen (HTTP {exc.response.status_code})"  # type: ignore[attr-defined]
     else:
         grund = f"Abruf fehlgeschlagen ({name})"
     return f"{was}: {grund} – später „Jetzt aktualisieren“ klicken. Die übrige Analyse ist davon nicht betroffen."
@@ -372,11 +374,41 @@ def genesis_wert(
         data=daten,
         timeout=60,
     )
-    r.raise_for_status()
-    if r.headers.get("content-type", "").startswith("application/json"):
-        meldung = r.json()
-        raise RuntimeError(f"GENESIS: {meldung.get('Content') or meldung}")
+    if r.status_code != 200 or r.headers.get("content-type", "").startswith("application/json"):
+        raise DatenquelleFehler(genesis_meldung(r.status_code, _genesis_text(r)))
     return {"tabelle": tabelle, "quelle": quelle, "csv": r.text[:200_000]}
+
+
+# Was ein HTTP-Status der GENESIS-Schnittstelle für den Nutzer bedeutet
+GENESIS_HTTP_HINWEIS = {
+    401: "Zugangsdaten nicht erkannt – Benutzername/Token unter Einstellungen prüfen",
+    403: "kein Zugriff mit diesem Konto",
+    404: "Tabelle nicht gefunden",
+    429: "zu viele Anfragen – etwas später erneut versuchen",
+}
+
+
+def _genesis_text(r: Any) -> str:
+    """Fehlertext aus der JSON-Antwort von GENESIS („Content“), sonst leer."""
+    try:
+        meldung = r.json()
+    except ValueError:
+        return ""
+    return str(meldung.get("Content") or "") if isinstance(meldung, dict) else ""
+
+
+def genesis_meldung(status: int, text: str) -> str:
+    """Verständlicher Grund statt „HTTPError“: HTTP-Status, Bedeutung und Text des Anbieters (gekürzt)."""
+    if status == 200:
+        hinweis = "Anbieter meldet einen Fehler"
+    elif status >= 500:
+        hinweis = "Störung beim Anbieter"
+    else:
+        hinweis = GENESIS_HTTP_HINWEIS.get(status, "Anfrage abgelehnt")
+    teile = [f"HTTP {status}: {hinweis}" if status != 200 else hinweis]
+    if text:
+        teile.append(f"„{text[:160]}“")
+    return " – ".join(teile)
 
 
 # ---------------------------------------------------------------------------

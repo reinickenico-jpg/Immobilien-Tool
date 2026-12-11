@@ -170,3 +170,14 @@ def test_zugang_pruefen():
     assert gesendet["url"].startswith("https://www.regionalstatistik.de/") and gesendet["headers"]["username"]
     ok, _ = rs.zugang_pruefen("token", post=lambda *a, **k: Antwort({"Code": 15, "Content": "nicht berechtigt"}))
     assert not ok
+
+
+def test_zeilenenden_nur_cr_und_kaputte_csv():
+    """Regression: csv.Error („new-line character …“) rutschte als „Abruf fehlgeschlagen (Error)“ durch."""
+    import pytest
+
+    from realestate import regionalstatistik as rs
+
+    assert rs.reihe_aus_ffcsv("Zeit;ERWP10\r2020;5,1\r2021;5,2", "ERWP10") == {"2020": 5.1, "2021": 5.2}
+    with pytest.raises(rs.FormatFehler, match="CSV nicht lesbar"):
+        rs.reihe_aus_ffcsv("Zeit;ERWP10\n" + '"' + "x" * 200_000, "ERWP10")

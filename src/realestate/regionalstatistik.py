@@ -11,7 +11,6 @@ Daten: © Statistische Ämter des Bundes und der Länder, Datenlizenz Deutschlan
 from __future__ import annotations
 
 import csv
-import io
 import re
 from collections.abc import Callable
 from datetime import date
@@ -59,7 +58,11 @@ def reihe_aus_ffcsv(text: str, merkmal: str, regionalschluessel: str | None = No
     Spalte für den Merkmalscode und einer Wertspalte. Zeilen mit Untergliederungen (z. B. Geschlecht) werden nur
     genommen, wenn sie eindeutig sind oder als „Insgesamt“ gekennzeichnet; sonst wird nicht geraten.
     """
-    zeilen = list(csv.reader(io.StringIO(text.lstrip("﻿")), delimiter=";"))
+    try:
+        # splitlines: auch Zeilenenden nur mit „\r“ (sonst csv.Error „new-line character seen in unquoted field“)
+        zeilen = list(csv.reader(text.lstrip("﻿").splitlines(), delimiter=";"))
+    except csv.Error as exc:
+        raise FormatFehler(f"CSV nicht lesbar: {exc}") from exc
     if not zeilen or len(zeilen[0]) < 2:
         raise FormatFehler("leere Antwort")
     kopf = [k.strip() for k in zeilen[0]]
