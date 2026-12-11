@@ -2276,7 +2276,17 @@ def mietenstufe_panel(a: marktdaten.Abgleich) -> None:
     if not g.get("bundesland"):
         return
     st.markdown("**Mietniveau laut Wohngeld-Mietenstufe (amtlich)**")
-    m = mietenstufe.ermitteln(g.get("name"), g.get("kreis"), g.get("bundesland"))
+    try:
+        m = mietenstufe.ermitteln(g.get("name"), g.get("kreis"), g.get("bundesland"))
+    except mietenstufe.MietenstufeFehler as exc:
+        st.markdown(
+            design.marke(
+                design.WARNUNG,
+                f"{exc} – Mietenstufe hier nicht verfügbar; in der Anlage zur Wohngeldverordnung nachsehen: "
+                "gesetze-im-internet.de/wogv/anlage.html. Die übrige Analyse ist davon nicht betroffen.",
+            )
+        )
+        return
     if m is None:
         st.caption(
             f"Für „{g.get('name') or '–'}“ nicht eindeutig zuzuordnen"

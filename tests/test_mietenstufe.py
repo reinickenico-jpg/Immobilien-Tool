@@ -65,3 +65,39 @@ def test_nie_raten():
 
 def test_niveau_fuer_alle_stufen_konfiguriert():
     assert sorted(load_defaults()["mietenstufen"]["niveau"]) == [str(i) for i in range(1, 8)]
+
+
+def test_tabelle_im_programmordner_des_windows_programms(tmp_path, monkeypatch):
+    """Regression: Die exe suchte die Tabelle neben der exe statt im Entpack-Ordner (_internal) → Absturz."""
+    import sys
+
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / ms.DATEINAME).write_text('{"laender": {}}', encoding="utf-8")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    ms.tabelle.cache_clear()
+    try:
+        assert ms.datei() == tmp_path / "data" / ms.DATEINAME
+        assert ms.tabelle() == {"laender": {}}
+    finally:
+        ms.tabelle.cache_clear()
+
+
+def test_fehlende_tabelle_verstaendlicher_fehler(tmp_path, monkeypatch):
+    monkeypatch.setattr(ms, "datei", lambda: tmp_path / "fehlt.json")
+    ms.tabelle.cache_clear()
+    try:
+        with pytest.raises(ms.MietenstufeFehler, match="nicht lesbar"):
+            ms.ermitteln("Chemnitz", None, "Sachsen")
+    finally:
+        ms.tabelle.cache_clear()
+
+
+def test_alle_datendateien_im_windows_programm():
+    """Jede Datei in data/, die der Code liest, muss in der PyInstaller-Spec stehen."""
+    from pathlib import Path
+
+    wurzel = Path(__file__).resolve().parents[1]
+    spec = (wurzel / "packaging" / "immobilien_tool.spec").read_text(encoding="utf-8")
+    for datei in (wurzel / "data").glob("*.json"):
+        assert f'"{datei.name}"' in spec, datei.name

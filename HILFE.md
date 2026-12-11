@@ -855,8 +855,17 @@ hat deine eigene Einschätzung Vorrang.
 4. In der Analyse unter *Lage* „Jetzt aktualisieren“ – oder einfach öffnen: Ist der Zugang neu, holt das Tool nur
    die Regionalstatistik nach.
 
-Erscheint „Antwort nicht lesbar“, steht die Kopfzeile der Antwort in der Meldung – bitte melden, dann wird das
-Einlesen angepasst. Weitere Tabellen lassen sich in `config/defaults.json → marktdaten.genesis_tabellen` eintragen
+**Wenn ein Abruf fehlschlägt**, nennt die Meldung den Grund des Anbieters:
+
+| Meldung | Bedeutung | Was tun |
+|---|---|---|
+| HTTP 401: Zugangsdaten nicht erkannt | Benutzername/Passwort oder Token falsch oder abgelaufen | unter *Einstellungen* neu eintragen, „Zugang testen“ |
+| HTTP 403 / 404 | kein Zugriff mit diesem Konto bzw. Tabelle nicht gefunden | bitte melden |
+| HTTP 429 | zu viele Anfragen | etwas später „Jetzt aktualisieren“ |
+| HTTP 5xx: Störung beim Anbieter | regionalstatistik.de hat gerade Probleme | später erneut versuchen |
+| Antwort nicht lesbar | die Antwort hat ein unerwartetes Format; Kopfzeile bzw. Grund steht in der Meldung | bitte melden, dann wird das Einlesen angepasst |
+
+Die übrige Analyse rechnet in jedem Fall weiter. Weitere Tabellen lassen sich in `config/defaults.json → marktdaten.genesis_tabellen` eintragen
 (Code, Wertmerkmal, Ebene). Daten: © Statistische Ämter des Bundes und der Länder, dl-de/by-2-0.
 
 ### Bevölkerungsprognose 2045 des Kreises (aus PDF, Sekundärquelle)

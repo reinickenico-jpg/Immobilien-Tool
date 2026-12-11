@@ -168,3 +168,46 @@ def test_bevoelkerung_diagramm_ohne_historische_schaetzwerte():
     assert md.bevoelkerung_fuer_diagramm([]) == []
     # Trends rechnen weiter mit der vollständigen Reihe
     assert md.trend(reihe, 10) == pytest.approx(1084831 / 1007119 - 1)
+
+
+class _Antwort:
+    def __init__(self, status: int, json_daten: dict | None = None, text: str = "") -> None:
+        self.status_code = status
+        self._json = json_daten
+        self.text = text
+        self.headers = {"content-type": "application/json" if json_daten is not None else "text/csv"}
+
+    def json(self) -> dict:
+        if self._json is None:
+            raise ValueError("kein JSON")
+        return self._json
+
+
+def test_genesis_fehler_mit_status_und_text(monkeypatch):
+    """Regression: Meldung war nur „Abruf fehlgeschlagen (HTTPError)“ – jetzt HTTP-Status, Bedeutung, Anbietertext."""
+    import pytest
+    import requests
+
+    from realestate import marktdaten as md
+
+    antwort = _Antwort(401, {"Code": 15, "Content": "Sie sind nicht berechtigt", "Type": "ERROR"})
+    monkeypatch.setattr(requests, "post", lambda *a, **k: antwort)
+    with pytest.raises(md.DatenquelleFehler) as info:
+        md.genesis_wert(("nutzer", "pw"), "13211-02-05-4", "14511", regionalvariable="KREISE")
+    text = md.netzfehler_text("Regionalstatistik Arbeitslosenquote", info.value)
+    assert "HTTP 401" in text and "Zugangsdaten" in text and "nicht berechtigt" in text
+    monkeypatch.setattr(requests, "post", lambda *a, **k: _Antwort(503, text="<html>"))
+    with pytest.raises(md.DatenquelleFehler, match="HTTP 503: Störung beim Anbieter"):
+        md.genesis_wert("token", "x", "14511")
+    monkeypatch.setattr(requests, "post", lambda *a, **k: _Antwort(200, text="Zeit;WERT\n2020;1"))
+    assert md.genesis_wert("token", "x", "14511")["csv"].startswith("Zeit")
+
+
+def test_netzfehler_text_nennt_http_status():
+    import requests
+
+    from realestate import marktdaten as md
+
+    r = requests.Response()
+    r.status_code = 404
+    assert "HTTP 404" in md.netzfehler_text("X", requests.HTTPError(response=r))
