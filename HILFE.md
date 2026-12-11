@@ -1450,7 +1450,7 @@ regionalstatistik.de.
   | Hamburg | Dienst liefert lagetypische Richtwerte je Normgrundstück statt Zonenwerten – im Portal geoportal-hamburg.de nachsehen |
   | Bayern | BORIS-Bayern ist kostenpflichtig – Auskunft beim örtlichen Gutachterausschuss |
   | Baden-Württemberg | kein landesweiter frei abfragbarer Dienst – Gutachterausschuss der Gemeinde fragen |
-  | Thüringen | Dienst vorhanden (geoproxy.geoportal-th.de), Adresse für diese Umgebung noch nicht freigegeben |
+  | Thüringen | Landesdienst (geoproxy.geoportal-th.de) zeigt die Zonen nur als Karte, Punktabfragen sind gesperrt – Wert im Portal bodenrichtwerte-boris.de nachsehen |
   | Hessen, Rheinland-Pfalz, Saarland, Bremen, Schleswig-Holstein, Mecklenburg-Vorpommern, Sachsen-Anhalt | noch nicht geprüft – Wert im Portal bodenrichtwerte-boris.de nachsehen |
 
   - Manche Länder (NRW, Niedersachsen, Brandenburg) liefern Entwicklungs- und Beitragszustand nur als Schlüssel der
