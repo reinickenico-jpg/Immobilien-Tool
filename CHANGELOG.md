@@ -15,6 +15,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - `docs/ANFORDERUNGSABGLEICH.md`: Abgleich des Tools mit dem Anforderungskatalog (vorhanden, teilweise, fehlt) und
   Reihenfolge der nächsten Pull Requests.
 
+## [0.17.0] – 2026-12-11
+
 ### Neu
 - **Hochwasser** im Bereich *Lage* (Live-Abgleich): Liegt der Objektpunkt in einem festgesetzten oder
   überschwemmungsgefährdeten Gebiet? Amtliche Punktabfrage beim Kartendienst des Landes (bisher Sachsen, LfULG,
