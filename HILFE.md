@@ -188,31 +188,42 @@ Rechtsparameter vor Nutzung prüfen.
 
 ## Die Seiten
 
-Die Navigation links ist in fünf Bereiche gegliedert. Jede Seite hat eine eigene Adresse (z. B.
-`localhost:8501/analyse`), die du als Lesezeichen speichern kannst. Unter der Navigation siehst du immer das
-**aktuelle Objekt** (Name, Preis, Ort, Speichern-Knopf), **fällige Aufgaben** (außer im Dashboard, dort stehen sie
-oben) und **neue Preis-Meldungen** als Link direkt zur passenden Seite. Ist kein Objekt geladen, bieten *Analyse* und
-*Entscheidung* eine Auswahl der gespeicherten Objekte mit **Öffnen** an.
+Die Navigation links hat **acht Bereiche**: Dashboard, Meine Immobilien, Neue Analyse, Immobilienvergleich,
+Standortanalyse, Finanzierung, Berichte und Einstellungen. Hat ein Bereich mehrere Seiten, wechselst du oben auf der
+Seite mit dem **Umschalter** zwischen ihnen (z. B. *Einstellungen | Hilfe*). Jede Seite hat weiter ihre eigene
+Adresse (z. B. `localhost:8501/analyse`); alte Lesezeichen öffnen den passenden Bereich mit der richtigen Seite.
+Unter der Navigation siehst du immer das **aktuelle Objekt** (Name, Preis, Ort, Speichern-Knopf), **fällige
+Aufgaben** (außer im Dashboard, dort stehen sie oben) und **neue Preis-Meldungen** als Link direkt zur passenden
+Seite. Ist kein Objekt geladen, bieten *Analyse* und *Entscheidung* eine Auswahl der gespeicherten Objekte mit
+**Öffnen** an.
 
 | Bereich | Seite | Wofür |
 |---|---|---|
-| Übersicht | Dashboard | Anlage-Cockpit: Kennzahlen, heute fällige Aufgaben, Fristen, fehlende Unterlagen, Objektkarten mit Filtern und Favoriten; darunter Auswertung gespeicherter Analysen |
-| Akquisition | Objekt erfassen | Link & Dateien (einzeln oder gemischt), Text einfügen, KI über claude.ai, Laden & Neu, Formular |
-| Akquisition | Objektakte | Alles zu einem Objekt: Kaufprozess mit Verantwortlichen und Fristen, Aufgaben, Kontakte, Notizen, Unterlagen, Preisverlauf |
-| Akquisition | Prozess & Aufgaben | Pipeline (Phasen), Aufgaben, Suchprofil & Schnellcheck, Preisüberwachung, Besichtigungsprotokoll |
-| Akquisition | Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
-| Akquisition | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
-| Analyse | Investmentrechner | Schnellrechnung mit offenen Formeln, Szenarien (optimistisch/Basis/vorsichtig, anpassbar, mit Langfristvergleich), Stresstest, maximaler Kaufpreis |
-| Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Maßnahmenplan, Marktwert, Diagramme, Live-Regler, Export |
-| Analyse | Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
-| Analyse | Vergleich | Bis zu 4 Objekte nebeneinander auf gleicher Rechenbasis, gewichtete Bewertung, Datenlage belegt/geschätzt/fehlt |
-| Analyse | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
-| Portfolio | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Kaufwirkung, Fristen nach dem Kauf |
-| Portfolio | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung (mit Stichtag, Kommentar, verpfändet), Investitionsübersicht für die Bank, Bankangebote vergleichen |
-| Verwaltung | Einstellungen | Steuerprofil, Ampel-Grenzwerte, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Fokus-Modus (Seiten ausblenden), Beispieldaten, externe Anbindungen, Sicherung und Wiederherstellung, Neuberechnung |
-| Verwaltung | Hilfe | Diese Anleitung |
+| Dashboard | Dashboard | Anlage-Cockpit: Kennzahlen, heute fällige Aufgaben, Fristen, fehlende Unterlagen, Objektkarten mit Filtern und Favoriten; darunter Auswertung gespeicherter Analysen |
+| Meine Immobilien | Objektakte | Alles zu einem Objekt: Kaufprozess mit Verantwortlichen und Fristen, Aufgaben, Kontakte, Notizen, Unterlagen, Preisverlauf |
+| Meine Immobilien | Prozess & Aufgaben | Pipeline (Phasen), Aufgaben, Suchprofil & Schnellcheck, Preisüberwachung, Besichtigungsprotokoll |
+| Meine Immobilien | Portfolio & Bestand | Alle gekauften Objekte und Darlehen zusammen: Cashflow, gemeinsame Steuer, Klumpenrisiken, Kaufwirkung, Fristen nach dem Kauf |
+| Neue Analyse | Objekt erfassen | Link & Dateien (einzeln oder gemischt), Text einfügen, KI über claude.ai, Laden & Neu, Formular |
+| Neue Analyse | Investmentrechner | Schnellrechnung mit offenen Formeln, Szenarien (optimistisch/Basis/vorsichtig, anpassbar, mit Langfristvergleich), Stresstest, maximaler Kaufpreis |
+| Neue Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Maßnahmenplan, Marktwert, Diagramme, Live-Regler (Kaufpreis, Miete, Eigenkapital, Zins …), Export |
+| Immobilienvergleich | Vergleich | Bis zu 4 Objekte nebeneinander auf gleicher Rechenbasis, gewichtete Bewertung, Datenlage belegt/geschätzt/fehlt |
+| Standortanalyse | Lage | Lage des geladenen Objekts: Lagedaten, Karte, Hochwasser, Bodenrichtwert, Mietenstufe, eigene Einschätzung (gleicher Inhalt wie *Analyse → Lage*) |
+| Standortanalyse | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
+| Finanzierung | Finanzierungsplan | Darlehen, Rate, Zinsbindung, Restschuld und Entwicklung über die Jahre (gleicher Inhalt wie *Analyse → Finanzierung*) |
+| Finanzierung | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung (mit Stichtag, Kommentar, verpfändet), Investitionsübersicht für die Bank, Bankangebote vergleichen |
+| Berichte | Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
+| Berichte | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
+| Berichte | Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
+| Einstellungen | Einstellungen | Steuerprofil, Ampel-Grenzwerte, KI-Schlüssel, Live-Abgleich, automatisches Speichern, Parameter-Stand, Fokus-Modus (Seiten ausblenden), Beispieldaten, externe Anbindungen, Sicherung und Wiederherstellung, Neuberechnung |
+| Einstellungen | Hilfe | Diese Anleitung |
 
-**Jede Funktion gibt es nur an einem Ort.** Früher standen einige Bereiche doppelt unter *Prozess & Aufgaben*.
+**Farben:** Dunkelblau ist die Akzentfarbe für Hauptknöpfe, aktive Navigation und Links; Kennzahlen, aufklappbare
+Abschnitte und Formulare liegen auf weißen Karten (im dunklen Modus dunkelblaue Karten). Grün, Gelb, Orange und Rot
+stehen nur für Zustände und immer mit Text oder Symbol. Hell oder dunkel wählst du oben rechts im Menü (⋮):
+*System* (wie dein Rechner), *Light* oder *Dark*.
+
+**Jede Funktion gibt es nur an einem Ort** (Ausnahme: *Lage* und *Finanzierungsplan* zeigen denselben
+Bereich wie in der Analyse, nur ohne Umweg). Früher standen einige Bereiche doppelt unter *Prozess & Aufgaben*.
 Seit dieser Version: *WEG & Sonderumlagen* und *Dokumente* → **Analyse** (Technik & WEG bzw. Dokumente);
 *Kaufpreisangebot* → **Analyse → Entscheidung → Zielpreise & Verhandlung**; *Bankangebote* → **Bankgespräch**;
 *Fristen nach dem Kauf* → **Portfolio & Bestand**; der Direktvergleich im Dashboard → Seite **Vergleich**.
@@ -347,9 +358,12 @@ nichts.
   mit Annahmen: Ein gutes Szenario ist keine Renditezusage. Der Bericht (*Analyse → Export*) enthält die Szenarien
   mit deinen eigenen Werten, dazu Equity und IRR nach 10 Jahren.
 - **Stresstest:** eigene Regler für Mietänderung, Leerstand, einmalige Reparatur und Anschlusszins.
-- **Maximaler Kaufpreis:** gewünschten Cashflow und verfügbares Eigenkapital eingeben – das Tool sucht den höchsten
-  Preis, bei dem der Cashflow genau erreicht wird (Miete, Kosten, Finanzierung unverändert). Deckt das Eigenkapital
-  nicht einmal die Nebenkosten, steht ein Hinweis dabei.
+- **Maximaler Kaufpreis:** verfügbares Eigenkapital und Sollzins eingeben, dann die Kriterien wählen: Mindest-Cashflow
+  (€ je Monat vor Steuern), Mindest-Nettomietrendite (%) und „Eigenkapital deckt die Nebenkosten“. Jedes Kriterium
+  ergibt einen höchsten Preis; der Maximalpreis ist der kleinste davon. Die Tabelle zeigt, welches Kriterium den Preis
+  begrenzt. Ist ein Kriterium bei keinem Preis erreichbar (z. B. die Miete deckt nicht einmal das Hausgeld), steht dort
+  „nicht erreichbar“ und das Tool sagt, dass die Kriterien nicht gleichzeitig erfüllbar sind – es erfindet keinen Preis.
+  Miete, Kosten und Tilgung kommen aus den Eingaben oben.
 
 ## Objektakte und Kaufprozess
 
@@ -417,9 +431,10 @@ Bis zu **4 Objekte** nebeneinander, alle mit denselben aktuellen Annahmen gerech
 ## Fokus-Modus (Seiten ausblenden)
 
 Zu viele Seiten? Unter **Einstellungen → Fokus-Modus** Seiten auswählen, die du gerade nicht brauchst. Sie
-verschwinden aus der Navigation, bleiben aber über Links und Knöpfe anderer Seiten erreichbar – es wird nichts
-gelöscht, und du kannst sie jederzeit wieder einblenden. Dashboard, Einstellungen und Hilfe bleiben immer sichtbar.
-Sind alle Seiten eines Bereichs ausgeblendet, verschwindet auch die Bereichsüberschrift.
+verschwinden aus dem Umschalter ihres Bereichs (bzw. aus der Navigation, wenn der Bereich nur diese Seite hat),
+bleiben aber über Links und Knöpfe anderer Seiten erreichbar – es wird nichts gelöscht, und du kannst sie jederzeit
+wieder einblenden. Dashboard, Einstellungen und Hilfe bleiben immer sichtbar. Sind alle Seiten eines Bereichs
+ausgeblendet, verschwindet der ganze Bereich aus der Navigation.
 
 - **Seitenaufrufe:** Darunter zeigt eine Tabelle, wie oft du welche Seite geöffnet hast (gezählt wird nur der
   Wechsel auf eine Seite, nicht jeder Klick darauf). Der Zähler liegt nur in deiner lokalen Datenbank und verlässt
@@ -1125,6 +1140,18 @@ Was das Tool mit der Antwort macht:
 | Max. Anschlusszins für CF = 0 | Anschlusszins, bei dem der CF vor Steuern nach der Zinsbindung genau 0 ist |
 | Gleiche Rate bis Zins | bis zu diesem Anschlusszins bleibt die bisherige Rate des Hauptdarlehens gleich, wenn du danach mindestens die Anschlusstilgung tilgst |
 | Jeder Prozentpunkt mehr kostet | 1 % der Restschuld nach der Zinsbindung pro Jahr, als Betrag je Monat |
+
+### Info-Symbol ⓘ an Kennzahlen
+
+Fährst du mit der Maus über das Fragezeichen neben einer Kennzahl (am Handy: antippen), erscheint die Erklärung mit
+**Bedeutung**, **Formel**, **berücksichtigten Kosten**, **Einordnung** und **Grenzen**. Die Grenzwerte in der Einordnung
+sind deine Zielwerte aus den Einstellungen. Unter der Tabelle im *Vergleich* stehen dieselben Erklärungen zum Aufklappen.
+Erklärt sind: Gesamtinvestition, Eigenkapitalbedarf, Kreditrate, Bruttomietrendite, Nettomietrendite,
+Kapitalisierungsrate (Cap Rate), Gesamtkapitalrendite, Eigenkapitalrendite (Jahr 1), Cash-on-Cash-Return, Interner
+Zinsfuß (IRR), Kapitalwert (NPV), Eigenkapitalmultiplikator, Cashflow monatlich (nach Finanzierung), Cashflow jährlich
+(nach Finanzierung), Cashflow vor Finanzierung, Cashflow nach Steuern, Operatives Nettoergebnis (NOI),
+Schuldendienstdeckungsgrad (DSCR), Break-even-Miete, Break-even-Kaufpreis, Kaufpreisfaktor, Eigenkapitalquote,
+Amortisationsdauer, Investment-Score.
 
 ### Alle Kennzahlen auf einen Blick (Reiter *Kennzahlen*)
 

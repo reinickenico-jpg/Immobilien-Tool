@@ -43,7 +43,7 @@ def beispiele_speichern() -> int:
 
 
 def seiten_rundgang(browser, out: Path) -> list[str]:  # noqa: ANN001
-    """Alle Seiten per Klick in der Navigation (Session-State bleibt erhalten); keine Seite versteckt."""
+    """Alle Bereiche per Klick in der Navigation, ihre Seiten über den Umschalter (Session-State bleibt erhalten)."""
     sys.path.insert(0, str(ROOT / "src"))
     from realestate import design
 
@@ -53,14 +53,18 @@ def seiten_rundgang(browser, out: Path) -> list[str]:  # noqa: ANN001
     nav = page.locator('[data-testid="stSidebarNav"]')
     nav.wait_for(timeout=60000)
     links = nav.locator("a")
-    if links.count() != len(design.seiten()):
-        fehler.append(f"Navigation zeigt {links.count()} statt {len(design.seiten())} Seiten")
-    for s in design.seiten():
-        nav.get_by_role("link", name=s.titel, exact=True).click()
+    if links.count() != len(design.BEREICHE):
+        fehler.append(f"Navigation zeigt {links.count()} statt {len(design.BEREICHE)} Bereiche")
+    for bereich, liste in design.NAVIGATION.items():
+        nav.get_by_role("link", name=bereich, exact=True).click()
         page.wait_for_timeout(2500)
-        if page.locator('[data-testid="stException"]').count():
-            fehler.append(f"Seite {s.titel}: Exception")
-        page.screenshot(path=str(out / f"seite-{s.pfad}.png"))
+        for s in liste:
+            if design.mehrseitig(bereich):  # Seite im Umschalter oben wählen
+                page.locator('[data-testid="stButtonGroup"] button').filter(has_text=s.titel).first.click()
+                page.wait_for_timeout(2500)
+            if page.locator('[data-testid="stException"]').count():
+                fehler.append(f"Seite {s.titel}: Exception")
+            page.screenshot(path=str(out / f"seite-{s.pfad}.png"))
     page.close()
     return fehler
 

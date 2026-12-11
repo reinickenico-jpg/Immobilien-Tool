@@ -6,22 +6,6 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
-### Neu
-- **Prüffälle der Qualitätssicherung** als automatisierte Tests: Wohnung mit positiver Rendite, negativer Cashflow,
-  hoher Sanierungsbedarf, Sondertilgung, höherer Anschlusszins, Leerstand, Vergleich, fehlende Standortdaten,
-  Kaufpreisänderung, Prognose mit Verkauf sowie Grenzfälle (Nullwerte, fehlende Angaben, ungültiger Zins).
-- **Bestandsaufnahme Design und Bedienung** in `docs/ANFORDERUNGSABGLEICH.md` mit priorisiertem Umsetzungsplan.
-- **Hochwasser bundesweit** (Modell-Version 1.18.0): Der Live-Abgleich fragt für jeden Ort in Deutschland die
-  Hochwassergefahrenkarten der BfG ab (Fluss und Küste; häufig, HQ100, extrem). HQhäufig/HQ100 gelten als Stufe
-  „hoch“, Extremhochwasser als „mittel“. In Sachsen kommen weiterhin festgesetzte und gefährdete Gebiete dazu.
-  Gespeicherte Abgleiche ohne die neuen Ebenen werden automatisch ergänzt.
-- **Bodenrichtwerte für NRW, Niedersachsen, Berlin und Brandenburg** (zusätzlich zu Sachsen). Für die übrigen
-  Länder steht in der App, warum sie fehlen (z. B. Bayern kostenpflichtig).
-
-### Geändert
-- Ausschlusskriterium heißt jetzt „Überschwemmungsgebiet (festgesetzt oder HQ100)“; Einstufungstexte
-  entsprechend allgemeiner.
-
 ### Behoben
 - **Spekulationsfrist** (Modell-Version 1.18.0): Ein Verkauf am Ende von Jahr 10 liegt genau 10 Jahre nach dem Kauf und
   ist nach § 23 EStG („nicht mehr als zehn Jahre“) noch steuerpflichtig. Bisher galt er als steuerfrei; steuerfrei ist
@@ -32,6 +16,37 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Lesezeichen `/dashboard`** führte zu „Page not found“; es leitet jetzt zur Startseite.
 - Bei Adressen in **Berlin, Hamburg und Bremen** blieb das Bundesland im Live-Abgleich leer (OpenStreetMap liefert
   bei Stadtstaaten nur den ISO-Code). Dadurch fehlten dort Bodenrichtwert und landesbezogene Hinweise.
+
+### Neu
+- **Maximaler Kaufpreis aus mehreren Kriterien** (Investmentrechner): Mindest-Cashflow, Mindest-Nettomietrendite und
+  „Eigenkapital deckt die Nebenkosten“ gleichzeitig, mit eigenem Sollzins. Die Tabelle zeigt je Kriterium den höchsten
+  Preis und welches den Preis begrenzt; sind die Kriterien nicht gleichzeitig erreichbar, sagt das Tool das.
+- **Info-Symbol ⓘ an Kennzahlen** mit Bedeutung, Formel, berücksichtigten Kosten, Einordnung (deine Zielwerte) und
+  Grenzen – im Rechner, in der Analyse und als Erklärung unter dem Vergleich. Alle Texte stehen in `glossar.py`; die
+  Kennzahlen-Tabelle nutzt dieselben Formeln.
+- **Eigenkapital-Regler** im Simulator der Analyse (Seitenleiste) neben Kaufpreis, Miete und Zins.
+- **Prüffälle der Qualitätssicherung** als automatisierte Tests: Wohnung mit positiver Rendite, negativer Cashflow,
+  hoher Sanierungsbedarf, Sondertilgung, höherer Anschlusszins, Leerstand, Vergleich, fehlende Standortdaten,
+  Kaufpreisänderung, Prognose mit Verkauf sowie Grenzfälle (Nullwerte, fehlende Angaben, ungültiger Zins).
+- **Bestandsaufnahme Design und Bedienung** in `docs/ANFORDERUNGSABGLEICH.md` mit priorisiertem Umsetzungsplan.
+- **Seiten „Lage“ und „Finanzierungsplan“** direkt in der Navigation (Standortanalyse bzw. Finanzierung), mit
+  derselben Rechnung wie die gleichnamigen Bereiche der Analyse.
+- **Hochwasser bundesweit** (Modell-Version 1.18.0): Der Live-Abgleich fragt für jeden Ort in Deutschland die
+  Hochwassergefahrenkarten der BfG ab (Fluss und Küste; häufig, HQ100, extrem). HQhäufig/HQ100 gelten als Stufe
+  „hoch“, Extremhochwasser als „mittel“. In Sachsen kommen weiterhin festgesetzte und gefährdete Gebiete dazu.
+  Gespeicherte Abgleiche ohne die neuen Ebenen werden automatisch ergänzt.
+- **Bodenrichtwerte für NRW, Niedersachsen, Berlin und Brandenburg** (zusätzlich zu Sachsen). Für die übrigen
+  Länder steht in der App, warum sie fehlen (z. B. Bayern kostenpflichtig).
+
+### Geändert
+- **Navigation in acht Bereichen** statt fünf: Dashboard, Meine Immobilien, Neue Analyse, Immobilienvergleich,
+  Standortanalyse, Finanzierung, Berichte, Einstellungen. Seiten eines Bereichs wechselst du oben über einen
+  Umschalter. Alte Adressen und Lesezeichen (z. B. `/hilfe`, `/akte`) öffnen den passenden Bereich mit der Seite;
+  der Fokus-Modus blendet Seiten im Umschalter aus.
+- **Farbschema** in Dunkelblau (hell und dunkel, Kontrast ≥ 4,5:1 geprüft); Kennzahlen, aufklappbare Abschnitte und
+  Formulare als Karten mit leichtem Schatten.
+- Ausschlusskriterium heißt jetzt „Überschwemmungsgebiet (festgesetzt oder HQ100)“; Einstufungstexte
+  entsprechend allgemeiner.
 
 ## [0.18.0] – 2026-12-11
 

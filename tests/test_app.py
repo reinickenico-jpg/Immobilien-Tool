@@ -222,7 +222,7 @@ def test_lesezeichen_dashboard_fuehrt_zur_startseite(tmp_path, monkeypatch):
     original = st.navigation
 
     def mitschneiden(pages, **kw):  # noqa: ANN001, ANN003, ANN202
-        gesehen[:] = [s for liste in pages.values() for s in liste]
+        gesehen[:] = list(pages)
         return original(pages, **kw)
 
     monkeypatch.setattr(st, "navigation", mitschneiden)
@@ -236,3 +236,39 @@ def test_lesezeichen_dashboard_fuehrt_zur_startseite(tmp_path, monkeypatch):
     assert len(alias) == 1 and alias[0].visibility == "hidden"
     seite_oeffnen(at, design.STARTSEITE)  # Weiterleitung läuft ohne Fehler
     assert not at.exception
+
+
+def test_alte_seitenpfade_oeffnen_bereich_mit_umschalter(tmp_path, monkeypatch):
+    """Acht Bereiche (PR H): alte Pfade wie „/hilfe“ leiten auf die Bereichsseite um und wählen die Seite vor."""
+    monkeypatch.setattr("realestate.storage.DEFAULT_DB", tmp_path / "ui.sqlite")
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
+    offline_machen(monkeypatch)
+    at = st_testing.AppTest.from_file(APP, default_timeout=120).run()
+    seite_oeffnen(at, "Hilfe")
+    assert not at.exception
+    assert at.session_state["bereich_verwaltung"] == "Hilfe"
+    assert at.session_state["_aktuelle_seite"] == "Hilfe"
+    umschalter = [w for w in at.get("button_group") if w.label == "Einstellungen"]
+    assert umschalter and umschalter[0].value == "Hilfe"
+    seite_oeffnen(at, "Lage")  # Workspace-Bereich als eigene Seite, ohne Objekt: Leerzustand
+    assert not at.exception
+    assert any(t.value == "Lage" for t in at.title)
+
+
+def test_fokus_modus_blendet_seite_im_umschalter_aus(tmp_path, monkeypatch):
+    monkeypatch.setattr("realestate.storage.DEFAULT_DB", tmp_path / "ui.sqlite")
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
+    offline_machen(monkeypatch)
+    from realestate import fokus
+    from realestate.storage import Storage
+
+    fokus.ausblenden_speichern(Storage(tmp_path / "ui.sqlite"), ["Makleranfrage"])
+    at = st_testing.AppTest.from_file(APP, default_timeout=120).run()
+    seite_oeffnen(at, "Entscheidung")
+    assert not at.exception
+    umschalter = [w for w in at.get("button_group") if w.label == "Berichte"][0]
+    optionen = " ".join(umschalter.options)  # Beschriftung „<Symbol> <Titel>“
+    assert "Makleranfrage" not in optionen and "Checklisten" in optionen
+    seite_oeffnen(at, "Makleranfrage")  # per Link weiter erreichbar
+    assert not at.exception
+    assert at.session_state["_aktuelle_seite"] == "Makleranfrage"

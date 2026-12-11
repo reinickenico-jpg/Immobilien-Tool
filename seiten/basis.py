@@ -23,6 +23,7 @@ from realestate import (
     design,
     dokumente,
     finance,
+    glossar,
     hochwasser,
     kalkulation,
     marktdaten,
@@ -175,6 +176,14 @@ def badge(value, key: str, fmt) -> str:
     return fmt(value) if stufe == "grau" else design.zeichen(AMPEL_STATUS[stufe], fmt(value))
 
 
+def info(kennzahl: str, zusatz: str | None = None) -> str | None:
+    """Text für das Info-Symbol (ⓘ) einer Kennzahl: Bedeutung, Formel, Kosten, Einordnung, Grenzen (``glossar``)."""
+    text = glossar.hilfe_text(kennzahl)
+    if zusatz:
+        return f"{zusatz}\n\n{text}" if text else zusatz
+    return text
+
+
 def ampel_label(label: str, value, key: str) -> str:  # noqa: ANN001
     """Kennzahl-Beschriftung mit farbigem Statusicon; der Wert selbst bleibt schlicht."""
     stufe = ampel(value, key)
@@ -185,6 +194,7 @@ SEITEN = [s.titel for s in design.seiten()]  # Reihenfolge und Gruppen: realesta
 
 
 LOGO, LOGO_ICON = ROOT / "assets" / "logo.svg", ROOT / "assets" / "logo_icon.svg"
+LOGO_HELL = ROOT / "assets" / "logo_hell.svg"  # dunkle Schrift für die weiße Seitenleiste im hellen Modus
 
 
 def seitenleiste(ziel=None, seite: str | None = None) -> None:  # noqa: ANN001 – Streamlit-Container

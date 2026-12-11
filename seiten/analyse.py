@@ -82,6 +82,7 @@ from seiten.basis import (
     datenqualitaet_box,
     db,
     dokumente_abschnitt,
+    info,
     kaufpreisangebot_abschnitt,
     kein_objekt,
     knopf,
@@ -99,6 +100,8 @@ from seiten.basis import (
     zensus_laden_knopf,
     zensus_lage,
 )
+
+EK_REGLER_MAX_ANTEIL_KAUFPREIS = 1.3  # Regler bis Kaufpreis plus Nebenkosten und Puffer
 
 AENDERUNG_SPALTEN = {
     "jahr": "Ab Jahr",
@@ -208,6 +211,18 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
                         u.nebenkosten_vorauszahlung *= 1 + miet_delta
         f = a.financing
         with st.expander("Finanzierung", expanded=True):
+            ek_max = max(
+                float(round((p.kaufpreis or 0.0) * EK_REGLER_MAX_ANTEIL_KAUFPREIS, -3)), f.eigenkapital, 1000.0
+            )
+            f.eigenkapital = st.slider(
+                "Eigenkapital €",
+                0.0,
+                ek_max,
+                float(min(f.eigenkapital, ek_max)),
+                1000.0,
+                format="%.0f",
+                help=info("Eigenkapitalbedarf", "Szenario: verändert nur diese Rechnung, nicht die Einstellungen."),
+            )
             f.sollzins = st.slider("Sollzins %", 0.0, 10.0, f.sollzins * 100, 0.05) / 100
             modi = list(TILGUNGSMODI)
             f.tilgungsmodus = st.radio(
@@ -380,16 +395,23 @@ def kpi(col, label: str, value: str, help_: str | None = None) -> None:
     col.metric(label, value, help=help_)
 
 
-def page_analysis() -> None:
+def page_analysis(fest: str | None = None) -> None:
+    """Objekt-Workspace. ``fest``: nur dieser Workspace-Bereich, ohne Bereichsauswahl (Seiten „Lage“ und
+    „Finanzierungsplan“ in der Navigation nutzen dieselbe Rechnung wie die Analyse)."""
+    titel = fest_titel(fest)
     if not ss.prop:
-        kein_objekt("Analyse")
+        kein_objekt(titel)
         return
     prop, ass, miet_delta = assumption_controls(ss.prop, ss.ass)
     A = run(prop, ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, **objekt_kontext(ss.pid))
     f, t, b = A.fin, A.tax, A.fin.betrieb
-    objekt_kopf(prop, A, "Analyse")
-    if miet_delta or (ss.prop.kaufpreis and prop.kaufpreis != ss.prop.kaufpreis):
-        st.info("Szenario aktiv (Regler): Kaufpreis/Miete weichen von den erfassten Daten ab.")
+    objekt_kopf(prop, A, titel)
+    if (
+        miet_delta
+        or (ss.prop.kaufpreis and prop.kaufpreis != ss.prop.kaufpreis)
+        or ass.financing.eigenkapital != ss.ass.financing.eigenkapital
+    ):
+        st.info("Szenario aktiv (Regler): Kaufpreis, Miete oder Eigenkapital weichen von den erfassten Daten ab.")
     st.markdown(f"#### {A.bewertung.fazit}")
 
     c = st.columns(4) + st.columns(4) + st.columns(4)  # 3 × 4 statt 2 × 6: nichts abgeschnitten (Roadmap #23)
@@ -397,30 +419,37 @@ def page_analysis() -> None:
     c[1].metric(
         ampel_label("IST-Bruttorendite", f.bruttorendite, "bruttorendite"),
         pct(f.bruttorendite),
-        help="IST-Kaltmiete × 12 / Kaufpreis",
+        help=info("Bruttomietrendite"),
     )
     kpi(c[2], "IST-Kaltmiete / Monat", eur(f.miete.R), f"Status: {f.miete.status}")
-    c[3].metric("CF vor Steuern / M", eur(f.cf_vor_steuern_monat, 0), help=eur(f.cf_vor_steuern_monat))
+    c[3].metric(
+        "CF vor Steuern / M",
+        eur(f.cf_vor_steuern_monat, 0),
+        help=info("Cashflow monatlich (nach Finanzierung)", eur(f.cf_vor_steuern_monat)),
+    )
     c[4].metric(
         ampel_label("CF nach Steuern / M", t.cf_nach_steuern_monat, "cf_nach_steuern_monat"),
         eur(t.cf_nach_steuern_monat, 0),
-        help=f"{eur(t.cf_nach_steuern_monat)} – vereinfachte Steuerrechnung",
+        help=info("Cashflow nach Steuern", eur(t.cf_nach_steuern_monat)),
     )
     c[5].metric(
-        ampel_label("DSCR vor Rücklagen", f.dscr_vor, "dscr_vor"), num(f.dscr_vor), help="modelliert, keine Bankzusage"
+        ampel_label("DSCR vor Rücklagen", f.dscr_vor, "dscr_vor"),
+        num(f.dscr_vor),
+        help=info("Schuldendienstdeckungsgrad (DSCR)"),
     )
     kpi(c[6], "Erwerbskosten K", eur(f.kosten.gesamt, 0))
     kpi(c[7], "Darlehen L", eur(f.darlehen, 0), f"Finanzierungsquote {pct(f.finanzierungsquote)}")
-    kpi(c[8], "Rate / Monat", eur(f.rate))
-    kpi(c[9], "Faktor", num(f.kaufpreisfaktor, 1))
+    kpi(c[8], "Rate / Monat", eur(f.rate), info("Kreditrate"))
+    kpi(c[9], "Faktor", num(f.kaufpreisfaktor, 1), info("Kaufpreisfaktor"))
     kpi(
         c[10],
         "Break-even-Preis",
         eur(A.strategie["break_even_preis"], 0) if A.strategie["break_even_preis"] else "kein positiver",
+        info("Break-even-Kaufpreis"),
     )
     kpi(c[11], "Wohnfläche", qm(prop.wohnflaeche))
 
-    slot = workspace_slots()
+    slot = workspace_slots(fest)
     if (box := slot.get("Übersicht")) is not None:
         with box:
             bereich_uebersicht(A, f, prop, t)
@@ -1341,9 +1370,15 @@ def hochrechnung_abschnitt(rows: list[dict], wohnflaeche: float | None) -> None:
     )
 
 
-def workspace_slots() -> dict:
-    """Bereichsauswahl des Objekt-Workspace (Roadmap #23); liefert Container je sichtbarem Unterreiter."""
-    bereich = (
+def fest_titel(fest: str | None) -> str:
+    return design.WORKSPACE_SEITEN.get(fest, "Analyse") if fest else "Analyse"
+
+
+def workspace_slots(fest: str | None = None) -> dict:
+    """Bereichsauswahl des Objekt-Workspace (Roadmap #23); liefert Container je sichtbarem Unterreiter.
+
+    Mit ``fest`` ist der Bereich vorgegeben und die Auswahl entfällt."""
+    bereich = fest or (
         st.segmented_control(
             "Bereich",
             list(design.WORKSPACE),
