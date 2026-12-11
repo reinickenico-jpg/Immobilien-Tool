@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.20.1] – 2026-12-11
+
 ### Behoben
 - **Windows-Programm: Absturz bei der Wohngeld-Mietenstufe** („FileNotFoundError … mietenstufen_wogv.json“). Die
   Tabelle wurde neben der exe statt im Programmordner (`_internal`) gesucht. Fehlt sie trotzdem, erscheint ein Hinweis
