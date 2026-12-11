@@ -68,6 +68,8 @@ def test_bundesland_aus_plz_als_annahme():
     assert ex.property.bundesland == "Sachsen"
     assert ex.property.evidence["bundesland"].status.value == "angenommen"
     assert any("aus PLZ 09112" in h for h in ex.hinweise)
+    # Regression: der Hinweis nannte das zuletzt geprüfte Land der Textsuche („Hessen“) statt des PLZ-Ergebnisses
+    assert any(h.startswith("Bundesland Sachsen aus PLZ 09112") for h in ex.hinweise)
 
 
 def test_bundesland_im_text_geht_vor_plz():
