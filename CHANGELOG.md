@@ -16,6 +16,13 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Lesezeichen `/dashboard`** führte zu „Page not found“; es leitet jetzt zur Startseite.
 
 ### Neu
+- **Maximaler Kaufpreis aus mehreren Kriterien** (Investmentrechner): Mindest-Cashflow, Mindest-Nettomietrendite und
+  „Eigenkapital deckt die Nebenkosten“ gleichzeitig, mit eigenem Sollzins. Die Tabelle zeigt je Kriterium den höchsten
+  Preis und welches den Preis begrenzt; sind die Kriterien nicht gleichzeitig erreichbar, sagt das Tool das.
+- **Info-Symbol ⓘ an Kennzahlen** mit Bedeutung, Formel, berücksichtigten Kosten, Einordnung (deine Zielwerte) und
+  Grenzen – im Rechner, in der Analyse und als Erklärung unter dem Vergleich. Alle Texte stehen in `glossar.py`; die
+  Kennzahlen-Tabelle nutzt dieselben Formeln.
+- **Eigenkapital-Regler** im Simulator der Analyse (Seitenleiste) neben Kaufpreis, Miete und Zins.
 - **Prüffälle der Qualitätssicherung** als automatisierte Tests: Wohnung mit positiver Rendite, negativer Cashflow,
   hoher Sanierungsbedarf, Sondertilgung, höherer Anschlusszins, Leerstand, Vergleich, fehlende Standortdaten,
   Kaufpreisänderung, Prognose mit Verkauf sowie Grenzfälle (Nullwerte, fehlende Angaben, ungültiger Zins).

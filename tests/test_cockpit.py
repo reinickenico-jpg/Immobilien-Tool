@@ -115,17 +115,48 @@ def test_max_kaufpreis_erreicht_ziel_cashflow():
     e = eingaben(renovierung=0)
     ass = ck.rechner_annahmen(e, default_assumptions())
     prop = ck.rechner_objekt(e)
-    m = ck.max_kaufpreis(prop, ass, ziel_cf=0, eigenkapital=30_000)
-    assert m.preis is not None
+    m = ck.max_kaufpreis_kriterien(prop, ass, 30_000, ziel_cf=0)
+    assert m.preis is not None and m.erreichbar and m.bindend.startswith("Cashflow")
     a2 = ass.model_copy(deep=True)
     a2.financing.eigenkapital = 30_000
     assert analyze(prop, a2, price=m.preis).cf_vor_steuern_monat == pytest.approx(0, abs=1)
-    mehr_ek = ck.max_kaufpreis(prop, ass, ziel_cf=0, eigenkapital=60_000)
+    assert m.ergebnis.cf_monat == pytest.approx(0, abs=1)
+    mehr_ek = ck.max_kaufpreis_kriterien(prop, ass, 60_000, ziel_cf=0)
     assert mehr_ek.preis > m.preis
-    unmoeglich = ck.max_kaufpreis(prop, ass, ziel_cf=5_000, eigenkapital=0)
-    assert unmoeglich.preis is None and "nicht erreichbar" in unmoeglich.hinweis
-    ohne_miete = ck.max_kaufpreis(ck.rechner_objekt(eingaben(ist_miete=None)), ass, 0, 30_000)
+    unmoeglich = ck.max_kaufpreis_kriterien(prop, ass, 0, ziel_cf=5_000)
+    assert unmoeglich.preis is None and not unmoeglich.erreichbar and "nicht gleichzeitig" in unmoeglich.hinweis
+    ohne_miete = ck.max_kaufpreis_kriterien(ck.rechner_objekt(eingaben(ist_miete=None)), ass, 30_000, ziel_cf=0)
     assert ohne_miete.preis is None and "fehlen" in ohne_miete.hinweis
+
+
+def test_max_kaufpreis_mehrere_kriterien_kleinste_grenze_bindet():
+    e = eingaben(renovierung=0, zins=0.035)
+    ass = ck.rechner_annahmen(e, default_assumptions())
+    prop = ck.rechner_objekt(e)
+    nur_cf = ck.max_kaufpreis_kriterien(prop, ass, 50_000, ziel_cf=0)
+    nur_rendite = ck.max_kaufpreis_kriterien(prop, ass, 50_000, ziel_nettorendite=0.045)
+    beide = ck.max_kaufpreis_kriterien(prop, ass, 50_000, ziel_cf=0, ziel_nettorendite=0.045, ek_deckt_nebenkosten=True)
+    assert beide.preis == pytest.approx(min(nur_cf.preis, nur_rendite.preis))
+    assert len(beide.grenzen) == 3 and beide.bindend.startswith("Nettomietrendite")
+    assert beide.ergebnis.nettorendite == pytest.approx(0.045, abs=1e-4)
+    assert beide.ergebnis.cf_monat >= -1  # Cashflow-Kriterium hält beim Maximalpreis
+    nk = ck.max_kaufpreis_kriterien(prop, ass, 5_000, ek_deckt_nebenkosten=True)
+    assert nk.ergebnis.nebenkosten == pytest.approx(5_000, abs=1)
+
+
+def test_max_kaufpreis_nicht_gleichzeitig_erreichbar_und_ohne_kriterium():
+    # Miete deckt nicht einmal das Hausgeld: Rendite bei keinem Preis positiv, Cashflow aber auch nicht
+    e = eingaben(renovierung=0, ist_miete=90, eigenkapital=1_000_000)
+    ass = ck.rechner_annahmen(e, default_assumptions())
+    prop = ck.rechner_objekt(e)
+    m = ck.max_kaufpreis_kriterien(prop, ass, 1_000_000, ziel_cf=-500, ziel_nettorendite=0.01)
+    assert not m.erreichbar and m.preis is None
+    assert "Nettomietrendite" in m.hinweis and m.grenzen[1].status == "unerreichbar"
+    e = eingaben(renovierung=0)
+    ass = ck.rechner_annahmen(e, default_assumptions())
+    prop = ck.rechner_objekt(e)
+    leer = ck.max_kaufpreis_kriterien(prop, ass, 30_000)
+    assert leer.preis is None and leer.grenzen == [] and "Kriterium" in leer.hinweis
 
 
 def _karten() -> list[ck.Karte]:

@@ -10,6 +10,7 @@ Grundsätze:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -19,6 +20,7 @@ from pydantic import BaseModel, Field
 from . import design
 from .config import load_defaults
 from .finance import FinanceResult, analyze, annuity_payment, solve_monotone
+from .formatting import eur, pct
 from .models import Assumptions, Property, RentType, Unit
 from .prozess import KAUFPROZESS, phase_normalisieren
 from .tax import tax_analysis
@@ -320,6 +322,20 @@ BESSER_GROESSER = {
     "Nettovermögen Ende Prognose": True,
     "Bewertung (1–5)": True,
     "IRR Eigenkapital": True,
+}
+
+
+# Zeilen der Vergleichstabelle → Kennzahl in ``glossar`` (Erklärung unter der Tabelle)
+VERGLEICH_GLOSSAR = {
+    "Bruttorendite": "Bruttomietrendite",
+    "Faktor": "Kaufpreisfaktor",
+    "Gesamtkapitalbedarf": "Gesamtinvestition",
+    "Rate/M": "Kreditrate",
+    "IRR Eigenkapital": "Interner Zinsfuß (IRR)",
+    "CF vor St./M": "Cashflow monatlich (nach Finanzierung)",
+    "CF nach St./M": "Cashflow nach Steuern",
+    "DSCR": "Schuldendienstdeckungsgrad (DSCR)",
+    "Break-even-Preis": "Break-even-Kaufpreis",
 }
 
 
@@ -626,48 +642,107 @@ def szenarien(prop: Property, ass: Assumptions, specs: dict[str, dict] | None = 
 
 
 @dataclass
-class MaxPreis:
-    preis: float | None
-    gesamtinvestition: float | None
-    darlehen: float | None
-    nebenkosten: float | None
-    ek_deckt_nebenkosten: bool | None
+class PreisGrenze:
+    kriterium: str
+    preis: float | None  # höchster Kaufpreis, bei dem dieses Kriterium noch erfüllt ist
+    status: str  # "grenze" | "unerreichbar" | "immer" | "unbekannt"
     hinweis: str
 
 
-def max_kaufpreis(prop: Property, ass: Assumptions, ziel_cf: float, eigenkapital: float) -> MaxPreis:
-    """Höchster Kaufpreis, bei dem der Cashflow vor Steuern mit dem verfügbaren Eigenkapital ≥ ``ziel_cf`` bleibt."""
-    a = ass.model_copy(deep=True)
-    a.financing.eigenkapital = eigenkapital
+@dataclass
+class MaxPreisKriterien:
+    preis: float | None  # höchster Preis, der alle Kriterien erfüllt
+    bindend: str | None  # Kriterium, das den Preis begrenzt
+    erreichbar: bool
+    grenzen: list[PreisGrenze]
+    hinweis: str
+    ergebnis: Ergebnis | None  # Rechnung beim Maximalpreis
 
-    def fn(preis: float) -> float | None:
-        cf = analyze(prop, a, price=preis).cf_vor_steuern_monat
-        return None if cf is None else cf - ziel_cf
 
+def _preisgrenze(name: str, fn: Callable[[float], float | None], obergrenze: float, fehlt: str) -> PreisGrenze:
+    """Höchster Preis mit ``fn(preis) ≥ 0``; ``fn`` fällt mit dem Preis (höherer Preis = schlechter)."""
     unten = fn(1.0)
     if unten is None:
-        return MaxPreis(None, None, None, None, None, "Miete oder Kosten fehlen – kein Höchstpreis berechenbar.")
-    obergrenze = max(prop.kaufpreis or 100_000.0, 1.0) * 4
+        return PreisGrenze(name, None, "unbekannt", fehlt)
     if unten < 0:
-        return MaxPreis(
-            None, None, None, None, None, "Ziel-Cashflow ist selbst bei sehr niedrigem Preis nicht erreichbar."
-        )
+        return PreisGrenze(name, None, "unerreichbar", "bei keinem Kaufpreis erfüllt")
     oben = fn(obergrenze)
     if oben is not None and oben >= 0:
-        return MaxPreis(None, None, None, None, None, "Ziel-Cashflow wird bei jedem plausiblen Preis erreicht.")
+        return PreisGrenze(name, None, "immer", "bei jedem plausiblen Kaufpreis erfüllt")
     preis = solve_monotone(fn, 1.0, obergrenze)
     if preis is None:
-        return MaxPreis(None, None, None, None, None, "Keine Lösung gefunden.")
-    fin = analyze(prop, a, price=preis)
-    kz = kennzahlen(prop, fin)
-    nk = fin.kosten.nebenkosten
-    deckt = None if nk is None else eigenkapital >= nk
-    hinweis = (
-        ""
-        if deckt is not False
-        else "Das Eigenkapital deckt die Erwerbsnebenkosten nicht – viele Banken verlangen das."
-    )
-    return MaxPreis(preis, kz["gesamtinvestition"], kz["darlehen"], nk, deckt, hinweis)
+        return PreisGrenze(name, None, "unbekannt", "keine Lösung gefunden")
+    return PreisGrenze(name, preis, "grenze", "")
+
+
+def max_kaufpreis_kriterien(
+    prop: Property,
+    ass: Assumptions,
+    eigenkapital: float,
+    ziel_cf: float | None = None,
+    ziel_nettorendite: float | None = None,
+    ek_deckt_nebenkosten: bool = False,
+) -> MaxPreisKriterien:
+    """Höchster Kaufpreis, der alle gewählten Kriterien gleichzeitig erfüllt.
+
+    Jedes Kriterium wird mit steigendem Preis schlechter und liefert daher eine Preisobergrenze; der Maximalpreis ist
+    die kleinste davon. Ist ein Kriterium bei keinem Preis erfüllbar (z. B. Miete zu niedrig für den Ziel-Cashflow),
+    sind die Kriterien nicht gleichzeitig erreichbar – das wird ausgewiesen statt einen Preis zu erfinden."""
+    a = ass.model_copy(deep=True)
+    a.financing.eigenkapital = eigenkapital
+    obergrenze = max(prop.kaufpreis or 100_000.0, 1.0) * 4
+
+    def cf(preis: float) -> float | None:
+        wert = analyze(prop, a, price=preis).cf_vor_steuern_monat
+        return None if wert is None or ziel_cf is None else wert - ziel_cf
+
+    def rendite(preis: float) -> float | None:
+        wert = analyze(prop, a, price=preis).nettorendite_nach_ruecklagen
+        return None if wert is None or ziel_nettorendite is None else wert - ziel_nettorendite
+
+    def nebenkosten(preis: float) -> float | None:
+        nk = analyze(prop, a, price=preis).kosten.nebenkosten
+        return None if nk is None else eigenkapital - nk
+
+    grenzen = []
+    if ziel_cf is not None:
+        grenzen.append(
+            _preisgrenze(f"Cashflow ≥ {eur(ziel_cf, 0)} / Monat", cf, obergrenze, "Miete oder Kosten fehlen")
+        )
+    if ziel_nettorendite is not None:
+        grenzen.append(_preisgrenze(f"Nettomietrendite ≥ {pct(ziel_nettorendite)}", rendite, obergrenze, "Miete fehlt"))
+    if ek_deckt_nebenkosten:
+        grenzen.append(_preisgrenze("Eigenkapital deckt die Nebenkosten", nebenkosten, obergrenze, "Bundesland fehlt"))
+    if not grenzen:
+        return MaxPreisKriterien(None, None, True, [], "Mindestens ein Kriterium wählen.", None)
+    unerreichbar = [g.kriterium for g in grenzen if g.status == "unerreichbar"]
+    if unerreichbar:
+        return MaxPreisKriterien(
+            None,
+            None,
+            False,
+            grenzen,
+            "Die Kriterien sind nicht gleichzeitig erreichbar: " + ", ".join(unerreichbar) + " – bei keinem Preis.",
+            None,
+        )
+    mit_grenze = [g for g in grenzen if g.status == "grenze" and g.preis is not None]
+    unbekannt = [g.kriterium for g in grenzen if g.status == "unbekannt"]
+    if not mit_grenze:
+        text = (
+            "Nicht berechenbar: "
+            + ", ".join(f"{g.kriterium} ({g.hinweis})" for g in grenzen if g.status == "unbekannt")
+            if unbekannt
+            else "Kein Kriterium begrenzt den Preis."
+        )
+        return MaxPreisKriterien(None, None, True, grenzen, text, None)
+    bindend = min(mit_grenze, key=lambda g: g.preis or 0.0)
+    preis = float(bindend.preis or 0.0)
+    p = prop.model_copy(deep=True)
+    p.kaufpreis = preis
+    text = f"Begrenzt durch: {bindend.kriterium}."
+    if unbekannt:
+        text += " Nicht geprüft (Daten fehlen): " + ", ".join(unbekannt) + "."
+    return MaxPreisKriterien(preis, bindend.kriterium, True, grenzen, text, rechnen(p, a, "Maximalpreis"))
 
 
 # ---------------------------------------------------------------------------

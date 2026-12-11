@@ -70,7 +70,7 @@ def test_negativer_cashflow_und_tragbarer_preis_darunter():
     prop, ass = ck.rechner_objekt(e), ck.rechner_annahmen(e, default_assumptions())
     r = ck.rechnen(prop, ass)
     assert r.cf_monat < 0 and r.cf_jahr == pytest.approx(r.cf_monat * 12)
-    m = ck.max_kaufpreis(prop, ass, 0.0, e.eigenkapital)
+    m = ck.max_kaufpreis_kriterien(prop, ass, e.eigenkapital, ziel_cf=0.0)
     assert m.preis is not None and m.preis < e.kaufpreis
     assert ck.rechnen(prop, ass).cf_monat == pytest.approx(r.cf_monat)  # Suche verändert das Objekt nicht
 

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from .config import load_defaults
 from .formatting import eur, num, pct
+from .glossar import erklaerung
 from .verkauf import ExitErgebnis, Verkauf
 
 RENDITE, WIRTSCHAFTLICHKEIT = "Rendite", "Wirtschaftlichkeit"
@@ -65,6 +66,14 @@ def anzeige(k: Kennzahl) -> str:
     if k.einheit == "jahre":
         return f"{k.wert:.0f} Jahre"
     return num(k.wert, 2)
+
+
+def _k(gruppe: str, name: str, wert: float | None, einheit: str, hinweis: str, zusatz: str = "") -> Kennzahl:
+    """Kennzahl mit Formel und Erklärung aus ``glossar`` (eine Stelle für Tabelle, ⓘ und Bericht)."""
+    e = erklaerung(name)
+    if e is None:
+        raise KeyError(f"Kennzahl ohne Erklärung in glossar.py: {name}")
+    return Kennzahl(gruppe, name, wert, einheit, e.formel, e.bedeutung.rstrip(".") + zusatz + ".", hinweis)
 
 
 def cfg() -> dict:
@@ -167,185 +176,50 @@ def uebersicht(a, rows: list[dict], exit_: ExitErgebnis | None) -> list[Kennzahl
 
     R, W = RENDITE, WIRTSCHAFTLICHKEIT
     return [
-        Kennzahl(
-            R,
-            "Bruttomietrendite",
-            f.bruttorendite,
-            "pct",
-            "IST-Jahreskaltmiete ÷ Kaufpreis",
-            "Schneller Marktvergleich ohne Kosten und Finanzierung.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            R,
-            "Nettomietrendite",
-            f.nettorendite_nach_ruecklagen,
-            "pct",
-            "(Miete nach Ausfall − nicht umlagefähige Kosten − Rücklagen) × 12 ÷ Kaufpreis inkl. Nebenkosten",
-            "Was nach allen Eigentümerkosten vom eingesetzten Gesamtpreis übrig bleibt – vor Finanzierung.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            R,
-            "Kapitalisierungsrate (Cap Rate)",
-            _div(noi, f.kosten.kaufpreis),
-            "pct",
-            "NOI ÷ Kaufpreis",
-            "Internationaler Vergleichswert: Reinertrag vor Rücklagen und Finanzierung im Verhältnis zum Preis.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            R,
-            "Gesamtkapitalrendite",
-            _div(cf_vor_fin, invest),
-            "pct",
-            "Cashflow vor Finanzierung ÷ Gesamtkapitalbedarf (Kaufpreis + Nebenkosten + Renovierung + Finanzierungskosten)",
-            "Rendite des gesamten eingesetzten Kapitals, egal ob Eigen- oder Fremdkapital.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            R,
-            "Eigenkapitalrendite (Jahr 1)",
-            ek_rendite,
-            "pct",
-            "(Cashflow nach Steuern + Tilgung) ÷ (Eigenkapital + Reserve)",
-            "Vermögenszuwachs im ersten Jahr auf das eigene Geld – Tilgung ist Vermögen, aber erst beim "
-            "Verkauf realisiert. Ohne Wertsteigerung.",
-            ohne_ek,
-        ),
-        Kennzahl(
-            R,
-            "Cash-on-Cash-Return",
-            f.coc,
-            "pct",
-            "Cashflow vor Steuern × 12 ÷ (Eigenkapital + Reserve)",
-            "Wie viel Bargeld das eigene Geld im ersten Jahr zurückbringt.",
-            ohne_ek,
-        ),
-        Kennzahl(
+        _k(R, "Bruttomietrendite", f.bruttorendite, "pct", ohne_miete),
+        _k(R, "Nettomietrendite", f.nettorendite_nach_ruecklagen, "pct", ohne_miete),
+        _k(R, "Kapitalisierungsrate (Cap Rate)", _div(noi, f.kosten.kaufpreis), "pct", ohne_miete),
+        _k(R, "Gesamtkapitalrendite", _div(cf_vor_fin, invest), "pct", ohne_miete),
+        _k(R, "Eigenkapitalrendite (Jahr 1)", ek_rendite, "pct", ohne_ek),
+        _k(R, "Cash-on-Cash-Return", f.coc, "pct", ohne_ek),
+        _k(
             R,
             "Interner Zinsfuß (IRR)",
             v.irr if v else None,
             "pct",
-            "Zinssatz, bei dem der Kapitalwert aller Zahlungen 0 ist",
-            f"Jährliche Verzinsung des eigenen Geldes über die ganze Haltedauer ({h_txt}, nach Steuern).",
             "" if v and v.irr is not None else (ohne_ek or "nicht berechenbar"),
+            zusatz=f" ({h_txt})",
         ),
-        Kennzahl(
-            R,
-            "Kapitalwert (NPV)",
-            v.npv if v else None,
-            "eur",
-            "Summe der abgezinsten Zahlungen (−EK, Cashflows nach Steuern, Nettoerlös)",
-            f"Positiv = besser als die Alternativanlage zum Diskontsatz ({h_txt}).",
-            "" if v else "keine Prognose",
-        ),
-        Kennzahl(
+        _k(R, "Kapitalwert (NPV)", v.npv if v else None, "eur", "" if v else "keine Prognose", zusatz=f" ({h_txt})"),
+        _k(
             R,
             "Eigenkapitalmultiplikator",
             mult,
             "faktor",
-            "Summe aller Rückflüsse ÷ eingesetzte Mittel",
-            f"Wie oft das eingesetzte Geld zurückkommt ({h_txt}); 2,0 = verdoppelt, ohne Zeitwert.",
             "" if mult is not None else (ohne_ek or "nicht berechenbar"),
+            zusatz=f" ({h_txt})",
         ),
-        Kennzahl(
-            W,
-            "Cashflow monatlich (nach Finanzierung)",
-            f.cf_vor_steuern_monat,
-            "eur_monat",
-            "Miete nach Ausfall − Eigentümerkosten − Rücklagen − Kreditrate",
-            "Was jeden Monat auf dem Konto bleibt oder zugeschossen werden muss – vor Steuern.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            W,
-            "Cashflow jährlich (nach Finanzierung)",
-            cf_nach_fin,
-            "eur",
-            "Cashflow monatlich × 12",
-            "Jahreswert, vor Steuern.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            W,
-            "Cashflow vor Finanzierung",
-            cf_vor_fin,
-            "eur",
-            "NOI − WEG-Zuführung − private Rücklage",
-            "Überschuss der Immobilie ohne Kredit – zeigt, ob das Objekt sich selbst trägt.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            W,
-            "Cashflow nach Steuern",
-            cf_nach_st,
-            "eur",
-            "Cashflow nach Finanzierung − Steuer (+ Erstattung)",
-            "Jahreswert inklusive geschätzter Steuerwirkung (vereinfachte Schätzung, keine Steuerberatung).",
-            ohne_miete,
-        ),
-        Kennzahl(
-            W,
-            "Operatives Nettoergebnis (NOI)",
-            noi,
-            "eur",
-            "Miete nach Ausfall − nicht umlagefähige Kosten (ohne WEG-Zuführung) − Verwaltung − Leerstand",
-            "Reinertrag vor Rücklagen und Finanzierung – Basis für DSCR und Cap Rate.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            W,
-            "Schuldendienstdeckungsgrad (DSCR)",
-            f.dscr_vor,
-            "faktor",
-            "NOI ÷ Kreditrate",
-            "Wie oft der Reinertrag die Rate deckt; Banken wollen meist mindestens 1,2.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            W,
-            "Break-even-Miete",
-            f.break_even_miete,
-            "eur_monat",
-            "(Eigentümerkosten + Rücklagen + Rate) ÷ (1 − Mietausfallquote)",
-            "Miete pro Monat, ab der der Cashflow vor Steuern nicht negativ ist.",
-            "",
-        ),
-        Kennzahl(
+        _k(W, "Cashflow monatlich (nach Finanzierung)", f.cf_vor_steuern_monat, "eur_monat", ohne_miete),
+        _k(W, "Cashflow jährlich (nach Finanzierung)", cf_nach_fin, "eur", ohne_miete),
+        _k(W, "Cashflow vor Finanzierung", cf_vor_fin, "eur", ohne_miete),
+        _k(W, "Cashflow nach Steuern", cf_nach_st, "eur", ohne_miete),
+        _k(W, "Operatives Nettoergebnis (NOI)", noi, "eur", ohne_miete),
+        _k(W, "Schuldendienstdeckungsgrad (DSCR)", f.dscr_vor, "faktor", ohne_miete),
+        _k(W, "Break-even-Miete", f.break_even_miete, "eur_monat", ""),
+        _k(
             W,
             "Break-even-Kaufpreis",
             vr.cf_neutral_vor if vr else None,
             "eur",
-            "Kaufpreis, bei dem der Cashflow vor Steuern genau 0 ist",
-            "Preisobergrenze für ein Objekt, das sich ohne Zuschuss trägt (gleiche Finanzierung).",
             "" if vr and vr.cf_neutral_vor is not None else "nicht berechenbar",
         ),
-        Kennzahl(
-            W,
-            "Kaufpreisfaktor",
-            f.kaufpreisfaktor,
-            "faktor",
-            "Kaufpreis ÷ IST-Jahreskaltmiete",
-            "Wie viele Jahresmieten der Preis kostet – Kehrwert der Bruttomietrendite.",
-            ohne_miete,
-        ),
-        Kennzahl(
-            W,
-            "Eigenkapitalquote",
-            _div(f.eigenkapital, invest),
-            "pct",
-            "Eigenkapital ÷ Gesamtkapitalbedarf",
-            "Anteil des eigenen Geldes am Gesamtkapitalbedarf.",
-            "",
-        ),
-        Kennzahl(
+        _k(W, "Kaufpreisfaktor", f.kaufpreisfaktor, "faktor", ohne_miete),
+        _k(W, "Eigenkapitalquote", _div(f.eigenkapital, invest), "pct", ""),
+        _k(
             W,
             "Amortisationsdauer",
             float(amort) if amort is not None else None,
             "jahre",
-            "Erstes Jahr, in dem die kumulierten Cashflows nach Steuern das eingesetzte Geld decken",
-            "Wann das eigene Geld ohne Verkauf zurück ist.",
             "" if amort is not None else amort_hinweis,
         ),
     ]

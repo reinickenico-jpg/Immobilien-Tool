@@ -12,7 +12,7 @@ from realestate import charts, cockpit, langfrist
 from realestate.config import BUNDESLAENDER, grest_table
 from realestate.formatting import eur, pct
 from realestate.models import Property, UnitType
-from seiten.basis import SEITEN_OBJ, db, ss
+from seiten.basis import SEITEN_OBJ, db, info, ss
 
 R = "rechner_"  # Präfix der Eingabe-Schlüssel
 
@@ -152,23 +152,23 @@ def _e(x: float | None, d: int = 0) -> str:
 
 def ergebnis_kacheln(r: cockpit.Ergebnis) -> None:
     c = st.columns(4)
-    c[0].metric("Gesamtinvestition", _e(r.gesamtinvestition), help="Kaufpreis + Erwerbsnebenkosten + Renovierung")
-    c[1].metric("Eigenkapitalbedarf", _e(r.eigenkapitalbedarf), help="Gesamtinvestition − Darlehen")
+    c[0].metric("Gesamtinvestition", _e(r.gesamtinvestition), help=info("Gesamtinvestition"))
+    c[1].metric("Eigenkapitalbedarf", _e(r.eigenkapitalbedarf), help=info("Eigenkapitalbedarf"))
     c[2].metric(
         "Bruttomietrendite",
         "–" if r.bruttorendite is None else pct(r.bruttorendite),
-        help="Jahreskaltmiete / Kaufpreis",
+        help=info("Bruttomietrendite"),
     )
     c[3].metric(
         "Nettomietrendite",
         "–" if r.nettorendite is None else pct(r.nettorendite),
-        help="(Jahreskaltmiete − Leerstand − Eigentümerkosten inkl. Rücklagen) / Gesamtinvestition",
+        help=info("Nettomietrendite"),
     )
     c = st.columns(4)
     c[0].metric("Darlehen", _e(r.darlehen))
-    c[1].metric("Kreditrate / Monat", _e(r.rate))
-    c[2].metric("Cashflow / Monat", _e(r.cf_monat), help="vor Steuern, nach laufenden Kosten, Rücklage und Kreditrate")
-    c[3].metric("Cashflow / Jahr", _e(r.cf_jahr))
+    c[1].metric("Kreditrate / Monat", _e(r.rate), help=info("Kreditrate"))
+    c[2].metric("Cashflow / Monat", _e(r.cf_monat), help=info("Cashflow monatlich (nach Finanzierung)"))
+    c[3].metric("Cashflow / Jahr", _e(r.cf_jahr), help=info("Cashflow jährlich (nach Finanzierung)"))
 
 
 def cashflow_treppe(r: cockpit.Ergebnis, z: cockpit.Ergebnis | None) -> None:
@@ -399,24 +399,84 @@ def _delta(a: float | None, b: float | None) -> str | None:
 
 
 def maxpreis_tab(prop: Property, ass, e: cockpit.RechnerEingaben) -> None:  # noqa: ANN001
-    c = st.columns(3)
-    ziel = c[0].number_input("Gewünschter Cashflow vor Steuern €/Monat", -2_000.0, 5_000.0, 0.0, 25.0, key=R + "m_cf")
-    ek = c[1].number_input("Verfügbares Eigenkapital €", 0.0, value=float(e.eigenkapital), step=5_000.0, key=R + "m_ek")
-    m = cockpit.max_kaufpreis(prop, ass, ziel, ek)
-    if m.preis is None:
-        c[2].metric("Maximaler Kaufpreis", "–")
-        st.info(m.hinweis)
-        return
-    c[2].metric("Maximaler Kaufpreis", eur(m.preis, 0), _delta(m.preis, e.kaufpreis))
-    st.markdown(
-        f"Bei **{eur(m.preis, 0)}** Kaufpreis: Gesamtinvestition {_e(m.gesamtinvestition)}, Darlehen {_e(m.darlehen)}, "
-        f"Erwerbsnebenkosten {_e(m.nebenkosten)} – Cashflow genau {eur(ziel, 0)} je Monat. Miete, Kosten und "
-        "Finanzierung wie oben; nur der Preis wird gesucht."
+    """Höchster Kaufpreis, der alle gewählten Kriterien gleichzeitig erfüllt (Rechnung: cockpit)."""
+    st.caption(
+        "Miete, Kosten und Tilgung wie oben. Gesucht wird nur der Preis; Nebenkosten und Darlehen wachsen mit ihm."
     )
-    if m.hinweis:
-        st.warning(m.hinweis)
-    if e.kaufpreis and m.preis < e.kaufpreis:
-        st.markdown(f":red[Der Angebotspreis liegt {eur(e.kaufpreis - m.preis, 0)} über dem tragbaren Preis.]")
+    c = st.columns(2)
+    ek = c[0].number_input("Verfügbares Eigenkapital €", 0.0, value=float(e.eigenkapital), step=5_000.0, key=R + "m_ek")
+    zins = (
+        c[1].number_input(
+            "Sollzins %", 0.0, 15.0, float(e.zins * 100), 0.05, format="%.2f", key=R + "m_zins", help="wie oben"
+        )
+        / 100
+    )
+    c = st.columns(3)
+    mit_cf = c[0].checkbox("Mindest-Cashflow", True, key=R + "m_mit_cf")
+    ziel_cf = c[0].number_input(
+        "€ je Monat vor Steuern", -2_000.0, 5_000.0, 0.0, 25.0, key=R + "m_cf", disabled=not mit_cf
+    )
+    mit_rendite = c[1].checkbox(
+        "Mindest-Nettomietrendite", False, key=R + "m_mit_rendite", help=info("Nettomietrendite")
+    )
+    ziel_rendite = c[1].number_input(
+        "Nettomietrendite %", 0.0, 20.0, 4.5, 0.1, format="%.1f", key=R + "m_rendite", disabled=not mit_rendite
+    )
+    nk_deckt = c[2].checkbox(
+        "Eigenkapital deckt die Nebenkosten",
+        False,
+        key=R + "m_nk",
+        help="Viele Banken finanzieren nur den Kaufpreis; Grunderwerbsteuer, Notar und Makler kommen aus Eigenkapital.",
+    )
+    a = ass.model_copy(deep=True)
+    a.financing.sollzins = zins
+    m = cockpit.max_kaufpreis_kriterien(
+        prop,
+        a,
+        ek,
+        ziel_cf if mit_cf else None,
+        ziel_rendite / 100 if mit_rendite else None,
+        nk_deckt,
+    )
+    if m.preis is None:
+        st.metric("Maximaler Kaufpreis", "–")
+        (st.warning if not m.erreichbar else st.info)(m.hinweis)
+    else:
+        k = st.columns(4)
+        k[0].metric("Maximaler Kaufpreis", eur(m.preis, 0), _delta(m.preis, e.kaufpreis))
+        if m.ergebnis is not None:
+            k[1].metric("Gesamtinvestition", _e(m.ergebnis.gesamtinvestition), help=info("Gesamtinvestition"))
+            k[2].metric(
+                "Cashflow / Monat", _e(m.ergebnis.cf_monat), help=info("Cashflow monatlich (nach Finanzierung)")
+            )
+            k[3].metric(
+                "Nettomietrendite",
+                "–" if m.ergebnis.nettorendite is None else pct(m.ergebnis.nettorendite),
+                help=info("Nettomietrendite"),
+            )
+        st.markdown(m.hinweis)
+        if e.kaufpreis and m.preis < e.kaufpreis:
+            st.markdown(f":red[Der Angebotspreis liegt {eur(e.kaufpreis - m.preis, 0)} über dem tragbaren Preis.]")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Kriterium": g.kriterium,
+                    "höchster Preis": eur(g.preis, 0) if g.preis is not None else "–",
+                    "Ergebnis": {
+                        "grenze": "begrenzt" if g.kriterium == m.bindend else "erfüllt",
+                        "unerreichbar": "nicht erreichbar",
+                        "immer": "immer erfüllt",
+                        "unbekannt": "nicht berechenbar",
+                    }[g.status]
+                    + (f" – {g.hinweis}" if g.hinweis else ""),
+                }
+                for g in m.grenzen
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
 
 
 def page_rechner() -> None:
@@ -455,6 +515,7 @@ def page_rechner() -> None:
             None
             if r.steuer_effekt_monat is None
             else f"{r.steuer_effekt_monat:+,.0f} € Steuereffekt".replace(",", "."),
+            help=info("Cashflow nach Steuern"),
         )
         st.caption("Aus AfA, Zinsen und Werbungskosten mit deinem Steuerprofil (Einstellungen). Keine Steuerberatung.")
         if r.steuer_einmalig:

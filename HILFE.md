@@ -203,7 +203,7 @@ oben) und **neue Preis-Meldungen** als Link direkt zur passenden Seite. Ist kein
 | Akquisition | Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
 | Akquisition | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | Analyse | Investmentrechner | Schnellrechnung mit offenen Formeln, Szenarien (optimistisch/Basis/vorsichtig, anpassbar, mit Langfristvergleich), Stresstest, maximaler Kaufpreis |
-| Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Maßnahmenplan, Marktwert, Diagramme, Live-Regler, Export |
+| Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Maßnahmenplan, Marktwert, Diagramme, Live-Regler (Kaufpreis, Miete, Eigenkapital, Zins …), Export |
 | Analyse | Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
 | Analyse | Vergleich | Bis zu 4 Objekte nebeneinander auf gleicher Rechenbasis, gewichtete Bewertung, Datenlage belegt/geschätzt/fehlt |
 | Analyse | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
@@ -347,9 +347,12 @@ nichts.
   mit Annahmen: Ein gutes Szenario ist keine Renditezusage. Der Bericht (*Analyse → Export*) enthält die Szenarien
   mit deinen eigenen Werten, dazu Equity und IRR nach 10 Jahren.
 - **Stresstest:** eigene Regler für Mietänderung, Leerstand, einmalige Reparatur und Anschlusszins.
-- **Maximaler Kaufpreis:** gewünschten Cashflow und verfügbares Eigenkapital eingeben – das Tool sucht den höchsten
-  Preis, bei dem der Cashflow genau erreicht wird (Miete, Kosten, Finanzierung unverändert). Deckt das Eigenkapital
-  nicht einmal die Nebenkosten, steht ein Hinweis dabei.
+- **Maximaler Kaufpreis:** verfügbares Eigenkapital und Sollzins eingeben, dann die Kriterien wählen: Mindest-Cashflow
+  (€ je Monat vor Steuern), Mindest-Nettomietrendite (%) und „Eigenkapital deckt die Nebenkosten“. Jedes Kriterium
+  ergibt einen höchsten Preis; der Maximalpreis ist der kleinste davon. Die Tabelle zeigt, welches Kriterium den Preis
+  begrenzt. Ist ein Kriterium bei keinem Preis erreichbar (z. B. die Miete deckt nicht einmal das Hausgeld), steht dort
+  „nicht erreichbar“ und das Tool sagt, dass die Kriterien nicht gleichzeitig erfüllbar sind – es erfindet keinen Preis.
+  Miete, Kosten und Tilgung kommen aus den Eingaben oben.
 
 ## Objektakte und Kaufprozess
 
@@ -1124,6 +1127,18 @@ Was das Tool mit der Antwort macht:
 | Max. Anschlusszins für CF = 0 | Anschlusszins, bei dem der CF vor Steuern nach der Zinsbindung genau 0 ist |
 | Gleiche Rate bis Zins | bis zu diesem Anschlusszins bleibt die bisherige Rate des Hauptdarlehens gleich, wenn du danach mindestens die Anschlusstilgung tilgst |
 | Jeder Prozentpunkt mehr kostet | 1 % der Restschuld nach der Zinsbindung pro Jahr, als Betrag je Monat |
+
+### Info-Symbol ⓘ an Kennzahlen
+
+Fährst du mit der Maus über das Fragezeichen neben einer Kennzahl (am Handy: antippen), erscheint die Erklärung mit
+**Bedeutung**, **Formel**, **berücksichtigten Kosten**, **Einordnung** und **Grenzen**. Die Grenzwerte in der Einordnung
+sind deine Zielwerte aus den Einstellungen. Unter der Tabelle im *Vergleich* stehen dieselben Erklärungen zum Aufklappen.
+Erklärt sind: Gesamtinvestition, Eigenkapitalbedarf, Kreditrate, Bruttomietrendite, Nettomietrendite,
+Kapitalisierungsrate (Cap Rate), Gesamtkapitalrendite, Eigenkapitalrendite (Jahr 1), Cash-on-Cash-Return, Interner
+Zinsfuß (IRR), Kapitalwert (NPV), Eigenkapitalmultiplikator, Cashflow monatlich (nach Finanzierung), Cashflow jährlich
+(nach Finanzierung), Cashflow vor Finanzierung, Cashflow nach Steuern, Operatives Nettoergebnis (NOI),
+Schuldendienstdeckungsgrad (DSCR), Break-even-Miete, Break-even-Kaufpreis, Kaufpreisfaktor, Eigenkapitalquote,
+Amortisationsdauer, Investment-Score.
 
 ### Alle Kennzahlen auf einen Blick (Reiter *Kennzahlen*)
 
