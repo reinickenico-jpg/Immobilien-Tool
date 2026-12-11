@@ -61,6 +61,8 @@ def fehlende_angaben(p: Property) -> list[Fehlend]:
         out.append(Fehlend("Kaufpreis", "Grundlage aller Kennzahlen", True))
     if not p.bundesland:
         out.append(Fehlend("Bundesland", "bestimmt die Grunderwerbsteuer", True))
+    if not p.provisionsfrei and p.provision_quote is None and p.provision_fest is None:
+        out.append(Fehlend("Provision", "Maklerprovision oder „provisionsfrei“ – sonst keine Gesamtinvestition", True))
     wohnungen = p.wohnungen
     if not wohnungen:
         out.append(Fehlend("Einheiten", "mindestens eine Wohnung anlegen", True))

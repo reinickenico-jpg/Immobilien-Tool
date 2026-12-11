@@ -16,7 +16,7 @@ def test_ausserhalb_bereich_wird_unbekannt_statt_absturz():
 def test_fehlende_angaben_leeres_objekt():
     f = eingabe.fehlende_angaben(Property(units=[Unit(bezeichnung="WE 1")]))
     namen = [x.feld for x in f]
-    assert namen[:2] == ["Kaufpreis", "Bundesland"]
+    assert namen[:3] == ["Kaufpreis", "Bundesland", "Provision"]  # unbekannte Provision ist eine Lücke, nicht 0
     assert "Wohnfläche (WE 1)" in namen and "IST-Miete (WE 1)" in namen
     assert all(x.kritisch for x in f[:4])
 
@@ -25,6 +25,7 @@ def test_vollstaendiges_objekt_ohne_kritische_luecken():
     p = Property(
         kaufpreis=100_000,
         bundesland="Sachsen",
+        provision_quote=0.0357,
         baujahr=1995,
         adresse="Musterstraße 12",
         units=[
@@ -57,3 +58,10 @@ def test_fehlertext_verstaendlich():
     except ValidationError as exc:
         t = eingabe.fehlertext(exc)
     assert t.startswith("Bitte prüfen") and "Einheit 1 → Wohnfläche: bitte eine Zahl eintragen" in t
+
+
+def test_provisionsfrei_oder_fester_betrag_ist_keine_luecke():
+    basis = dict(units=[Unit(bezeichnung="WE 1")])
+    assert "Provision" in [x.feld for x in eingabe.fehlende_angaben(Property(**basis))]
+    for angabe in ({"provisionsfrei": True}, {"provision_fest": 2500.0}, {"provision_quote": 0.0}):
+        assert "Provision" not in [x.feld for x in eingabe.fehlende_angaben(Property(**basis, **angabe))]
