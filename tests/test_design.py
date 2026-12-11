@@ -13,12 +13,27 @@ THEME = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="
 APP = (ROOT / "app.py").read_text(encoding="utf-8")
 
 
-def test_fuenf_bereiche_und_jede_seite_genau_einmal():
-    assert list(design.NAVIGATION) == ["Übersicht", "Akquisition", "Analyse", "Portfolio", "Verwaltung"]
+def test_acht_bereiche_und_jede_seite_genau_einmal():
+    assert list(design.NAVIGATION) == [
+        "Dashboard",
+        "Meine Immobilien",
+        "Neue Analyse",
+        "Immobilienvergleich",
+        "Standortanalyse",
+        "Finanzierung",
+        "Berichte",
+        "Einstellungen",
+    ]
+    assert list(design.BEREICHE) == list(design.NAVIGATION)
     titel = [s.titel for s in design.seiten()]
-    pfade = [s.pfad for s in design.seiten()]
-    assert len(titel) == len(set(titel)) == 15
+    # Bereichsseiten brauchen eigene Pfade; einseitige Bereiche nutzen den Pfad ihrer Seite
+    pfade = [s.pfad for s in design.seiten()] + [b.pfad for n, b in design.BEREICHE.items() if design.mehrseitig(n)]
+    assert len(titel) == len(set(titel)) == 17
     assert len(pfade) == len(set(pfade))
+    assert design.STARTSEITE_INTERN not in pfade
+    assert all(design.BEREICHE[n].icon.startswith(":material/") for n in design.BEREICHE)
+    assert set(design.WORKSPACE_SEITEN) <= set(design.WORKSPACE)
+    assert set(design.WORKSPACE_SEITEN.values()) <= set(titel)
     assert all(re.fullmatch(r"[a-z]+", p) for p in pfade)
     assert all(s.icon.startswith(":material/") for s in design.seiten())
 
@@ -36,7 +51,7 @@ def test_seitenleiste_auf_dem_handy_eingeklappt():
 def test_jede_seite_hat_eine_funktion_in_der_app():
     start = APP.index("SEITEN_FUNKTIONEN = {")
     block = APP[start : APP.index("}", start)]
-    zugeordnet = re.findall(r'"([^"]+)": page_\w+', block)
+    zugeordnet = re.findall(r'"([^"]+)": (?:partial\()?page_\w+', block)
     assert sorted(zugeordnet) == sorted(s.titel for s in design.seiten())
 
 

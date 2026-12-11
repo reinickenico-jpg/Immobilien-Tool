@@ -1,7 +1,8 @@
 """Designsystem der Oberfläche (Roadmap #23) – ohne Streamlit, damit es testbar bleibt.
 
-- **Navigation:** fünf Bereiche (Übersicht, Akquisition, Analyse, Portfolio, Verwaltung). Jede Seite steht genau
-  einmal darin; ``app.py`` ordnet nur noch die Seitenfunktionen zu.
+- **Navigation:** acht Bereiche (Dashboard, Meine Immobilien, Neue Analyse, Immobilienvergleich, Standortanalyse,
+  Finanzierung, Berichte, Einstellungen). Jede Seite steht genau einmal darin; Bereiche mit mehreren Seiten zeigen
+  sie als Umschalter. ``app.py`` ordnet nur noch die Seitenfunktionen zu.
 - **Farben:** Theme in ``.streamlit/config.toml`` (hell und dunkel), Diagrammpalette in ``charts.py``. Hier steht
   nur die Kontrastprüfung, die ``tests/test_design.py`` auf beide Themes anwendet.
 - **CSS:** ein statischer Block je Modus (hell/dunkel: Kartenfarben aus ``KARTE``). Niemals Inseratsdaten
@@ -23,33 +24,62 @@ class Seite:
     kurz: str  # eine Zeile für Hilfe und Tooltips
 
 
+@dataclass(frozen=True)
+class Bereich:
+    """Eintrag der Hauptnavigation. Mehrere Seiten → eigene Bereichsseite mit Umschalter; eine Seite → die Seite."""
+
+    icon: str
+    pfad: str  # URL-Pfad der Bereichsseite (nur bei mehreren Seiten genutzt)
+
+
+# Acht Bereiche (Teil 2 der Anforderungen). Die Reihenfolge ist die der Seitenleiste.
 NAVIGATION: dict[str, list[Seite]] = {
-    "Übersicht": [
+    "Dashboard": [
         Seite("Dashboard", ":material/dashboard:", "dashboard", "Kennzahlen, Objektliste, Filter, Trends"),
     ],
-    "Akquisition": [
-        Seite("Objekt erfassen", ":material/add_home:", "erfassen", "Link, Exposé, Text oder KI einlesen"),
+    "Meine Immobilien": [
         Seite("Objektakte", ":material/folder_open:", "akte", "Kaufprozess, Kontakte, Notizen, Unterlagen, Preise"),
         Seite("Prozess & Aufgaben", ":material/task_alt:", "prozess", "Pipeline, Fristen, Preisüberwachung"),
-        Seite("Makleranfrage", ":material/mail:", "makleranfrage", "Anfrage-Baukasten, nie automatischer Versand"),
-        Seite("Rendite-Preisatlas", ":material/map:", "preisatlas", "Karte und Ranking aus eigenen Daten"),
+        Seite("Portfolio & Bestand", ":material/account_balance_wallet:", "portfolio", "Bestand, Darlehen, Klumpen"),
     ],
-    "Analyse": [
+    "Neue Analyse": [
+        Seite("Objekt erfassen", ":material/add_home:", "erfassen", "Link, Exposé, Text oder KI einlesen"),
         Seite("Investmentrechner", ":material/function:", "rechner", "Schnellrechnung, Szenarien, Maximalpreis"),
         Seite("Analyse", ":material/calculate:", "analyse", "Cashflow, Finanzierung, Steuern, Stresstests"),
-        Seite("Entscheidung", ":material/gavel:", "entscheidung", "Kauf-Freigabe, Memorandum, Komitee"),
+    ],
+    "Immobilienvergleich": [
         Seite("Vergleich", ":material/compare_arrows:", "vergleich", "gespeicherte Objekte nebeneinander"),
+    ],
+    "Standortanalyse": [
+        Seite("Lage", ":material/location_on:", "lage", "Lagedaten, Hochwasser, Bodenrichtwert, Einschätzung"),
+        Seite("Rendite-Preisatlas", ":material/map:", "preisatlas", "Karte und Ranking aus eigenen Daten"),
+    ],
+    "Finanzierung": [
+        Seite("Finanzierungsplan", ":material/account_balance:", "finanzierungsplan", "Darlehen, Raten, Restschuld"),
+        Seite("Bankgespräch", ":material/handshake:", "bank", "Bank-Sicht, Haushalt, Vermögen"),
+    ],
+    "Berichte": [
+        Seite("Entscheidung", ":material/gavel:", "entscheidung", "Kauf-Freigabe, Memorandum, Komitee"),
         Seite("Checklisten", ":material/checklist:", "checklisten", "Unterlagen, Besichtigung, Notar"),
+        Seite("Makleranfrage", ":material/mail:", "makleranfrage", "Anfrage-Baukasten, nie automatischer Versand"),
     ],
-    "Portfolio": [
-        Seite("Portfolio & Bestand", ":material/account_balance_wallet:", "portfolio", "Bestand, Darlehen, Klumpen"),
-        Seite("Bankgespräch", ":material/account_balance:", "bank", "Bank-Sicht, Haushalt, Vermögen"),
-    ],
-    "Verwaltung": [
+    "Einstellungen": [
         Seite("Einstellungen", ":material/settings:", "einstellungen", "Steuerprofil, Ziele, Datensicherung"),
         Seite("Hilfe", ":material/help:", "hilfe", "Bedienungsanleitung"),
     ],
 }
+BEREICHE: dict[str, Bereich] = {
+    "Dashboard": Bereich(":material/dashboard:", "dashboard"),
+    "Meine Immobilien": Bereich(":material/home_work:", "immobilien"),
+    "Neue Analyse": Bereich(":material/add_chart:", "neu"),
+    "Immobilienvergleich": Bereich(":material/compare_arrows:", "vergleich"),
+    "Standortanalyse": Bereich(":material/location_on:", "standort"),
+    "Finanzierung": Bereich(":material/account_balance:", "finanzierung"),
+    "Berichte": Bereich(":material/description:", "berichte"),
+    "Einstellungen": Bereich(":material/settings:", "verwaltung"),
+}
+# Seiten, die genau einen Bereich des Objekt-Workspace zeigen (gleiche Rechnung wie „Analyse“)
+WORKSPACE_SEITEN: dict[str, str] = {"Lage": "Lage", "Finanzierung": "Finanzierungsplan"}
 
 
 STARTSEITE = "Dashboard"  # Standardseite unter „/“; ihr Pfad bleibt als Lesezeichen gültig (Weiterleitung in app.py)
@@ -223,7 +253,7 @@ a:focus-visible, button:focus-visible, [role="tab"]:focus-visible, [role="radio"
     outline: 2px solid currentColor; outline-offset: 2px;
 }
 @media (max-width: 640px) {
-    .block-container {padding: 1.25rem 1rem 3rem;}
+    .block-container {padding: 3.5rem 1rem 3rem;}
     /* lange deutsche Seitentitel („Investmentrechner“) nicht mitten im Wort umbrechen */
     h1 {font-size: 2rem !important; overflow-wrap: normal; word-break: normal;}
     /* Kennzahlen zwei nebeneinander statt vier untereinander (spart den ganzen ersten Bildschirm) */
