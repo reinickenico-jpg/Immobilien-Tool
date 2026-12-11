@@ -2228,9 +2228,12 @@ def bodenrichtwert_panel(a: marktdaten.Abgleich) -> None:
     st.markdown("**Bodenrichtwert (amtlich, BORIS)**")
     if a.bodenrichtwert is None:
         if bodenrichtwert.dienst(bl) is None:
+            grund = bodenrichtwert.nicht_angebunden_grund(bl)
             st.caption(
-                f"Für {bl or 'dieses Bundesland'} noch nicht angebunden (bisher: "
-                f"{', '.join(bodenrichtwert.angebundene_laender())}). Wert von Hand im Portal boris.de nachsehen."
+                f"Für {bl or 'dieses Bundesland'} nicht angebunden"
+                + (f": {grund}." if grund else ".")
+                + f" Angebunden: {', '.join(bodenrichtwert.angebundene_laender())}. "
+                "Wert von Hand im Portal bodenrichtwerte-boris.de nachsehen und unter *Marktwert* eintragen."
             )
         return
     if not a.bodenrichtwert:

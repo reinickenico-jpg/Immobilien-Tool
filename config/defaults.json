@@ -158,7 +158,7 @@
     }
   },
   "bodenrichtwerte": {
-    "_hinweis": "Bodenrichtwert am Objektpunkt aus dem amtlichen BORIS-Dienst des Landes (Punktabfrage, nur Koordinaten werden übertragen). Gesucht wird vom neuesten Jahr rückwärts, weil die Gutachterausschüsse teils nur alle zwei Jahre veröffentlichen. Weitere Länder hier ergänzen.",
+    "_hinweis": "Bodenrichtwert am Objektpunkt aus dem amtlichen BORIS-Dienst des Landes (Punktabfrage, nur Koordinaten werden übertragen). Dienste mit {jahr} in Adresse oder Ebene werden vom neuesten Jahr rückwärts abgefragt, weil die Gutachterausschüsse teils nur alle zwei Jahre veröffentlichen. Je Dienst: Antwortformat (format, info_format), Feldnamen (felder; ohne Angabe die sächsischen), dezimalpunkt für Werte wie „10500.0“. Nicht angebunden: Länder ohne frei abfragbaren Dienst oder mit abweichendem Modell (siehe nicht_angebunden).",
     "jahre_zurueck": 4,
     "zeitlimit_s": 20,
     "dienste": {
@@ -168,7 +168,102 @@
         "quelle": "Gutachterausschüsse Sachsen, BORIS Sachsen (Staatsbetrieb Geobasisinformation und Vermessung Sachsen)",
         "nutzung": "erlaubnis- und gebührenfrei, siehe https://www.boris.sachsen.de/nutzungshinweise-4044.html",
         "geprueft": "2026-12-10"
+      },
+      "Nordrhein-Westfalen": {
+        "url": "https://www.wms.nrw.de/boris/wms_nw_brw",
+        "layer": "17,20",
+        "format": "esri_xml",
+        "info_format": "application/vnd.esri.wms_featureinfo_xml",
+        "felder": {
+          "wert": "BRW",
+          "stichtag": "STAG",
+          "nutzung": "NUTA",
+          "entwicklungszustand": "ENTW",
+          "beitragszustand": "BEIT",
+          "gutachterausschuss": "GABE",
+          "gutachterausschuss_web": "UDOK_URL",
+          "nummer": "BRWZNR",
+          "bemerkungen": "FREI"
+        },
+        "schluessel_kennzeichnen": true,
+        "quelle": "Gutachterausschüsse NRW, BORIS-NRW (Ebenen Wohnbauflächen mehrgeschossig und ein-/zweigeschossig)",
+        "nutzung": "Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), laut Dienstbeschreibung",
+        "geprueft": "2026-12-11"
+      },
+      "Niedersachsen": {
+        "url": "https://opendata.lgln.niedersachsen.de/doorman/noauth/boris_wms",
+        "layer": "Bauland",
+        "format": "gml",
+        "info_format": "text/xml",
+        "felder": {
+          "wert": "bodenrichtwert",
+          "stichtag": "stichtag",
+          "nutzung": "art",
+          "entwicklungszustand": "entwicklungszustand",
+          "beitragszustand": "beitragsAbgabenrechtlicherZustand",
+          "gutachterausschuss": "bezeichnung",
+          "gutachterausschuss_web": null,
+          "nummer": "bodenrichtwertNummer",
+          "bemerkungen": "bodenrichtwertzoneName"
+        },
+        "dezimalpunkt": true,
+        "schluessel_kennzeichnen": true,
+        "quelle": "Gutachterausschüsse für Grundstückswerte Niedersachsen, BORIS-NI (LGLN), © GDI-NI",
+        "nutzung": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), Quellenvermerk „© GDI-NI“, laut Dienstbeschreibung",
+        "geprueft": "2026-12-11"
+      },
+      "Berlin": {
+        "url": "https://gdi.berlin.de/services/wms/brw{jahr}",
+        "layer": "brw{jahr}",
+        "format": "geoserver_text",
+        "info_format": "text/plain",
+        "felder": {
+          "wert": "brw",
+          "stichtag": "stichtag",
+          "nutzung": "nutzung",
+          "entwicklungszustand": null,
+          "beitragszustand": "beitragszustand",
+          "gutachterausschuss": null,
+          "gutachterausschuss_web": "lumnum",
+          "nummer": "brwid",
+          "bemerkungen": null
+        },
+        "dezimalpunkt": true,
+        "gutachterausschuss": "Gutachterausschuss für Grundstückswerte in Berlin",
+        "quelle": "Gutachterausschuss für Grundstückswerte in Berlin, Geoportal Berlin / Bodenrichtwerte",
+        "nutzung": "Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), laut Dienstbeschreibung",
+        "geprueft": "2026-12-11"
+      },
+      "Brandenburg": {
+        "url": "https://isk.geobasis-bb.de/ows/boris_wms",
+        "layer": "bbv_pg_zobau_{jahr}",
+        "format": "gml",
+        "info_format": "text/xml;subtype=gml/3.2.1",
+        "felder": {
+          "wert": "bodenrichtwert",
+          "stichtag": "stichtag",
+          "nutzung": null,
+          "entwicklungszustand": "entwicklungszustand",
+          "beitragszustand": "beitragsrechtlicherZustand",
+          "gutachterausschuss": null,
+          "gutachterausschuss_web": null,
+          "nummer": "bodenrichtwertNummer",
+          "bemerkungen": "bodenrichtwertzoneName"
+        },
+        "dezimalpunkt": true,
+        "schluessel_kennzeichnen": true,
+        "gutachterausschuss": "Gutachterausschüsse für Grundstückswerte im Land Brandenburg",
+        "quelle": "Gutachterausschüsse im Land Brandenburg, BORIS Brandenburg (LGB), © GeoBasis-DE/LGB",
+        "nutzung": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), Quellenvermerk „© GeoBasis-DE/LGB“, laut Dienstbeschreibung",
+        "geprueft": "2026-12-11"
       }
+    },
+    "nicht_angebunden": {
+      "Hamburg": "Dienst liefert lagetypische Richtwerte je Normgrundstück statt Zonenwerten – im Portal geoportal-hamburg.de nachsehen",
+      "Bayern": "BORIS-Bayern ist kostenpflichtig – Auskunft beim örtlichen Gutachterausschuss",
+      "Baden-Württemberg": "kein landesweiter frei abfragbarer Dienst – Gutachterausschuss der Gemeinde fragen",
+      "Thüringen": "Dienst vorhanden (geoproxy.geoportal-th.de), Adresse für diese Umgebung noch nicht freigegeben",
+      "Hessen, Rheinland-Pfalz, Saarland, Bremen, Schleswig-Holstein, Mecklenburg-Vorpommern, Sachsen-Anhalt": "noch nicht geprüft – Wert im Portal bodenrichtwerte-boris.de nachsehen"
     }
   },
   "hochwasser": {
@@ -183,10 +278,22 @@
       "Sachsen": {
         "url": "https://luis.sachsen.de/arcgis/rest/services/wasser/ueg_uegef/MapServer",
         "ebenen": [
-          {"id": 1, "art": "festgesetzt", "titel": "Festgesetztes Überschwemmungsgebiet (§ 76 WHG, § 72 SächsWG)"},
-          {"id": 0, "art": "gefaehrdet", "titel": "Überschwemmungsgefährdetes Gebiet (§ 75 SächsWG)"}
+          {
+            "id": 1,
+            "art": "festgesetzt",
+            "titel": "Festgesetztes Überschwemmungsgebiet (§ 76 WHG, § 72 SächsWG)"
+          },
+          {
+            "id": 0,
+            "art": "gefaehrdet",
+            "titel": "Überschwemmungsgefährdetes Gebiet (§ 75 SächsWG)"
+          }
         ],
-        "felder": {"gewaesser": "GEWAESSER", "name": "NAME", "nummer": "NUMMER"},
+        "felder": {
+          "gewaesser": "GEWAESSER",
+          "name": "NAME",
+          "nummer": "NUMMER"
+        },
         "quelle": "Geodaten Sachsen, Sächsisches Landesamt für Umwelt, Landwirtschaft und Geologie (LfULG), Dienst ueg_uegef",
         "lizenz": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), Quelle „Geodaten Sachsen“",
         "geprueft": "2026-12-10"
@@ -199,11 +306,31 @@
     "schluessel": "BBIM1.M.DE.B.A2C.{bindung}.R.A.2250.EUR.N",
     "gesamt_code": "A",
     "reihen": [
-      {"code": "A", "bezeichnung": "insgesamt", "bis_jahre": null},
-      {"code": "F", "bezeichnung": "variabel oder bis 1 Jahr", "bis_jahre": 1},
-      {"code": "I", "bezeichnung": "über 1 bis 5 Jahre", "bis_jahre": 5},
-      {"code": "O", "bezeichnung": "über 5 bis 10 Jahre", "bis_jahre": 10},
-      {"code": "P", "bezeichnung": "über 10 Jahre", "bis_jahre": null}
+      {
+        "code": "A",
+        "bezeichnung": "insgesamt",
+        "bis_jahre": null
+      },
+      {
+        "code": "F",
+        "bezeichnung": "variabel oder bis 1 Jahr",
+        "bis_jahre": 1
+      },
+      {
+        "code": "I",
+        "bezeichnung": "über 1 bis 5 Jahre",
+        "bis_jahre": 5
+      },
+      {
+        "code": "O",
+        "bezeichnung": "über 5 bis 10 Jahre",
+        "bis_jahre": 10
+      },
+      {
+        "code": "P",
+        "bezeichnung": "über 10 Jahre",
+        "bis_jahre": null
+      }
     ],
     "beobachtungen": 13,
     "cache_tage": 7,
@@ -216,8 +343,16 @@
   },
   "cockpit": {
     "_hinweis": "Anlage-Cockpit: Kennzahlen-Gruppen der Phasen, Pflichtunterlagen, Szenarien, gewichtete Bewertung. Fehlende Werte zählen nie als 0.",
-    "phasen_pruefung": ["Vorauswahl", "Besichtigung", "Prüfung"],
-    "phasen_kauf": ["Angebot", "Finanzierung", "Notartermin"],
+    "phasen_pruefung": [
+      "Vorauswahl",
+      "Besichtigung",
+      "Prüfung"
+    ],
+    "phasen_kauf": [
+      "Angebot",
+      "Finanzierung",
+      "Notartermin"
+    ],
     "verantwortliche": {
       "Neu": "ich",
       "Vorauswahl": "ich",
@@ -229,30 +364,147 @@
       "Gekauft": "ich + Hausverwaltung"
     },
     "unterlagen": {
-      "alle": ["Exposé", "Energieausweis", "Mietvertrag", "Grundbuchauszug"],
-      "wohnungseigentum": ["Teilungserklärung", "WEG-Protokoll", "Wirtschaftsplan", "Jahresabrechnung"]
+      "alle": [
+        "Exposé",
+        "Energieausweis",
+        "Mietvertrag",
+        "Grundbuchauszug"
+      ],
+      "wohnungseigentum": [
+        "Teilungserklärung",
+        "WEG-Protokoll",
+        "Wirtschaftsplan",
+        "Jahresabrechnung"
+      ]
     },
     "duplikat_toleranz": 0.03,
     "szenarien": {
       "_hinweis": "miete_faktor auf IST-Mieten, mietausfall_quote ersetzt den Leerstand, ruecklage_faktor auf die private Rücklage, Zins-Deltas absolut, reparatur_je_qm einmalig zusätzlich zur Renovierung, mietsteigerung_pa/wertsteigerung_pa ersetzen die Prognose-Annahmen (Langfristvergleich). Fehlt ein Feld, gilt die aktuelle Annahme. In der App unter Investmentrechner → Szenarien änderbar (lokal gespeichert).",
-      "optimistisch": {"miete_faktor": 1.05, "mietausfall_quote": 0.01, "ruecklage_faktor": 0.8, "zins_delta": -0.005, "anschlusszins_delta": -0.01, "reparatur_je_qm": 0, "mietsteigerung_pa": 0.02, "wertsteigerung_pa": 0.015},
+      "optimistisch": {
+        "miete_faktor": 1.05,
+        "mietausfall_quote": 0.01,
+        "ruecklage_faktor": 0.8,
+        "zins_delta": -0.005,
+        "anschlusszins_delta": -0.01,
+        "reparatur_je_qm": 0,
+        "mietsteigerung_pa": 0.02,
+        "wertsteigerung_pa": 0.015
+      },
       "Basis": {},
-      "vorsichtig": {"miete_faktor": 0.95, "mietausfall_quote": 0.08, "ruecklage_faktor": 1.5, "zins_delta": 0.005, "anschlusszins_delta": 0.02, "reparatur_je_qm": 50, "mietsteigerung_pa": 0.01, "wertsteigerung_pa": 0.0}
+      "vorsichtig": {
+        "miete_faktor": 0.95,
+        "mietausfall_quote": 0.08,
+        "ruecklage_faktor": 1.5,
+        "zins_delta": 0.005,
+        "anschlusszins_delta": 0.02,
+        "reparatur_je_qm": 50,
+        "mietsteigerung_pa": 0.01,
+        "wertsteigerung_pa": 0.0
+      }
     },
     "bewertung": {
-      "gewichte": {"Wirtschaftlichkeit": 40, "Lage": 25, "Zustand": 15, "Risiken": 20},
-      "stufen": {
-        "bruttorendite": [[0.1, 100], [0.08, 75], [0.06, 50], [0.045, 25]],
-        "cf_monat": [[100, 100], [0, 70], [-100, 40], [-250, 15]],
-        "dscr": [[1.3, 100], [1.15, 75], [1.0, 50], [0.9, 25]]
+      "gewichte": {
+        "Wirtschaftlichkeit": 40,
+        "Lage": 25,
+        "Zustand": 15,
+        "Risiken": 20
       },
-      "zustand": {"gut": 100, "mittel": 60, "renovierungsbedürftig": 25},
-      "energie": {"A+": 100, "A": 100, "B": 90, "C": 80, "D": 65, "E": 50, "F": 35, "G": 20, "H": 10},
+      "stufen": {
+        "bruttorendite": [
+          [
+            0.1,
+            100
+          ],
+          [
+            0.08,
+            75
+          ],
+          [
+            0.06,
+            50
+          ],
+          [
+            0.045,
+            25
+          ]
+        ],
+        "cf_monat": [
+          [
+            100,
+            100
+          ],
+          [
+            0,
+            70
+          ],
+          [
+            -100,
+            40
+          ],
+          [
+            -250,
+            15
+          ]
+        ],
+        "dscr": [
+          [
+            1.3,
+            100
+          ],
+          [
+            1.15,
+            75
+          ],
+          [
+            1.0,
+            50
+          ],
+          [
+            0.9,
+            25
+          ]
+        ]
+      },
+      "zustand": {
+        "gut": 100,
+        "mittel": 60,
+        "renovierungsbedürftig": 25
+      },
+      "energie": {
+        "A+": 100,
+        "A": 100,
+        "B": 90,
+        "C": 80,
+        "D": 65,
+        "E": 50,
+        "F": 35,
+        "G": 20,
+        "H": 10
+      },
       "_risiko_hinweis": "Risiken = Durchschnitt der Punktwerte aus Stärken & Risiken; Rendite/Finanzierung zählt nicht (steckt in der Wirtschaftlichkeit).",
-      "risiko_werte": {"gut": 100, "neutral": 60, "schlecht": 0},
-      "risiko_ohne_kategorien": ["Rendite & Finanzierung"],
+      "risiko_werte": {
+        "gut": 100,
+        "neutral": 60,
+        "schlecht": 0
+      },
+      "risiko_ohne_kategorien": [
+        "Rendite & Finanzierung"
+      ],
       "_stufen_hinweis": "Anzeige als Stufe statt Punktzahl: ab Untergrenze (Punkte 0–100). knapp_abstand = Abstand in Punkten, ab dem zwei Objekte als gleichauf gelten; empfindlichkeit_schritt = Gewichtsverschiebung für den Stabilitätstest.",
-      "stufen_anzeige": [[70, "gut"], [40, "mittel"], [0, "schwach"]],
+      "stufen_anzeige": [
+        [
+          70,
+          "gut"
+        ],
+        [
+          40,
+          "mittel"
+        ],
+        [
+          0,
+          "schwach"
+        ]
+      ],
       "knapp_abstand": 5,
       "empfindlichkeit_schritt": 10
     }
@@ -261,8 +513,15 @@
     "_hinweis": "Bandbreiten je offener Angabe, mit denen der Rechenkern die Wirkung einer Klärung zeigt (keine neuen Formeln). provision_max inkl. USt; hausgeld_je_we nicht umlagefähig €/Monat; baujahr_varianten decken die AfA-Sätze ab.",
     "provision_max": 0.0714,
     "miete_band": 0.1,
-    "hausgeld_je_we": [40, 150],
-    "baujahr_varianten": [1920, 2000, 2024],
+    "hausgeld_je_we": [
+      40,
+      150
+    ],
+    "baujahr_varianten": [
+      1920,
+      2000,
+      2024
+    ],
     "mindestwirkung_monat": 5
   },
   "zensus": {
@@ -480,10 +739,10 @@
   "sensitivitaet": {
     "_hinweis": "Je Annahme eine ungünstige und eine günstige Abweichung vom Ausgangswert; das Tool sortiert nach der Wirkung auf den Cashflow nach Steuern.",
     "sollzins_prozentpunkte": 0.01,
-    "miete_anteil": 0.10,
+    "miete_anteil": 0.1,
     "mietausfall_prozentpunkte": 0.02,
-    "hausgeld_anteil": 0.20,
-    "kaufpreis_anteil": 0.10
+    "hausgeld_anteil": 0.2,
+    "kaufpreis_anteil": 0.1
   },
   "montecarlo": {
     "_hinweis": "Roadmap #14. Mittelwerte = Annahmen der Analyse; hier nur Streuung (Standardabweichung p. a.), Grenzen, Sonderumlagen und Ladung auf den Marktfaktor (+ = steigt in schlechten Jahren). Faustwerte, editierbar.",
@@ -567,17 +826,44 @@
     },
     "schwellen": {
       "neubauquote": [
-        [0.3, 1.0],
-        [0.5, 0.7],
-        [0.8, 0.4],
-        [1.2, 0.2]
+        [
+          0.3,
+          1.0
+        ],
+        [
+          0.5,
+          0.7
+        ],
+        [
+          0.8,
+          0.4
+        ],
+        [
+          1.2,
+          0.2
+        ]
       ],
       "mietniveau": [
-        [1.1, 1.0],
-        [1.0, 0.8],
-        [0.92, 0.6],
-        [0.85, 0.4],
-        [0.75, 0.2]
+        [
+          1.1,
+          1.0
+        ],
+        [
+          1.0,
+          0.8
+        ],
+        [
+          0.92,
+          0.6
+        ],
+        [
+          0.85,
+          0.4
+        ],
+        [
+          0.75,
+          0.2
+        ]
       ],
       "bevoelkerung_5j": [
         [
@@ -728,7 +1014,11 @@
   "massnahmen": {
     "_hinweis": "Maßnahmenplan (Analyse → Sanierung → Maßnahmenplan): Kostenpuffer auf jede Kostenschätzung (Unvorhergesehenes, Preissteigerung bis zur Vergabe); Kosten steigen außerdem mit prognose.kostensteigerung_pa bis zum Maßnahmenjahr. Sofort abziehbarer Erhaltungsaufwand in den ersten 3 Jahren über 15 % der Gebäude-AK (netto) wird nach § 6 Abs. 1 Nr. 1a EStG als Herstellungskosten über die AfA gerechnet.",
     "kostenpuffer_quote": 0.15,
-    "prioritaeten": ["hoch", "mittel", "niedrig"],
+    "prioritaeten": [
+      "hoch",
+      "mittel",
+      "niedrig"
+    ],
     "anschaffungsnah_jahre": 3,
     "modernisierungsumlage_quote": 0.08,
     "_umlage_hinweis": "§ 559 BGB: Modernisierungsumlage höchstens 8 % der Kosten pro Jahr (zusätzlich Kappung 3 €/m² in 6 Jahren, 2 €/m² bei Miete unter 7 €/m²). Mehr Mietsteigerung nur mit Mieterhöhung nach § 558 BGB oder Neuvermietung – das Tool warnt."
@@ -736,7 +1026,13 @@
   "kennzahlen": {
     "_hinweis": "Kennzahlen-Übersicht (Analyse → Übersicht → Kennzahlen): IRR, Kapitalwert und Eigenkapitalmultiplikator für einen Verkauf nach horizont_jahre (sonst letztes Prognosejahr); Meilensteine = Stand nach diesen Jahren, soweit die Prognose reicht.",
     "horizont_jahre": 10,
-    "meilensteine_jahre": [5, 10, 15, 20, 30]
+    "meilensteine_jahre": [
+      5,
+      10,
+      15,
+      20,
+      30
+    ]
   },
   "exit": {
     "_hinweis": "Roadmap #19. Verkaufskosten (Makler, Notar, Löschung), Spekulationsfrist § 23 EStG, Vorfälligkeit vereinfacht (§ 489 BGB: Kündigungsrecht nach 10 Jahren), Diskontsatz für den Kapitalwert, Inflation für reale Werte, ETF-Vergleich. Faustwerte, editierbar.",
