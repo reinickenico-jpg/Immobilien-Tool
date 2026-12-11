@@ -6,10 +6,18 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Bodenrichtwerte in 13 von 16 Ländern:** neu angebunden Hessen, Rheinland-Pfalz (freier Basisdienst),
+  Sachsen-Anhalt, Mecklenburg-Vorpommern und Thüringen, jeweils mit Stichtag, Quelle und Lizenz aus der
+  Dienstbeschreibung. Acker- und Waldzonen werden ausgeblendet (Hessen, Thüringen); Werte mit Einheit („6800 EUR/m²“)
+  werden gelesen, mehrere Werte in einem Text nicht geraten. Neues Antwortformat HTML-Tabelle für Rheinland-Pfalz.
+- Begründung für die übrigen Länder geprüft: Bremen (kein frei abfragbarer Dienst mehr), Saarland (Nutzung nur im
+  Geoportal erlaubt), Schleswig-Holstein (nur mit Vereinbarung); dazu wie bisher Hamburg, Bayern, Baden-Württemberg.
+
 ### Geändert
-- **Bodenrichtwert Thüringen:** Hinweis korrigiert. Der Landesdienst ist erreichbar, erlaubt aber keine Abfrage am
-  Objektpunkt (nur Kartenbild, Rückmeldung „Missing WMS:GetFeatureInfo right“). Thüringen bleibt daher nicht
-  angebunden; der Hinweis verweist auf das Portal bodenrichtwerte-boris.de statt auf eine fehlende Freigabe.
+- **Bodenrichtwert Thüringen:** Der Hinweis „Punktabfragen gesperrt“ aus dem letzten Stand war falsch – gesperrt ist
+  nur der allgemeine Geoproxy-Dienst, der eigene BORIS-Dienst des Landes erlaubt die Abfrage. Thüringen ist jetzt
+  angebunden.
 
 ### Behoben
 - **Einwohner-Diagramm in *Lage*** reichte bei alten Städten vom Jahr 0 bis heute (z. B. Köln), weil Wikidata auch
