@@ -111,6 +111,8 @@
   "parameter_max_alter_tage": 90,
   "marktdaten": {
     "max_alter_tage": 30,
+    "_hinweis_bevoelkerung_diagramm": "Wikidata enthält für alte Städte auch historische Schätzwerte (z. B. Köln ab Jahr 50). Das Diagramm zeigt nur die letzten so vielen Jahre bis zum jüngsten Wert; Trends nutzen ohnehin nur 5 und 10 Jahre.",
+    "bevoelkerung_diagramm_jahre": 30,
     "_hinweis_overpass": "Umfelddaten (OpenStreetMap): Server der Reihe nach, der nächste nur, wenn der vorige nicht antwortet. Öffentliche Instanzen mit Fair-Use – höchstens eine Abfrage je Abgleich.",
     "overpass_server": [
       "https://overpass-api.de/api/interpreter",

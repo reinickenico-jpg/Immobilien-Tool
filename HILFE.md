@@ -1434,7 +1434,9 @@ regionalstatistik.de.
 
 - **Automatisch und kostenlos:** Gemeinde, Bundesland und Gemeindeschlüssel (OpenStreetMap), Einwohner-Zeitreihe
   (Wikidata), Umfeld im Umkreis (OpenStreetMap). Die Daten werden gespeichert und nach 30 Tagen automatisch
-  erneuert; „Jetzt aktualisieren“ holt sie sofort neu.
+  erneuert; „Jetzt aktualisieren“ holt sie sofort neu. Das Einwohner-Diagramm zeigt die letzten 30 Jahre bis zum
+  jüngsten Wert – Wikidata führt für alte Städte auch historische Schätzungen (Köln ab dem Jahr 50), die die
+  Entwicklung sonst zu einer flachen Linie stauchen würden. Die 5- und 10-Jahres-Entwicklung ist davon unberührt.
 - **Bauzinsen (Bundesbank, kostenlos):** Durchschnittliche Effektivzinsen für neue Wohnungsbaukredite je
   Zinsbindung, im Bereich *Finanzierung* neben deinem Sollzins (siehe „Ist mein Zins marktüblich?“). Übertragen
   wird nichts über dich oder das Objekt.
