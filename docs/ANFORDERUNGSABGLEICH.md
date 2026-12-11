@@ -14,10 +14,10 @@ Rechenfunktion für Oberfläche, Bericht und Export, Parameter in `config/defaul
 | Adresse, PLZ, Ort, Bundesland, Koordinaten | vorhanden | `Property`, Live-Abgleich ergänzt Bundesland | – |
 | Baujahr, Wohnfläche, Zimmer, Wohneinheiten | vorhanden | `Property.baujahr`, `Unit.wohnflaeche/zimmer`, Einheitenliste | – |
 | Energieklasse, Energieverbrauch, Heizung | vorhanden | `energieklasse`, `energiekennwert`, `heizung` (Klasse aus Kennwert ableitbar) | – |
-| Letzte Modernisierung | teilweise | Freitext `sanierung`; Bauteile mit Erneuerungsjahr im Sanierungsfahrplan | E |
-| Zustand, Immobilienart | teilweise | in der Objektakte (`Akte.zustand/objektart`), nicht in den Stammdaten | E |
-| Grundstücksfläche | teilweise | nur im Reiter *Marktwert* (Bodenwert) | E |
-| Etage, Gesamtetagen, Aufzug, Balkon/Terrasse/Garten | fehlt | – | E |
+| Letzte Modernisierung | vorhanden | Feld `letzte_modernisierung` (Jahr) plus Freitext und Bauteilregister | E ✓ |
+| Zustand, Immobilienart | vorhanden | bewusst nur in der Objektakte (`Akte.zustand/objektart`), keine zweite Kopie; Hinweis im Formular | E ✓ |
+| Grundstücksfläche | vorhanden | Stammdaten `grundstueck_qm`, Vorgabe für den Bodenwert | E ✓ |
+| Etage, Gesamtetagen, Aufzug, Balkon/Terrasse/Garten | vorhanden | `Unit.etage/aussenflaeche`, `Property.gesamtetagen/aufzug`, Punkte in *Stärken & Risiken* | E ✓ |
 | Vermietet / leer, Stellplätze | vorhanden | je Einheit `vermietet`, Einheitentyp Stellplatz, `stellplaetze` | – |
 | Hausgeld (gesamt, nicht umlagefähig, Zuführung) | vorhanden | je Einheit | – |
 
@@ -47,7 +47,7 @@ Rechenfunktion für Oberfläche, Bericht und Export, Parameter in `config/defaul
 |---|---|---|---|
 | IST-Miete je Einheit, €/m², Stellplätze, Marktmiete getrennt (SOLL) | vorhanden | `ist_miete` vs. `soll_miete`, Mietvergleich | – |
 | Mietsteigerung, Leerstand, Mietausfall | vorhanden | Prognose (jährlich/Stufen), `mietausfall_quote`, Leerstandskosten | – |
-| Sonstige Mieteinnahmen | teilweise | als Einheit „Sonstiges“ möglich, nicht als eigenes Feld | E |
+| Sonstige Mieteinnahmen | vorhanden | als Einheit vom Typ „Sonstiges“ (z. B. Antenne, Werbefläche) – bewusst kein eigenes Feld | E ✓ |
 
 ## 5. Laufende Kosten
 
@@ -119,7 +119,7 @@ Eigenkapitalmultiplikator und Amortisationsdauer. IRR und Kapitalwert gab es nur
 |---|---|---|---|
 | Score 0–100 mit konfigurierbarer Gewichtung | vorhanden | `cockpit.bewertung` (Vergleich), Ausschlusskriterien und Kauf-Freigabe (Entscheidung) | – |
 | Stärken, Risiken, fehlende Informationen, Prüfpunkte | vorhanden | Stärken & Risiken, Datenqualität, Checklisten | – |
-| Schwächen und Chancen ausdrücklich (SWOT) | teilweise | Stärken/Risiken vorhanden, Chancen (z. B. SOLL-Miete) nicht als eigene Liste | E |
+| Schwächen und Chancen ausdrücklich (SWOT) | vorhanden | `swot.py`, Reiter *Stärken & Risiken* und Bericht | E ✓ |
 
 ## 14. Vergleich
 
@@ -138,7 +138,7 @@ Vorhanden: Text, PDF, Link, ZIP/RAR-Ordner, Unterlagenpaket für Claude, Abgleic
 | Anforderung | Status | Wo / Lücke | PR |
 |---|---|---|---|
 | Bericht (Markdown), Memorandum als PDF und Excel, JSON/CSV, Sicherung/Wiederherstellung | vorhanden | `report.py`, `entscheidung.py`, `betrieb.py` | – |
-| Bericht mit Marktwert, Prognose-Meilensteinen, Szenarien, Kennzahlen-Anhang | teilweise | Kennzahlen und Meilensteine seit PR A; Szenarien und SWOT fehlen noch | E |
+| Bericht mit Marktwert, Prognose-Meilensteinen, Szenarien, Kennzahlen-Anhang | vorhanden | Marktwert, Maßnahmenplan, SWOT, Szenarien, Kennzahlen und Meilensteine | E ✓ |
 
 ## Reihenfolge der Pull Requests
 

@@ -30,6 +30,7 @@ from realestate import (
     prozess,
     risiken,
     standort,
+    swot,
     weg,
     wegunterlagen,
     zensus,
@@ -466,12 +467,40 @@ def staerken_risiken_tab(prop: Property, A) -> None:  # noqa: ANN001
                 # Texte stammen teils aus Dokumenten (untrusted): kein HTML
                 st.markdown(design.marke(risiken.ANZEIGE[x.bewertung], x.text))
                 st.caption(f"Quelle: {x.quelle}")
+    swot_abschnitt(prop, A, pts)
     if not funde:
         st.caption(
             "Tipp: WEG-Protokolle, Wirtschaftsplan und Abrechnungen unter „Objekt erfassen → Link & Dateien“ hochladen – "
             "sie werden automatisch auf Sonderumlagen, Sanierungen, Rechtsstreit, Rückstände usw. geprüft."
         )
     st.caption("Faustwerte (Lebensdauer, Rücklage, Hausgeld) in config/defaults.json → risiko. Keine Begutachtung.")
+
+
+def swot_abschnitt(prop: Property, A, pts: list) -> None:  # noqa: ANN001
+    """SWOT aus denselben Punkten (Stärken & Risiken) plus Chancen und Risiken aus Miete, Marktwert und Zins."""
+    s = swot.erstellen(pts, prop, A.fin, ss.ass, (A.projection or {}).get("kennzahlen"), A.marktwert)
+    with st.expander("SWOT-Übersicht (Stärken, Schwächen, Chancen, Risiken)", icon=":material/grid_view:"):
+        spalten = st.columns(4)
+        for spalte, (titel, eintraege) in zip(
+            spalten,
+            [
+                ("Stärken", s.staerken),
+                ("Schwächen", s.schwaechen),
+                ("Chancen", s.chancen),
+                ("Risiken", s.risiken),
+            ],
+            strict=True,
+        ):
+            with spalte:
+                st.markdown(f"**{titel}**")
+                if eintraege:
+                    for e in eintraege:
+                        st.text(f"• {e}")  # Texte teils aus Dokumenten (untrusted): als reiner Text
+                else:
+                    st.caption("keine")
+        if s.offen:
+            st.caption(f"{len(s.offen)} Punkte offen – fehlende Angaben zählen weder als Schwäche noch als Risiko.")
+        st.caption("Zusammenfassung ohne Gewichtung – viele Stärken sind keine Kaufempfehlung.")
 
 
 def objekt_kopf(prop: Property, A, bereich: str) -> None:  # noqa: ANN001

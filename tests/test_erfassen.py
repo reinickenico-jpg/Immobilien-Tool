@@ -110,6 +110,11 @@ def test_einheiten_tabelle_hin_und_zurueck():
     assert zurueck[1].bezeichnung == "Einheit 2"
     assert zurueck[0].mietbeginn == date(2020, 1, 15)
 
+    df.loc[0, "etage"], df.loc[0, "aussenflaeche"] = 3.0, "Balkon"  # Editor liefert Gleitkomma
+    zurueck = df_to_units(df)
+    assert zurueck[0].etage == 3 and isinstance(zurueck[0].etage, int) and zurueck[0].aussenflaeche == "Balkon"
+    assert zurueck[1].etage is None and zurueck[1].aussenflaeche is None
+
 
 def test_leeres_objekt_anlegen_und_formular_uebernehmen(tmp_path, monkeypatch):
     _offline(monkeypatch)

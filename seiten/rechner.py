@@ -232,7 +232,7 @@ def formeln(e: cockpit.RechnerEingaben, r: cockpit.Ergebnis) -> None:
         )
 
 
-SZENARIEN_KEY = "szenarien_eigene"  # lokale Anpassungen (db.kv), Standard: config/defaults.json → cockpit.szenarien
+SZENARIEN_KEY = cockpit.EIGENE_SZENARIEN_KEY  # Standard: config/defaults.json → cockpit.szenarien
 # Anzeige im Editor: Anteile und Zins-Deltas in Prozent(punkten), Faktoren und €/m² unverändert
 _SKALA = {"faktor": 1.0, "quote": 100.0, "delta": 100.0, "euro_qm": 1.0}
 _EINHEIT = {"faktor": "", "quote": " %", "delta": " ± %-Punkte", "euro_qm": ""}

@@ -55,6 +55,12 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 Ist ein Inserat schon gespeichert, wird nie still überschrieben: Lücken werden ergänzt, Widersprüche entscheidest du
 je Feld.
 
+**Stammdaten im Formular** (*Gebäude, Energie und WEG*): neben Baujahr, Heizung und Energie auch **letzte
+Modernisierung** (Jahr), **Geschosse im Haus**, **Aufzug** und **Grundstücksfläche**. Die Grundstücksfläche dient als
+Vorgabe für den Bodenwert unter *Marktwert*; eine Angabe dort hat Vorrang. **Etage** (0 = Erdgeschoss) und
+**Balkon/Terrasse/Garten** stehen je Wohnung in der Einheitentabelle, sichtbar über den Schalter *Alle Spalten der
+Einheitentabelle zeigen*. Zustand und Objektart pflegst du in der **Objektakte**.
+
 ### Objektordner (ZIP/RAR) einlesen – so läuft es
 
 1. Ordner vom Makler (z. B. `Residenz am Park_4-Zimmer.rar`) und gern auch deine eigene Kalkulation (`.xlsx`) unter
@@ -337,7 +343,8 @@ nichts.
   Die Tabelle zeigt nach 5, 10, 15, 20 und 30 Jahren den kumulierten Cashflow nach Steuern, Restschuld, Wert,
   **Equity** (Wert − Restschuld, ohne Verkauf), das **Vermögen bei Verkauf** (Nettoerlös + kumulierter Cashflow −
   Eigenkapital) und den IRR. Die Kurve zeigt das Vermögen bei Verkauf in jedem Jahr. Das sind Modellrechnungen
-  mit Annahmen: Ein gutes Szenario ist keine Renditezusage.
+  mit Annahmen: Ein gutes Szenario ist keine Renditezusage. Der Bericht (*Analyse → Export*) enthält die Szenarien
+  mit deinen eigenen Werten, dazu Equity und IRR nach 10 Jahren.
 - **Stresstest:** eigene Regler für Mietänderung, Leerstand, einmalige Reparatur und Anschlusszins.
 - **Maximaler Kaufpreis:** gewünschten Cashflow und verfügbares Eigenkapital eingeben – das Tool sucht den höchsten
   Preis, bei dem der Cashflow genau erreicht wird (Miete, Kosten, Finanzierung unverändert). Deckt das Eigenkapital
@@ -1203,6 +1210,14 @@ ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
   zu Objekt & Zustand (inkl. Alter und typischer Lebensdauer von Dach, Fassade, Fenstern, Heizung, Leitungen,
   Elektrik, Bädern), Energie, Rücklagen & WEG, Hausgeld, Mieten, Ort, Rendite, Recht und den Dokumentfunden.
   Die Faustwerte (z. B. Rücklage unter 7 € je m² und Jahr = schwach) stehen in `config/defaults.json`.
+  - **Aufzug und Etage:** Ohne Aufzug gilt eine Wohnung ab dem 3. OG als schwerer vermietbar (Schwäche). Ein Aufzug
+    ist eine Stärke, Balkon, Terrasse oder Garten ebenfalls. Fehlt die Angabe, bewertet das Tool nichts.
+- **SWOT-Übersicht** (aufklappbar unter *Stärken & Risiken*, auch im Bericht): Sie ordnet dieselben Punkte in vier
+  Spalten. **Stärken** und **Schwächen** sind gute bzw. schlechte Punkte zum Objekt selbst. **Chancen** sind gute
+  Lage-Punkte, Mietpotenzial bis zur SOLL-Miete, ein Kaufpreis unter dem Marktwertband und Mehrmiete aus dem
+  Maßnahmenplan. **Risiken** sind schlechte Lage-Punkte (z. B. Hochwasser) und ein Cashflow, der nach der Zinsbindung
+  beim angesetzten Anschlusszins negativ wird. Offene Punkte zählen weder als Schwäche noch als Risiko. Die Übersicht
+  gewichtet nichts – viele Stärken sind keine Kaufempfehlung.
 - Gescannte PDFs ohne Text: über **KI über claude.ai** auslesen lassen.
 - **Bilder und Grundrisse** (unter *Analyse → Dokumente*): Vorschau der ersten 12 Bilder des Objekts (JPG, PNG, WebP,
   GIF, BMP). HEIC- und TIFF-Dateien zeigt der Browser nicht an – sie werden nur mit Namen genannt.

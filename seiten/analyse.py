@@ -17,6 +17,7 @@ from realestate import (
     bauzinsen,
     bodenrichtwert,
     charts,
+    cockpit,
     design,
     hochwasser,
     household,
@@ -90,6 +91,7 @@ from seiten.basis import (
     objekt_kopf,
     recherche_key,
     recherche_laden,
+    risiko_punkte,
     save_current,
     ss,
     staerken_risiken_tab,
@@ -1250,7 +1252,9 @@ def bereich_bewertung_und_fazit(A: FullAnalysis) -> None:
 def bereich_export(A: FullAnalysis, ass: Assumptions, prop: Property) -> None:
     """Bereich „Export“ der Analyse."""
     vergleich = [json.loads(r["results_json"])["zusammenfassung"] for r in db.latest_analyses()]
-    md = markdown_report(A, vergleich)
+    md = markdown_report(
+        A, vergleich, risiko_punkte(prop, A), cockpit.szenario_specs(db.kv_get(cockpit.EIGENE_SZENARIEN_KEY, {}) or {})
+    )
     c = st.columns(4)
     c[0].download_button("Report (Markdown)", md, file_name=f"{prop.name}.md", icon=":material/download:")
     c[1].download_button("JSON", json_export(A), file_name=f"{prop.name}.json", icon=":material/download:")
@@ -1929,8 +1933,9 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
         gfl = c[0].number_input(
             "Grundstücksfläche gesamt m²",
             0.0,
-            value=e.grundstueck_qm,
-            help="Laut Grundbuch oder Teilungserklärung. Mit dem MEA aus den WEG-Angaben ergibt sich der Anteil.",
+            value=e.grundstueck_qm if e.grundstueck_qm is not None else prop.grundstueck_qm,
+            help="Laut Grundbuch oder Teilungserklärung (vorbelegt aus den Stammdaten). Mit dem MEA aus den "
+            "WEG-Angaben ergibt sich der Anteil.",
         )
         gst = c[1].number_input("Grundstücksanteil m² (leer = Fläche × MEA)", 0.0, value=e.grundstuecksanteil_qm)
         mm = c[2].number_input("Marktmiete €/m² (leer = IST-Miete)", 0.0, value=e.marktmiete_qm, step=0.1) or None

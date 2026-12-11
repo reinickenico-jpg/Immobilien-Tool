@@ -567,6 +567,9 @@ SZENARIO_FELDER: dict[str, tuple[str, str]] = {
 }
 
 
+EIGENE_SZENARIEN_KEY = "szenarien_eigene"  # lokale Anpassungen im Key-Value-Speicher
+
+
 def szenario_specs(eigene: dict | None = None) -> dict[str, dict]:
     """Szenarien aus der Konfiguration, je Feld überschrieben durch eigene Werte (``None`` = Konfiguration)."""
     basis = {n: dict(v) for n, v in _cfg().get("szenarien", {}).items() if not n.startswith("_")}

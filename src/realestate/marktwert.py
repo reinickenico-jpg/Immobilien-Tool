@@ -372,6 +372,8 @@ def bewerten(
     mea_quote: float | None = None,
 ) -> Marktwert:
     e = eingaben or MarktwertEingaben()
+    if e.grundstueck_qm is None and prop.grundstueck_qm:
+        e = e.model_copy(update={"grundstueck_qm": prop.grundstueck_qm})  # Stammdaten als Vorgabe
     bw = bodenwert(e, mea_quote)
     hinweise = ["Modellrechnung in Anlehnung an die ImmoWertV – kein Verkehrswertgutachten."]
     if e.bodenrichtwert_qm and not e.bodenrichtwert_datum:

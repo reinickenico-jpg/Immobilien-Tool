@@ -75,6 +75,8 @@ class Unit(BaseModel):
     weg_zufuehrung: float | None = None
     leerstand_zusatzkosten: float | None = None  # nicht erstattete BK bei Leerstand (U)
     mea: float | None = None  # Miteigentumsanteil, z. B. 85/1000 -> 85
+    etage: int | None = None  # 0 = Erdgeschoss, -1 = Souterrain
+    aussenflaeche: str | None = None  # "Balkon" | "Terrasse" | "Garten" | "keine"; None = unbekannt
     notiz: str | None = None
 
     @property
@@ -145,6 +147,10 @@ class Property(BaseModel):
     energieklasse: str | None = None
     energiekennwert: float | None = None  # kWh/(m²a)
     stellplaetze: int | None = None
+    letzte_modernisierung: int | None = None  # Jahr der letzten größeren Modernisierung (Details: Freitext sanierung)
+    gesamtetagen: int | None = None  # Geschosse des Hauses ohne Keller
+    aufzug: bool | None = None
+    grundstueck_qm: float | None = None  # Grundstücksfläche gesamt laut Grundbuch/Teilungserklärung
     erbbaurecht: bool | None = None
     denkmal: bool | None = None
     # Städtebaurecht der Gemeinde: Erhaltungs-/Milieuschutzsatzung (§ 172 BauGB), Sanierungsgebiet (§ 142 BauGB)

@@ -52,6 +52,7 @@ class Punkt:
     bewertung: str
     text: str
     quelle: str = "Berechnung"
+    chance: bool = False  # Potenzial statt gesicherter Stärke (z. B. SOLL-Miete) – SWOT ordnet es unter Chancen
 
 
 def _cfg() -> dict:
@@ -216,6 +217,46 @@ def _hochwasser_punkt(roh: dict | None) -> Punkt | None:
     return Punkt("Ort & Lage", SCHLECHT if stufe in hw.RISIKO_STUFEN else NEUTRAL, text, lage.quelle)
 
 
+def ausstattung_punkte(prop: Property, c: dict) -> list[Punkt]:
+    """Aufzug, Etage und Außenflächen. Unbekannte Angaben werden nicht bewertet (fehlt ≠ schlecht)."""
+    out: list[Punkt] = []
+    ab = int(c.get("etage_ohne_aufzug_ab", 3))
+    hoch = [u.bezeichnung for u in prop.wohnungen if u.etage is not None and u.etage >= ab]
+    if prop.aufzug is False and hoch:
+        out.append(
+            Punkt(
+                "Objekt & Zustand",
+                SCHLECHT,
+                f"Kein Aufzug, {', '.join(hoch)} ab dem {ab}. OG – schwerer vermietbar, nicht altersgerecht.",
+                "Objektangaben",
+            )
+        )
+    elif prop.aufzug:
+        out.append(Punkt("Objekt & Zustand", GUT, "Aufzug vorhanden.", "Objektangaben"))
+    mit = [u for u in prop.wohnungen if u.aussenflaeche and u.aussenflaeche != "keine"]
+    ohne = [u for u in prop.wohnungen if u.aussenflaeche == "keine"]
+    if mit:
+        arten = sorted({u.aussenflaeche for u in mit if u.aussenflaeche})
+        out.append(
+            Punkt(
+                "Mieten & Vermietung",
+                GUT,
+                f"Außenfläche ({', '.join(arten)}) bei {len(mit)} Wohnung(en).",
+                "Objektangaben",
+            )
+        )
+    if ohne:
+        out.append(
+            Punkt(
+                "Mieten & Vermietung",
+                NEUTRAL,
+                f"{len(ohne)} Wohnung(en) ohne Balkon, Terrasse oder Garten.",
+                "Objektangaben",
+            )
+        )
+    return out
+
+
 def bewerten(
     prop: Property,
     fin: FinanceResult,
@@ -246,6 +287,7 @@ def bewerten(
     p += komponenten_check(prop.baujahr, prop.sanierung)
     if prop.maengel:
         p.append(Punkt("Objekt & Zustand", SCHLECHT, "Bekannte Mängel: " + "; ".join(prop.maengel), "Objektangaben"))
+    p.extend(ausstattung_punkte(prop, c))
     if prop.renovierung_sofort:
         p.append(
             Punkt(
@@ -468,6 +510,7 @@ def bewerten(
                 GUT,
                 f"SOLL-Miete {m.soll_gesamt / m.R - 1:+.0%} über IST (nicht gesichert).",
                 "Exposé",
+                chance=True,
             )
         )
 
