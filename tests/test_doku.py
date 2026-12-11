@@ -275,3 +275,18 @@ def test_hochwasser_ausschluss_in_hilfe():
     an = load_defaults()["entscheidung"]["ueberschwemmungsgebiet_festgesetzt_ausschliessen"]
     assert "`ueberschwemmungsgebiet_festgesetzt_ausschliessen`" in HILFE
     assert ("| Festgesetztes Überschwemmungsgebiet | aus (nur Risikohinweis) |" in HILFE) is (not an)
+
+
+def test_kennzahlen_uebersicht_in_hilfe():
+    c = load_defaults()["kennzahlen"]
+    jahre = ", ".join(str(j) for j in c["meilensteine_jahre"][:-1]) + f" und {c['meilensteine_jahre'][-1]} Jahren"
+    assert f"**{jahre}**" in HILFE
+    assert f"nach **{c['horizont_jahre']} Jahren**" in HILFE
+    for name in (
+        "Bruttomietrendite", "Nettomietrendite", "Kapitalisierungsrate (Cap Rate)", "Gesamtkapitalrendite",
+        "Eigenkapitalrendite (Jahr 1)", "Cash-on-Cash-Return", "Interner Zinsfuß (IRR)", "Kapitalwert (NPV)",
+        "Eigenkapitalmultiplikator", "Cashflow vor Finanzierung", "Cashflow nach Steuern",
+        "Operatives Nettoergebnis (NOI)", "Schuldendienstdeckungsgrad (DSCR)", "Break-even-Miete",
+        "Break-even-Kaufpreis", "Kaufpreisfaktor", "Eigenkapitalquote", "Amortisationsdauer",
+    ):  # fmt: skip
+        assert f"| {name} |" in HILFE, name

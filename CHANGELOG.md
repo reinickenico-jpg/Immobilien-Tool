@@ -7,6 +7,15 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Reiter *Kennzahlen*** unter *Analyse → Übersicht*: alle Rendite- und Wirtschaftlichkeitskennzahlen in einer
+  Tabelle mit Formel und Bedeutung, neu dabei Cap Rate, Gesamtkapitalrendite, Eigenkapitalrendite (Jahr 1),
+  Eigenkapitalquote, Eigenkapitalmultiplikator und Amortisationsdauer (Modell-Version 1.13.0). Dazu
+  **Meilensteine** nach 5/10/15/20/30 Jahren, getrennt nach realisierten Zahlungen und nicht realisierter
+  Wertsteigerung. Der Bericht hat dafür Abschnitt 13 (`config/defaults.json → kennzahlen`).
+- `docs/ANFORDERUNGSABGLEICH.md`: Abgleich des Tools mit dem Anforderungskatalog (vorhanden, teilweise, fehlt) und
+  Reihenfolge der nächsten Pull Requests.
+
+### Neu
 - **Hochwasser** im Bereich *Lage* (Live-Abgleich): Liegt der Objektpunkt in einem festgesetzten oder
   überschwemmungsgefährdeten Gebiet? Amtliche Punktabfrage beim Kartendienst des Landes (bisher Sachsen, LfULG,
   dl-de/by-2-0) mit Gewässer, Gebietsnummer und Einstufung; ein nicht erreichbarer Dienst gilt nie als „kein Risiko“.

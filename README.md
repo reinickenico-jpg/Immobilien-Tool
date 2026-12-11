@@ -72,7 +72,7 @@ Untergrenze `fail_under` in `pyproject.toml` fällt. Die Liste zeigt je Datei di
 | Marktwert | Vergleichs-, Ertrags-, Sachwert und DCF getrennt (vereinfacht nach ImmoWertV), Transaktionen vor Angeboten, BORIS-Bodenrichtwert mit Stichtag, Grundstücksanteil aus Fläche × MEA, Liegenschaftszins/Sachwertfaktor und Mietspiegel mit Quelle und Stand (Hinweis bei veralteten Belegen), Marktwertband getrennt vom Investitionspreis; fehlende Daten = unbekannt |
 | Verhandlung | Rendite-Preise 9/10 %, CF-neutral vor/nach Steuern, maximaler Eigenzuschuss, Erstangebot/Ziel/Abbruchgrenze, belegte Argumente mit Quelle, Angebotsentwurf ohne Versand |
 | Entscheidung | Kauf-Freigabe (Nein / Gesperrt / Nur mit Preisnachlass / Freigabe), harte Ausschlusskriterien (optional auch festgesetztes Überschwemmungsgebiet), Hochwasser-Befund als Risiko, Schnellcheck und Expertenmodus, nächste Schritte, Investmentmemorandum als PDF und Excel mit denselben Zahlen |
-| Kennzahlen | Brutto-/Nettorendite, Faktor, NOI, DSCR, Debt Yield, CoC, Break-even-Miete/-Preis, Zielpreise 7–12 %, Angebotsstrategie |
+| Kennzahlen | Brutto-/Nettorendite, Cap Rate, Gesamt- und Eigenkapitalrendite, Faktor, NOI, DSCR, Debt Yield, CoC, IRR, Kapitalwert, Eigenkapitalmultiplikator, Amortisationsdauer, Break-even-Miete/-Preis, Zielpreise 7–12 %, Angebotsstrategie; Reiter *Kennzahlen* mit Formel je Kennzahl und Meilensteinen nach 5–30 Jahren (realisiert vs. nicht realisiert) |
 | Steuern | AfA nach Baujahr, Gebäudeanteil (auch aus Bodenwert), 15-%-Grenze mit Restspielraum, AfA-Varianten (Gutachten, degressiv, Denkmal) mit Voraussetzungen, Verlustvortrag, Finanzierungsnebenkosten, Privat vs. GmbH, Steuerergebnis ohne Tilgung/Rücklagen, vereinfacht & progressiv (§ 32a EStG, Soli, KiSt), Szenarien 25/30/35/38,5 % |
 | Entwicklung | Prognose bis 50 Jahre: Miete (jährlich/Stufen), Kosten, Wert, Restschuld, Nettovermögen, kumulierter CF, IRR (auch bei Vollfinanzierung); Verkauf je Jahr mit Kosten, Vorfälligkeit und Spekulationssteuer, NPV, reale Werte, ETF-Vergleich mit identischen Zahlungen |
 | Stresstests | Sensitivität („Was bewegt den Cashflow am stärksten?“, Tornado über Zins, Miete, Mietausfall, Hausgeld, Kaufpreis); Zins 2–8 %, Hausgeld 40–150 €/WE, Leerstand je Einheit, Mietänderung, Sonderumlage, Heatmap Kaufpreis × Zins; Monte-Carlo-Risikosimulation mit korrelierten Risiken, Quantilen und Liquiditätsreserve |
@@ -117,6 +117,7 @@ src/realestate/
   models.py                  Pydantic-Datenmodell (nullable, Quellenstatus)
   config.py                  Laden von config/defaults.json
   finance.py                 Erwerbskosten, Tilgung, Cashflow, Kennzahlen, Break-even
+  kennzahlen.py              Kennzahlen-Übersicht mit Formel/Erklärung, Meilensteine 5–30 Jahre
   tax.py                     ESt-Tarif, Soli, KiSt, AfA, Steuerwirkung
   beobachtung.py             Preisüberwachung: Suchauftrags-Mails/CSV, Preisänderung, Wiederveröffentlichung, Dubletten
   komitee.py                 KI-Investment-Komitee: Auftrag aus dem Rechenkern, Belegprüfung, Widersprüche

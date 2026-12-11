@@ -1,4 +1,4 @@
-"""Export: Markdown-Report (12-Punkte-Struktur), JSON, CSV und Bank-Übersicht."""
+"""Export: Markdown-Report (12 Punkte plus Kennzahlen-Anhang), JSON, CSV und Bank-Übersicht."""
 
 from __future__ import annotations
 
@@ -329,10 +329,46 @@ def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str
             f"Mitte {eur(mw.band_mitte, 0)}; Kaufpreis {mw.position}.",
             "",
         ]
+    L += kennzahlen_abschnitt(a)
     warns = sorted(set(f.warnungen + t.warnungen + a.projection.get("warnungen", [])))
     if warns:
         L += ["**Annahmen, Warnungen und fehlende Informationen:**", ""] + [f"- {w}" for w in warns] + [""]
     return "\n".join(L)
+
+
+def kennzahlen_abschnitt(a: FullAnalysis) -> list[str]:
+    """Abschnitt 13: alle Kennzahlen mit Formel und die Meilensteine – dieselbe Rechnung wie in der App."""
+    from . import kennzahlen, verkauf
+
+    rows = a.projection.get("zeilen", [])
+    ex = verkauf.berechnen(a.prop, a.ass, a.fin, zeilen=rows) if rows else None
+    L = ["## 13. Alle Kennzahlen und Meilensteine", "", _row("Kennzahl", "Wert", "Formel"), _row("---", "---:", "---")]
+    for k in kennzahlen.uebersicht(a, rows, ex):
+        L.append(_row(k.name, kennzahlen.anzeige(k), k.formel + (f" – {k.hinweis}" if k.hinweis else "")))
+    ms = kennzahlen.meilensteine(rows, ex)
+    if ms:
+        L += [
+            "",
+            _row("Jahre", "Kum. CF n. St.", "Nettoerlös", "Gesamtergebnis", "Wert (geschätzt)", "Restschuld", "Equity"),
+            _row("---:", "---:", "---:", "---:", "---:", "---:", "---:"),
+        ]
+        for m in ms:
+            L.append(
+                _row(
+                    str(m.jahr),
+                    eur(m.kum_cf_nach_steuern, 0),
+                    eur(m.nettoerloes, 0),
+                    eur(m.gesamtergebnis, 0),
+                    eur(m.wert, 0),
+                    eur(m.restschuld, 0),
+                    eur(m.equity, 0),
+                )
+            )
+        L += [
+            "",
+            "*Realisiert: Cashflows, Nettoerlös, Gesamtergebnis. Nicht realisiert: Wert und Equity ohne Verkauf.*",
+        ]
+    return L + [""]
 
 
 def json_export(a: FullAnalysis) -> str:

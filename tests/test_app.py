@@ -114,7 +114,7 @@ def test_objekt_workspace_alle_bereiche(tmp_path, monkeypatch):
 
 
 def test_workspace_deckt_alle_unterreiter_ab():
-    assert len(design.unterreiter()) == len(set(design.unterreiter())) == 16
+    assert len(design.unterreiter()) == len(set(design.unterreiter())) == 17
     assert list(design.WORKSPACE) == [
         "Übersicht",
         "Mieten",

@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.12.0",
+  "model_version": "1.13.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -717,6 +717,11 @@
         "Familien"
       ]
     ]
+  },
+  "kennzahlen": {
+    "_hinweis": "Kennzahlen-Übersicht (Analyse → Übersicht → Kennzahlen): IRR, Kapitalwert und Eigenkapitalmultiplikator für einen Verkauf nach horizont_jahre (sonst letztes Prognosejahr); Meilensteine = Stand nach diesen Jahren, soweit die Prognose reicht.",
+    "horizont_jahre": 10,
+    "meilensteine_jahre": [5, 10, 15, 20, 30]
   },
   "exit": {
     "_hinweis": "Roadmap #19. Verkaufskosten (Makler, Notar, Löschung), Spekulationsfrist § 23 EStG, Vorfälligkeit vereinfacht (§ 489 BGB: Kündigungsrecht nach 10 Jahren), Diskontsatz für den Kapitalwert, Inflation für reale Werte, ETF-Vergleich. Faustwerte, editierbar.",
