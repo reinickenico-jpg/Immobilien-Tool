@@ -222,9 +222,9 @@ Rate 834,81 €, Cashflow −134,81 € – stimmt mit dem Tool überein).
 | 2 | Kennzahl-Erklärungen zentral (Bedeutung, Formel, berücksichtigte Kosten, Interpretation, Grenzen) und als ⓘ an jeder KPI-Kachel, im Rechner und im Vergleich | G ✓ |
 | 3 | Farbschema nach Vorgabe (hellgrauer Hintergrund, weiße Karten, Dunkelblau, Blau-Akzent, Status grün/rot/orange), hell und dunkel, Kontraste geprüft | H ✓ |
 | 3 | Navigation auf 8 Bereiche: Dashboard · Meine Immobilien · Neue Analyse · Immobilienvergleich · Standortanalyse · Finanzierung · Berichte · Einstellungen; übrige Seiten als Reiter darin, alte Pfade leiten weiter | H ✓ (Umschalter je Bereich statt Reiter) |
-| 3 | Objekt-Dashboard: 6 KPI-Karten oben, darunter Finanzierung, Einnahmen/Ausgaben, Rendite, Lage, Risiko, unten Verläufe und Szenarien; Details aufklappbar | I |
+| 3 | Objekt-Dashboard: 6 KPI-Karten oben, darunter Finanzierung, Einnahmen/Ausgaben, Rendite, Lage, Risiko, unten Verläufe und Szenarien; Details aufklappbar | I ✓ |
 | 3 | Neue Analyse in 6 Schritten mit Fortschritt, Live-Ergebnis am Rand, Zwischenspeichern je Schritt, Zahlenformat ohne Nachkommastellen bei Euro | J |
-| 3 | Diagramme ergänzen: Zusammensetzung Kaufnebenkosten, Einnahmen vs. Ausgaben je Monat | I |
+| 3 | Diagramme ergänzen: Zusammensetzung Kaufnebenkosten, Einnahmen vs. Ausgaben je Monat | I ✓ |
 | 4 | Simulator: Eigenkapital-Regler, Rechner wahlweise mit Reglern | G ✓ (Eigenkapital-Regler) |
 | 4 | Exposé rein, Analyse raus: nach dem Import direkt ins Objekt-Dashboard mit markierten Lücken | J |
 

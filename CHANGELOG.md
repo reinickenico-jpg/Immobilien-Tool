@@ -31,6 +31,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Bestandsaufnahme Design und Bedienung** in `docs/ANFORDERUNGSABGLEICH.md` mit priorisiertem Umsetzungsplan.
 - **Seiten „Lage“ und „Finanzierungsplan“** direkt in der Navigation (Standortanalyse bzw. Finanzierung), mit
   derselben Rechnung wie die gleichnamigen Bereiche der Analyse.
+- **Objekt-Dashboard** in *Analyse → Übersicht*: sechs Kennzahlen oben (Objekt, Kaufpreis, Gesamtinvestition,
+  Cashflow, Nettomietrendite, Eigenkapitalbedarf), fünf Zusammenfassungen und neue Diagramme *Einnahmen und Ausgaben je
+  Monat* und *Zusammensetzung der Kaufnebenkosten*, dazu Cashflow-Verlauf, Vermögen, Szenarien und Zins/Tilgung.
+  Unbekannte Teile (z. B. Provision) werden genannt statt als 0 gezeigt.
 - **Hochwasser bundesweit** (Modell-Version 1.18.0): Der Live-Abgleich fragt für jeden Ort in Deutschland die
   Hochwassergefahrenkarten der BfG ab (Fluss und Küste; häufig, HQ100, extrem). HQhäufig/HQ100 gelten als Stufe
   „hoch“, Extremhochwasser als „mittel“. In Sachsen kommen weiterhin festgesetzte und gefährdete Gebiete dazu.
@@ -39,6 +43,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Länder steht in der App, warum sie fehlen (z. B. Bayern kostenpflichtig).
 
 ### Geändert
+- **Kopf der Analyse:** sechs Kennzahlen statt zwölf; die übrigen (DSCR, Rate, Darlehen, Break-even-Preis …) stehen
+  in den Zusammenfassungen der Übersicht. Die Datenqualität steht unter den Diagrammen (der Kopf zeigt die Lücken).
 - **Navigation in acht Bereichen** statt fünf: Dashboard, Meine Immobilien, Neue Analyse, Immobilienvergleich,
   Standortanalyse, Finanzierung, Berichte, Einstellungen. Seiten eines Bereichs wechselst du oben über einen
   Umschalter. Alte Adressen und Lesezeichen (z. B. `/hilfe`, `/akte`) öffnen den passenden Bereich mit der Seite;

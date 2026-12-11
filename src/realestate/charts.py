@@ -517,3 +517,65 @@ def raster_karte(
         titel += " – keine Daten"
     fig.update_layout(showlegend=False)
     return _layout(fig, titel, height=560, hovermode="closest")
+
+
+def kaufnebenkosten(teile: list[tuple[str, float]]) -> go.Figure:
+    """Zusammensetzung der Kaufnebenkosten (Ring). Nur bekannte Teile; fehlende nennt die Oberfläche darunter."""
+    fig = go.Figure(
+        go.Pie(
+            labels=[n for n, _ in teile],
+            values=[w for _, w in teile],
+            hole=0.55,
+            sort=False,
+            marker=dict(colors=SERIES[: len(teile)]),
+            texttemplate="%{label}<br>%{percent}",
+            hovertemplate="%{label}: %{value:,.0f} € (%{percent})<extra></extra>",
+        )
+    )
+    summe = sum(w for _, w in teile)
+    fig.add_annotation(text=f"{summe:,.0f} €".replace(",", "."), showarrow=False, font=dict(size=16))
+    return _layout(fig, "Zusammensetzung der Kaufnebenkosten", hovermode="closest", showlegend=False)
+
+
+def einnahmen_ausgaben(einnahmen: list[tuple[str, float]], ausgaben: list[tuple[str, float]]) -> go.Figure:
+    """Monatliche Einnahmen gegen Ausgaben als zwei gestapelte Balken (Ausgaben nach Art aufgeteilt)."""
+    fig = go.Figure()
+    for i, (name, wert) in enumerate(einnahmen):
+        fig.add_trace(
+            go.Bar(
+                x=["Einnahmen"],
+                y=[wert],
+                name=name,
+                marker_color=SERIES[i],
+                hovertemplate=f"{name}: %{{y:,.0f}} €/Monat<extra></extra>",
+            )
+        )
+    for i, (name, wert) in enumerate(ausgaben):
+        fig.add_trace(
+            go.Bar(
+                x=["Ausgaben"],
+                y=[wert],
+                name=name,
+                marker_color=SERIES[(i + 1) % len(SERIES)],
+                hovertemplate=f"{name}: %{{y:,.0f}} €/Monat<extra></extra>",
+            )
+        )
+    fig.update_layout(barmode="stack", bargap=0.35)
+    return _layout(fig, "Einnahmen und Ausgaben je Monat (Jahr 1)", "€ / Monat", hovermode="closest")
+
+
+def szenarien_cashflow(namen: list[str], cf_vor: list[float | None], cf_nach: list[float | None]) -> go.Figure:
+    """Cashflow je Szenario vor und nach Steuern."""
+    fig = go.Figure()
+    for i, (name, werte) in enumerate([("vor Steuern", cf_vor), ("nach Steuern", cf_nach)]):
+        fig.add_trace(
+            go.Bar(
+                x=namen,
+                y=werte,
+                name=f"CF {name}",
+                marker_color=SERIES[i],
+                hovertemplate=f"%{{x}} – CF {name}: %{{y:,.0f}} €/Monat<extra></extra>",
+            )
+        )
+    fig.update_layout(barmode="group")
+    return _layout(fig, "Cashflow je Szenario", "€ / Monat", hovermode="closest")

@@ -29,6 +29,7 @@ from realestate import (
     massnahmen,
     mietenstufe,
     montecarlo,
+    objekt_dashboard,
     regionalstatistik,
     sanierung,
     standort,
@@ -49,7 +50,7 @@ from realestate.finance import (
     notar_grundbuch_quoten,
     operating_costs,
 )
-from realestate.formatting import eur, num, pct, qm
+from realestate.formatting import eur, num, pct
 from realestate.models import (
     Assumptions,
     DarlehensAenderung,
@@ -414,40 +415,7 @@ def page_analysis(fest: str | None = None) -> None:
         st.info("Szenario aktiv (Regler): Kaufpreis, Miete oder Eigenkapital weichen von den erfassten Daten ab.")
     st.markdown(f"#### {A.bewertung.fazit}")
 
-    c = st.columns(4) + st.columns(4) + st.columns(4)  # 3 × 4 statt 2 × 6: nichts abgeschnitten (Roadmap #23)
-    kpi(c[0], "Kaufpreis", eur(f.kosten.kaufpreis, 0))
-    c[1].metric(
-        ampel_label("IST-Bruttorendite", f.bruttorendite, "bruttorendite"),
-        pct(f.bruttorendite),
-        help=info("Bruttomietrendite"),
-    )
-    kpi(c[2], "IST-Kaltmiete / Monat", eur(f.miete.R), f"Status: {f.miete.status}")
-    c[3].metric(
-        "CF vor Steuern / M",
-        eur(f.cf_vor_steuern_monat, 0),
-        help=info("Cashflow monatlich (nach Finanzierung)", eur(f.cf_vor_steuern_monat)),
-    )
-    c[4].metric(
-        ampel_label("CF nach Steuern / M", t.cf_nach_steuern_monat, "cf_nach_steuern_monat"),
-        eur(t.cf_nach_steuern_monat, 0),
-        help=info("Cashflow nach Steuern", eur(t.cf_nach_steuern_monat)),
-    )
-    c[5].metric(
-        ampel_label("DSCR vor Rücklagen", f.dscr_vor, "dscr_vor"),
-        num(f.dscr_vor),
-        help=info("Schuldendienstdeckungsgrad (DSCR)"),
-    )
-    kpi(c[6], "Erwerbskosten K", eur(f.kosten.gesamt, 0))
-    kpi(c[7], "Darlehen L", eur(f.darlehen, 0), f"Finanzierungsquote {pct(f.finanzierungsquote)}")
-    kpi(c[8], "Rate / Monat", eur(f.rate), info("Kreditrate"))
-    kpi(c[9], "Faktor", num(f.kaufpreisfaktor, 1), info("Kaufpreisfaktor"))
-    kpi(
-        c[10],
-        "Break-even-Preis",
-        eur(A.strategie["break_even_preis"], 0) if A.strategie["break_even_preis"] else "kein positiver",
-        info("Break-even-Kaufpreis"),
-    )
-    kpi(c[11], "Wohnfläche", qm(prop.wohnflaeche))
+    kopf_kacheln_zeigen(A)
 
     slot = workspace_slots(fest)
     if (box := slot.get("Übersicht")) is not None:
@@ -511,9 +479,80 @@ def page_analysis(fest: str | None = None) -> None:
         )
 
 
+def kopf_kacheln_zeigen(A: FullAnalysis) -> None:
+    """Sechs Kennzahlen oben (Objekt-Dashboard); am Handy je zwei nebeneinander (CSS in design.py)."""
+    spalten = st.columns(3) + st.columns(3)
+    for col, k in zip(spalten, objekt_dashboard.kopf_kacheln(A), strict=True):
+        col.metric(
+            ampel_label(k.titel, k.rohwert, k.ampel) if k.ampel else k.titel,
+            k.wert,
+            delta=k.zusatz or None,
+            delta_color="off",
+            delta_arrow="off",
+            help=info(k.glossar) if k.glossar else None,
+        )
+
+
 def bereich_uebersicht(A: FullAnalysis, f: FinanceResult, prop: Property, t: TaxResult) -> None:
-    """Bereich „Übersicht“ der Analyse."""
+    """Bereich „Übersicht“: Zusammenfassungen, Diagramme, darunter die Details (Objekt-Dashboard, Teil 2).
+
+    Die Datenqualität steht unter den Diagrammen; der Objekt-Kopf zeigt die Lücken bereits oben an."""
+    themen = objekt_dashboard.zusammenfassung(A)
+    for reihe in (list(themen)[:3], list(themen)[3:]):
+        for col, thema in zip(st.columns(3), reihe, strict=False):
+            with col.container(border=True):
+                st.markdown(f"**{thema}**")
+                for z in themen[thema]:
+                    st.markdown(f"{z.titel}: **{z.wert}**", help=info(z.glossar) if z.glossar else None)
+
+    c1, c2 = st.columns(2)
+    einnahmen, ausgaben = objekt_dashboard.einnahmen_ausgaben(f)
+    fehlen = [n for n, w in einnahmen + ausgaben if w is None]
+    with c1:
+        if f.miete.R is None:
+            st.info("Einnahmen und Ausgaben: Miete fehlt – bitte unter *Objekt erfassen* eintragen.")
+        else:
+            st.plotly_chart(
+                charts.einnahmen_ausgaben(
+                    [(n, w) for n, w in einnahmen if w], [(n, w) for n, w in ausgaben if w is not None and w > 0]
+                ),
+                width="stretch",
+            )
+            if fehlen:
+                st.caption("Nicht enthalten, weil unbekannt: " + ", ".join(fehlen) + ".")
+    with c2:
+        teile, offen = objekt_dashboard.nebenkosten_teile(f.kosten)
+        if teile:
+            st.plotly_chart(charts.kaufnebenkosten(teile), width="stretch")
+        else:
+            st.info("Kaufnebenkosten: Kaufpreis fehlt.")
+        if offen:
+            st.caption("Noch offen (nicht als 0 gerechnet): " + ", ".join(offen) + ".")
+
+    rows = A.projection.get("zeilen", [])
+    if rows:
+        c1, c2 = st.columns(2)
+        c1.plotly_chart(charts.projection_cashflow(rows), width="stretch")
+        c2.plotly_chart(charts.projection_wealth(rows), width="stretch")
+    erg = cockpit.szenarien(prop, A.ass, cockpit.szenario_specs(db.kv_get(cockpit.EIGENE_SZENARIEN_KEY, {}) or {}))
+    c1, c2 = st.columns(2)
+    c1.plotly_chart(
+        charts.szenarien_cashflow(
+            [e.name for e in erg], [e.cf_monat for e in erg], [e.cf_nach_steuern_monat for e in erg]
+        ),
+        width="stretch",
+    )
+    if rows:
+        c2.plotly_chart(charts.amortization_chart(rows), width="stretch")
+    st.caption("Szenarien wie im *Investmentrechner* (dort anpassbar); Diagramme mit Tooltips beim Überfahren.")
+
     datenqualitaet_box(prop, A)
+    with st.expander("Risiken, Plausibilität, Einheiten und Annahmen"):
+        bereich_details(A, f, prop, t)
+
+
+def bereich_details(A: FullAnalysis, f: FinanceResult, prop: Property, t: TaxResult) -> None:
+    """Bisherige Übersicht: Risiken, Plausibilitätsprüfung, Objektfakten, Einheiten, Annahmen."""
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("**Risiken & Hinweise**")
