@@ -30,6 +30,7 @@ from realestate import (
     mietenstufe,
     montecarlo,
     objekt_dashboard,
+    preisindex,
     projection,
     regionalstatistik,
     sanierung,
@@ -184,6 +185,12 @@ def ruecklage_eingabe(p: Property, a: Assumptions) -> None:
             f"Empfehlung ca. {num(empf, 1)} €/m² p.a. (Peters'sche Formel aus Gebäudeanteil × Kaufpreis, "
             "abzüglich WEG-Zuführung im Hausgeld)"
         )
+
+
+# Zähler der übernommenen Vorschläge. Er steckt mit der Annahme im Schlüssel des Reglers: Nach „übernehmen“
+# entsteht ein neuer Regler mit dem neuen Wert – auch wenn die Annahme schon so war und nur der Regler abwich.
+# (Ein fester Schlüssel mit vorab gesetztem Wert verlor im Browser beim Seitenwechsel den Wert.)
+WERTSTEIGERUNG_UEBERNOMMEN = "_wertsteigerung_uebernommen"
 
 
 def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Assumptions, float]:
@@ -368,10 +375,33 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
             pr.kostensteigerung_pa = (
                 st.slider("Kostensteigerung p.a. %", 0.0, 6.0, pr.kostensteigerung_pa * 100, 0.1) / 100
             )
-            pr.wertsteigerung_pa = st.slider("Wertsteigerung p.a. %", -3.0, 6.0, pr.wertsteigerung_pa * 100, 0.1) / 100
+            pr.wertsteigerung_pa = (
+                st.slider(
+                    "Wertsteigerung p.a. %",
+                    -3.0,
+                    6.0,
+                    pr.wertsteigerung_pa * 100,
+                    0.1,
+                    key=f"regler_wertsteigerung_{pr.wertsteigerung_pa}_{ss.get(WERTSTEIGERUNG_UEBERNOMMEN, 0)}",
+                )
+                / 100
+            )
+            ss["_wertsteigerung_wirksam"] = pr.wertsteigerung_pa  # Vergleich im Lage-Bereich mit dem Reglerwert
+            if wert := wertentwicklung_kurz(prop):
+                st.caption(wert + " – Details und Übernahme unter *Lage*.")
         if st.button("Annahmen als Standard für diese Sitzung übernehmen"):
             ss.ass = a
     return p, a, miet_delta
+
+
+def wertentwicklung_kurz(prop: Property) -> str | None:
+    """Vergleichszeile zur Wertsteigerung aus dem gespeicherten Live-Abgleich (kein Netzabruf); None ohne Kreis."""
+    ags = ((gespeicherter_abgleich(prop) or {}).get("gemeinde") or {}).get("ags")
+    try:
+        w = preisindex.ermitteln(ags)
+    except preisindex.PreisindexFehler:
+        return None
+    return preisindex.kurztext(w) if w else None
 
 
 def objekt_fakten(prop: Property) -> None:
@@ -2325,6 +2355,66 @@ def mietenstufe_panel(a: marktdaten.Abgleich) -> None:
     )
 
 
+def wertsteigerung_uebernehmen(wert: float) -> None:
+    """Vorschlag in die Annahmen übernehmen; der Regler wird mit dem neuen Wert neu angelegt."""
+    ss.ass.projection.wertsteigerung_pa = wert
+    ss[WERTSTEIGERUNG_UEBERNOMMEN] = ss.get(WERTSTEIGERUNG_UEBERNOMMEN, 0) + 1
+
+
+def wertentwicklung_panel(a: marktdaten.Abgleich) -> None:
+    """Preisentwicklung von Eigentumswohnungen im Kreistyp (``realestate.preisindex``) als Vorschlag für die
+    Wertsteigerung der Prognose – übernommen wird nur auf Knopfdruck."""
+    g = a.gemeinde or {}
+    if not g.get("bundesland"):
+        return
+    st.markdown("**Wertentwicklung von Eigentumswohnungen im Kreistyp (amtlich)**")
+    try:
+        w = preisindex.ermitteln(g.get("ags"))
+        alt = preisindex.veraltet()
+    except preisindex.PreisindexFehler as exc:
+        st.markdown(design.marke(design.WARNUNG, f"{exc} – Wertsteigerung bitte selbst einschätzen."))
+        return
+    if w is None:
+        st.caption(
+            "Kreis nicht eindeutig zuzuordnen (Gemeindeschlüssel fehlt – „Jetzt aktualisieren“ ergänzt ihn). "
+            "Die Prognose rechnet mit der eingestellten Wertsteigerung."
+        )
+        return
+    k = st.columns(len(w.raten) + 1)
+    k[0].metric("Kreistyp", "Metropole" if w.kreistyp == preisindex.METROPOLE else w.kreistyp_name)
+    for spalte, (jahre, rate) in zip(k[1:], w.raten.items(), strict=True):
+        spalte.metric(f"Letzte {jahre} Jahre", pct(rate, 1) + " p. a." if rate is not None else "–")
+    aktuell = ss.get("_wertsteigerung_wirksam", ss.ass.projection.wertsteigerung_pa)
+    st.caption(preisindex.vorschlag_text(w, aktuell))
+    if w.vorschlag is not None and preisindex.weicht_ab(w, aktuell):
+        st.button(
+            f"{pct(w.vorschlag, 1)} als Wertsteigerung übernehmen",
+            key="wertsteigerung_vorschlag",
+            on_click=wertsteigerung_uebernehmen,
+            args=(w.vorschlag,),
+        )
+    x, y = preisindex.verlauf(w.kreistyp)
+    st.plotly_chart(
+        charts.line_xy(
+            x, {"Preisindex Eigentumswohnungen (2025 = 100)": y}, "Preisverlauf im Kreistyp", "Quartal", "Index"
+        ),
+        width="stretch",
+    )
+    st.caption(
+        f"Quelle: {w.quelle}. Stand {w.stand}. Der Index gilt für alle Kreise dieses Typs, nicht nur für diesen Ort; "
+        "die Raten sind nominal (mit Inflation) und beschreiben die Vergangenheit, keine Garantie für die Zukunft. "
+        "Mehrfamilienhäuser enthält der Index nicht."
+    )
+    if alt:
+        st.markdown(
+            design.marke(
+                design.WARNUNG,
+                f"Die mitgelieferte Tabelle ist vom {date.fromisoformat(w.abgerufen):%d.%m.%Y} – "
+                "neuere Quartale gibt es mit dem nächsten Update des Tools.",
+            )
+        )
+
+
 def bodenrichtwert_panel(a: marktdaten.Abgleich) -> None:
     """Bodenrichtwert am Objektpunkt (BORIS); Rechnung und Abruf in ``realestate.bodenrichtwert``."""
     bl = (a.gemeinde or {}).get("bundesland")
@@ -2466,6 +2556,7 @@ def live_panel(prop: Property) -> None:
     bodenrichtwert_panel(a)
     hochwasser_panel(a)
     mietenstufe_panel(a)
+    wertentwicklung_panel(a)
     zensus_panel(prop)
     regionalstatistik_panel(a)
     if a.vorschlag_lage:

@@ -13,6 +13,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Risiko-Kachel listet die Risiken** (erster Satz) statt nur ihrer Anzahl.
 - **Hinweis zur Kappungsgrenze:** Übersteigt die angenommene Mietsteigerung (jährlich oder in Stufen) in drei
   Jahren 20 % bzw. 15 %, erscheint unter *Annahmen → Prognose* ein Hinweis (§ 558 Abs. 3 BGB).
+- **Wertsteigerung aus amtlichen Preisdaten:** Unter *Lage* zeigt das Tool die Preisentwicklung von
+  Eigentumswohnungen im Kreistyp des Objekts (Preisindex des Statistischen Bundesamts, Kreistypen des BBSR) über 5 und
+  10 Jahre samt Verlauf und schlägt vorsichtig den niedrigeren Jahreswert als Wertsteigerung vor – Übernahme per
+  Knopf. Unter *Annahmen → Prognose* steht der Vergleich direkt unter dem Regler. Die Daten liegen im Tool
+  (`data/preisindex_wohnimmobilien.json`, Stand 2. Vierteljahr 2026) und werden mit `scripts/build_preisindex.py`
+  aus den beiden Excel-Dateien erzeugt. Die Standard-Wertsteigerung (1 %) bleibt unverändert.
 
 ## [0.20.1] – 2026-12-11
 
