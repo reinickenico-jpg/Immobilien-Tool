@@ -204,6 +204,18 @@ def _de_datum(iso: str) -> str:
     return f"{t}.{m}.{j}"
 
 
+def _hochwasser_punkt(roh: dict | None) -> Punkt | None:
+    """Überschwemmungsgebiet aus dem Live-Abgleich; „unauffällig“ bleibt neutral (Starkregen nicht beurteilt)."""
+    from . import hochwasser as hw
+
+    stufe = hw.stufe_aus_abgleich(roh)
+    if stufe is None or roh is None:
+        return None
+    lage = hw.Hochwasserlage.from_dict(roh)
+    text = str(hw.cfg()["einstufung"][stufe])
+    return Punkt("Ort & Lage", SCHLECHT if stufe in hw.RISIKO_STUFEN else NEUTRAL, text, lage.quelle)
+
+
 def bewerten(
     prop: Property,
     fin: FinanceResult,
@@ -495,6 +507,9 @@ def bewerten(
                         "OpenStreetMap",
                     )
                 )
+        hw_punkt = _hochwasser_punkt(abgleich.get("hochwasser"))
+        if hw_punkt:
+            p.append(hw_punkt)
         alq = rs.wert(abgleich.get("genesis"), "arbeitslosenquote")
         if alq and (recherche or {}).get("arbeitslosenquote_prozent") is None:
             v = alq["wert"]

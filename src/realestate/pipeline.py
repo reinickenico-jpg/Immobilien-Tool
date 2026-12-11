@@ -31,6 +31,7 @@ class FullAnalysis:
     befunde: list[dict]
     marktwert: Marktwert | None = None
     verhandlung: Verhandlungsrahmen | None = None
+    hochwasser_stufe: str | None = None  # "hoch"/"mittel"/"unauffällig" aus dem Live-Abgleich; None = nicht abgefragt
 
     def summary(self) -> dict:
         f, t = self.fin, self.tax
@@ -93,6 +94,7 @@ def run(
     weg_auswertung: WegAuswertung | None = None,
     max_eigenzuschuss_monat: float | None = None,
     mea_quote: float | None = None,
+    hochwasser_stufe: str | None = None,
 ) -> FullAnalysis:
     """Komplette Analyse. Marktwert und Verhandlungsrahmen (Roadmap #9/#16) gehören dazu, damit Oberfläche,
     Report und Memorandum dieselben Preisgrenzen zeigen."""
@@ -102,7 +104,7 @@ def run(
     lage = None
     if lage_punkte:
         lage = location_score(lage_punkte, lage_begruendung or {}, adresse_bekannt=bool(prop.adresse))
-    bewertung = overall_rating(prop, fin, tax, lage, bewertung_manuell)
+    bewertung = overall_rating(prop, fin, tax, lage, bewertung_manuell, hochwasser_stufe)
     mw = marktwert_bewerten(prop, fin, marktwert_eingaben, mea_quote=mea_quote)
     vr = rahmen(prop, ass, mw, weg_auswertung, max_eigenzuschuss_monat)
     strategie = {
@@ -122,8 +124,9 @@ def run(
         strategie,
         lage,
         bewertung,
-        red_flags(prop, fin),
+        red_flags(prop, fin, hochwasser_stufe),
         validate(prop, fin),
         mw,
         vr,
+        hochwasser_stufe,
     )

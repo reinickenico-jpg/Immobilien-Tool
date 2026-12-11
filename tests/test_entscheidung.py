@@ -126,3 +126,41 @@ def test_excel_speichert_inseratstext_nie_als_formel(ass):
     ws = load_workbook(io.BytesIO(ent.memorandum_excel(a, ent.entscheiden(a)))).active
     zellen = [c for zeile in ws.iter_rows() for c in zeile if isinstance(c.value, str) and c.value.startswith("=")]
     assert zellen and all(c.data_type == "s" for c in zellen)
+
+
+def test_hochwasser_hoch_erscheint_als_risiko_und_senkt_sicherheit(ass):
+    p = gutes_objekt()
+    ohne = run(p, ass, mit_prognose=False)
+    mit = run(p, ass, mit_prognose=False, hochwasser_stufe="hoch")
+    assert mit.hochwasser_stufe == "hoch"
+    assert any("festgesetzten Überschwemmungsgebiet" in r for r in mit.risiken)
+    assert len(mit.risiken) == len(ohne.risiken) + 1
+    s_ohne = ohne.bewertung.kriterien["Investitionssicherheit"]
+    s_mit = mit.bewertung.kriterien["Investitionssicherheit"]
+    assert s_mit == max(1, s_ohne - 1)
+
+
+@pytest.mark.parametrize("stufe", [None, "unauffällig"])
+def test_hochwasser_ohne_befund_kein_risikohinweis(ass, stufe):
+    p = gutes_objekt()
+    a = run(p, ass, mit_prognose=False, hochwasser_stufe=stufe)
+    assert not any("Überschwemmungsgebiet" in r for r in a.risiken)
+
+
+def test_hochwasser_ausschluss_nur_wenn_eingeschaltet(ass, monkeypatch):
+    p = gutes_objekt()
+    name = "Festgesetztes Überschwemmungsgebiet"
+    aus = {k.name for k in ent.ausschlusskriterien(run(p, ass, mit_prognose=False, hochwasser_stufe="hoch"))}
+    assert name not in aus  # Standard: nur Risikohinweis, kein harter Ausschluss
+
+    cfg = {**ent._cfg(), "ueberschwemmungsgebiet_festgesetzt_ausschliessen": True}
+    monkeypatch.setattr(ent, "_cfg", lambda: cfg)
+    krit = {
+        s: {k.name: k for k in ent.ausschlusskriterien(run(p, ass, mit_prognose=False, hochwasser_stufe=s))}[name]
+        for s in ("hoch", "mittel", "unauffällig", None)
+    }
+    assert krit["hoch"].erfuellt is True
+    assert krit["mittel"].erfuellt is False
+    assert krit["unauffällig"].erfuellt is False
+    assert krit[None].erfuellt is None  # nicht abgefragt ist unbekannt, nicht „kein Risiko“
+    assert "nicht abgefragt" in krit[None].detail

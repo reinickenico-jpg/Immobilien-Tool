@@ -1000,11 +1000,15 @@ Harte Ausschlusskriterien (Standard, änderbar in `config/defaults.json → ents
 | Energieklasse | H ausgeschlossen |
 | Ungedeckte Sonderumlagen (WEG) | mehr als 10 % des Kaufpreises |
 | Kaufpreis über oberem Marktwert | mehr als 10 % |
+| Festgesetztes Überschwemmungsgebiet | aus (nur Risikohinweis) |
 
 - Ein **unbekannter** Wert löst nie einen Ausschluss aus – er sperrt aber über die Datenqualität die Freigabe.
 - Rendite und DSCR hängen vom Preis ab. Sie stecken in der Abbruchgrenze und führen zu „Nur mit
   Preisnachlass“ statt zu einem Ausschluss. Als harte Grenze lassen sie sich optional einschalten
   (`dscr_min_hart`, `bruttorendite_min_hart`).
+- Ein festgesetztes Überschwemmungsgebiet (aus dem Live-Abgleich, siehe *Hochwasser*) ist standardmäßig nur ein
+  Risiko. Wer solche Objekte grundsätzlich nicht kauft, schaltet `ueberschwemmungsgebiet_festgesetzt_ausschliessen`
+  ein. Wurde nicht abgefragt (kein Live-Abgleich oder Land nicht angebunden), gilt das Kriterium als „nicht geprüft“.
 - **Investmentmemorandum:** PDF und Excel enthalten exakt die Zahlen der Seite (eine Rechenfunktion). Regler-Szenarien
   aus der Analyse fließen nicht ein – es gelten die erfassten Daten.
 
@@ -1275,6 +1279,10 @@ regionalstatistik.de.
   - Ist der Dienst nicht erreichbar, steht ein Hinweis da – das heißt **nicht**, dass keine Gefahr besteht.
   - Abgefragt wird ein Punkt (die Koordinaten). Liegt das Grundstück am Rand eines Gebiets, auf der Karte im
     Umweltportal des Landes nachsehen.
+  - **In der Bewertung:** Ein festgesetztes oder gefährdetes Gebiet erscheint als Risiko in *Stärken & Risiken*,
+    in der Entscheidung und im Memorandum und zählt als Risikohinweis bei der Note „Investitionssicherheit“. „Kein
+    Gebiet“ oder „nicht abgefragt“ ändern nichts. Maßgeblich ist der zuletzt gespeicherte Live-Abgleich – nach
+    einem neuen Abgleich rechnet die Analyse mit dem neuen Ergebnis.
 - **Optional mit API-Schlüssel (kostenpflichtig, nicht nötig):** automatische KI-Auslese von Exposés und KI-Standortrecherche per
   Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitslosigkeit) – immer mit Quelle. Den Schlüssel
   bekommst du unter console.anthropic.com; am besten als Umgebungsvariable `ANTHROPIC_API_KEY` setzen.
