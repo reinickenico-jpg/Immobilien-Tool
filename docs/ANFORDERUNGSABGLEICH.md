@@ -103,7 +103,7 @@ Eigenkapitalmultiplikator und Amortisationsdauer. IRR und Kapitalwert gab es nur
 | Anforderung | Status | Wo / Lücke | PR |
 |---|---|---|---|
 | Drei Szenarien (optimistisch, Basis, vorsichtig) | vorhanden | Investmentrechner, Konfiguration `cockpit.szenarien` | – |
-| Annahmen in der Oberfläche anpassen; Vergleich von Restschuld, Equity und Vermögen über die Jahre | fehlt | – | D |
+| Annahmen in der Oberfläche anpassen; Vergleich von Restschuld, Equity und Vermögen über die Jahre | vorhanden | Investmentrechner → Szenarien (Editor, `langfrist.py`) | D ✓ |
 
 ## 12. Langfristprognose
 
@@ -126,7 +126,7 @@ Eigenkapitalmultiplikator und Amortisationsdauer. IRR und Kapitalwert gab es nur
 | Anforderung | Status | Wo / Lücke | PR |
 |---|---|---|---|
 | Mehrere Objekte, Kennzahlen, Gewichtung, Bestwert je Zeile | vorhanden | Seite *Vergleich* | – |
-| Unterschiedliche Finanzierungsannahmen erkennbar | teilweise | alle Objekte mit denselben Annahmen gerechnet (fair, aber nicht je Objekt) | D |
+| Unterschiedliche Finanzierungsannahmen erkennbar | vorhanden | Vergleich zeigt Kapitalbedarf, EK, Darlehen, Zins/Tilgung, Restschuld, Zinsen, IRR je Objekt; Annahmen bewusst gleich (fairer Vergleich) | D ✓ |
 
 ## 15. Exposé und Dokumente
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from realestate import charts, cockpit
+from realestate import charts, cockpit, langfrist
 from realestate.config import BUNDESLAENDER, grest_table
 from realestate.formatting import eur, pct
 from realestate.models import Property, UnitType
@@ -232,15 +232,66 @@ def formeln(e: cockpit.RechnerEingaben, r: cockpit.Ergebnis) -> None:
         )
 
 
+SZENARIEN_KEY = "szenarien_eigene"  # lokale Anpassungen (db.kv), Standard: config/defaults.json → cockpit.szenarien
+# Anzeige im Editor: Anteile und Zins-Deltas in Prozent(punkten), Faktoren und €/m² unverändert
+_SKALA = {"faktor": 1.0, "quote": 100.0, "delta": 100.0, "euro_qm": 1.0}
+_EINHEIT = {"faktor": "", "quote": " %", "delta": " ± %-Punkte", "euro_qm": ""}
+
+
+def szenario_editor() -> dict[str, dict]:
+    """Szenarien bearbeiten (Zeilen = Stellschrauben, Spalten = Szenarien). Leer = aktuelle Annahme."""
+    eigene = db.kv_get(SZENARIEN_KEY, {}) or {}
+    specs = cockpit.szenario_specs(eigene)
+    namen = list(specs)
+    felder = cockpit.SZENARIO_FELDER
+    df = pd.DataFrame(
+        [
+            {
+                "Stellschraube": label + _EINHEIT[art],
+                **{n: (specs[n][f] * _SKALA[art] if f in specs[n] else None) for n in namen},
+            }
+            for f, (label, art) in felder.items()
+        ]
+    )
+    with st.expander("Szenarien anpassen", expanded=False, icon=":material/tune:"):
+        st.caption(
+            "Leere Zelle = es gilt deine aktuelle Annahme (Basis). Faktor 1,05 = 5 % mehr Miete; Mietausfall, Miet- "
+            "und Wertsteigerung in %; Zinsänderung in Prozentpunkten (0,5 = +0,5 %-Punkte). Gespeichert wird lokal."
+        )
+        neu = st.data_editor(
+            df,
+            hide_index=True,
+            disabled=["Stellschraube"],
+            width="stretch",
+            key="szenario_editor",
+            column_config={n: st.column_config.NumberColumn(n, format="%.2f") for n in namen},
+        )
+        werte: dict[str, dict] = {n: {} for n in namen}
+        for (f, (_, art)), (_, zeile) in zip(felder.items(), neu.iterrows(), strict=True):
+            for n in namen:
+                v = zeile[n]
+                werte[n][f] = None if pd.isna(v) else float(v) / _SKALA[art]
+        c1, c2 = st.columns(2)
+        if c1.button("Szenarien speichern", icon=":material/save:", key="szenarien_speichern"):
+            db.kv_set(SZENARIEN_KEY, werte)
+            st.rerun()
+        if eigene and c2.button("Auf Standard zurücksetzen", icon=":material/restart_alt:", key="szenarien_reset"):
+            db.kv_set(SZENARIEN_KEY, {})
+            st.rerun()
+        if eigene:
+            st.caption("Eigene Szenario-Werte aktiv (Standard: `config/defaults.json → cockpit.szenarien`).")
+    return specs
+
+
 def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
-    erg = cockpit.szenarien(prop, ass)
-    cfg = cockpit.load_defaults().get("cockpit", {}).get("szenarien", {})
+    specs = szenario_editor()
+    erg = cockpit.szenarien(prop, ass, specs)
     st.dataframe(
         pd.DataFrame(
             [
                 {
                     "Szenario": x.name,
-                    "Miete": f"{(cfg.get(x.name, {}).get('miete_faktor', 1) - 1) * 100:+.0f} %",
+                    "Miete": f"{(specs[x.name].get('miete_faktor', 1) - 1) * 100:+.0f} %",
                     "Leerstand": pct(x.annahmen["Leerstand"], 1),
                     "Zins": pct(x.annahmen["Zins"], 2),
                     "Reparatur einmalig": _e(x.annahmen["Renovierung/Reparatur"]),
@@ -266,12 +317,50 @@ def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
             width="stretch",
         )
     st.caption(
-        "Szenario-Annahmen unter `config/defaults.json → cockpit.szenarien`. „Rate danach“: Restschuld nach der "
-        "Zinsbindung mit Anschlusszins und Anschlusstilgung aus den Einstellungen."
+        "„Rate danach“: Restschuld nach der Zinsbindung mit Anschlusszins und Anschlusstilgung aus den Einstellungen."
     )
     for x in erg:
         for w in x.warnungen:
             st.caption(f"{x.name}: {w}")
+    langfrist_abschnitt(prop, ass, specs)
+
+
+def langfrist_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None:  # noqa: ANN001
+    """Szenarien über die Jahre: dieselbe Prognose und derselbe Verkauf wie in der Analyse."""
+    st.markdown("**Langfristig: Szenarien über die Jahre**")
+    erg = langfrist.vergleichen(prop, ass, specs)
+    if not any(s.meilensteine for s in erg):
+        st.info("Keine Langfristrechnung möglich – Kaufpreis oder Miete fehlen.")
+        return
+    zeilen = [
+        {
+            "Szenario": s.name,
+            "Jahre": m.jahr,
+            "Kum. CF n. St.": _e(m.kum_cf_nach_steuern),
+            "Restschuld": _e(m.restschuld),
+            "Wert (geschätzt)": _e(m.wert),
+            "Equity": _e(m.equity),
+            "Vermögen bei Verkauf": _e(m.gesamtergebnis),
+            "IRR": pct(m.irr, 1) if m.irr is not None else "–",
+        }
+        for s in erg
+        for m in s.meilensteine
+    ]
+    st.dataframe(pd.DataFrame(zeilen), hide_index=True, width="stretch")
+    jahre = sorted({j for s in erg for j, _ in s.verlauf})
+    verlauf = {s.name: [dict(s.verlauf).get(j) for j in jahre] for s in erg if s.verlauf}
+    st.plotly_chart(
+        charts.line_xy(jahre, verlauf, "Vermögen bei Verkauf im Jahr … je Szenario", "Verkaufsjahr", "€"),
+        width="stretch",
+    )
+    st.caption(
+        "Equity = Wert − Restschuld (nicht realisiert). Vermögen bei Verkauf = Nettoerlös + kumulierter Cashflow nach "
+        "Steuern − eingesetztes Eigenkapital. IRR „–“ = nicht definiert (z. B. Vollfinanzierung ohne Eigenkapital). "
+        "Modellrechnung mit Annahmen – keine Vorhersage und keine Renditezusage."
+    )
+    for s in erg:
+        for h in s.hinweise:
+            st.caption(f"{s.name}: {h}")
 
 
 def stress_tab(prop: Property, ass) -> None:  # noqa: ANN001

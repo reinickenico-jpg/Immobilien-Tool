@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.15.0",
+  "model_version": "1.16.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -234,10 +234,10 @@
     },
     "duplikat_toleranz": 0.03,
     "szenarien": {
-      "_hinweis": "miete_faktor auf IST-Mieten, mietausfall_quote ersetzt den Leerstand, ruecklage_faktor auf die private Rücklage, Zins-Deltas absolut, reparatur_je_qm einmalig zusätzlich zur Renovierung.",
-      "optimistisch": {"miete_faktor": 1.05, "mietausfall_quote": 0.01, "ruecklage_faktor": 0.8, "zins_delta": -0.005, "anschlusszins_delta": -0.01, "reparatur_je_qm": 0},
+      "_hinweis": "miete_faktor auf IST-Mieten, mietausfall_quote ersetzt den Leerstand, ruecklage_faktor auf die private Rücklage, Zins-Deltas absolut, reparatur_je_qm einmalig zusätzlich zur Renovierung, mietsteigerung_pa/wertsteigerung_pa ersetzen die Prognose-Annahmen (Langfristvergleich). Fehlt ein Feld, gilt die aktuelle Annahme. In der App unter Investmentrechner → Szenarien änderbar (lokal gespeichert).",
+      "optimistisch": {"miete_faktor": 1.05, "mietausfall_quote": 0.01, "ruecklage_faktor": 0.8, "zins_delta": -0.005, "anschlusszins_delta": -0.01, "reparatur_je_qm": 0, "mietsteigerung_pa": 0.02, "wertsteigerung_pa": 0.015},
       "Basis": {},
-      "vorsichtig": {"miete_faktor": 0.95, "mietausfall_quote": 0.08, "ruecklage_faktor": 1.5, "zins_delta": 0.005, "anschlusszins_delta": 0.02, "reparatur_je_qm": 50}
+      "vorsichtig": {"miete_faktor": 0.95, "mietausfall_quote": 0.08, "ruecklage_faktor": 1.5, "zins_delta": 0.005, "anschlusszins_delta": 0.02, "reparatur_je_qm": 50, "mietsteigerung_pa": 0.01, "wertsteigerung_pa": 0.0}
     },
     "bewertung": {
       "gewichte": {"Wirtschaftlichkeit": 40, "Lage": 25, "Zustand": 15, "Risiken": 20},
