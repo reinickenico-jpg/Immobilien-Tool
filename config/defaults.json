@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.17.0",
+  "model_version": "1.18.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -267,12 +267,90 @@
     }
   },
   "hochwasser": {
-    "_hinweis": "Überschwemmungsgebiete am Objektpunkt aus amtlichen Kartendiensten der Länder (Punktabfrage, nur Koordinaten werden übertragen). Kein Ersatz für die Auskunft der unteren Wasserbehörde und nicht für Starkregen.",
+    "_hinweis": "Überschwemmungsgebiete am Objektpunkt aus amtlichen Kartendiensten (Punktabfrage, nur Koordinaten werden übertragen): bundesweit die Hochwassergefahrenkarten (BfG), je Land zusätzlich die rechtliche Festsetzung, soweit angebunden. Kein Ersatz für die Auskunft der unteren Wasserbehörde und nicht für Starkregen.",
     "zeitlimit_s": 30,
+    "wiederholungen": 2,
     "einstufung": {
-      "hoch": "Objekt liegt in einem festgesetzten Überschwemmungsgebiet – Bau- und Nutzungsbeschränkungen (§ 78 WHG), Elementarversicherung und Finanzierung vorab klären.",
-      "mittel": "Objekt liegt in einem überschwemmungsgefährdeten Gebiet – bei Extremhochwasser oder Versagen von Schutzanlagen überflutbar; Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen.",
-      "unauffällig": "Am Objektpunkt kein festgesetztes oder gefährdetes Überschwemmungsgebiet verzeichnet – Starkregen und Grundwasser sind damit nicht beurteilt."
+      "hoch": "Objekt liegt in einem Überschwemmungsgebiet (festgesetzt oder bei 100-jährlichem Hochwasser überflutet) – Bau- und Nutzungsbeschränkungen (§ 78 WHG), Elementarversicherung und Finanzierung vorab klären.",
+      "mittel": "Objekt liegt in einem überschwemmungsgefährdeten Gebiet oder wird bei Extremhochwasser überflutet – Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen.",
+      "unauffällig": "Am Objektpunkt kein Überschwemmungsgebiet und keine Überflutungsfläche der Hochwassergefahrenkarten verzeichnet – Starkregen und Grundwasser sind damit nicht beurteilt."
+    },
+    "arten": {
+      "festgesetzt": {
+        "stufe": "hoch",
+        "text": "Objekt liegt in einem festgesetzten Überschwemmungsgebiet – Bau- und Nutzungsbeschränkungen (§ 78 WHG), Elementarversicherung und Finanzierung vorab klären."
+      },
+      "hq_haeufig": {
+        "stufe": "hoch",
+        "text": "Objekt liegt in der Überflutungsfläche eines häufigen Hochwassers (HQhäufig, Hochwassergefahrenkarte) – wiederkehrende Überflutung wahrscheinlich; Festsetzung als Überschwemmungsgebiet (§ 76 und § 78 WHG), Elementarversicherung und Finanzierung vorab klären."
+      },
+      "kueste_haeufig": {
+        "stufe": "hoch",
+        "text": "Objekt liegt in der Überflutungsfläche eines häufigen Küstenhochwassers (Hochwassergefahrenkarte) – wiederkehrende Überflutung wahrscheinlich; Deichlage, Elementarversicherung und Finanzierung vorab klären."
+      },
+      "hq100": {
+        "stufe": "hoch",
+        "text": "Objekt liegt in der Überflutungsfläche eines 100-jährlichen Hochwassers (HQ100, Hochwassergefahrenkarte) – solche Flächen sind in der Regel als Überschwemmungsgebiet festzusetzen (§ 76 WHG, dann Beschränkungen nach § 78 WHG); Festsetzung bei der unteren Wasserbehörde, Elementarversicherung und Finanzierung vorab klären."
+      },
+      "kueste_mittel": {
+        "stufe": "hoch",
+        "text": "Objekt liegt in der Überflutungsfläche eines Küstenhochwassers mittlerer Wahrscheinlichkeit (Hochwassergefahrenkarte) – Deichlage, Elementarversicherung und Finanzierung vorab klären."
+      },
+      "gefaehrdet": {
+        "stufe": "mittel",
+        "text": "Objekt liegt in einem überschwemmungsgefährdeten Gebiet – bei Extremhochwasser oder Versagen von Schutzanlagen überflutbar; Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen."
+      },
+      "hq_extrem": {
+        "stufe": "mittel",
+        "text": "Objekt wird erst bei Extremhochwasser überflutet (HQextrem, Hochwassergefahrenkarte), etwa bei Versagen von Schutzanlagen – Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen."
+      },
+      "kueste_extrem": {
+        "stufe": "mittel",
+        "text": "Objekt wird erst bei extremem Küstenhochwasser überflutet (Hochwassergefahrenkarte), etwa bei Deichversagen – Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen."
+      }
+    },
+    "bundesweit": {
+      "aktiv": true,
+      "ebenen": [
+        {
+          "url": "https://geoportal.bafg.de/arcgis3/rest/services/nHWGK_HWRK_live/Grenzen_der_%C3%9Cberflutungsgebiete_RW_H/MapServer/0",
+          "art": "hq_haeufig",
+          "titel": "Flusshochwasser, häufig (HQhäufig)"
+        },
+        {
+          "url": "https://geoportal.bafg.de/arcgis3/rest/services/nHWGK_HWRK_live/Grenzen_der_%C3%9Cberflutungsgebiete_RW_M/MapServer/0",
+          "art": "hq100",
+          "titel": "Flusshochwasser, 100-jährlich (HQ100)"
+        },
+        {
+          "url": "https://geoportal.bafg.de/arcgis3/rest/services/nHWGK_HWRK_live/Grenzen_der_%C3%9Cberflutungsgebiete_RW_L/MapServer/0",
+          "art": "hq_extrem",
+          "titel": "Flusshochwasser, extrem (HQextrem)"
+        },
+        {
+          "url": "https://geoportal.bafg.de/arcgis3/rest/services/nHWGK_HWRK_live/Grenzen_der_%C3%9Cberflutungsgebiete_CW_H/MapServer/0",
+          "art": "kueste_haeufig",
+          "titel": "Küstenhochwasser, häufig"
+        },
+        {
+          "url": "https://geoportal.bafg.de/arcgis3/rest/services/nHWGK_HWRK_live/Grenzen_der_%C3%9Cberflutungsgebiete_CW_M/MapServer/0",
+          "art": "kueste_mittel",
+          "titel": "Küstenhochwasser, mittlere Wahrscheinlichkeit"
+        },
+        {
+          "url": "https://geoportal.bafg.de/arcgis3/rest/services/nHWGK_HWRK_live/Grenzen_der_%C3%9Cberflutungsgebiete_CW_L/MapServer/0",
+          "art": "kueste_extrem",
+          "titel": "Küstenhochwasser, extrem"
+        }
+      ],
+      "felder": {
+        "jaehrlichkeit": "FL_RECUR",
+        "geschuetzt": "PROTEC",
+        "stand": "COL_YEAR"
+      },
+      "quelle": "Hochwassergefahrenkarten nach EU-HWRM-RL (§ 74 WHG), zusammengeführt von der Bundesanstalt für Gewässerkunde (BfG) aus den Daten der zuständigen Länderbehörden, Dienst nHWGK_HWRK_live",
+      "lizenz": "im Dienst keine Lizenz angegeben – frei zugänglich, Veröffentlichung nach § 79 WHG; Quelle „BfG / zuständige Behörden der Länder“ nennen",
+      "geprueft": "2026-12-11"
     },
     "dienste": {
       "Sachsen": {

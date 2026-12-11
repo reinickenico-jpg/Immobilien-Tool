@@ -213,7 +213,7 @@ def _hochwasser_punkt(roh: dict | None) -> Punkt | None:
     if stufe is None or roh is None:
         return None
     lage = hw.Hochwasserlage.from_dict(roh)
-    text = str(hw.cfg()["einstufung"][stufe])
+    text = hw.einstufung(lage)[1]
     return Punkt("Ort & Lage", SCHLECHT if stufe in hw.RISIKO_STUFEN else NEUTRAL, text, lage.quelle)
 
 

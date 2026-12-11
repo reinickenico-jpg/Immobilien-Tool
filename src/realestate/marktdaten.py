@@ -469,8 +469,9 @@ def live_abgleich(
                     geaendert = True
                 if a.bodenrichtwert is None and _bodenrichtwert_holen(a):
                     geaendert = True  # Cache von vor der BORIS-Anbindung: nur den Bodenrichtwert nachholen
-                if a.hochwasser is None and _hochwasser_holen(a):
-                    geaendert = True  # Cache von vor der Hochwasser-Anbindung: nur die Überschwemmungsgebiete nachholen
+                if _hochwasser_veraltet(a) and _hochwasser_holen(a):
+                    # Cache von vor der (bundesweiten) Hochwasser-Anbindung: nur die Überschwemmungsgebiete nachholen
+                    geaendert = True
                 if geaendert:
                     storage.marktdaten_put(key, a.to_json())
                 return a
@@ -582,6 +583,13 @@ def parameter_veraltet(heute: date | None = None) -> list[str]:
     return out
 
 
+def _hochwasser_veraltet(a: Abgleich) -> bool:
+    """True, wenn noch nie abgefragt oder seitdem Ebenen dazugekommen sind (z. B. bundesweite Gefahrenkarten)."""
+    from . import hochwasser as hw
+
+    return a.hochwasser is None or bool(hw.fehlende_ebenen(a.hochwasser, (a.gemeinde or {}).get("bundesland")))
+
+
 def _hochwasser_holen(a: Abgleich) -> bool:
     """Überschwemmungsgebiete am Punkt, falls das Land angebunden ist. True, wenn abgefragt wurde."""
     from . import hochwasser as hw
@@ -604,7 +612,8 @@ def _hochwasser_holen(a: Abgleich) -> bool:
     if lage is None:
         return False
     a.hochwasser = lage.to_dict()
-    q = f"Überschwemmungsgebiete {g.get('bundesland')} (amtlich)"
-    if q not in a.quellen:
-        a.quellen.append(q)
+    neue = [f"Überschwemmungsgebiete {g.get('bundesland')} (amtlich)"] if hw.landesdienst(g.get("bundesland")) else []
+    if hw.bundesdienst():
+        neue.append("Hochwassergefahrenkarten (BfG, bundesweit)")
+    a.quellen += [q for q in neue if q not in a.quellen]
     return True

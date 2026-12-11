@@ -133,7 +133,7 @@ def test_hochwasser_hoch_erscheint_als_risiko_und_senkt_sicherheit(ass):
     ohne = run(p, ass, mit_prognose=False)
     mit = run(p, ass, mit_prognose=False, hochwasser_stufe="hoch")
     assert mit.hochwasser_stufe == "hoch"
-    assert any("festgesetzten Überschwemmungsgebiet" in r for r in mit.risiken)
+    assert any("Überschwemmungsgebiet (festgesetzt" in r for r in mit.risiken)
     assert len(mit.risiken) == len(ohne.risiken) + 1
     s_ohne = ohne.bewertung.kriterien["Investitionssicherheit"]
     s_mit = mit.bewertung.kriterien["Investitionssicherheit"]
@@ -149,7 +149,7 @@ def test_hochwasser_ohne_befund_kein_risikohinweis(ass, stufe):
 
 def test_hochwasser_ausschluss_nur_wenn_eingeschaltet(ass, monkeypatch):
     p = gutes_objekt()
-    name = "Festgesetztes Überschwemmungsgebiet"
+    name = "Überschwemmungsgebiet (festgesetzt oder HQ100)"
     aus = {k.name for k in ent.ausschlusskriterien(run(p, ass, mit_prognose=False, hochwasser_stufe="hoch"))}
     assert name not in aus  # Standard: nur Risikohinweis, kein harter Ausschluss
 

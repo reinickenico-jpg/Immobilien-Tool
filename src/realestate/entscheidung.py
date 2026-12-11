@@ -135,12 +135,12 @@ def ausschlusskriterien(a: FullAnalysis, weg_auswertung: WegAuswertung | None = 
         stufe = a.hochwasser_stufe
         out.append(
             Kriterium(
-                "Festgesetztes Überschwemmungsgebiet",
+                "Überschwemmungsgebiet (festgesetzt oder HQ100)",
                 None if stufe is None else stufe == "hoch",
                 {
-                    None: "nicht abgefragt (Live-Abgleich fehlt oder Land nicht angebunden)",
-                    "hoch": "liegt im festgesetzten Überschwemmungsgebiet",
-                    "mittel": "nur überschwemmungsgefährdet, nicht festgesetzt",
+                    None: "nicht abgefragt (Live-Abgleich fehlt oder Kartendienst nicht erreichbar)",
+                    "hoch": "liegt im festgesetzten Überschwemmungsgebiet oder in der HQ100-Fläche",
+                    "mittel": "nur bei Extremhochwasser bzw. überschwemmungsgefährdet",
                 }.get(stufe, "kein Überschwemmungsgebiet am Objektpunkt"),
             )
         )

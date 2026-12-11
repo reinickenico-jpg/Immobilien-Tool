@@ -2290,11 +2290,10 @@ def hochwasser_panel(a: marktdaten.Abgleich) -> None:
     st.markdown(design.marke(status, text))
     for g in lage.gebiete:
         if g.betroffen:
-            namen = ", ".join(sorted({t["gewaesser"] or t["name"] or "Gewässer unbekannt" for t in g.treffer}))
-            nummern = ", ".join(t["nummer"] for t in g.treffer if t["nummer"])
-            st.caption(f"{g.titel}: **{namen}**" + (f" (Gebiet {nummern})" if nummern else ""))
-        else:
-            st.caption(f"{g.titel}: am Punkt nicht verzeichnet.")
+            st.caption(f"{g.titel}: **{'; '.join(hochwasser.treffer_text(t) for t in g.treffer)}**")
+    frei = [g.titel for g in lage.gebiete if not g.betroffen]
+    if frei:
+        st.caption("Am Punkt nicht verzeichnet: " + ", ".join(frei) + ".")
     st.caption(
         f"Quelle: {lage.quelle}; Lizenz: {lage.lizenz}; abgefragt {datetime.fromisoformat(lage.abgerufen):%d.%m.%Y}. "
         "Punktabfrage an den Objektkoordinaten – Grundstücksgrenzen und Starkregen sind nicht berücksichtigt. "
