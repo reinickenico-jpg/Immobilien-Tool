@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.16.0",
+  "model_version": "1.17.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -278,6 +278,8 @@
   },
   "risiko": {
     "_hinweis": "Faustwerte aus der Praxis, keine Norm. Editierbar.",
+    "etage_ohne_aufzug_ab": 3,
+    "_etage_hinweis": "Wohnungen ab diesem Geschoss (0 = EG) ohne Aufzug gelten als schwerer vermietbar (Schwäche in Stärken & Risiken). Fehlt die Angabe zum Aufzug, wird nichts bewertet.",
     "komponenten_zyklus_jahre": {
       "Dach": [
         40,

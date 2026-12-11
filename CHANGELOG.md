@@ -7,6 +7,13 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Stammdaten ergänzt** (Modell-Version 1.17.0): letzte Modernisierung, Geschosse, Aufzug, Grundstücksfläche (Vorgabe
+  für den Bodenwert im Marktwert), je Wohnung Etage und Balkon/Terrasse/Garten. Ohne Aufzug gilt eine Wohnung ab dem
+  3. OG als Schwäche (`risiko.etage_ohne_aufzug_ab`); unbekannte Angaben werden nicht bewertet.
+- **SWOT-Übersicht** unter *Stärken & Risiken* und im Bericht: Stärken, Schwächen, Chancen (Lage, SOLL-Miete,
+  Marktwertband, Maßnahmenplan) und Risiken (Lage, Zinsänderung) ohne Gewichtung.
+- **Bericht vollständiger:** Stammdaten, SWOT (mit denselben Punkten wie in der App) und Szenarien mit Equity und IRR
+  nach 10 Jahren.
 - **Szenarien anpassbar und langfristig** (*Investmentrechner → Szenarien*, Modell-Version 1.16.0): Du änderst jede
   Stellschraube je Szenario selbst (lokal gespeichert, zurücksetzbar). Neu sind Miet- und Wertsteigerung je Szenario.
   Der Langfristvergleich zeigt nach 5–30 Jahren kumulierten Cashflow, Restschuld, Wert, Equity, Vermögen bei Verkauf

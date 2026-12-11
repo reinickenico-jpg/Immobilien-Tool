@@ -74,6 +74,8 @@ UNIT_COLS = [
     "weg_zufuehrung",
     "leerstand_zusatzkosten",
     "mea",
+    "etage",
+    "aussenflaeche",
     "notiz",
 ]
 
@@ -95,6 +97,8 @@ UNIT_COLS_KOMPAKT = [
 
 
 JA_NEIN = {"ja": True, "nein": False, "unbekannt": None}
+AUSSENFLAECHEN = ("Balkon", "Terrasse", "Garten", "keine")
+ETAGE_MIN, GESCHOSSE_MAX = -2, 60  # Souterrain bis Hochhaus; außerhalb = unbekannt statt Absturz
 
 
 def units_to_df(units: list[Unit]) -> pd.DataFrame:
@@ -126,6 +130,8 @@ def df_to_units(df: pd.DataFrame) -> list[Unit]:
             v = d.get(c)
             if isinstance(v, pd.Timestamp):
                 d[c] = v.date()
+        if d.get("etage") is not None:
+            d["etage"] = int(d["etage"])
         units.append(Unit(**d))
     return units
 
@@ -151,6 +157,10 @@ UNIT_COLUMN_CONFIG = {
     "weg_zufuehrung": st.column_config.NumberColumn("WEG-Zuführung €", format="%.2f", min_value=0),
     "leerstand_zusatzkosten": st.column_config.NumberColumn("Leerstandskosten €", format="%.2f", min_value=0),
     "mea": st.column_config.NumberColumn("MEA", format="%.2f", min_value=0),
+    "etage": st.column_config.NumberColumn(
+        "Etage (0 = EG)", format="%d", min_value=ETAGE_MIN, max_value=GESCHOSSE_MAX, step=1
+    ),
+    "aussenflaeche": st.column_config.SelectboxColumn("Außenfläche", options=list(AUSSENFLAECHEN)),
     "notiz": st.column_config.TextColumn("Notiz"),
 }
 
@@ -985,11 +995,36 @@ def property_form() -> None:
             with c2:
                 denkmal = opt_bool_select("Denkmal", p.denkmal, "denkmal")
             sanierung = c3.text_input("Sanierungen", p.sanierung or "")
-            c1, c2, _ = st.columns(3)
+            c1, c2, c3 = st.columns(3)
             with c1:
                 erhaltung = opt_bool_select("Erhaltungs-/Milieuschutzsatzung", p.erhaltungssatzung, "erhaltung")
             with c2:
                 sangebiet = opt_bool_select("Sanierungsgebiet", p.sanierungsgebiet, "sanierungsgebiet")
+            letzte_mod = c3.number_input(
+                "Letzte Modernisierung (Jahr)",
+                min_value=eingabe.BAUJAHR_MIN,
+                max_value=eingabe.BAUJAHR_MAX,
+                value=eingabe.im_bereich(
+                    p.letzte_modernisierung, eingabe.BAUJAHR_MIN, eingabe.BAUJAHR_MAX, "Modernisierung"
+                )[0],
+                step=1,
+            )
+            c1, c2, c3 = st.columns(3)
+            geschosse = c1.number_input(
+                "Geschosse im Haus",
+                min_value=1,
+                max_value=GESCHOSSE_MAX,
+                value=eingabe.im_bereich(p.gesamtetagen, 1, GESCHOSSE_MAX, "Geschosse")[0],
+                step=1,
+            )
+            with c2:
+                aufzug = opt_bool_select("Aufzug", p.aufzug, "aufzug")
+            grundstueck = c3.number_input(
+                "Grundstücksfläche gesamt m²", min_value=0.0, value=p.grundstueck_qm, format="%.0f"
+            )
+            st.caption(
+                "Etage und Balkon/Terrasse/Garten je Wohnung: in der Einheitentabelle unter „Alle Spalten … zeigen“."
+            )
         with st.expander("Angaben laut Inserat (zum Abgleich), Link, Mängel und Notizen"):
             c1, c2, c3 = st.columns(3)
             url = c1.text_input("Inserats-URL", p.url or "")
@@ -1034,6 +1069,9 @@ def property_form() -> None:
             new.stellplaetze, new.sanierung = stellpl, sanierung or None
             new.erbbaurecht, new.denkmal, new.weg_ruecklage_bestand = erbbau, denkmal, ruecklage
             new.erhaltungssatzung, new.sanierungsgebiet = erhaltung, sangebiet
+            new.letzte_modernisierung = int(letzte_mod) if letzte_mod else None
+            new.gesamtetagen = int(geschosse) if geschosse else None
+            new.aufzug, new.grundstueck_qm = aufzug, grundstueck or None
             new.angegebene_wohnflaeche_gesamt, new.angegebene_miete_gesamt = wfl_ang, miete_ang
             new.maengel = [m.strip() for m in maengel.splitlines() if m.strip()]
             new.beschreibung = beschr or None

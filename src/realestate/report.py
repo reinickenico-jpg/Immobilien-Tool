@@ -19,7 +19,14 @@ def _row(*cells: str) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
-def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str:
+def markdown_report(
+    a: FullAnalysis,
+    vergleich: list[dict] | None = None,
+    risiko_punkte: list | None = None,
+    szenario_specs: dict[str, dict] | None = None,
+) -> str:
+    """Bericht. ``risiko_punkte`` wie im Reiter *Stärken & Risiken* (sonst ohne Live-Abgleich und Dokumente
+    berechnet), ``szenario_specs`` mit eigenen Szenario-Werten (sonst Konfiguration)."""
     p, f, t, b = a.prop, a.fin, a.tax, a.fin.betrieb
     L: list[str] = []
     L += [
@@ -62,6 +69,9 @@ def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str
         _row("Denkmal", {True: "ja", False: "nein", None: "unbekannt"}[p.denkmal]),
         _row("Erhaltungs-/Milieuschutzsatzung", {True: "ja", False: "nein", None: "unbekannt"}[p.erhaltungssatzung]),
         _row("Sanierungsgebiet", {True: "ja", False: "nein", None: "unbekannt"}[p.sanierungsgebiet]),
+        _row("Letzte Modernisierung", str(p.letzte_modernisierung or "unbekannt")),
+        _row("Geschosse / Aufzug", f"{p.gesamtetagen or '–'} / {JA_NEIN_TEXT[p.aufzug]}"),
+        _row("Grundstücksfläche", qm(p.grundstueck_qm) if p.grundstueck_qm else "unbekannt"),
         "",
     ]
     L += [
@@ -335,6 +345,8 @@ def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str
             "",
         ]
     L += massnahmen_abschnitt(a)
+    L += swot_abschnitt(a, risiko_punkte)
+    L += szenarien_abschnitt(a, szenario_specs)
     L += kennzahlen_abschnitt(a)
     warns = sorted(set(f.warnungen + t.warnungen + a.projection.get("warnungen", [])))
     if warns:
@@ -373,6 +385,60 @@ def massnahmen_abschnitt(a: FullAnalysis) -> list[str]:
             )
         )
     return L + [""]
+
+
+JA_NEIN_TEXT = {True: "ja", False: "nein", None: "unbekannt"}
+
+
+def swot_abschnitt(a: FullAnalysis, punkte: list | None = None) -> list[str]:
+    """SWOT wie im Reiter *Stärken & Risiken*; ohne übergebene Punkte nur aus Objektdaten und Rechnung."""
+    from . import risiken, swot
+
+    hinweis = []
+    if punkte is None:
+        punkte = risiken.bewerten(a.prop, a.fin, a.tax)
+        hinweis = ["*Ohne Live-Abgleich, Dokumente und Besichtigung berechnet.*", ""]
+    s = swot.erstellen(punkte, a.prop, a.fin, a.ass, a.projection.get("kennzahlen"), a.marktwert)
+    L = ["### SWOT", ""] + hinweis
+    for titel, eintraege in (
+        ("Stärken", s.staerken),
+        ("Schwächen", s.schwaechen),
+        ("Chancen", s.chancen),
+        ("Risiken", s.risiken),
+    ):
+        L += [f"**{titel}:**", ""] + ([f"- {e}" for e in eintraege] or ["- keine"]) + [""]
+    if s.offen:
+        L += [f"{len(s.offen)} Punkte offen – fehlende Angaben zählen weder als Schwäche noch als Risiko.", ""]
+    return L + ["*Zusammenfassung ohne Gewichtung – keine Kaufempfehlung.*", ""]
+
+
+def szenarien_abschnitt(a: FullAnalysis, specs: dict[str, dict] | None = None) -> list[str]:
+    """Szenarien: erstes Jahr und Stand nach dem Kennzahlen-Horizont – dieselbe Rechnung wie im Investmentrechner."""
+    from . import cockpit, kennzahlen, langfrist
+
+    specs = specs if specs is not None else cockpit.szenario_specs()
+    erg = cockpit.szenarien(a.prop, a.ass, specs)
+    lang = {s.name: s for s in langfrist.vergleichen(a.prop, a.ass, specs)}
+    h = int(kennzahlen.cfg().get("horizont_jahre", 10))
+    L = [
+        "### Szenarien",
+        "",
+        _row("Szenario", "CF vor St./M", "CF nach St./M", "CF nach Zinsbindung/M", f"Equity {h} J.", f"IRR {h} J."),
+        _row("---", "---:", "---:", "---:", "---:", "---:"),
+    ]
+    for x in erg:
+        m = next((m for m in lang[x.name].meilensteine if m.jahr == h), None) if x.name in lang else None
+        L.append(
+            _row(
+                x.name,
+                eur(x.cf_monat, 0),
+                eur(x.cf_nach_steuern_monat, 0),
+                eur(x.cf_nach_zinsbindung_monat, 0),
+                eur(m.equity, 0) if m else "–",
+                pct(m.irr) if m and m.irr is not None else "–",
+            )
+        )
+    return L + ["", "*Modellrechnung mit Annahmen (Investmentrechner → Szenarien) – keine Renditezusage.*", ""]
 
 
 def kennzahlen_abschnitt(a: FullAnalysis) -> list[str]:
