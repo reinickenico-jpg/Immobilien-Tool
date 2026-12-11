@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.20.0] – 2026-12-11
+
 ### Neu
 - **Bodenrichtwerte in 13 von 16 Ländern:** neu angebunden Hessen, Rheinland-Pfalz (freier Basisdienst),
   Sachsen-Anhalt, Mecklenburg-Vorpommern und Thüringen, jeweils mit Stichtag, Quelle und Lizenz aus der
