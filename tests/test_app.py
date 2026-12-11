@@ -207,3 +207,32 @@ def test_seitenleiste_zeigt_frisch_geladenes_objekt_sofort(tmp_path, monkeypatch
     seitenleiste = at.sidebar
     assert not any("Kein Objekt" in i.value for i in seitenleiste.info)
     assert any(at.session_state["prop"].name in m.value for m in seitenleiste.markdown)
+
+
+def test_lesezeichen_dashboard_fuehrt_zur_startseite(tmp_path, monkeypatch):
+    """Regression: „/dashboard“ zeigte im Browser „Page not found“, weil Streamlit die Startseite nur unter „/“
+    ausliefert und ihren eigenen Pfad nur reserviert. AppTest fällt bei unbekannten Pfaden still auf die Startseite
+    zurück, daher prüft der Test die Seiten, die app.py an ``st.navigation`` übergibt."""
+    import streamlit as st
+
+    monkeypatch.setattr("realestate.storage.DEFAULT_DB", tmp_path / "ui.sqlite")
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
+    offline_machen(monkeypatch)
+    gesehen: list = []
+    original = st.navigation
+
+    def mitschneiden(pages, **kw):  # noqa: ANN001, ANN003, ANN202
+        gesehen[:] = [s for liste in pages.values() for s in liste]
+        return original(pages, **kw)
+
+    monkeypatch.setattr(st, "navigation", mitschneiden)
+    at = st_testing.AppTest.from_file(APP, default_timeout=120)
+    at.run()
+    assert not at.exception
+    pfad = design.seite(design.STARTSEITE).pfad
+    start = [s for s in gesehen if s._default]  # noqa: SLF001
+    alias = [s for s in gesehen if s.url_path == pfad]
+    assert len(start) == 1 and start[0].url_path == ""  # Startseite unter „/“
+    assert len(alias) == 1 and alias[0].visibility == "hidden"
+    seite_oeffnen(at, design.STARTSEITE)  # Weiterleitung läuft ohne Fehler
+    assert not at.exception

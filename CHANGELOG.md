@@ -6,6 +6,21 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Spekulationsfrist** (Modell-Version 1.18.0): Ein Verkauf am Ende von Jahr 10 liegt genau 10 Jahre nach dem Kauf und
+  ist nach § 23 EStG („nicht mehr als zehn Jahre“) noch steuerpflichtig. Bisher galt er als steuerfrei; steuerfrei ist
+  jetzt ein Verkauf ab Jahr 11. Betrifft Exit-Rechnung, IRR und Kapitalwert nach 10 Jahren.
+- **Cashflow nach Steuern je Monat** ohne einmalige Steuerwirkung: Eine sofort abziehbare Renovierung wurde durch 12
+  geteilt in den Monatswert eingerechnet. Dadurch sah das Szenario „vorsichtig“ (mit Reparaturpuffer) nach Steuern
+  besser aus als der Basisfall. Die einmalige Entlastung im Jahr 1 steht jetzt getrennt daneben.
+- **Lesezeichen `/dashboard`** führte zu „Page not found“; es leitet jetzt zur Startseite.
+
+### Neu
+- **Prüffälle der Qualitätssicherung** als automatisierte Tests: Wohnung mit positiver Rendite, negativer Cashflow,
+  hoher Sanierungsbedarf, Sondertilgung, höherer Anschlusszins, Leerstand, Vergleich, fehlende Standortdaten,
+  Kaufpreisänderung, Prognose mit Verkauf sowie Grenzfälle (Nullwerte, fehlende Angaben, ungültiger Zins).
+- **Bestandsaufnahme Design und Bedienung** in `docs/ANFORDERUNGSABGLEICH.md` mit priorisiertem Umsetzungsplan.
+
 ## [0.18.0] – 2026-12-11
 
 ### Neu

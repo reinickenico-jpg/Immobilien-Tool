@@ -331,7 +331,8 @@ nichts.
   noch einmal abgezogen. Die Renovierung zählt einmal.
 - **Zielmiete** ist eine Annahme und erscheint in einer eigenen Spalte – gerechnet wird mit der Ist-Miete.
 - **Steuern separat:** Cashflow nach Steuern und Steuereffekt (AfA, Zinsen, Werbungskosten, dein Steuerprofil) stehen
-  neben dem Cashflow, nie darin.
+  neben dem Cashflow, nie darin. Der Monatswert zeigt die laufende Wirkung; die einmalige Entlastung aus einer sofort
+  abziehbaren Renovierung (Jahr 1) steht getrennt darunter.
 - **Szenarien:** optimistisch (Miete +5 %, Leerstand 1 %, Rücklage ×0,8, Zins −0,5 Pp., Anschlusszins −1 Pp.,
   Mietsteigerung 2 %, Wertsteigerung 1,5 % p. a.), Basis (deine Eingaben) und vorsichtig (Miete −5 %, Leerstand 8 %,
   Rücklage ×1,5, Zins +0,5 Pp., Anschlusszins +2 Pp., Reparatur 50 €/m², Mietsteigerung 1 %, Wertsteigerung 0 %
@@ -837,7 +838,7 @@ Unter **Analyse → Entwicklung über Jahre**, ganz unten. Mit dem Regler wähls
 | Verkaufspreis | Wert laut Prognose (Wertsteigerung aus den Annahmen) |
 | Verkaufskosten | 3 % des Preises (Makler, Notar, Löschung der Grundschuld) |
 | Vorfälligkeitsentschädigung | nur bei Verkauf in der Zinsbindung und vor 10 Jahren: Restschuld × (Sollzins − 2,5 % Wiederanlagezins) × verbleibende Jahre, vereinfacht |
-| Steuer auf den Gewinn | nur innerhalb von 10 Jahren: Gewinn = Preis − Verkaufskosten − (Anschaffungskosten − bisherige AfA), zu deinem Steuersatz; ein Verlust bringt keine Erstattung |
+| Steuer auf den Gewinn | nur innerhalb von 10 Jahren (ein Verkauf am Ende von Jahr 10 zählt noch dazu, steuerfrei ab Jahr 11): Gewinn = Preis − Verkaufskosten − (Anschaffungskosten − bisherige AfA), zu deinem Steuersatz; ein Verlust bringt keine Erstattung |
 | Nettoerlös | Preis − Kosten − Restschuld − Vorfälligkeit − Steuer; **negativ** heißt: du musst beim Verkauf Geld nachschießen |
 
 - **Eigenkapitalrendite (IRR):** jährliche Rendite auf dein eingesetztes Geld: Eigenkapital, Zuschüsse bei
@@ -1143,7 +1144,7 @@ dieselbe Rechnung.
 | Eigenkapitalmultiplikator | Summe aller Rückflüsse ÷ eingesetztes Geld (Eigenkapital und Zuschüsse) |
 | Cashflow monatlich / jährlich (nach Finanzierung) | Miete nach Ausfall − Eigentümerkosten − Rücklagen − Kreditrate, vor Steuern |
 | Cashflow vor Finanzierung | NOI − WEG-Zuführung − private Rücklage |
-| Cashflow nach Steuern | Cashflow nach Finanzierung − Steuer bzw. + Erstattung (Schätzung) |
+| Cashflow nach Steuern | Cashflow nach Finanzierung − Steuer bzw. + Erstattung (Schätzung), laufend: eine sofort abziehbare Renovierung wirkt nur einmal im Jahr 1 und steht getrennt daneben |
 | Operatives Nettoergebnis (NOI) | Miete nach Ausfall − nicht umlagefähige Kosten ohne Rücklagen − Verwaltung − Leerstand |
 | Schuldendienstdeckungsgrad (DSCR) | NOI ÷ Kreditrate |
 | Break-even-Miete | Miete, ab der der Cashflow vor Steuern nicht negativ ist |
@@ -1152,7 +1153,8 @@ dieselbe Rechnung.
 | Eigenkapitalquote | Eigenkapital ÷ Gesamtkapitalbedarf |
 | Amortisationsdauer | erstes Jahr, in dem die kumulierten Cashflows nach Steuern das eingesetzte Geld decken (ohne Verkauf) |
 
-IRR, Kapitalwert und Multiplikator gelten für einen Verkauf nach **10 Jahren** (ab dann steuerfrei), bei kürzerer
+IRR, Kapitalwert und Multiplikator gelten für einen Verkauf nach **10 Jahren** (noch innerhalb der Spekulationsfrist:
+steuerfrei ist ein Verkauf erst nach *mehr als* 10 Jahren, im Tool also ab Jahr 11), bei kürzerer
 Prognose für das letzte Jahr (`config/defaults.json → kennzahlen.horizont_jahre`). Ohne Eigenkapital sind
 Cash-on-Cash, Eigenkapitalrendite und Multiplikator nicht definiert.
 
