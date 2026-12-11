@@ -2409,12 +2409,13 @@ def live_panel(prop: Property) -> None:
     k2.metric("Entwicklung 5 Jahre", pct(a.trend_5j, 1))
     k3.metric("Entwicklung 10 Jahre", pct(a.trend_10j, 1))
     cc1, cc2 = st.columns(2)
-    if len(a.bevoelkerung) >= 2:
+    verlauf = marktdaten.bevoelkerung_fuer_diagramm(a.bevoelkerung)
+    if len(verlauf) >= 2:
         cc1.plotly_chart(
             charts.line_xy(
-                [j for j, _ in a.bevoelkerung],
-                {"Einwohner": [v for _, v in a.bevoelkerung]},
-                "Einwohnerentwicklung (Wikidata)",
+                [j for j, _ in verlauf],
+                {"Einwohner": [v for _, v in verlauf]},
+                f"Einwohnerentwicklung seit {verlauf[0][0]} (Wikidata)",
                 "Jahr",
                 "Einwohner",
             ),
