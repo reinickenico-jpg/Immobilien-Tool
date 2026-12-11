@@ -123,10 +123,26 @@ den Ordner per Rechtsklick → *Alle extrahieren* entpacken bzw. als ZIP senden.
 
 ### Objekt löschen (nicht interessant)
 
-Im **Dashboard** oder unter **Objekt erfassen → Laden & Neu** auf *Objekte löschen (nicht interessant)* klicken,
-Objekte auswählen, das Häkchen **„Ja, endgültig löschen“** setzen → **Ausgewählte Objekte löschen**. Gelöscht werden
-das Objekt, seine gespeicherten Analysen, Aufgaben, Notizen und die hochgeladenen Unterlagen. Das lässt sich nicht
-rückgängig machen – außer über eine Datensicherung (*Einstellungen*).
+Der Knopf **„Löschen“** (Mülleimer-Symbol) steht überall dort, wo du das Objekt siehst:
+
+- im **Dashboard** auf jeder Objektkarte, unter „Analyse“ und „Akte“,
+- in der **Objektakte** oben rechts neben der Objektauswahl,
+- unter **Objekt erfassen** oben rechts neben „Analyse öffnen“ (für das gerade geöffnete Objekt).
+
+Klick auf **Löschen** → Häkchen **„Ja, endgültig löschen“** setzen → **Objekt löschen**. Mehrere auf einmal: im
+Dashboard unter den Objektkarten *Mehrere Objekte auf einmal löschen* aufklappen (oder unter *Objekt erfassen →
+Laden & Neu*). Gelöscht werden das Objekt, seine gespeicherten Analysen, Aufgaben, Notizen und die hochgeladenen
+Unterlagen. Das lässt sich nicht rückgängig machen – außer über eine Datensicherung (*Einstellungen*).
+
+### Keine doppelten Objekte
+
+Bei jedem Import (Link, Datei, Text, KI) prüft das Tool, ob das Objekt schon gespeichert ist. **Sicher dasselbe**
+ist es bei gleicher Inserats-ID, gleichem Inseratslink oder gleicher Adresse mit fast gleicher Wohnfläche (±3 %).
+Dann wird **kein zweites Objekt angelegt**: Beim einzelnen Link, Text und KI-Import erscheint der *Abgleich* (neue
+Werte füllen Lücken, bei Widersprüchen entscheidest du je Feld); beim Einlesen mehrerer Links oder Dateien werden
+nur die Lücken ergänzt – deine eigenen Korrekturen bleiben. Gleiche Adresse mit **anderer** Wohnfläche ist meist eine
+andere Wohnung im selben Haus (Paket): Das Objekt wird angelegt, oben erscheint nur ein Hinweis „Mögliches Duplikat“.
+Ebenso bei gleichem Ort mit fast gleicher Fläche und ähnlichem Preis – dann selbst prüfen und ggf. löschen.
 
 **Neue Analyse in sechs Schritten.** Nach „Leeres Objekt anlegen“ oder „Laden“ (und über die Lücken-Knöpfe nach
 einem Import) erfasst du die Objektdaten Schritt für Schritt. Oben zeigt ein **Fortschrittsbalken**, wie viele

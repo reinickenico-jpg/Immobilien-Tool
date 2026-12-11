@@ -31,6 +31,8 @@ from seiten.basis import (
     SEITEN_OBJ,
     beispieldaten_knopf,
     db,
+    loesch_meldung_zeigen,
+    loeschen_knopf,
     loeschen_ui,
     objekte_mit_karten,
     phase_setzen,
@@ -46,6 +48,7 @@ def page_dashboard() -> None:
     header.title("Übersicht")
     if action.button("Exposé importieren", type="primary", width="stretch", icon=":material/add_home:"):
         st.switch_page(SEITEN_OBJ["Objekt erfassen"])
+    loesch_meldung_zeigen()
     objekte = objekte_mit_karten()
     if not objekte:
         st.info(
@@ -61,6 +64,8 @@ def page_dashboard() -> None:
     heute_abschnitt(objekte)
     unterlagen_abschnitt(objekte)
     karten_abschnitt(objekte)
+    with st.expander("Mehrere Objekte auf einmal löschen (nicht interessant)", icon=":material/delete:"):
+        loeschen_ui({f"{p.name} (ID {pid})": pid for pid, p, *_ in objekte}, "dash_loeschen")
     st.divider()
     st.subheader("Auswertung gespeicherter Analysen")
     analysen_abschnitt()
@@ -247,6 +252,7 @@ def objektkarte(k: cockpit.Karte, prop: Property, akte: cockpit.Akte) -> None:
         if b2.button("Akte", key=f"ak_{k.id}", width="stretch", icon=":material/folder_open:"):
             set_current(prop, k.id)
             st.switch_page(SEITEN_OBJ["Objektakte"])
+        loeschen_knopf(k.id, k.name, "karte_loeschen", breit=True)
 
 
 def analysen_abschnitt() -> None:
@@ -439,8 +445,6 @@ def analysen_abschnitt() -> None:
         file_name="investment-vergleich.csv",
         mime="text/csv",
     )
-    with st.expander("Objekte löschen (nicht interessant)"):
-        loeschen_ui({f"{r['Objekt']} (ID {r['ID']})": int(r["ID"]) for r in rows}, "dash_loeschen")
     metric = st.selectbox("Diagramm-Kennzahl", list(fields.values()), index=8)
     plot = df[["ID", "Objekt", metric]].dropna(subset=[metric]).copy()
     if not plot.empty:

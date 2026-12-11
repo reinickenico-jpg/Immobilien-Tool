@@ -6,6 +6,15 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Doppelte Objekte:** Ein erneuter Import desselben Objekts über Text, KI oder ohne Inserats-ID legte ein zweites
+  Objekt an; mehrere Links auf einmal überschrieben ein gespeichertes Objekt samt eigener Korrekturen. Jetzt gilt bei
+  allen Importwegen: gleiche Inserats-ID, gleicher Link oder gleiche Adresse mit gleicher Wohnfläche → Abgleich bzw.
+  nur Lücken ergänzen, kein zweites Objekt. Andere Wohnung im selben Haus bleibt ein eigenes Objekt (nur Hinweis).
+- **Löschen schwer zu finden:** Der Knopf „Löschen“ steht jetzt auf jeder Objektkarte im Dashboard, oben in der
+  Objektakte und oben unter „Objekt erfassen“. Das Sammel-Löschen im Dashboard erscheint auch ohne gespeicherte
+  Analyse (vorher nur, wenn eine Analyse gespeichert war).
+
 ## [0.20.0] – 2026-12-11
 
 ### Neu

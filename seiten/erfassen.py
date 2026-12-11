@@ -48,12 +48,16 @@ from seiten.basis import (
     autosave,
     db,
     dokument_ablegen,
+    gespeicherte_objekte,
     info,
     knopf,
     load_examples,
+    loesch_meldung_zeigen,
+    loeschen_knopf,
     loeschen_ui,
     none_if_nan,
     save_current,
+    schon_gespeichert,
     set_current,
     ss,
 )
@@ -233,7 +237,7 @@ def link_und_dateien_tab() -> None:
             ergebnis: list[dict] = []
             if len(links) == 1:
                 ergebnis.append({"Quelle": links[0], "Typ": "Link", "Ergebnis": url_import(links[0], neu_laden=False)})
-                dup = db.find_duplicate(listing_id_from_url(links[0]))
+                dup = (ss.get("_import_abgleich") or {}).get("pid") or db.find_duplicate(listing_id_from_url(links[0]))
                 if dup and ss.pid != dup:  # Inserat schon gespeichert: Unterlagen gehören zu diesem Objekt
                     set_current(db.load_property(dup), dup)
             elif links:
@@ -274,7 +278,7 @@ def naechste_schritte(zeilen: list[dict]) -> None:
         )
     if unterlagen:
         schritte.append("Funde aus den Unterlagen: *Analyse → Risiken → Stärken & Risiken*.")
-    schritte.append("Nicht interessant? Unter *Laden & Neu* oder im Dashboard löschen.")
+    schritte.append("Nicht interessant? Oben rechts auf **Löschen** klicken.")
     st.success("**Nächste Schritte**\n\n" + "\n".join(f"{i}. {t}" for i, t in enumerate(schritte, 1)))
     st.page_link(SEITEN_OBJ["Analyse"], label="Zur Analyse", icon=":material/calculate:")
 
@@ -289,12 +293,17 @@ def links_einlesen(links: list[str]) -> list[dict]:
             continue
         with st.spinner(f"Rufe {url[:60]} …"):
             ex = extract.fetch_url(url)
-        dup = db.find_duplicate(ex.property.listing_id)
+        dup = db.find_duplicate(ex.property.listing_id) or schon_gespeichert(ex.property)
         if ex.erfolgreich:
-            pid = db.save_property(ex.property, dup)
-            a = run(ex.property, ss.ass, mit_prognose=False)
-            db.save_analysis(pid, ex.property, ss.ass, a.to_dict(), "Import Link")
-            status = ("aktualisiert" if dup else "neu angelegt") + f", Kaufpreis {eur(ex.property.kaufpreis, 0)}"
+            alt = db.load_property(dup) if dup else None
+            # schon gespeichert: nur Lücken ergänzen, eigene Korrekturen bleiben (kein zweites Objekt)
+            prop = importabgleich.zusammenfuehren(alt, ex.property) if alt else ex.property
+            pid = db.save_property(prop, dup)
+            a = run(prop, ss.ass, mit_prognose=False)
+            db.save_analysis(pid, prop, ss.ass, a.to_dict(), "Import Link")
+            status = (
+                f"schon gespeichert (ID {dup}) – nur Lücken ergänzt" if dup else "neu angelegt"
+            ) + f", Kaufpreis {eur(prop.kaufpreis, 0)}"
         else:
             status = "nicht lesbar – " + (ex.hinweise[0] if ex.hinweise else "Exposé als Datei oder Text einfügen")
         zeilen.append({"Quelle": url, "Typ": "Link", "Ergebnis": status})
@@ -356,7 +365,11 @@ def dateien_einlesen(files: list, zeilen: list[dict]) -> list[str]:  # noqa: ANN
                 ex.property.name = (
                     Path(herkunft).stem[:80] if herkunft else importabgleich.objektname(ex.property, name)
                 )
-                dup = db.find_duplicate(ex.property.listing_id) or gleichnamig(ex.property.name)
+                dup = (
+                    db.find_duplicate(ex.property.listing_id)
+                    or gleichnamig(ex.property.name)
+                    or schon_gespeichert(ex.property)
+                )
                 if dup:
                     # derselbe Ordner noch einmal: nur Lücken ergänzen, eigene Korrekturen bleiben
                     set_current(importabgleich.zusammenfuehren(db.load_property(dup), ex.property), dup)
@@ -543,9 +556,13 @@ def ki_kostenlos_tab() -> None:
                 prop, hinweise = ki.ki_zu_property(data, "claude.ai (Abo)")
                 for h in hinweise:
                     st.warning(h)
-                set_current(prop, None)
-                autosave("Import claude.ai")
-                st.success(f"{len(prop.units)} Einheit(en) übernommen – bitte unten prüfen.")
+                dup = db.find_duplicate(prop.listing_id) or schon_gespeichert(prop)
+                if dup:
+                    abgleich_vormerken(prop, dup, "ki")
+                else:
+                    set_current(prop, None)
+                    autosave("Import claude.ai")
+                    st.success(f"{len(prop.units)} Einheit(en) übernommen – bitte unten prüfen.")
         except ki.KiFehler as exc:
             st.error(str(exc))
     with st.expander("Optional: automatisch mit eigenem API-Schlüssel (kostenpflichtig)"):
@@ -561,8 +578,12 @@ def ki_kostenlos_tab() -> None:
                     )
                 for h in hinweise:
                     st.warning(h)
-                set_current(prop, None)
-                autosave("Import KI-API")
+                dup = db.find_duplicate(prop.listing_id) or schon_gespeichert(prop)
+                if dup:
+                    abgleich_vormerken(prop, dup, "ki")
+                else:
+                    set_current(prop, None)
+                    autosave("Import KI-API")
             except ki.KiFehler as exc:
                 st.error(str(exc))
 
@@ -646,6 +667,7 @@ def url_import(url: str, neu_laden: bool = True) -> str:
         for h in ex.hinweise:
             st.markdown(design.marke(design.WARNUNG, h))
         ss["_import_belege"] = [e.model_dump(mode="json") for e in ex.evidence]
+        dup = dup or schon_gespeichert(ex.property)
         if not ex.erfolgreich:
             status.update(
                 label="Keine verwertbaren Daten – Exposé als Datei hochladen, Text einfügen oder KI über claude.ai nutzen",
@@ -657,7 +679,7 @@ def url_import(url: str, neu_laden: bool = True) -> str:
         st.write(f"{len(ex.evidence)} Felder mit Beleg gefunden")
         st.write("3/3 · Abgleich mit gespeicherten Objekten")
         if dup:
-            status.update(label=f"Inserat ist schon gespeichert (ID {dup}) – bitte Abgleich prüfen", state="complete")
+            status.update(label=f"Objekt ist schon gespeichert (ID {dup}) – bitte Abgleich prüfen", state="complete")
             abgleich_vormerken(ex.property, dup, "url")
             return f"schon gespeichert (ID {dup}) – Abgleich unten prüfen"
         status.update(label=f"Fertig – {len(ex.evidence)} Felder übernommen", state="complete")
@@ -669,6 +691,9 @@ def url_import(url: str, neu_laden: bool = True) -> str:
         return f"{len(ex.evidence)} Felder mit Beleg übernommen"
     nach_import(meldungen)
     return ""
+
+
+QUELLEN_NAME = {"url": "URL", "text": "Text", "ki": "KI"}
 
 
 def abgleich_vormerken(neu: Property, pid: int, quelle: str) -> None:
@@ -727,7 +752,7 @@ def import_abgleich_ui(quelle: str) -> None:
         c1, c2 = st.columns(2)
         if c1.button("Abgleich übernehmen", type="primary", key=f"abgleich_ok_{quelle}"):
             set_current(importabgleich.zusammenfuehren(alt, neu, wahl), offen["pid"])
-            autosave(f"Import {quelle.upper() if quelle == 'url' else 'Text'} (Abgleich)")
+            autosave(f"Import {QUELLEN_NAME.get(quelle, quelle)} (Abgleich)")
             ss.pop("_import_abgleich", None)
             n_neu = sum(1 for w in wahl.values() if w == importabgleich.NEU)
             nach_import(
@@ -774,6 +799,7 @@ def belege_anzeigen() -> None:
 
 def page_capture() -> None:
     st.title("Objekt erfassen")
+    loesch_meldung_zeigen()
     for art, text in ss.pop("_import_meldungen", []):
         getattr(st, art)(text)
     # oben reserviert, gefüllt am Ende: so erscheint der Knopf auch direkt nach einem Import in diesem Lauf
@@ -810,9 +836,14 @@ def page_capture() -> None:
                 ex.property.listing_id = listing_id_from_url(quelle)
             meldungen = [("warning", h) for h in ex.hinweise]
             ss["_import_belege"] = [e.model_dump(mode="json") for e in ex.evidence]
-            dup = db.find_duplicate(ex.property.listing_id)
+            dup = db.find_duplicate(ex.property.listing_id) or schon_gespeichert(ex.property)
             if dup and ex.erfolgreich:
                 abgleich_vormerken(ex.property, dup, "text")
+            elif dup:  # kaum etwas erkannt: gespeichertes Objekt öffnen statt es mit Lücken zu überschreiben
+                set_current(db.load_property(dup), dup)
+                nach_import(
+                    [*meldungen, ("info", f"Objekt ist schon gespeichert (ID {dup}) – gespeicherte Werte geöffnet.")]
+                )
             else:
                 meldungen.append(("success", f"{len(ex.evidence)} Felder erkannt – bitte unten prüfen und ergänzen."))
                 set_current(ex.property, dup)
@@ -822,6 +853,7 @@ def page_capture() -> None:
         import_abgleich_ui("text")
     with t_ki:
         ki_kostenlos_tab()
+        import_abgleich_ui("ki")
     with t_mehr:
         laden_und_neu()
 
@@ -830,10 +862,13 @@ def page_capture() -> None:
         property_form()
     if ss.prop:
         with kopf:  # nach einem Import direkt weiter – nicht erst bis zu „Nächste Schritte“ scrollen
-            links, rechts = st.columns([4, 1], vertical_alignment="center")
+            links, rechts, ganz_rechts = st.columns([2, 1, 1], vertical_alignment="center")
             links.caption(f"Aktuelles Objekt: **{ss.prop.name}**" + (f" (gespeichert, ID {ss.pid})" if ss.pid else ""))
             if rechts.button("Analyse öffnen", type="primary", icon=":material/calculate:", key="oben_analyse"):
                 st.switch_page(SEITEN_OBJ["Analyse"])
+            if ss.pid:
+                with ganz_rechts:
+                    loeschen_knopf(ss.pid, ss.prop.name, "erfassen_oben_loeschen", breit=True)
             duplikat_hinweis()
             if ss.pid:
                 akte = cockpit.akte_laden(db, ss.pid)
@@ -845,19 +880,11 @@ def page_capture() -> None:
 
 def duplikat_hinweis() -> None:
     """Warnt, wenn das Objekt einem gespeicherten ähnelt (Inserats-ID, Link, Adresse oder Ort+Fläche+Preis)."""
-    vorhandene = []
-    for r in db.list_properties():
-        if r["id"] == ss.pid:
-            continue
-        try:
-            vorhandene.append((r["id"], Property.model_validate_json(r["property_json"])))
-        except ValueError:
-            continue
-    treffer = cockpit.moegliche_duplikate(ss.prop, vorhandene, ss.pid)
+    treffer = cockpit.moegliche_duplikate(ss.prop, gespeicherte_objekte(), ss.pid)
     for pid, name, grund in treffer:
         st.warning(
             f"Mögliches Duplikat: **{name}** (ID {pid}) – {grund}. Bitte prüfen, bevor du weiterarbeitest; "
-            "bei Bedarf das doppelte Objekt unter „Weitere Wege“ löschen.",
+            "bei Bedarf das doppelte Objekt mit dem Knopf **Löschen** oben entfernen.",
             icon=":material/content_copy:",
         )
 

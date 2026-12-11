@@ -359,6 +359,42 @@ def objekt_loeschen(pid: int) -> None:
         ss.prop, ss.pid = None, None
 
 
+def gespeicherte_objekte() -> list[tuple[int, Property]]:
+    """Alle gespeicherten Objekte (unlesbare Einträge übersprungen) – Grundlage der Duplikatprüfung."""
+    out = []
+    for r in db.list_properties():
+        try:
+            out.append((int(r["id"]), Property.model_validate_json(r["property_json"])))
+        except ValueError:
+            continue
+    return out
+
+
+def schon_gespeichert(prop: Property, eigene_id: int | None = None) -> int | None:
+    """ID des gespeicherten Objekts, das sicher dasselbe ist (Inserats-ID, Link, Adresse + Wohnfläche)."""
+    treffer = cockpit.sicheres_duplikat(prop, gespeicherte_objekte(), eigene_id)
+    return treffer[0] if treffer else None
+
+
+def loeschen_knopf(pid: int, name: str, key: str, breit: bool = False) -> None:
+    """Gut sichtbarer Knopf „Löschen“ für ein Objekt; löscht erst nach Bestätigung."""
+    with st.popover("Löschen", icon=":material/delete:", width="stretch" if breit else "content"):
+        st.markdown(f"**{name}** (ID {pid}) endgültig löschen?")
+        st.caption("Mit Analysen, Aufgaben, Notizen und hochgeladenen Unterlagen. Rückgängig nur über eine Sicherung.")
+        sicher = st.checkbox("Ja, endgültig löschen", key=f"{key}_ok_{pid}")
+        if st.button("Objekt löschen", key=f"{key}_knopf_{pid}", type="primary", disabled=not sicher):
+            objekt_loeschen(pid)
+            ss["_loesch_meldung"] = f"„{name}“ gelöscht."
+            st.rerun()
+
+
+def loesch_meldung_zeigen() -> None:
+    """Bestätigung nach dem Löschen auf der Seite zeigen, auf der gelöscht wurde."""
+    text = ss.pop("_loesch_meldung", None)
+    if text:
+        st.success(text, icon=":material/delete:")
+
+
 def loeschen_ui(objekte: dict[str, int], key: str) -> None:
     """Auswahl + Bestätigung, damit nichts versehentlich verschwindet."""
     wahl = st.multiselect("Objekte zum Löschen", list(objekte), key=f"{key}_wahl", placeholder="Bitte auswählen")
@@ -366,7 +402,7 @@ def loeschen_ui(objekte: dict[str, int], key: str) -> None:
     if st.button("Ausgewählte Objekte löschen", key=f"{key}_knopf", disabled=not (wahl and sicher)):
         for name in wahl:
             objekt_loeschen(objekte[name])
-        ss["_import_meldungen"] = [("success", f"{len(wahl)} Objekt(e) gelöscht.")]
+        ss["_loesch_meldung"] = f"{len(wahl)} Objekt(e) gelöscht."
         st.rerun()
 
 

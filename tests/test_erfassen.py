@@ -204,9 +204,9 @@ def test_mehrere_links_einzeln_gemeldet(tmp_path, monkeypatch):
     assert ergebnis[leer].startswith("nicht lesbar – Seite gesperrt")
     assert ergebnis[verboten] == "nicht erlaubt – lokales Netz"
 
-    _knopf(at, "Einlesen").click().run()  # zweites Mal: dasselbe Inserat wird aktualisiert, nicht doppelt
+    _knopf(at, "Einlesen").click().run()  # zweites Mal: dasselbe Inserat nur ergänzen, nicht doppelt anlegen
     tabelle = at.dataframe[0].value
-    assert dict(zip(tabelle["Quelle"], tabelle["Ergebnis"], strict=True))[gut].startswith("aktualisiert")
+    assert dict(zip(tabelle["Quelle"], tabelle["Ergebnis"], strict=True))[gut].startswith("schon gespeichert (ID")
 
 
 def test_adresse_mit_falscher_plz_uebernimmt_keine_koordinaten(tmp_path, monkeypatch):
@@ -225,3 +225,53 @@ def test_adresse_mit_falscher_plz_uebernimmt_keine_koordinaten(tmp_path, monkeyp
     assert not at.exception
     assert at.session_state["prop"].lat is None
     assert any("PLZ 04316 statt 04109" in w.value for w in at.warning)
+
+
+def test_gleiche_wohnung_per_text_nicht_doppelt(tmp_path, monkeypatch):
+    """Regression: dasselbe Exposé ohne Link zweimal eingelesen legte ein zweites Objekt an."""
+    import seiten.erfassen as erf
+
+    from realestate import extract
+    from realestate.models import Property, RentType, Unit
+
+    def auslesen(text: str, quelle: str = "") -> extract.Extracted:
+        prop = Property(
+            name="Musterweg 1",
+            adresse="Musterweg 1",
+            plz="01001",
+            ort="Musterstadt",
+            kaufpreis=90_000,
+            units=[Unit(wohnflaeche=60, ist_miete=500, mietart=RentType.KALT)],
+        )
+        return extract.Extracted(prop, erfolgreich=True)
+
+    monkeypatch.setattr(erf, "extract_from_text", auslesen)
+    at = _erfassen(tmp_path, monkeypatch)
+    feld = next(x for x in at.text_area if x.label == "Exposé-/Inseratstext")
+    feld.set_value("Exposé")
+    _knopf(at, "Text auswerten").click().run()
+    assert not at.exception
+    at._page_hash = calc_hash("erfassen")  # noqa: SLF001 – nach dem Import zurück zur Erfassung
+    at.run()
+    next(x for x in at.text_area if x.label == "Exposé-/Inseratstext").set_value("Exposé erneut")
+    _knopf(at, "Text auswerten").click().run()
+    assert not at.exception
+    assert any("Abgleich mit gespeichertem Objekt" in m.value for m in at.markdown)
+    assert len(erf.db.list_properties()) == 1
+
+
+def test_loeschen_knopf_oben(tmp_path, monkeypatch):
+    """Der Löschen-Knopf steht oben beim aktuellen Objekt, nicht versteckt unter „Laden & Neu“."""
+    import seiten.erfassen as erf
+
+    at = _erfassen(tmp_path, monkeypatch)
+    _knopf(at, "Leeres Objekt anlegen").click().run()
+    _knopf(at, "Schritt speichern").click().run()
+    assert len(erf.db.list_properties()) == 1
+    loeschen = _knopf(at, "Objekt löschen")
+    assert loeschen.disabled  # erst nach Bestätigung
+    next(c for c in at.checkbox if c.label == "Ja, endgültig löschen").check().run()
+    _knopf(at, "Objekt löschen").click().run()
+    assert not at.exception
+    assert erf.db.list_properties() == []
+    assert any("gelöscht" in s.value for s in at.success)

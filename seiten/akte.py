@@ -11,7 +11,16 @@ import streamlit as st
 from realestate import cockpit, design, naechster_schritt, prozess
 from realestate.formatting import eur
 from realestate.models import Property
-from seiten.basis import SEITEN_OBJ, db, dokumente_abschnitt, phase_setzen, set_current, ss
+from seiten.basis import (
+    SEITEN_OBJ,
+    db,
+    dokumente_abschnitt,
+    loesch_meldung_zeigen,
+    loeschen_knopf,
+    phase_setzen,
+    set_current,
+    ss,
+)
 
 # Anzeige leerer Tabellenzellen; ohne Angabe zeigt Streamlit dort „None“
 LEERE_ZELLE = "–"
@@ -269,6 +278,7 @@ def naechste_schritte_box(prop: Property) -> None:
 
 def page_akte() -> None:
     st.title("Objektakte")
+    loesch_meldung_zeigen()
     objekte = {r["id"]: r for r in db.list_properties()}
     if not objekte:
         st.info(
@@ -278,10 +288,13 @@ def page_akte() -> None:
         return
     ids = list(objekte)
     start = ids.index(ss.pid) if ss.get("pid") in objekte else 0
-    pid = st.selectbox(
+    wahl, knopf = st.columns([3, 1], vertical_alignment="bottom")
+    pid = wahl.selectbox(
         "Objekt", ids, index=start, format_func=lambda i: f"{objekte[i]['name']} (ID {i})", key="akte_objekt"
     )
     r = objekte[pid]
+    with knopf:
+        loeschen_knopf(pid, r["name"], "akte_loeschen", breit=True)
     prop = db.load_property(pid)
     if prop is None:
         st.error("Objekt konnte nicht geladen werden.")
