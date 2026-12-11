@@ -166,6 +166,28 @@
       }
     }
   },
+  "hochwasser": {
+    "_hinweis": "Überschwemmungsgebiete am Objektpunkt aus amtlichen Kartendiensten der Länder (Punktabfrage, nur Koordinaten werden übertragen). Kein Ersatz für die Auskunft der unteren Wasserbehörde und nicht für Starkregen.",
+    "zeitlimit_s": 30,
+    "einstufung": {
+      "hoch": "Objekt liegt in einem festgesetzten Überschwemmungsgebiet – Bau- und Nutzungsbeschränkungen (§ 78 WHG), Elementarversicherung und Finanzierung vorab klären.",
+      "mittel": "Objekt liegt in einem überschwemmungsgefährdeten Gebiet – bei Extremhochwasser oder Versagen von Schutzanlagen überflutbar; Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen.",
+      "unauffällig": "Am Objektpunkt kein festgesetztes oder gefährdetes Überschwemmungsgebiet verzeichnet – Starkregen und Grundwasser sind damit nicht beurteilt."
+    },
+    "dienste": {
+      "Sachsen": {
+        "url": "https://luis.sachsen.de/arcgis/rest/services/wasser/ueg_uegef/MapServer",
+        "ebenen": [
+          {"id": 1, "art": "festgesetzt", "titel": "Festgesetztes Überschwemmungsgebiet (§ 76 WHG, § 72 SächsWG)"},
+          {"id": 0, "art": "gefaehrdet", "titel": "Überschwemmungsgefährdetes Gebiet (§ 75 SächsWG)"}
+        ],
+        "felder": {"gewaesser": "GEWAESSER", "name": "NAME", "nummer": "NUMMER"},
+        "quelle": "Geodaten Sachsen, Sächsisches Landesamt für Umwelt, Landwirtschaft und Geologie (LfULG), Dienst ueg_uegef",
+        "lizenz": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), Quelle „Geodaten Sachsen“",
+        "geprueft": "2026-12-10"
+      }
+    }
+  },
   "bauzinsen": {
     "_hinweis": "Effektivzinssätze der Banken im Neugeschäft für Wohnungsbaukredite an private Haushalte (Bundesbank, MFI-Zinsstatistik), monatlich. Durchschnitt über alle privaten Haushalte (überwiegend Eigennutzer), inkl. Nebenkosten – Vergleichsmaßstab, kein Angebot.",
     "url": "https://api.statistiken.bundesbank.de/rest/data/BBIM1/M.DE.B.A2C.{bindung}.R.A.2250.EUR.N",

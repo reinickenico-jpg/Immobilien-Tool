@@ -1260,6 +1260,21 @@ regionalstatistik.de.
     passenden Wert dort von Hand ein.
   - Kein Wert heißt: Am Punkt liegt keine Bauland-Zone oder die Koordinaten sind ungenau. Dann auf der Karte im
     Portal des Landes (boris.de) nachsehen.
+- **Hochwasser (amtlich, kostenlos):** Im Bereich *Lage* unter „Hochwasser: Überschwemmungsgebiete (amtlich)“. Das
+  Tool fragt den Kartendienst des Landes an den Objektkoordinaten ab. Angebunden ist bisher **Sachsen** (Landesamt
+  für Umwelt, Landwirtschaft und Geologie), weitere Länder in `config/defaults.json → hochwasser`.
+
+  | Ergebnis | Bedeutung |
+  |---|---|
+  | ✗ festgesetztes Überschwemmungsgebiet | Objekt liegt in einem festgesetzten Überschwemmungsgebiet – Bau- und Nutzungsbeschränkungen (§ 78 WHG), Elementarversicherung und Finanzierung vorab klären. |
+  | ! überschwemmungsgefährdetes Gebiet | Objekt liegt in einem überschwemmungsgefährdeten Gebiet – bei Extremhochwasser oder Versagen von Schutzanlagen überflutbar; Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen. |
+  | ✓ kein Gebiet | Am Objektpunkt kein festgesetztes oder gefährdetes Überschwemmungsgebiet verzeichnet – Starkregen und Grundwasser sind damit nicht beurteilt. |
+
+  - Genannt werden Gewässer und Gebietsnummer – damit kannst du bei der unteren Wasserbehörde nachfragen.
+    Verbindlich ist deren Auskunft, nicht das Tool.
+  - Ist der Dienst nicht erreichbar, steht ein Hinweis da – das heißt **nicht**, dass keine Gefahr besteht.
+  - Abgefragt wird ein Punkt (die Koordinaten). Liegt das Grundstück am Rand eines Gebiets, auf der Karte im
+    Umweltportal des Landes nachsehen.
 - **Optional mit API-Schlüssel (kostenpflichtig, nicht nötig):** automatische KI-Auslese von Exposés und KI-Standortrecherche per
   Websuche (Mietspiegel, Angebotsmieten, Zensus, Leerstand, Arbeitslosigkeit) – immer mit Quelle. Den Schlüssel
   bekommst du unter console.anthropic.com; am besten als Umgebungsvariable `ANTHROPIC_API_KEY` setzen.

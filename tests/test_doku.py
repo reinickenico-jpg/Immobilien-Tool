@@ -253,6 +253,14 @@ def test_mietenstufen_in_hilfe():
         assert f"| {stufe} | {text} |" in HILFE, stufe
 
 
+def test_hochwasser_in_hilfe():
+    h = load_defaults()["hochwasser"]
+    for stufe in ("hoch", "mittel", "unauffällig"):
+        assert h["einstufung"][stufe] in HILFE, stufe
+    for land in h["dienste"]:
+        assert f"**{land}**" in HILFE
+
+
 def test_bauzinsen_in_hilfe():
     b = load_defaults()["bauzinsen"]
     g = f"{b['abweichung_hinweis'] * 100:.1f}".replace(".", ",")
