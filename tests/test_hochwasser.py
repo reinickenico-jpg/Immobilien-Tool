@@ -12,22 +12,98 @@ JETZT = datetime(2026, 12, 10, 12, 0)
 MULDE = {"GEWAESSER": "Vereinigte Mulde", "NAME": "Vereinigte Mulde", "NUMMER": "F-5491001"}
 
 
-def abruf_mit(antworten: dict[int, dict], protokoll: list | None = None):
-    """Antwort je Ebenen-ID (Zahl am Ende der URL vor /query)."""
+LEER = {"features": []}
+
+
+def abruf_mit(antworten: dict[int, dict], protokoll: list | None = None, bund: dict[str, dict] | None = None):
+    """Landesdienst: Antwort je Ebenen-ID (Zahl am Ende der URL vor /query). Bundesweiter BfG-Dienst: Antwort je
+    Szenario-Kürzel im Dienstnamen (z. B. "RW_M"), sonst leer."""
 
     def _abruf(url, params, timeout):
-        ebene = int(url.rstrip("/").split("/")[-2])
         if protokoll is not None:
             protokoll.append((url, params))
+        if "bafg.de" in url:
+            return next((a for k, a in (bund or {}).items() if f"_{k}/MapServer" in url), LEER)
+        ebene = int(url.rstrip("/").split("/")[-2])
         return antworten[ebene]
 
     return _abruf
 
 
-def test_nicht_angebundenes_land_ergibt_none():
+def ohne_bund(monkeypatch):
+    c = {**hw.cfg(), "bundesweit": {**hw.cfg()["bundesweit"], "aktiv": False}}
+    monkeypatch.setattr(hw, "cfg", lambda: c)
+
+
+def test_ohne_landesdienst_nur_bundesweite_gefahrenkarten():
+    log: list = []
+    lage = hw.abfragen(52.5, 13.4, "Berlin", abruf_mit({}, log), JETZT)
+    assert [g.art for g in lage.gebiete] == [e["art"] for e in hw.cfg()["bundesweit"]["ebenen"]]
+    assert all("bafg.de" in u for u, _ in log) and "BfG" in lage.quelle
+    assert hw.einstufung(lage)[0] == "unauffällig"
+    assert "Sachsen" in hw.angebundene_laender()
+
+
+def test_ohne_jeden_dienst_none(monkeypatch):
+    ohne_bund(monkeypatch)
     assert hw.abfragen(52.5, 13.4, "Berlin") is None
     assert hw.abfragen(52.5, 13.4, None) is None
-    assert "Sachsen" in hw.angebundene_laender()
+
+
+@pytest.mark.parametrize(
+    ("szenario", "stufe", "im_text"),
+    [
+        ("RW_H", "hoch", "HQhäufig"),
+        ("RW_M", "hoch", "HQ100"),
+        ("RW_L", "mittel", "HQextrem"),
+        ("CW_M", "hoch", "Küstenhochwassers"),
+        ("CW_L", "mittel", "Küstenhochwasser"),
+    ],
+)
+def test_bundesweite_szenarien_eingestuft(szenario, stufe, im_text):
+    bfg = {"features": [{"attributes": {"FL_RECUR": "100", "PROTEC": "N", "COL_YEAR": "2025"}}]}
+    lage = hw.abfragen(50.94, 6.97, "Nordrhein-Westfalen", abruf_mit({}, bund={szenario: bfg}), JETZT)
+    s, text = hw.einstufung(lage)
+    assert s == stufe and im_text in text
+    [g] = [g for g in lage.gebiete if g.betroffen]
+    assert hw.treffer_text(g.treffer[0]) == "Wiederkehrintervall 100 Jahre, Kartenstand 2025"
+
+
+def test_festsetzung_des_landes_geht_vor_gefahrenkarte():
+    """Landesdienst und BfG zusammen: der Text nennt die schwerste Art (festgesetzt vor HQ100)."""
+    bfg = {"features": [{"attributes": {"FL_RECUR": "100"}}]}
+    lage = hw.abfragen(
+        51.0, 12.0, "Sachsen", abruf_mit({1: {"features": [{"attributes": MULDE}]}, 0: LEER}, bund={"RW_M": bfg}), JETZT
+    )
+    assert "festgesetzten" in hw.einstufung(lage)[1]
+    assert "LfULG" in lage.quelle and "BfG" in lage.quelle
+
+
+@pytest.mark.parametrize(
+    ("treffer", "text"),
+    [
+        ({"jaehrlichkeit": "-9999"}, "ohne weitere Angaben"),
+        ({"jaehrlichkeit": "999"}, "ohne weitere Angaben"),
+        (
+            {"jaehrlichkeit": "200--500", "geschuetzt": "Y"},
+            "Wiederkehrintervall 200–500 Jahre, Schutzanlagen berücksichtigt",
+        ),
+        ({"gewaesser": "Mulde", "nummer": "F-1"}, "Mulde (Gebiet F-1)"),
+    ],
+)
+def test_treffer_text(treffer, text):
+    assert hw.treffer_text(treffer) == text
+
+
+def test_sporadischer_dienstfehler_wird_wiederholt():
+    versuche = []
+
+    def _abruf(url, params, timeout):
+        versuche.append(url)
+        return {"error": {"code": 500}} if len(versuche) == 1 else LEER
+
+    lage = hw.abfragen(52.5, 13.4, "Berlin", _abruf, JETZT)
+    assert hw.einstufung(lage)[0] == "unauffällig" and len(versuche) == len(lage.gebiete) + 1
 
 
 def test_punktabfrage_parameter_laenge_vor_breite():
@@ -39,7 +115,7 @@ def test_gefaehrdet_aber_nicht_festgesetzt():
     log: list = []
     antworten = {1: {"features": []}, 0: {"features": [{"attributes": MULDE}, {"attributes": MULDE}]}}
     lage = hw.abfragen(51.2378, 12.7283, "Sachsen", abruf_mit(antworten, log), JETZT)
-    assert len(log) == 2 and all(u.endswith("/query") for u, _ in log)
+    assert len(log) == 2 + len(hw.cfg()["bundesweit"]["ebenen"]) and all(u.endswith("/query") for u, _ in log)
     assert not lage.gebiet("festgesetzt").betroffen
     g = lage.gebiet("gefaehrdet")
     assert g.treffer == [{"gewaesser": "Vereinigte Mulde", "name": "Vereinigte Mulde", "nummer": "F-5491001"}]
@@ -121,8 +197,24 @@ def test_live_abgleich_fehler_bleibt_none_mit_hinweis(monkeypatch):
 def test_live_abgleich_ohne_koordinaten_oder_land_fragt_nicht():
     a = marktdaten.Abgleich(abgerufen=JETZT.isoformat(), gemeinde={"bundesland": "Sachsen"})
     assert marktdaten._hochwasser_holen(a) is False
+
+
+def test_live_abgleich_berlin_bundesweit(monkeypatch):
+    monkeypatch.setattr(hw, "_abruf_http", abruf_mit({}, bund={"RW_M": {"features": [{"attributes": {}}]}}))
     a = marktdaten.Abgleich(abgerufen=JETZT.isoformat(), gemeinde={"lat": 52.5, "lon": 13.4, "bundesland": "Berlin"})
-    assert marktdaten._hochwasser_holen(a) is False and a.hochwasser is None
+    assert marktdaten._hochwasser_holen(a) is True
+    assert a.quellen == ["Hochwassergefahrenkarten (BfG, bundesweit)"]
+    assert hw.stufe_aus_abgleich(a.hochwasser) == "hoch"
+
+
+def test_alter_sachsen_cache_ohne_bundesebenen_wird_nachgeholt():
+    alt = {"gebiete": [{"art": "festgesetzt"}, {"art": "gefaehrdet"}]}
+    assert "hq100" in hw.fehlende_ebenen(alt, "Sachsen")
+    a = marktdaten.Abgleich(abgerufen=JETZT.isoformat(), gemeinde={"bundesland": "Sachsen"}, hochwasser=alt)
+    assert marktdaten._hochwasser_veraltet(a)
+    voll = {"gebiete": [{"art": e["art"]} for d in hw.dienste_fuer("Sachsen") for e in d["ebenen"]]}
+    a.hochwasser = voll
+    assert not marktdaten._hochwasser_veraltet(a)
 
 
 def test_alter_cache_ohne_hochwasser_wird_ergaenzt(monkeypatch):

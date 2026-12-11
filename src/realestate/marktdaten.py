@@ -123,6 +123,19 @@ STATE_MAP.update(
     }
 )
 
+ISO_LAENDER = {
+    "DE-BW": "Baden-Württemberg", "DE-BY": "Bayern", "DE-BE": "Berlin", "DE-BB": "Brandenburg", "DE-HB": "Bremen",
+    "DE-HH": "Hamburg", "DE-HE": "Hessen", "DE-MV": "Mecklenburg-Vorpommern", "DE-NI": "Niedersachsen",
+    "DE-NW": "Nordrhein-Westfalen", "DE-RP": "Rheinland-Pfalz", "DE-SL": "Saarland", "DE-SN": "Sachsen",
+    "DE-ST": "Sachsen-Anhalt", "DE-SH": "Schleswig-Holstein", "DE-TH": "Thüringen",
+}  # fmt: skip
+"""ISO-3166-2-Codes. Nominatim liefert bei Stadtstaaten (Berlin, Hamburg, Bremen) kein ``state``, nur diesen Code."""
+
+
+def land_aus_adresse(addr: dict) -> str | None:
+    """Bundesland aus einer Nominatim-Adresse: ``state`` oder ersatzweise ``ISO3166-2-lvl4``."""
+    return STATE_MAP.get(addr.get("state", "")) or ISO_LAENDER.get(addr.get("ISO3166-2-lvl4", ""))
+
 
 @dataclass
 class Gemeinde:
@@ -156,7 +169,7 @@ def adresse_aufloesen(adresse: str | None, plz: str | None, ort: str | None) -> 
     lat, lon = float(hit["lat"]), float(hit["lon"])
     addr = hit.get("address", {})
     g = gemeinde_aus_koordinaten(lat, lon)
-    bl = STATE_MAP.get(addr.get("state", ""))
+    bl = land_aus_adresse(addr)
     stadtteil = addr.get("suburb") or addr.get("city_district") or addr.get("quarter")
     if g is None:
         g = Gemeinde(addr.get("city") or addr.get("town") or addr.get("village"), None, bl, None, lat, lon)
@@ -191,7 +204,7 @@ def gemeinde_aus_koordinaten(lat: float, lon: float) -> Gemeinde | None:
     return Gemeinde(
         name=res.get("name"),
         ags=ex.get("de:amtlicher_gemeindeschluessel"),
-        bundesland=STATE_MAP.get(addr.get("state", "")),
+        bundesland=land_aus_adresse(addr),
         wikidata=ex.get("wikidata"),
         lat=lat,
         lon=lon,
@@ -456,8 +469,9 @@ def live_abgleich(
                     geaendert = True
                 if a.bodenrichtwert is None and _bodenrichtwert_holen(a):
                     geaendert = True  # Cache von vor der BORIS-Anbindung: nur den Bodenrichtwert nachholen
-                if a.hochwasser is None and _hochwasser_holen(a):
-                    geaendert = True  # Cache von vor der Hochwasser-Anbindung: nur die Überschwemmungsgebiete nachholen
+                if _hochwasser_veraltet(a) and _hochwasser_holen(a):
+                    # Cache von vor der (bundesweiten) Hochwasser-Anbindung: nur die Überschwemmungsgebiete nachholen
+                    geaendert = True
                 if geaendert:
                     storage.marktdaten_put(key, a.to_json())
                 return a
@@ -569,6 +583,13 @@ def parameter_veraltet(heute: date | None = None) -> list[str]:
     return out
 
 
+def _hochwasser_veraltet(a: Abgleich) -> bool:
+    """True, wenn noch nie abgefragt oder seitdem Ebenen dazugekommen sind (z. B. bundesweite Gefahrenkarten)."""
+    from . import hochwasser as hw
+
+    return a.hochwasser is None or bool(hw.fehlende_ebenen(a.hochwasser, (a.gemeinde or {}).get("bundesland")))
+
+
 def _hochwasser_holen(a: Abgleich) -> bool:
     """Überschwemmungsgebiete am Punkt, falls das Land angebunden ist. True, wenn abgefragt wurde."""
     from . import hochwasser as hw
@@ -591,7 +612,8 @@ def _hochwasser_holen(a: Abgleich) -> bool:
     if lage is None:
         return False
     a.hochwasser = lage.to_dict()
-    q = f"Überschwemmungsgebiete {g.get('bundesland')} (amtlich)"
-    if q not in a.quellen:
-        a.quellen.append(q)
+    neue = [f"Überschwemmungsgebiete {g.get('bundesland')} (amtlich)"] if hw.landesdienst(g.get("bundesland")) else []
+    if hw.bundesdienst():
+        neue.append("Hochwassergefahrenkarten (BfG, bundesweit)")
+    a.quellen += [q for q in neue if q not in a.quellen]
     return True

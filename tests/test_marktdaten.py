@@ -132,3 +132,17 @@ def test_abweichende_plz_wird_gemeldet(mock_net, monkeypatch):
     assert g.anzeige.startswith("Markt 1, Gutberletstraße, Leipzig")
     assert "ACHTUNG: gefundene PLZ 04316 weicht von 04109 ab" in g.anzeige
     assert "ACHTUNG" not in md.adresse_aufloesen("Markt 1", "04316", "Leipzig").anzeige
+
+
+@pytest.mark.parametrize(
+    ("addr", "land"),
+    [
+        ({"city": "Hamburg", "ISO3166-2-lvl4": "DE-HH"}, "Hamburg"),  # Stadtstaat: kein „state“
+        ({"city": "Berlin", "ISO3166-2-lvl4": "DE-BE"}, "Berlin"),
+        ({"state": "Saxony", "ISO3166-2-lvl4": "DE-SN"}, "Sachsen"),
+        ({"city": "Paris"}, None),
+    ],
+)
+def test_bundesland_auch_fuer_stadtstaaten(addr, land):
+    """Regression: Hamburg/Berlin/Bremen hatten kein Bundesland – Bodenrichtwert und Hinweise fehlten."""
+    assert md.land_aus_adresse(addr) == land

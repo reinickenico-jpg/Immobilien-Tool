@@ -127,6 +127,8 @@ def test_bodenrichtwerte_in_hilfe():
     for land in c["dienste"]:
         assert f"**{land}**" in HILFE, f"angebundenes Land {land} in HILFE.md"
     assert f"bis zu {c['jahre_zurueck']} Jahre zurück" in HILFE
+    for laender, grund in c["nicht_angebunden"].items():
+        assert f"| {laender} | {grund} |" in HILFE, laender
 
 
 def test_standort_gewichte_in_hilfe():
@@ -256,9 +258,13 @@ def test_mietenstufen_in_hilfe():
 def test_hochwasser_in_hilfe():
     h = load_defaults()["hochwasser"]
     for stufe in ("hoch", "mittel", "unauffällig"):
-        assert h["einstufung"][stufe] in HILFE, stufe
+        assert h["einstufung"][stufe] in " ".join(HILFE.split()), stufe
+    for art, spec in h["arten"].items():
+        if art != "kueste_haeufig":  # steht zusammen mit „Küste, mittel“ in einer Zeile
+            assert f"| {spec['stufe']} | {spec['text']} |" in HILFE, art
     for land in h["dienste"]:
         assert f"**{land}**" in HILFE
+    assert f"bis zu\n    {h['wiederholungen']} weitere Male" in HILFE
 
 
 def test_bauzinsen_in_hilfe():
@@ -274,7 +280,7 @@ def test_bauzinsen_in_hilfe():
 def test_hochwasser_ausschluss_in_hilfe():
     an = load_defaults()["entscheidung"]["ueberschwemmungsgebiet_festgesetzt_ausschliessen"]
     assert "`ueberschwemmungsgebiet_festgesetzt_ausschliessen`" in HILFE
-    assert ("| Festgesetztes Überschwemmungsgebiet | aus (nur Risikohinweis) |" in HILFE) is (not an)
+    assert ("| Überschwemmungsgebiet (festgesetzt oder HQ100) | aus (nur Risikohinweis) |" in HILFE) is (not an)
 
 
 def test_kennzahlen_uebersicht_in_hilfe():
