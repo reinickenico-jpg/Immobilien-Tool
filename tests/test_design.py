@@ -51,6 +51,8 @@ def test_kontrast_hell_und_dunkel(modus):
         "Seitenleiste Text": (sb["textColor"], sb["backgroundColor"]),
         "Seitenleiste Akzent": (sb["primaryColor"], sb["backgroundColor"]),
         "Seitenleiste Link": (sb["linkColor"], sb["backgroundColor"]),
+        "Text/Karte": (t["textColor"], design.KARTE[modus]),
+        "Link/Karte": (t["linkColor"], design.KARTE[modus]),
     }
     zu_schwach = {
         k: round(design.kontrast(*v), 2) for k, v in paare.items() if design.kontrast(*v) < design.KONTRAST_MIN
@@ -65,9 +67,17 @@ def test_kontrast_formel():
 
 def test_logo_vorhanden_und_im_paket():
     spec = (ROOT / "packaging" / "immobilien_tool.spec").read_text(encoding="utf-8")
-    for name in ("logo.svg", "logo_icon.svg"):
+    for name in ("logo.svg", "logo_hell.svg", "logo_icon.svg"):
         assert (ROOT / "assets" / name).exists()
         assert name in spec
+
+
+@pytest.mark.parametrize(("datei", "modus"), [("logo_hell.svg", "light"), ("logo.svg", "dark")])
+def test_logo_schrift_lesbar_auf_der_seitenleiste(datei, modus):
+    """Regression: weiße Logo-Schrift war auf der hellen Seitenleiste kaum lesbar."""
+    svg = (ROOT / "assets" / datei).read_text(encoding="utf-8")
+    farbe = re.search(r'<text[^>]*fill="(#[0-9A-Fa-f]{6})"', svg).group(1)
+    assert design.kontrast(farbe, THEME[modus]["sidebar"]["backgroundColor"]) >= design.KONTRAST_MIN
 
 
 def test_keine_altair_diagramme_in_der_app():

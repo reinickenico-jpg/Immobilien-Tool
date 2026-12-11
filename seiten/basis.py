@@ -194,6 +194,7 @@ SEITEN = [s.titel for s in design.seiten()]  # Reihenfolge und Gruppen: realesta
 
 
 LOGO, LOGO_ICON = ROOT / "assets" / "logo.svg", ROOT / "assets" / "logo_icon.svg"
+LOGO_HELL = ROOT / "assets" / "logo_hell.svg"  # dunkle Schrift für die weiße Seitenleiste im hellen Modus
 
 
 def seitenleiste(ziel=None, seite: str | None = None) -> None:  # noqa: ANN001 – Streamlit-Container

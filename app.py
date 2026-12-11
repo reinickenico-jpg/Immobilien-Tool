@@ -22,6 +22,7 @@ from seiten.analyse import page_analysis  # noqa: E402
 from seiten.aufgaben import page_process  # noqa: E402
 from seiten.basis import (  # noqa: E402
     LOGO,
+    LOGO_HELL,
     LOGO_ICON,
     SEITEN_OBJ,
     ampel_laden,
@@ -50,7 +51,7 @@ st.set_page_config(
 )
 
 # Statische Gestaltung aus dem Designsystem; niemals Inseratsdaten in HTML interpolieren.
-st.markdown(design.CSS, unsafe_allow_html=True)
+st.markdown(design.css(st.context.theme.type), unsafe_allow_html=True)
 
 init_state()
 ampel_laden()
@@ -59,8 +60,9 @@ auto_sicherung()
 if ss.get("wiederhergestellt"):
     st.toast(ss.pop("wiederhergestellt"))
 
-if LOGO.exists() and LOGO_ICON.exists():
-    st.logo(str(LOGO), icon_image=str(LOGO_ICON), size="large")
+_logo = LOGO if st.context.theme.type == "dark" else LOGO_HELL  # Schrift passend zur Seitenleiste
+if _logo.exists() and LOGO_ICON.exists():
+    st.logo(str(_logo), icon_image=str(LOGO_ICON), size="large")
 
 SEITEN_FUNKTIONEN = {
     "Dashboard": page_dashboard,

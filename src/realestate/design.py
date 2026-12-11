@@ -4,7 +4,7 @@
   einmal darin; ``app.py`` ordnet nur noch die Seitenfunktionen zu.
 - **Farben:** Theme in ``.streamlit/config.toml`` (hell und dunkel), Diagrammpalette in ``charts.py``. Hier steht
   nur die Kontrastprüfung, die ``tests/test_design.py`` auf beide Themes anwendet.
-- **CSS:** ein statischer Block, sparsam und themeneutral (nur halbtransparente Grautöne). Niemals Inseratsdaten
+- **CSS:** ein statischer Block je Modus (hell/dunkel: Kartenfarben aus ``KARTE``). Niemals Inseratsdaten
   in HTML interpolieren.
 """
 
@@ -136,6 +136,11 @@ def bereich(titel: str) -> str:
     return next(g for g, liste in NAVIGATION.items() if any(s.titel == titel for s in liste))
 
 
+def mehrseitig(bereich_titel: str) -> bool:
+    """Bereiche mit mehreren Seiten bekommen eine Bereichsseite mit Umschalter."""
+    return len(NAVIGATION[bereich_titel]) > 1
+
+
 # --- Kontrast (WCAG 2.1) -------------------------------------------------------------------
 
 
@@ -157,15 +162,33 @@ def kontrast(a: str, b: str) -> float:
 
 # --- CSS ------------------------------------------------------------------------------------
 
+# Kartenfarbe je Modus (Kennzahlen, Aufklapper, Formulare): weiß auf hellgrauem Hintergrund bzw. eine Stufe heller
+# als der dunkle Hintergrund. Streamlit kennt dafür keine Theme-Option; Kontrast zum Text prüft tests/test_design.py.
+KARTE = {"light": "#FFFFFF", "dark": "#162036"}
+KARTE_RAND = {"light": "#E3E8EF", "dark": "#2A3850"}
+KARTE_SCHATTEN = {"light": "0 1px 2px rgba(15,23,42,.06)", "dark": "none"}
+
+
+def css(modus: str | None = None) -> str:
+    """CSS mit Kartenfarben für den aktiven Modus (``st.context.theme.type``; unbekannt = hell)."""
+    m = modus if modus in KARTE else "light"
+    karten = f"""
+<style>
+[data-testid="stMetric"], [data-testid="stExpander"] details, [data-testid="stForm"] {{
+    background: {KARTE[m]}; border: 1px solid {KARTE_RAND[m]}; box-shadow: {KARTE_SCHATTEN[m]};
+}}
+</style>
+"""
+    return CSS + karten
+
+
 # Statisch, themeneutral (rgba-Grautöne funktionieren hell und dunkel). Keine Inseratsdaten.
 CSS = """
 <style>
-.block-container {max-width: 1800px; padding-top: 1.5rem; padding-bottom: 3rem;}
+.block-container {max-width: 1800px; padding-top: 3.75rem; padding-bottom: 3rem;}  /* unter der Kopfleiste */
 /* Kennzahlen: Zahl groß und kräftig, Beschriftung klein und gedämpft; Fläche statt Rahmen (ruhiger) */
-[data-testid="stMetric"] {
-    background: rgba(128,128,128,.07);
-    border-radius: .5rem; padding: .75rem 1rem;
-}
+[data-testid="stMetric"] {border-radius: .75rem; padding: .85rem 1.1rem;}
+[data-testid="stExpander"] details, [data-testid="stForm"] {border-radius: .75rem;}
 [data-testid="stMetricValue"] {
     font-variant-numeric: tabular-nums; font-weight: 600; font-size: clamp(1.3rem, 1.9vw, 2.2rem);
 }

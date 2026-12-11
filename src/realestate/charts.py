@@ -11,7 +11,7 @@ SERIES = ["#2563A6", "#64748B", "#183B65", "#B77932", "#8298B2", "#46566C", "#76
 STATUS = {"gut": "#0aac23", "warnung": "#fbb315", "ernst": "#f18a59", "kritisch": "#dc3c3d"}
 NEUTRAL = "#9c9c9c"
 # Tabellen: bester Wert je Zeile (halbtransparent, passt hell und dunkel)
-BESTWERT_STIL = "background-color: rgba(15,118,110,.16); font-weight: 600"
+BESTWERT_STIL = "background-color: rgba(37,99,235,.14); font-weight: 600"
 SEQ_BLUE = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 DIVERGING = [[0.0, "#dc3c3d"], [0.5, "#efefef"], [1.0, "#257de0"]]
 
