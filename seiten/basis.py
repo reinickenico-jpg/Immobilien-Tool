@@ -23,6 +23,7 @@ from realestate import (
     design,
     dokumente,
     finance,
+    glossar,
     hochwasser,
     kalkulation,
     marktdaten,
@@ -173,6 +174,14 @@ def badge(value, key: str, fmt) -> str:
     """Wert mit Textzeichen der Ampelstufe – für Tabellen (dort wird kein Markdown dargestellt)."""
     stufe = ampel(value, key)
     return fmt(value) if stufe == "grau" else design.zeichen(AMPEL_STATUS[stufe], fmt(value))
+
+
+def info(kennzahl: str, zusatz: str | None = None) -> str | None:
+    """Text für das Info-Symbol (ⓘ) einer Kennzahl: Bedeutung, Formel, Kosten, Einordnung, Grenzen (``glossar``)."""
+    text = glossar.hilfe_text(kennzahl)
+    if zusatz:
+        return f"{zusatz}\n\n{text}" if text else zusatz
+    return text
 
 
 def ampel_label(label: str, value, key: str) -> str:  # noqa: ANN001

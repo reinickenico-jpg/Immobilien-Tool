@@ -7,7 +7,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from realestate import charts, cockpit, datenqualitaet, design, rechencache
+from realestate import charts, cockpit, datenqualitaet, design, glossar, rechencache
 from realestate.formatting import eur, num, pct, qm
 from seiten.basis import db, lage_punkte, risiko_punkte, ss
 
@@ -106,6 +106,11 @@ def page_compare() -> None:
     st.caption(
         "Hervorgehoben: bester Wert je Zeile (nur wenn sich die Werte unterscheiden). Ampel gegen deine Ziele: Analyse."
     )
+    with st.expander("Was bedeuten die Kennzahlen?", icon=":material/info:"):
+        for zeile, name in cockpit.VERGLEICH_GLOSSAR.items():
+            e = glossar.erklaerung(name)
+            if e is not None:
+                st.markdown(f"**{zeile}** – {e.bedeutung} Formel: {e.formel}. *Grenzen:* {e.grenzen}")
     st.plotly_chart(charts.portfolio_scatter(items), width="stretch")
 
     bewertung_abschnitt(gerechnet)
