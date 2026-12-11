@@ -395,14 +395,17 @@ def kpi(col, label: str, value: str, help_: str | None = None) -> None:
     col.metric(label, value, help=help_)
 
 
-def page_analysis() -> None:
+def page_analysis(fest: str | None = None) -> None:
+    """Objekt-Workspace. ``fest``: nur dieser Workspace-Bereich, ohne Bereichsauswahl (Seiten „Lage“ und
+    „Finanzierungsplan“ in der Navigation nutzen dieselbe Rechnung wie die Analyse)."""
+    titel = fest_titel(fest)
     if not ss.prop:
-        kein_objekt("Analyse")
+        kein_objekt(titel)
         return
     prop, ass, miet_delta = assumption_controls(ss.prop, ss.ass)
     A = run(prop, ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, **objekt_kontext(ss.pid))
     f, t, b = A.fin, A.tax, A.fin.betrieb
-    objekt_kopf(prop, A, "Analyse")
+    objekt_kopf(prop, A, titel)
     if (
         miet_delta
         or (ss.prop.kaufpreis and prop.kaufpreis != ss.prop.kaufpreis)
@@ -446,7 +449,7 @@ def page_analysis() -> None:
     )
     kpi(c[11], "Wohnfläche", qm(prop.wohnflaeche))
 
-    slot = workspace_slots()
+    slot = workspace_slots(fest)
     if (box := slot.get("Übersicht")) is not None:
         with box:
             bereich_uebersicht(A, f, prop, t)
@@ -1367,9 +1370,15 @@ def hochrechnung_abschnitt(rows: list[dict], wohnflaeche: float | None) -> None:
     )
 
 
-def workspace_slots() -> dict:
-    """Bereichsauswahl des Objekt-Workspace (Roadmap #23); liefert Container je sichtbarem Unterreiter."""
-    bereich = (
+def fest_titel(fest: str | None) -> str:
+    return design.WORKSPACE_SEITEN.get(fest, "Analyse") if fest else "Analyse"
+
+
+def workspace_slots(fest: str | None = None) -> dict:
+    """Bereichsauswahl des Objekt-Workspace (Roadmap #23); liefert Container je sichtbarem Unterreiter.
+
+    Mit ``fest`` ist der Bereich vorgegeben und die Auswahl entfällt."""
+    bereich = fest or (
         st.segmented_control(
             "Bereich",
             list(design.WORKSPACE),

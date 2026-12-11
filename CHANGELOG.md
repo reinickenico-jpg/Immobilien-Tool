@@ -27,6 +27,16 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   hoher Sanierungsbedarf, Sondertilgung, höherer Anschlusszins, Leerstand, Vergleich, fehlende Standortdaten,
   Kaufpreisänderung, Prognose mit Verkauf sowie Grenzfälle (Nullwerte, fehlende Angaben, ungültiger Zins).
 - **Bestandsaufnahme Design und Bedienung** in `docs/ANFORDERUNGSABGLEICH.md` mit priorisiertem Umsetzungsplan.
+- **Seiten „Lage“ und „Finanzierungsplan“** direkt in der Navigation (Standortanalyse bzw. Finanzierung), mit
+  derselben Rechnung wie die gleichnamigen Bereiche der Analyse.
+
+### Geändert
+- **Navigation in acht Bereichen** statt fünf: Dashboard, Meine Immobilien, Neue Analyse, Immobilienvergleich,
+  Standortanalyse, Finanzierung, Berichte, Einstellungen. Seiten eines Bereichs wechselst du oben über einen
+  Umschalter. Alte Adressen und Lesezeichen (z. B. `/hilfe`, `/akte`) öffnen den passenden Bereich mit der Seite;
+  der Fokus-Modus blendet Seiten im Umschalter aus.
+- **Farbschema** in Dunkelblau (hell und dunkel, Kontrast ≥ 4,5:1 geprüft); Kennzahlen, aufklappbare Abschnitte und
+  Formulare als Karten mit leichtem Schatten.
 
 ## [0.18.0] – 2026-12-11
 

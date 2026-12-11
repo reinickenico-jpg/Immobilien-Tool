@@ -13,12 +13,27 @@ THEME = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="
 APP = (ROOT / "app.py").read_text(encoding="utf-8")
 
 
-def test_fuenf_bereiche_und_jede_seite_genau_einmal():
-    assert list(design.NAVIGATION) == ["Übersicht", "Akquisition", "Analyse", "Portfolio", "Verwaltung"]
+def test_acht_bereiche_und_jede_seite_genau_einmal():
+    assert list(design.NAVIGATION) == [
+        "Dashboard",
+        "Meine Immobilien",
+        "Neue Analyse",
+        "Immobilienvergleich",
+        "Standortanalyse",
+        "Finanzierung",
+        "Berichte",
+        "Einstellungen",
+    ]
+    assert list(design.BEREICHE) == list(design.NAVIGATION)
     titel = [s.titel for s in design.seiten()]
-    pfade = [s.pfad for s in design.seiten()]
-    assert len(titel) == len(set(titel)) == 15
+    # Bereichsseiten brauchen eigene Pfade; einseitige Bereiche nutzen den Pfad ihrer Seite
+    pfade = [s.pfad for s in design.seiten()] + [b.pfad for n, b in design.BEREICHE.items() if design.mehrseitig(n)]
+    assert len(titel) == len(set(titel)) == 17
     assert len(pfade) == len(set(pfade))
+    assert design.STARTSEITE_INTERN not in pfade
+    assert all(design.BEREICHE[n].icon.startswith(":material/") for n in design.BEREICHE)
+    assert set(design.WORKSPACE_SEITEN) <= set(design.WORKSPACE)
+    assert set(design.WORKSPACE_SEITEN.values()) <= set(titel)
     assert all(re.fullmatch(r"[a-z]+", p) for p in pfade)
     assert all(s.icon.startswith(":material/") for s in design.seiten())
 
@@ -36,7 +51,7 @@ def test_seitenleiste_auf_dem_handy_eingeklappt():
 def test_jede_seite_hat_eine_funktion_in_der_app():
     start = APP.index("SEITEN_FUNKTIONEN = {")
     block = APP[start : APP.index("}", start)]
-    zugeordnet = re.findall(r'"([^"]+)": page_\w+', block)
+    zugeordnet = re.findall(r'"([^"]+)": (?:partial\()?page_\w+', block)
     assert sorted(zugeordnet) == sorted(s.titel for s in design.seiten())
 
 
@@ -51,6 +66,8 @@ def test_kontrast_hell_und_dunkel(modus):
         "Seitenleiste Text": (sb["textColor"], sb["backgroundColor"]),
         "Seitenleiste Akzent": (sb["primaryColor"], sb["backgroundColor"]),
         "Seitenleiste Link": (sb["linkColor"], sb["backgroundColor"]),
+        "Text/Karte": (t["textColor"], design.KARTE[modus]),
+        "Link/Karte": (t["linkColor"], design.KARTE[modus]),
     }
     zu_schwach = {
         k: round(design.kontrast(*v), 2) for k, v in paare.items() if design.kontrast(*v) < design.KONTRAST_MIN
@@ -65,9 +82,17 @@ def test_kontrast_formel():
 
 def test_logo_vorhanden_und_im_paket():
     spec = (ROOT / "packaging" / "immobilien_tool.spec").read_text(encoding="utf-8")
-    for name in ("logo.svg", "logo_icon.svg"):
+    for name in ("logo.svg", "logo_hell.svg", "logo_icon.svg"):
         assert (ROOT / "assets" / name).exists()
         assert name in spec
+
+
+@pytest.mark.parametrize(("datei", "modus"), [("logo_hell.svg", "light"), ("logo.svg", "dark")])
+def test_logo_schrift_lesbar_auf_der_seitenleiste(datei, modus):
+    """Regression: weiße Logo-Schrift war auf der hellen Seitenleiste kaum lesbar."""
+    svg = (ROOT / "assets" / datei).read_text(encoding="utf-8")
+    farbe = re.search(r'<text[^>]*fill="(#[0-9A-Fa-f]{6})"', svg).group(1)
+    assert design.kontrast(farbe, THEME[modus]["sidebar"]["backgroundColor"]) >= design.KONTRAST_MIN
 
 
 def test_keine_altair_diagramme_in_der_app():

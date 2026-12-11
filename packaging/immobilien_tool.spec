@@ -34,6 +34,7 @@ daten += [
     (str(wurzel / "data" / "mietenstufen_wogv.json"), "data"),
     (str(wurzel / ".streamlit" / "config.toml"), ".streamlit"),
     (str(wurzel / "assets" / "logo.svg"), "assets"),
+    (str(wurzel / "assets" / "logo_hell.svg"), "assets"),
     (str(wurzel / "assets" / "logo_icon.svg"), "assets"),
 ]
 

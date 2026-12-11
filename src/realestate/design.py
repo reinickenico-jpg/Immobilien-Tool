@@ -1,10 +1,11 @@
 """Designsystem der Oberfläche (Roadmap #23) – ohne Streamlit, damit es testbar bleibt.
 
-- **Navigation:** fünf Bereiche (Übersicht, Akquisition, Analyse, Portfolio, Verwaltung). Jede Seite steht genau
-  einmal darin; ``app.py`` ordnet nur noch die Seitenfunktionen zu.
+- **Navigation:** acht Bereiche (Dashboard, Meine Immobilien, Neue Analyse, Immobilienvergleich, Standortanalyse,
+  Finanzierung, Berichte, Einstellungen). Jede Seite steht genau einmal darin; Bereiche mit mehreren Seiten zeigen
+  sie als Umschalter. ``app.py`` ordnet nur noch die Seitenfunktionen zu.
 - **Farben:** Theme in ``.streamlit/config.toml`` (hell und dunkel), Diagrammpalette in ``charts.py``. Hier steht
   nur die Kontrastprüfung, die ``tests/test_design.py`` auf beide Themes anwendet.
-- **CSS:** ein statischer Block, sparsam und themeneutral (nur halbtransparente Grautöne). Niemals Inseratsdaten
+- **CSS:** ein statischer Block je Modus (hell/dunkel: Kartenfarben aus ``KARTE``). Niemals Inseratsdaten
   in HTML interpolieren.
 """
 
@@ -23,33 +24,62 @@ class Seite:
     kurz: str  # eine Zeile für Hilfe und Tooltips
 
 
+@dataclass(frozen=True)
+class Bereich:
+    """Eintrag der Hauptnavigation. Mehrere Seiten → eigene Bereichsseite mit Umschalter; eine Seite → die Seite."""
+
+    icon: str
+    pfad: str  # URL-Pfad der Bereichsseite (nur bei mehreren Seiten genutzt)
+
+
+# Acht Bereiche (Teil 2 der Anforderungen). Die Reihenfolge ist die der Seitenleiste.
 NAVIGATION: dict[str, list[Seite]] = {
-    "Übersicht": [
+    "Dashboard": [
         Seite("Dashboard", ":material/dashboard:", "dashboard", "Kennzahlen, Objektliste, Filter, Trends"),
     ],
-    "Akquisition": [
-        Seite("Objekt erfassen", ":material/add_home:", "erfassen", "Link, Exposé, Text oder KI einlesen"),
+    "Meine Immobilien": [
         Seite("Objektakte", ":material/folder_open:", "akte", "Kaufprozess, Kontakte, Notizen, Unterlagen, Preise"),
         Seite("Prozess & Aufgaben", ":material/task_alt:", "prozess", "Pipeline, Fristen, Preisüberwachung"),
-        Seite("Makleranfrage", ":material/mail:", "makleranfrage", "Anfrage-Baukasten, nie automatischer Versand"),
-        Seite("Rendite-Preisatlas", ":material/map:", "preisatlas", "Karte und Ranking aus eigenen Daten"),
+        Seite("Portfolio & Bestand", ":material/account_balance_wallet:", "portfolio", "Bestand, Darlehen, Klumpen"),
     ],
-    "Analyse": [
+    "Neue Analyse": [
+        Seite("Objekt erfassen", ":material/add_home:", "erfassen", "Link, Exposé, Text oder KI einlesen"),
         Seite("Investmentrechner", ":material/function:", "rechner", "Schnellrechnung, Szenarien, Maximalpreis"),
         Seite("Analyse", ":material/calculate:", "analyse", "Cashflow, Finanzierung, Steuern, Stresstests"),
-        Seite("Entscheidung", ":material/gavel:", "entscheidung", "Kauf-Freigabe, Memorandum, Komitee"),
+    ],
+    "Immobilienvergleich": [
         Seite("Vergleich", ":material/compare_arrows:", "vergleich", "gespeicherte Objekte nebeneinander"),
+    ],
+    "Standortanalyse": [
+        Seite("Lage", ":material/location_on:", "lage", "Lagedaten, Hochwasser, Bodenrichtwert, Einschätzung"),
+        Seite("Rendite-Preisatlas", ":material/map:", "preisatlas", "Karte und Ranking aus eigenen Daten"),
+    ],
+    "Finanzierung": [
+        Seite("Finanzierungsplan", ":material/account_balance:", "finanzierungsplan", "Darlehen, Raten, Restschuld"),
+        Seite("Bankgespräch", ":material/handshake:", "bank", "Bank-Sicht, Haushalt, Vermögen"),
+    ],
+    "Berichte": [
+        Seite("Entscheidung", ":material/gavel:", "entscheidung", "Kauf-Freigabe, Memorandum, Komitee"),
         Seite("Checklisten", ":material/checklist:", "checklisten", "Unterlagen, Besichtigung, Notar"),
+        Seite("Makleranfrage", ":material/mail:", "makleranfrage", "Anfrage-Baukasten, nie automatischer Versand"),
     ],
-    "Portfolio": [
-        Seite("Portfolio & Bestand", ":material/account_balance_wallet:", "portfolio", "Bestand, Darlehen, Klumpen"),
-        Seite("Bankgespräch", ":material/account_balance:", "bank", "Bank-Sicht, Haushalt, Vermögen"),
-    ],
-    "Verwaltung": [
+    "Einstellungen": [
         Seite("Einstellungen", ":material/settings:", "einstellungen", "Steuerprofil, Ziele, Datensicherung"),
         Seite("Hilfe", ":material/help:", "hilfe", "Bedienungsanleitung"),
     ],
 }
+BEREICHE: dict[str, Bereich] = {
+    "Dashboard": Bereich(":material/dashboard:", "dashboard"),
+    "Meine Immobilien": Bereich(":material/home_work:", "immobilien"),
+    "Neue Analyse": Bereich(":material/add_chart:", "neu"),
+    "Immobilienvergleich": Bereich(":material/compare_arrows:", "vergleich"),
+    "Standortanalyse": Bereich(":material/location_on:", "standort"),
+    "Finanzierung": Bereich(":material/account_balance:", "finanzierung"),
+    "Berichte": Bereich(":material/description:", "berichte"),
+    "Einstellungen": Bereich(":material/settings:", "verwaltung"),
+}
+# Seiten, die genau einen Bereich des Objekt-Workspace zeigen (gleiche Rechnung wie „Analyse“)
+WORKSPACE_SEITEN: dict[str, str] = {"Lage": "Lage", "Finanzierung": "Finanzierungsplan"}
 
 
 STARTSEITE = "Dashboard"  # Standardseite unter „/“; ihr Pfad bleibt als Lesezeichen gültig (Weiterleitung in app.py)
@@ -136,6 +166,11 @@ def bereich(titel: str) -> str:
     return next(g for g, liste in NAVIGATION.items() if any(s.titel == titel for s in liste))
 
 
+def mehrseitig(bereich_titel: str) -> bool:
+    """Bereiche mit mehreren Seiten bekommen eine Bereichsseite mit Umschalter."""
+    return len(NAVIGATION[bereich_titel]) > 1
+
+
 # --- Kontrast (WCAG 2.1) -------------------------------------------------------------------
 
 
@@ -157,15 +192,33 @@ def kontrast(a: str, b: str) -> float:
 
 # --- CSS ------------------------------------------------------------------------------------
 
+# Kartenfarbe je Modus (Kennzahlen, Aufklapper, Formulare): weiß auf hellgrauem Hintergrund bzw. eine Stufe heller
+# als der dunkle Hintergrund. Streamlit kennt dafür keine Theme-Option; Kontrast zum Text prüft tests/test_design.py.
+KARTE = {"light": "#FFFFFF", "dark": "#162036"}
+KARTE_RAND = {"light": "#E3E8EF", "dark": "#2A3850"}
+KARTE_SCHATTEN = {"light": "0 1px 2px rgba(15,23,42,.06)", "dark": "none"}
+
+
+def css(modus: str | None = None) -> str:
+    """CSS mit Kartenfarben für den aktiven Modus (``st.context.theme.type``; unbekannt = hell)."""
+    m = modus if modus in KARTE else "light"
+    karten = f"""
+<style>
+[data-testid="stMetric"], [data-testid="stExpander"] details, [data-testid="stForm"] {{
+    background: {KARTE[m]}; border: 1px solid {KARTE_RAND[m]}; box-shadow: {KARTE_SCHATTEN[m]};
+}}
+</style>
+"""
+    return CSS + karten
+
+
 # Statisch, themeneutral (rgba-Grautöne funktionieren hell und dunkel). Keine Inseratsdaten.
 CSS = """
 <style>
-.block-container {max-width: 1800px; padding-top: 1.5rem; padding-bottom: 3rem;}
+.block-container {max-width: 1800px; padding-top: 3.75rem; padding-bottom: 3rem;}  /* unter der Kopfleiste */
 /* Kennzahlen: Zahl groß und kräftig, Beschriftung klein und gedämpft; Fläche statt Rahmen (ruhiger) */
-[data-testid="stMetric"] {
-    background: rgba(128,128,128,.07);
-    border-radius: .5rem; padding: .75rem 1rem;
-}
+[data-testid="stMetric"] {border-radius: .75rem; padding: .85rem 1.1rem;}
+[data-testid="stExpander"] details, [data-testid="stForm"] {border-radius: .75rem;}
 [data-testid="stMetricValue"] {
     font-variant-numeric: tabular-nums; font-weight: 600; font-size: clamp(1.3rem, 1.9vw, 2.2rem);
 }
@@ -200,7 +253,7 @@ a:focus-visible, button:focus-visible, [role="tab"]:focus-visible, [role="radio"
     outline: 2px solid currentColor; outline-offset: 2px;
 }
 @media (max-width: 640px) {
-    .block-container {padding: 1.25rem 1rem 3rem;}
+    .block-container {padding: 3.5rem 1rem 3rem;}
     /* lange deutsche Seitentitel („Investmentrechner“) nicht mitten im Wort umbrechen */
     h1 {font-size: 2rem !important; overflow-wrap: normal; word-break: normal;}
     /* Kennzahlen zwei nebeneinander statt vier untereinander (spart den ganzen ersten Bildschirm) */

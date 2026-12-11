@@ -1,42 +1,43 @@
-# Zentrales Theme (CLAUDE.md: Farben an einer Stelle). Navy/Teal, hell und dunkel.
+# Zentrales Theme (CLAUDE.md: Farben an einer Stelle). Dunkelblau mit dezentem Blau-Akzent, hell und dunkel:
+# sehr heller grauer Hintergrund, weiße Karten (Kartenfarbe in realestate/design.py → KARTE), dunkelgrauer Text.
 # Kontraste ≥ 4,5:1 prüft tests/test_design.py. Die App folgt der Systemeinstellung;
 # umschalten lässt sich oben rechts unter ⋮ → Settings.
 [theme]
 font = "sans serif"
-baseRadius = "small"
+baseRadius = "medium"
 showSidebarBorder = true
 
 [theme.light]
-primaryColor = "#0F766E"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F1F4F8"
-textColor = "#0F1B2D"
-linkColor = "#0F766E"
-borderColor = "#D3DBE4"
+primaryColor = "#1E3A8A"
+backgroundColor = "#F4F6FA"
+secondaryBackgroundColor = "#EDF1F7"
+textColor = "#1F2937"
+linkColor = "#1D4ED8"
+borderColor = "#DCE3EC"
 
 [theme.light.sidebar]
-backgroundColor = "#10233A"
-secondaryBackgroundColor = "#1B3350"
-textColor = "#EEF3F8"
-primaryColor = "#5EEAD4"
-linkColor = "#5EEAD4"
-borderColor = "#2B4766"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F6FA"
+textColor = "#1F2937"
+primaryColor = "#1E3A8A"
+linkColor = "#1D4ED8"
+borderColor = "#E5EAF1"
 
 [theme.dark]
-primaryColor = "#0F766E"
-backgroundColor = "#0B1220"
-secondaryBackgroundColor = "#152033"
-textColor = "#E6EDF5"
-linkColor = "#5EEAD4"
-borderColor = "#2A3A52"
+primaryColor = "#2563EB"
+backgroundColor = "#0F172A"
+secondaryBackgroundColor = "#1E293B"
+textColor = "#E5E7EB"
+linkColor = "#93C5FD"
+borderColor = "#334155"
 
 [theme.dark.sidebar]
-backgroundColor = "#0E1A2B"
-secondaryBackgroundColor = "#1B2A40"
-textColor = "#E6EDF5"
-primaryColor = "#5EEAD4"
-linkColor = "#5EEAD4"
-borderColor = "#2A3A52"
+backgroundColor = "#111A2E"
+secondaryBackgroundColor = "#1E293B"
+textColor = "#E5E7EB"
+primaryColor = "#93C5FD"
+linkColor = "#93C5FD"
+borderColor = "#334155"
 
 [browser]
 gatherUsageStats = false
