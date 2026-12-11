@@ -123,6 +123,19 @@ STATE_MAP.update(
     }
 )
 
+ISO_LAENDER = {
+    "DE-BW": "Baden-Württemberg", "DE-BY": "Bayern", "DE-BE": "Berlin", "DE-BB": "Brandenburg", "DE-HB": "Bremen",
+    "DE-HH": "Hamburg", "DE-HE": "Hessen", "DE-MV": "Mecklenburg-Vorpommern", "DE-NI": "Niedersachsen",
+    "DE-NW": "Nordrhein-Westfalen", "DE-RP": "Rheinland-Pfalz", "DE-SL": "Saarland", "DE-SN": "Sachsen",
+    "DE-ST": "Sachsen-Anhalt", "DE-SH": "Schleswig-Holstein", "DE-TH": "Thüringen",
+}  # fmt: skip
+"""ISO-3166-2-Codes. Nominatim liefert bei Stadtstaaten (Berlin, Hamburg, Bremen) kein ``state``, nur diesen Code."""
+
+
+def land_aus_adresse(addr: dict) -> str | None:
+    """Bundesland aus einer Nominatim-Adresse: ``state`` oder ersatzweise ``ISO3166-2-lvl4``."""
+    return STATE_MAP.get(addr.get("state", "")) or ISO_LAENDER.get(addr.get("ISO3166-2-lvl4", ""))
+
 
 @dataclass
 class Gemeinde:
@@ -156,7 +169,7 @@ def adresse_aufloesen(adresse: str | None, plz: str | None, ort: str | None) -> 
     lat, lon = float(hit["lat"]), float(hit["lon"])
     addr = hit.get("address", {})
     g = gemeinde_aus_koordinaten(lat, lon)
-    bl = STATE_MAP.get(addr.get("state", ""))
+    bl = land_aus_adresse(addr)
     stadtteil = addr.get("suburb") or addr.get("city_district") or addr.get("quarter")
     if g is None:
         g = Gemeinde(addr.get("city") or addr.get("town") or addr.get("village"), None, bl, None, lat, lon)
@@ -191,7 +204,7 @@ def gemeinde_aus_koordinaten(lat: float, lon: float) -> Gemeinde | None:
     return Gemeinde(
         name=res.get("name"),
         ags=ex.get("de:amtlicher_gemeindeschluessel"),
-        bundesland=STATE_MAP.get(addr.get("state", "")),
+        bundesland=land_aus_adresse(addr),
         wikidata=ex.get("wikidata"),
         lat=lat,
         lon=lon,
