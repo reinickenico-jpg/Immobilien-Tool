@@ -32,7 +32,7 @@ def test_standardannahmen_in_hilfe():
         f"| Private Instandhaltungsrücklage | {_pct(a.operating.private_ruecklage_quote)} des Kaufpreises pro Jahr |",
         f"| Mietverwaltung | {a.operating.verwaltung_je_we:.0f} € je Wohnung und Monat |",
         f"{a.operating.hausgeld_default_je_we:.0f} € je Wohnung und Monat (inkl. WEG-Rücklage)",
-        f"| Notar und Grundbuch | {_pct(a.operating.notar_grundbuch_quote)} des Kaufpreises |",
+        f"| Notar und Grundbuch | {_pct(a.operating.notar_grundbuch_quote)} des Kaufpreises",
         f"| Gebäudeanteil für AfA | {_pct(a.tax.gebaeudeanteil)} |",
         f"| Grenzsteuersatz (vereinfacht) | {_pct(a.tax.grenzsteuersatz_vereinfacht)} |",
         f"| Jahresbrutto im Steuerprofil | {eur(a.tax.jahresbrutto, 0)} (Einstellungen) |",
@@ -290,3 +290,15 @@ def test_kennzahlen_uebersicht_in_hilfe():
         "Break-even-Kaufpreis", "Kaufpreisfaktor", "Eigenkapitalquote", "Amortisationsdauer",
     ):  # fmt: skip
         assert f"| {name} |" in HILFE, name
+
+
+def test_finanzierungskosten_in_hilfe():
+    d = load_defaults()
+    f, e = d["finanzierung"], d["erwerb"]
+    assert f"Standard {f['bereitstellungsfreie_monate']})" in HILFE
+    assert f"(Standard {f['bereitstellungszins_monat'] * 100:.2f} %)".replace(".", ",") in HILFE
+    notar = e["notar_grundbuch_quote"] * e["notar_anteil"] * 100
+    grundbuch = e["notar_grundbuch_quote"] * (1 - e["notar_anteil"]) * 100
+    n, g = f"{notar:.1f}".replace(".", ","), f"{grundbuch:.1f}".replace(".", ",")
+    assert f"Notar inkl. Grundschuld {n} %, Grundbuchamt {g} %" in HILFE
+    assert f"({e['notar_anteil']:.0%} Notar".replace("%", " %") in HILFE

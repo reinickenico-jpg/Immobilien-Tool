@@ -44,6 +44,7 @@ from realestate.finance import (
     OperatingCosts,
     aenderungen_aus_zeilen,
     empfohlene_ruecklage_qm,
+    notar_grundbuch_quoten,
     operating_costs,
 )
 from realestate.formatting import eur, num, pct, qm
@@ -232,6 +233,29 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
                 "Liquiditätsreserve € (separat)", 0.0, value=f.liquiditaetsreserve, step=1000.0
             )
             f.sondertilgung_pa = st.number_input("Sondertilgung p.a. €", 0.0, value=f.sondertilgung_pa, step=500.0)
+            f.finanzierungsnebenkosten = st.number_input(
+                "Bankgebühren € (einmalig)",
+                0.0,
+                value=float(f.finanzierungsnebenkosten),
+                step=100.0,
+                help="Finanzierungsnebenkosten der Bank: Schätzgebühr, Wertgutachten, Teilauszahlungszuschläge – aus "
+                "Eigenmitteln, im ersten Jahr als Werbungskosten abziehbar. Notar und Grundbuch für die Grundschuld "
+                "stecken schon in den Erwerbskosten (Notar/Grundbuch).",
+            )
+            f.auszahlung_nach_monaten = st.slider(
+                "Auszahlung des Darlehens nach Monaten",
+                0,
+                36,
+                int(f.auszahlung_nach_monaten),
+                help="Bei Bestand meist 0. Später als die bereitstellungsfreie Zeit = Bereitstellungszinsen.",
+            )
+            if f.auszahlung_nach_monaten:
+                f.bereitstellungsfreie_monate = st.slider(
+                    "Bereitstellungsfreie Monate", 0, 24, int(f.bereitstellungsfreie_monate)
+                )
+                f.bereitstellungszins_monat = (
+                    st.slider("Bereitstellungszins % je Monat", 0.0, 1.0, f.bereitstellungszins_monat * 100, 0.05) / 100
+                )
             st.caption("Zweites Darlehen (z. B. KfW/Renovierung)")
             f.darlehen2_betrag = st.number_input("Betrag €", 0.0, value=f.darlehen2_betrag, step=1000.0)
             if f.darlehen2_betrag:
@@ -256,7 +280,12 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
             o.hausgeld_default_je_we = st.slider(
                 "Default Hausgeld n.u. €/WE (falls unbekannt)", 0.0, 200.0, o.hausgeld_default_je_we, 5.0
             )
-            o.notar_grundbuch_quote = st.slider("Notar/Grundbuch %", 0.5, 3.0, o.notar_grundbuch_quote * 100, 0.1) / 100
+            nq, gq = notar_grundbuch_quoten(o)
+            notar_neu = st.slider("Notar % (inkl. Grundschuld)", 0.0, 3.0, nq * 100, 0.05) / 100
+            grundbuch_neu = st.slider("Grundbuchamt %", 0.0, 1.5, gq * 100, 0.05) / 100
+            # nur gesetzt, wenn vom Vorschlag abweichend – sonst gilt die Aufteilung aus der Konfiguration
+            o.notar_quote = notar_neu if abs(notar_neu - nq) > 1e-9 else o.notar_quote
+            o.grundbuch_quote = grundbuch_neu if abs(grundbuch_neu - gq) > 1e-9 else o.grundbuch_quote
             o.sonstige_kosten_monat = st.number_input(
                 "Sonstige nicht umlagef. Kosten €/Monat (Versicherung, Rechtsschutz …)",
                 0.0,
@@ -589,11 +618,17 @@ def bereich_finanzierung(A: FullAnalysis, ass: Assumptions, f: FinanceResult, pr
                 [
                     {"Position": "Kaufpreis", "Betrag": eur(k.kaufpreis)},
                     {"Position": f"Grunderwerbsteuer ({pct(k.grest_quote)})", "Betrag": eur(k.grest)},
-                    {"Position": "Notar/Grundbuch (Schätzung)", "Betrag": eur(k.notar_grundbuch)},
+                    {"Position": "Notar inkl. Grundschuld (Schätzung)", "Betrag": eur(k.notar)},
+                    {"Position": "Grundbuchamt (Schätzung)", "Betrag": eur(k.grundbuch)},
                     {"Position": f"Provision ({k.provision_status})", "Betrag": eur(k.provision)},
                     {"Position": "Weitere Erwerbskosten", "Betrag": eur(k.weitere)},
                     {"Position": "Gesamte Erwerbskosten K", "Betrag": eur(k.gesamt)},
                     {"Position": "Renovierung (gesonderter Bedarf)", "Betrag": eur(f.renovierung)},
+                    {
+                        "Position": "Finanzierungsnebenkosten und Bereitstellungszinsen",
+                        "Betrag": eur(f.finanzierungskosten_einmalig),
+                    },
+                    {"Position": "Gesamtkapitalbedarf", "Betrag": eur(f.gesamtkapitalbedarf)},
                     {"Position": "Darlehen L (Hauptdarlehen)", "Betrag": eur(f.darlehen)},
                     {"Position": "Finanzierungsquote L/P", "Betrag": pct(f.finanzierungsquote)},
                     {"Position": "Erwerbseigenkapital", "Betrag": eur(f.eigenkapital)},
@@ -617,6 +652,12 @@ def bereich_finanzierung(A: FullAnalysis, ass: Assumptions, f: FinanceResult, pr
                         "Kennzahl": f"Restschuld nach {ass.financing.zinsbindung_jahre} J.",
                         "Wert": eur(f.restschuld_zinsbindung),
                     },
+                    {
+                        "Kennzahl": f"Zinsen bis Ende Zinsbindung ({ass.financing.zinsbindung_jahre} J.)",
+                        "Wert": eur(f.zinsen_zinsbindung, 0),
+                    },
+                    {"Kennzahl": "Zinsen bis Volltilgung (mit Anschlusszins)", "Wert": eur(f.zinsen_gesamt, 0)},
+                    {"Kennzahl": "Bereitstellungszinsen (einmalig)", "Wert": eur(f.bereitstellungszinsen, 0)},
                     {
                         "Kennzahl": "Volltilgung nach",
                         "Wert": f"{f.volltilgung_monat / 12:.1f} Jahren".replace(".", ",")
@@ -1315,11 +1356,13 @@ def steuer_spielraum_abschnitt(prop: Property, ass: Assumptions, A) -> None:  # 
             help="0 = kein Gutachten",
         )
         fnk = c[1].number_input(
-            "Finanzierungsnebenkosten €",
+            "Grundschuldkosten € (in Notar/Grundbuch enthalten)",
             min_value=0.0,
             value=float(e.finanzierungsnebenkosten or 0.0),
             step=100.0,
-            help="Notar und Grundbuch für die Grundschuld, Bereitstellungszinsen, Schätzgebühr – 0 = unbekannt",
+            help="Notar und Grundbuch für die Grundschuld – steckt in den Erwerbskosten und wird hier nur steuerlich "
+            "umgebucht (sofort abziehbar statt AfA). Bankgebühren und Bereitstellungszinsen trägst du unter "
+            "Finanzierung ein; die rechnet das Tool schon im ersten Jahr ab. 0 = unbekannt",
         )
         erh = c[2].number_input(
             "Weitere Erhaltung in den ersten 3 Jahren € (brutto)",
@@ -1458,7 +1501,7 @@ def steuer_spielraum_abschnitt(prop: Property, ass: Assumptions, A) -> None:  # 
             "In der Methode „progressiv“ rechnet die Entwicklung über Jahre damit."
         )
 
-    st.markdown("**Finanzierungsnebenkosten**")
+    st.markdown("**Grundschuldkosten (Finanzierungsnebenkosten)**")
     f = so.finanzierungsnebenkosten(e.finanzierungsnebenkosten, ass.tax.gebaeudeanteil, t.afa_satz, satz)
     if f is None:
         st.caption(

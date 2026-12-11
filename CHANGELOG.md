@@ -7,6 +7,20 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Finanzierungskosten** (Modell-Version 1.14.0): Bankgebühren (Schätzgebühr, Wertgutachten) und
+  Bereitstellungszinsen bei späterer Auszahlung (Satz je Monat, bereitstellungsfreie Monate). Beides zahlst du
+  aus Eigenmitteln, es zählt zum **Gesamtkapitalbedarf** und mindert im ersten Jahr das Steuerergebnis. Dazu
+  **Zinsen bis Ende der Zinsbindung** und **bis zur Volltilgung** unter *Analyse → Finanzierung* und im Bericht.
+- **Notar und Grundbuch getrennt** (1,5 % + 0,5 % statt 2 % zusammen, Summe unverändert), beide Sätze einzeln
+  einstellbar (`config/defaults.json → erwerb.notar_anteil`, `finanzierung.bereitstellungs…`).
+
+### Geändert
+- Gesamtinvestition, Eigenkapitalquote und Gesamtkapitalrendite rechnen mit dem Gesamtkapitalbedarf inklusive
+  einmaliger Finanzierungskosten (Standard 0 €, bisherige Ergebnisse bleiben gleich).
+- *Steuern*: Das Feld „Finanzierungsnebenkosten“ heißt jetzt „Grundschuldkosten“ – es bucht Kosten um, die schon
+  in Notar/Grundbuch stecken; Bankgebühren gehören in *Finanzierung*.
+
+### Neu
 - **Reiter *Kennzahlen*** unter *Analyse → Übersicht*: alle Rendite- und Wirtschaftlichkeitskennzahlen in einer
   Tabelle mit Formel und Bedeutung, neu dabei Cap Rate, Gesamtkapitalrendite, Eigenkapitalrendite (Jahr 1),
   Eigenkapitalquote, Eigenkapitalmultiplikator und Amortisationsdauer (Modell-Version 1.13.0). Dazu

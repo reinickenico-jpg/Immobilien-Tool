@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.13.0",
+  "model_version": "1.14.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -20,10 +20,15 @@
     "Thüringen": 0.05
   },
   "erwerb": {
-    "notar_grundbuch_quote": 0.02
+    "_hinweis": "Notar und Grundbuch zusammen in % vom Kaufpreis (inkl. Grundschuldbestellung), Faustwert. notar_anteil teilt den Wert auf (Notar ~1,5 %, Grundbuchamt ~0,5 %); beide einzeln überschreibbar.",
+    "notar_grundbuch_quote": 0.02,
+    "notar_anteil": 0.75
   },
   "finanzierung": {
     "sollzins": 0.0575,
+    "_bereitstellung_hinweis": "Bereitstellungszinsen fallen an, wenn das Darlehen später als nach den bereitstellungsfreien Monaten ausgezahlt wird (typisch Neubau/Sanierung); Satz je Monat auf den nicht ausgezahlten Betrag, Faustwert 0,25 %.",
+    "bereitstellungszins_monat": 0.0025,
+    "bereitstellungsfreie_monate": 3,
     "tilgungsmodus": "prozent",
     "anfangstilgung": 0.015,
     "volltilgung_jahre": 30,

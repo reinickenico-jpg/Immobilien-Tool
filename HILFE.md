@@ -314,7 +314,7 @@ nichts.
 
 | Ergebnis | Formel |
 |---|---|
-| Gesamtinvestition | Kaufpreis + Erwerbsnebenkosten (Grunderwerbsteuer des Bundeslands, Notar/Grundbuch, Provision) + Renovierung |
+| Gesamtinvestition | Kaufpreis + Erwerbsnebenkosten (Grunderwerbsteuer des Bundeslands, Notar, Grundbuch, Provision) + Renovierung + einmalige Finanzierungskosten |
 | Darlehen | Gesamtinvestition − Eigenkapital (Renovierung nicht mitfinanziert: zusätzlich − Renovierung) |
 | Eigenkapitalbedarf | Gesamtinvestition − Darlehen |
 | Bruttomietrendite | Ist-Kaltmiete × 12 / Kaufpreis |
@@ -445,7 +445,7 @@ Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 | Private Instandhaltungsrücklage | 1 % des Kaufpreises pro Jahr |
 | Mietverwaltung | 35 € je Wohnung und Monat |
 | Hausgeld nicht umlagefähig, falls unbekannt | 60 € je Wohnung und Monat (inkl. WEG-Rücklage) |
-| Notar und Grundbuch | 2 % des Kaufpreises |
+| Notar und Grundbuch | 2 % des Kaufpreises: Notar inkl. Grundschuld 1,5 %, Grundbuchamt 0,5 % (einzeln änderbar) |
 | Gebäudeanteil für AfA | 80 % |
 | Grenzsteuersatz (vereinfacht) | 38,5 % |
 | Jahresbrutto im Steuerprofil | 68.666 € (Einstellungen) |
@@ -455,6 +455,26 @@ Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 **Finanzierung:** Standardmäßig werden Kaufpreis **plus alle tatsächlichen Nebenkosten** finanziert
 („110-%-Finanzierung“, aber ohne 110-%-Grenze und ohne pauschale 10 %). Ob deine Bank das macht, ist eine
 eigene Frage.
+
+### Finanzierungskosten: Bankgebühren, Bereitstellungszinsen, Zinsen über die Laufzeit
+
+In der Seitenleiste unter **Finanzierung**:
+
+- **Bankgebühren € (einmalig):** Schätzgebühr, Wertgutachten, Teilauszahlungszuschläge. Bearbeitungsgebühren
+  sind bei Verbraucherdarlehen unzulässig (BGH 2014) – nicht zahlen, wenn die Bank sie verlangt.
+- **Auszahlung des Darlehens nach Monaten:** Bei einer Bestandsimmobilie meist 0. Zahlt die Bank später aus als
+  nach den **bereitstellungsfreien Monaten** (Standard 3), fallen **Bereitstellungszinsen** an: Darlehen ×
+  Satz je Monat (Standard 0,25 %) × Monate darüber. Vereinfacht auf den vollen Betrag – bei Teilauszahlungen
+  ist es weniger.
+
+Beides zahlst du aus **eigenen Mitteln** (Banken finanzieren es in der Regel nicht). Es erhöht das eingesetzte
+Eigenkapital und den **Gesamtkapitalbedarf** (Erwerbskosten + Renovierung + Finanzierungskosten) und mindert im
+ersten Jahr das Steuerergebnis (Werbungskosten). Unter *Analyse → Finanzierung* stehen außerdem die **Zinsen bis
+Ende der Zinsbindung** und die **Zinsen bis zur Volltilgung** (mit Anschlusszins, höchstens 60 Jahre).
+
+Notar und Grundbuch teilt das Tool nach `config/defaults.json → erwerb.notar_anteil` auf (75 % Notar, 25 %
+Grundbuchamt). Mit den Reglern **Notar %** und **Grundbuchamt %** unter *Kosten & Rücklagen* setzt du eigene
+Sätze, zum Beispiel aus der Kostenschätzung des Notars.
 
 ### Tilgung frei wählen
 
@@ -791,7 +811,7 @@ Steuerplanung“ ein. Sie werden je Objekt gespeichert. Eine leere Angabe oder 0
 | Denkmal (§ 7i EStG) | nur mit Bescheinigung: zusätzlich 9 % × 8 Jahre und 7 % × 4 Jahre auf die begünstigten Maßnahmen nach dem Kaufvertrag |
 | 15-%-Grenze | 15 % der Gebäude-Anschaffungskosten netto (mal 1,19 brutto) für Renovierung in den ersten 3 Jahren. Darüber wird alles über die AfA abgeschrieben. Das Tool zeigt, wie viel noch sofort abziehbar ist. |
 | Verlustvortrag (§ 10d EStG) | Ein Verlust, der größer ist als dein übriges Einkommen, verfällt nicht. Er mindert spätere Jahre: bis 1.000.000 € voll, darüber zu 70 % (bis 2027) bzw. 60 % (ab 2028). Die Methode „progressiv“ in der Entwicklung über Jahre rechnet damit. |
-| Finanzierungsnebenkosten | Notar und Grundbuch für die Grundschuld, Bereitstellungszinsen und Schätzgebühr sind sofort abziehbar und gehören nicht in die AfA. |
+| Finanzierungsnebenkosten | Notar und Grundbuch für die Grundschuld sind sofort abziehbar und gehören nicht in die AfA. Unter *Steuern* trägst du sie als „Grundschuldkosten“ ein: Sie stecken schon in den Erwerbskosten und werden nur steuerlich umgebucht. Bankgebühren und Bereitstellungszinsen aus *Finanzierung* zieht die Entwicklung über Jahre bereits im ersten Jahr ab. |
 | Privat oder GmbH | grobe Orientierung über 10 Jahre: privat zum Grenzsteuersatz, GmbH mit 15,825 % (Körperschaftsteuer + Soli, erweiterte Kürzung ohne Gewerbesteuer) plus 2.500 € Kosten pro Jahr und 1.500 € Gründung. Bei Ausschüttung kommen 26,375 % Abgeltungsteuer dazu. Verluste bleiben in der GmbH. Ein Verkauf aus der GmbH ist immer steuerpflichtig. |
 
 - Die AfA-Varianten zeigen die Steuerersparnis vereinfacht mit deinem Grenzsteuersatz. Die Entwicklung über
@@ -1061,7 +1081,7 @@ dieselbe Rechnung.
 | Bruttomietrendite | IST-Jahreskaltmiete ÷ Kaufpreis |
 | Nettomietrendite | (Miete nach Ausfall − nicht umlagefähige Kosten − Rücklagen) × 12 ÷ Kaufpreis inkl. Nebenkosten |
 | Kapitalisierungsrate (Cap Rate) | NOI ÷ Kaufpreis |
-| Gesamtkapitalrendite | Cashflow vor Finanzierung ÷ Gesamtinvestition (Kaufpreis + Nebenkosten + Renovierung) |
+| Gesamtkapitalrendite | Cashflow vor Finanzierung ÷ Gesamtkapitalbedarf (Kaufpreis + Nebenkosten + Renovierung + Finanzierungskosten) |
 | Eigenkapitalrendite (Jahr 1) | (Cashflow nach Steuern + Tilgung) ÷ (Eigenkapital + Reserve) |
 | Cash-on-Cash-Return | Cashflow vor Steuern × 12 ÷ (Eigenkapital + Reserve) |
 | Interner Zinsfuß (IRR) | Zinssatz, bei dem der Kapitalwert aller Zahlungen 0 ist (Verkauf nach dem Horizont) |
@@ -1075,7 +1095,7 @@ dieselbe Rechnung.
 | Break-even-Miete | Miete, ab der der Cashflow vor Steuern nicht negativ ist |
 | Break-even-Kaufpreis | Kaufpreis, bei dem der Cashflow vor Steuern genau 0 ist |
 | Kaufpreisfaktor | Kaufpreis ÷ IST-Jahreskaltmiete |
-| Eigenkapitalquote | Eigenkapital ÷ Gesamtinvestition |
+| Eigenkapitalquote | Eigenkapital ÷ Gesamtkapitalbedarf |
 | Amortisationsdauer | erstes Jahr, in dem die kumulierten Cashflows nach Steuern das eingesetzte Geld decken (ohne Verkauf) |
 
 IRR, Kapitalwert und Multiplikator gelten für einen Verkauf nach **10 Jahren** (ab dann steuerfrei), bei kürzerer
