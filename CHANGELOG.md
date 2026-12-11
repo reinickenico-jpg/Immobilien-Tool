@@ -6,6 +6,22 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Hochwasser bundesweit** (Modell-Version 1.18.0): Der Live-Abgleich fragt für jeden Ort in Deutschland die
+  Hochwassergefahrenkarten der BfG ab (Fluss und Küste; häufig, HQ100, extrem). HQhäufig/HQ100 gelten als Stufe
+  „hoch“, Extremhochwasser als „mittel“. In Sachsen kommen weiterhin festgesetzte und gefährdete Gebiete dazu.
+  Gespeicherte Abgleiche ohne die neuen Ebenen werden automatisch ergänzt.
+- **Bodenrichtwerte für NRW, Niedersachsen, Berlin und Brandenburg** (zusätzlich zu Sachsen). Für die übrigen
+  Länder steht in der App, warum sie fehlen (z. B. Bayern kostenpflichtig).
+
+### Behoben
+- Bei Adressen in **Berlin, Hamburg und Bremen** blieb das Bundesland im Live-Abgleich leer (OpenStreetMap liefert
+  bei Stadtstaaten nur den ISO-Code). Dadurch fehlten dort Bodenrichtwert und landesbezogene Hinweise.
+
+### Geändert
+- Ausschlusskriterium heißt jetzt „Überschwemmungsgebiet (festgesetzt oder HQ100)“; Einstufungstexte
+  entsprechend allgemeiner.
+
 ## [0.18.0] – 2026-12-11
 
 ### Neu

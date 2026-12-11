@@ -1074,15 +1074,16 @@ Harte Ausschlusskriterien (Standard, änderbar in `config/defaults.json → ents
 | Energieklasse | H ausgeschlossen |
 | Ungedeckte Sonderumlagen (WEG) | mehr als 10 % des Kaufpreises |
 | Kaufpreis über oberem Marktwert | mehr als 10 % |
-| Festgesetztes Überschwemmungsgebiet | aus (nur Risikohinweis) |
+| Überschwemmungsgebiet (festgesetzt oder HQ100) | aus (nur Risikohinweis) |
 
 - Ein **unbekannter** Wert löst nie einen Ausschluss aus – er sperrt aber über die Datenqualität die Freigabe.
 - Rendite und DSCR hängen vom Preis ab. Sie stecken in der Abbruchgrenze und führen zu „Nur mit
   Preisnachlass“ statt zu einem Ausschluss. Als harte Grenze lassen sie sich optional einschalten
   (`dscr_min_hart`, `bruttorendite_min_hart`).
-- Ein festgesetztes Überschwemmungsgebiet (aus dem Live-Abgleich, siehe *Hochwasser*) ist standardmäßig nur ein
-  Risiko. Wer solche Objekte grundsätzlich nicht kauft, schaltet `ueberschwemmungsgebiet_festgesetzt_ausschliessen`
-  ein. Wurde nicht abgefragt (kein Live-Abgleich oder Land nicht angebunden), gilt das Kriterium als „nicht geprüft“.
+- Ein Überschwemmungsgebiet der Stufe „hoch“ (festgesetzt oder HQ100-Fläche der Gefahrenkarte, aus dem
+  Live-Abgleich, siehe *Hochwasser*) ist standardmäßig nur ein Risiko. Wer solche Objekte grundsätzlich nicht kauft,
+  schaltet `ueberschwemmungsgebiet_festgesetzt_ausschliessen` ein. Wurde nicht abgefragt (kein Live-Abgleich oder
+  Kartendienst nicht erreichbar), gilt das Kriterium als „nicht geprüft“.
 - **Investmentmemorandum:** PDF und Excel enthalten exakt die Zahlen der Seite (eine Rechenfunktion). Regler-Szenarien
   aus der Analyse fließen nicht ein – es gelten die erfassten Daten.
 
@@ -1374,8 +1375,21 @@ regionalstatistik.de.
   Zinsbindung, im Bereich *Finanzierung* neben deinem Sollzins (siehe „Ist mein Zins marktüblich?“). Übertragen
   wird nichts über dich oder das Objekt.
 - **Bodenrichtwert (amtlich, kostenlos):** Im Bereich *Lage* unter „Bodenrichtwert (amtlich, BORIS)“. Das Tool fragt
-  den Kartendienst des Landes am Objektpunkt ab; übertragen werden nur die Koordinaten. Angebunden ist bisher
-  **Sachsen**, weitere Länder lassen sich in `config/defaults.json → bodenrichtwerte` ergänzen.
+  den Kartendienst des Landes am Objektpunkt ab; übertragen werden nur die Koordinaten. Angebunden sind
+  **Sachsen**, **Nordrhein-Westfalen**, **Niedersachsen**, **Berlin** und **Brandenburg**; weitere Länder lassen
+  sich in `config/defaults.json → bodenrichtwerte` ergänzen.
+
+  | Land | Warum (noch) nicht angebunden |
+  |---|---|
+  | Hamburg | Dienst liefert lagetypische Richtwerte je Normgrundstück statt Zonenwerten – im Portal geoportal-hamburg.de nachsehen |
+  | Bayern | BORIS-Bayern ist kostenpflichtig – Auskunft beim örtlichen Gutachterausschuss |
+  | Baden-Württemberg | kein landesweiter frei abfragbarer Dienst – Gutachterausschuss der Gemeinde fragen |
+  | Thüringen | Dienst vorhanden (geoproxy.geoportal-th.de), Adresse für diese Umgebung noch nicht freigegeben |
+  | Hessen, Rheinland-Pfalz, Saarland, Bremen, Schleswig-Holstein, Mecklenburg-Vorpommern, Sachsen-Anhalt | noch nicht geprüft – Wert im Portal bodenrichtwerte-boris.de nachsehen |
+
+  - Manche Länder (NRW, Niedersachsen, Brandenburg) liefern Entwicklungs- und Beitragszustand nur als Schlüssel der
+    Vermessungsverwaltung. Das Tool zeigt dann z. B. „Schlüssel 1“ statt eines geratenen Klartextes – die Bedeutung
+    steht in der Erläuterung des Gutachterausschusses (Link beim Wert, sofern geliefert).
   - Gesucht wird vom laufenden Jahr bis zu 4 Jahre zurück, weil manche Gutachterausschüsse (z. B. Landkreis Zwickau)
     nur alle zwei Jahre veröffentlichen. Der **Stichtag** steht immer dabei.
   - Der Wert gilt für eine ganze Zone und unbebautes Land – nicht für dein Grundstück. Er hilft, den
@@ -1385,23 +1399,45 @@ regionalstatistik.de.
     Quelle (mit Zonennummer) unter *Marktwert → Grundlagen erfassen*. Liegen mehrere Zonen am Punkt, trägst du den
     passenden Wert dort von Hand ein.
   - Kein Wert heißt: Am Punkt liegt keine Bauland-Zone oder die Koordinaten sind ungenau. Dann auf der Karte im
-    Portal des Landes (boris.de) nachsehen.
+    Portal des Landes (bodenrichtwerte-boris.de) nachsehen.
 - **Hochwasser (amtlich, kostenlos):** Im Bereich *Lage* unter „Hochwasser: Überschwemmungsgebiete (amtlich)“. Das
-  Tool fragt den Kartendienst des Landes an den Objektkoordinaten ab. Angebunden ist bisher **Sachsen** (Landesamt
-  für Umwelt, Landwirtschaft und Geologie), weitere Länder in `config/defaults.json → hochwasser`.
+  Tool fragt an den Objektkoordinaten zwei Arten von Kartendiensten ab:
+  - **Bundesweit** die **Hochwassergefahrenkarten** nach EU-Hochwasserrisikomanagement-Richtlinie (§ 74 WHG): Die
+    Länder erstellen sie, die Bundesanstalt für Gewässerkunde (BfG) führt sie für ganz Deutschland zusammen. Sie
+    zeigen, was bei häufigem Hochwasser, bei einem 100-jährlichen Hochwasser (HQ100) und bei Extremhochwasser
+    überflutet wird – für Flüsse und für die Küste. Sie zeigen die **Gefahr**, nicht die rechtliche Festsetzung.
+    Eine Lizenz nennt der Dienst nicht; die Karten sind nach § 79 WHG zu veröffentlichen. Als Quelle steht „BfG /
+    zuständige Behörden der Länder“ dabei.
+  - **Je Land zusätzlich** die rechtlich **festgesetzten** und die **überschwemmungsgefährdeten** Gebiete, bisher für
+    **Sachsen** (Landesamt für Umwelt, Landwirtschaft und Geologie). Weitere Länder in
+    `config/defaults.json → hochwasser`.
 
-  | Ergebnis | Bedeutung |
-  |---|---|
-  | ✗ festgesetztes Überschwemmungsgebiet | Objekt liegt in einem festgesetzten Überschwemmungsgebiet – Bau- und Nutzungsbeschränkungen (§ 78 WHG), Elementarversicherung und Finanzierung vorab klären. |
-  | ! überschwemmungsgefährdetes Gebiet | Objekt liegt in einem überschwemmungsgefährdeten Gebiet – bei Extremhochwasser oder Versagen von Schutzanlagen überflutbar; Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen. |
-  | ✓ kein Gebiet | Am Objektpunkt kein festgesetztes oder gefährdetes Überschwemmungsgebiet verzeichnet – Starkregen und Grundwasser sind damit nicht beurteilt. |
+  Das Ergebnis nennt die schwerste betroffene Art:
 
+  | Ergebnis | Stufe | Bedeutung |
+  |---|---|---|
+  | ✗ festgesetztes Überschwemmungsgebiet | hoch | Objekt liegt in einem festgesetzten Überschwemmungsgebiet – Bau- und Nutzungsbeschränkungen (§ 78 WHG), Elementarversicherung und Finanzierung vorab klären. |
+  | ✗ HQhäufig | hoch | Objekt liegt in der Überflutungsfläche eines häufigen Hochwassers (HQhäufig, Hochwassergefahrenkarte) – wiederkehrende Überflutung wahrscheinlich; Festsetzung als Überschwemmungsgebiet (§ 76 und § 78 WHG), Elementarversicherung und Finanzierung vorab klären. |
+  | ✗ HQ100 | hoch | Objekt liegt in der Überflutungsfläche eines 100-jährlichen Hochwassers (HQ100, Hochwassergefahrenkarte) – solche Flächen sind in der Regel als Überschwemmungsgebiet festzusetzen (§ 76 WHG, dann Beschränkungen nach § 78 WHG); Festsetzung bei der unteren Wasserbehörde, Elementarversicherung und Finanzierung vorab klären. |
+  | ✗ Küste, häufig oder mittel | hoch | Objekt liegt in der Überflutungsfläche eines Küstenhochwassers mittlerer Wahrscheinlichkeit (Hochwassergefahrenkarte) – Deichlage, Elementarversicherung und Finanzierung vorab klären. |
+  | ! überschwemmungsgefährdetes Gebiet | mittel | Objekt liegt in einem überschwemmungsgefährdeten Gebiet – bei Extremhochwasser oder Versagen von Schutzanlagen überflutbar; Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen. |
+  | ! HQextrem | mittel | Objekt wird erst bei Extremhochwasser überflutet (HQextrem, Hochwassergefahrenkarte), etwa bei Versagen von Schutzanlagen – Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen. |
+  | ! Küste, extrem | mittel | Objekt wird erst bei extremem Küstenhochwasser überflutet (Hochwassergefahrenkarte), etwa bei Deichversagen – Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen. |
+  | ✓ kein Gebiet | unauffällig | Am Objektpunkt kein Überschwemmungsgebiet und keine Überflutungsfläche der Hochwassergefahrenkarten verzeichnet – Starkregen und Grundwasser sind damit nicht beurteilt. |
+
+  In *Stärken & Risiken* und in der Entscheidung steht bei „hoch“: Objekt liegt in einem Überschwemmungsgebiet (festgesetzt oder bei 100-jährlichem Hochwasser überflutet) – Bau- und Nutzungsbeschränkungen (§ 78 WHG), Elementarversicherung und Finanzierung vorab klären. Bei „mittel“:
+  Objekt liegt in einem überschwemmungsgefährdeten Gebiet oder wird bei Extremhochwasser überflutet – Elementarversicherung und Bauweise (Keller, Haustechnik) prüfen.
+
+  - Je Treffer nennt das Tool, was der Dienst liefert: beim Landesdienst Gewässer und Gebietsnummer, bei den
+    Gefahrenkarten das Wiederkehrintervall (z. B. „100 Jahre“), ob Schutzanlagen berücksichtigt sind und den
+    Kartenstand. Einzelne Abfragen der Gefahrenkarten schlagen gelegentlich fehl; das Tool versucht es dann bis zu
+    2 weitere Male.
   - Genannt werden Gewässer und Gebietsnummer – damit kannst du bei der unteren Wasserbehörde nachfragen.
     Verbindlich ist deren Auskunft, nicht das Tool.
   - Ist der Dienst nicht erreichbar, steht ein Hinweis da – das heißt **nicht**, dass keine Gefahr besteht.
   - Abgefragt wird ein Punkt (die Koordinaten). Liegt das Grundstück am Rand eines Gebiets, auf der Karte im
     Umweltportal des Landes nachsehen.
-  - **In der Bewertung:** Ein festgesetztes oder gefährdetes Gebiet erscheint als Risiko in *Stärken & Risiken*,
+  - **In der Bewertung:** Ein Ergebnis „hoch“ oder „mittel“ erscheint als Risiko in *Stärken & Risiken*,
     in der Entscheidung und im Memorandum und zählt als Risikohinweis bei der Note „Investitionssicherheit“. „Kein
     Gebiet“ oder „nicht abgefragt“ ändern nichts. Maßgeblich ist der zuletzt gespeicherte Live-Abgleich – nach
     einem neuen Abgleich rechnet die Analyse mit dem neuen Ergebnis.

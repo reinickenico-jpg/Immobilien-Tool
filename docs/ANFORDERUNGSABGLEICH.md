@@ -79,7 +79,7 @@ Eigenkapitalmultiplikator und Amortisationsdauer. IRR und Kapitalwert gab es nur
 | Lage-Score 0–100, Gewichtung konfigurierbar | vorhanden | Makro/Mikro/Zukunft mit Kriterien (`standort.py`), fehlende Werte zählen nie als 0 | – |
 | Einwohner, Prognose, Arbeitslosenquote, Neubau, Leerstand, Miete | vorhanden | Wikidata, Regionalstatistik, Zensus 2022, Bevölkerungsprognose, Mietenstufe | – |
 | Mikrolage (ÖPNV, Versorgung, Schulen, Ärzte, Grün, Störfaktoren) | vorhanden | OpenStreetMap-Umfeld | – |
-| Hochwasser, Bodenrichtwert | vorhanden | amtlich (bisher Sachsen), fließt in Risiken ein | – |
+| Hochwasser, Bodenrichtwert | vorhanden | Hochwasser bundesweit (BfG-Gefahrenkarten, Sachsen zusätzlich Festsetzung); Bodenrichtwert amtlich in SN, NW, NI, BE, BB, übrige Länder mit Begründung; fließt in Risiken ein | K ✓ |
 | Kaufkraft, Beschäftigung, Arbeitgeber, Lärm | teilweise | über KI-Recherche mit Quelle oder eigene Angabe; keine freie amtliche Schnittstelle angebunden | – |
 | Quelle, Abrufdatum, Unsicherheit je Wert | vorhanden | je Indikator | – |
 
