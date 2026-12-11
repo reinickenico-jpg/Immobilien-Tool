@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.11.0",
+  "model_version": "1.12.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -405,7 +405,8 @@
     "dscr_min_hart": null,
     "bruttorendite_min_hart": null,
     "sonderumlage_max_anteil_kaufpreis": 0.1,
-    "kaufpreis_max_ueber_marktwert_oben": 0.1
+    "kaufpreis_max_ueber_marktwert_oben": 0.1,
+    "ueberschwemmungsgebiet_festgesetzt_ausschliessen": false
   },
   "sanierung": {
     "_hinweis": "Roadmap #10. Kostenband je m² Wohnfläche deines Objekts (anteilig, brutto, heutige Preise) – Faustwerte, nicht verifiziert. Lebensdauern stehen in risiko.komponenten_zyklus_jahre.",

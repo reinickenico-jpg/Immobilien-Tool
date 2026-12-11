@@ -50,6 +50,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   `config/defaults.json`).
 
 ### Geändert
+- **Hochwasser fließt in die Bewertung ein** (Modell-Version 1.12.0): Ein festgesetztes oder
+  überschwemmungsgefährdetes Gebiet aus dem Live-Abgleich erscheint als Risiko in *Stärken & Risiken*, in der
+  Entscheidung und im Memorandum und zählt bei „Investitionssicherheit“ mit. Optional als hartes
+  Ausschlusskriterium (`entscheidung.ueberschwemmungsgebiet_festgesetzt_ausschliessen`, Standard aus).
 - Der Check „Tests“ läuft zusätzlich jeden Montag mit den neuesten Bibliotheksversionen, Dependabot schlägt Updates
   von PyInstaller und GitHub-Actions als eigene Pull Requests vor. So fällt ein Bruch durch ein Update (wie bei
   pypdf 7) früher und getrennt von anderen Änderungen auf.

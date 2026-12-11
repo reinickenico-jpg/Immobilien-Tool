@@ -131,6 +131,19 @@ def ausschlusskriterien(a: FullAnalysis, weg_auswertung: WegAuswertung | None = 
                 f"{eur(luecke, 0)} = {pct(quote, 1)} des Kaufpreises" if quote is not None else "keine WEG-Daten",
             )
         )
+    if c.get("ueberschwemmungsgebiet_festgesetzt_ausschliessen", False):
+        stufe = a.hochwasser_stufe
+        out.append(
+            Kriterium(
+                "Festgesetztes Überschwemmungsgebiet",
+                None if stufe is None else stufe == "hoch",
+                {
+                    None: "nicht abgefragt (Live-Abgleich fehlt oder Land nicht angebunden)",
+                    "hoch": "liegt im festgesetzten Überschwemmungsgebiet",
+                    "mittel": "nur überschwemmungsgefährdet, nicht festgesetzt",
+                }.get(stufe, "kein Überschwemmungsgebiet am Objektpunkt"),
+            )
+        )
     mw_max = c.get("kaufpreis_max_ueber_marktwert_oben")
     if mw_max is not None:
         oben = a.marktwert.band_oben if a.marktwert else None

@@ -269,3 +269,9 @@ def test_bauzinsen_in_hilfe():
     for r in b["reihen"]:
         if r["code"] != b["gesamt_code"]:
             assert f"| {r['bezeichnung']} |" in HILFE, r["bezeichnung"]
+
+
+def test_hochwasser_ausschluss_in_hilfe():
+    an = load_defaults()["entscheidung"]["ueberschwemmungsgebiet_festgesetzt_ausschliessen"]
+    assert "`ueberschwemmungsgebiet_festgesetzt_ausschliessen`" in HILFE
+    assert ("| Festgesetztes Überschwemmungsgebiet | aus (nur Risikohinweis) |" in HILFE) is (not an)

@@ -96,6 +96,7 @@ def overall_rating(
     tax: TaxResult,
     lage: LocationScore | None,
     manuell: dict[str, int] | None = None,
+    hochwasser_stufe: str | None = None,
 ) -> OverallRating:
     """Neun Kriterien, je 1–5 Punkte, gleich gewichtet. Manuelle Werte überschreiben Automatik."""
     z = ziele()
@@ -146,7 +147,7 @@ def overall_rating(
     )
     g["Cashflow"] = "unbekannt" if cf is None else f"CF nach Steuern {cf:,.0f} €/Monat (vereinfacht)"
 
-    risiken = len(red_flags(prop, fin))
+    risiken = len(red_flags(prop, fin, hochwasser_stufe))
     k["Investitionssicherheit"] = max(1, 5 - risiken) if fin.miete.R is not None else None
     g["Investitionssicherheit"] = f"{risiken} Risikohinweise erkannt"
 
@@ -190,9 +191,15 @@ def verdict(fin: FinanceResult, tax: TaxResult, avg: float | None) -> str:
     return "Zielkriterien deutlich verfehlt – in dieser Form nicht kaufen bzw. nur deutlich unter Angebotspreis."
 
 
-def red_flags(prop: Property, fin: FinanceResult) -> list[str]:
-    """Erfahrungsbasierte Risikohinweise (Makler-/Investorenpraxis)."""
+def red_flags(prop: Property, fin: FinanceResult, hochwasser_stufe: str | None = None) -> list[str]:
+    """Erfahrungsbasierte Risikohinweise (Makler-/Investorenpraxis). ``hochwasser_stufe`` aus dem Live-Abgleich
+    (amtliche Überschwemmungsgebiete); None = nicht abgefragt, dann kein Hinweis."""
+    from .hochwasser import risikohinweis
+
     f: list[str] = []
+    hw = risikohinweis(hochwasser_stufe)
+    if hw:
+        f.append(hw)
     if prop.erbbaurecht:
         f.append("Erbbaurecht: Erbbauzins, Restlaufzeit und Heimfall prüfen; eingeschränkte Beleihbarkeit.")
     if prop.denkmal:

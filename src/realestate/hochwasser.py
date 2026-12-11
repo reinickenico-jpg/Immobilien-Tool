@@ -136,6 +136,10 @@ def abfragen(
     )
 
 
+RISIKO_STUFEN = ("hoch", "mittel")
+"""Stufen, die als Risikohinweis in die Bewertung eingehen."""
+
+
 def einstufung(lage: Hochwasserlage) -> tuple[str, str]:
     """(Stufe, Text) für Anzeige und Risiko: "hoch" (festgesetzt), "mittel" (gefährdet) oder "unauffällig"."""
     texte = cfg()["einstufung"]
@@ -144,3 +148,17 @@ def einstufung(lage: Hochwasserlage) -> tuple[str, str]:
         if g is not None and g.betroffen:
             return stufe, texte[stufe]
     return "unauffällig", texte["unauffällig"]
+
+
+def stufe_aus_abgleich(roh: dict | None) -> str | None:
+    """Stufe aus dem gespeicherten Live-Abgleich (``Abgleich.hochwasser``); None = nicht abgefragt."""
+    if not roh:
+        return None
+    return einstufung(Hochwasserlage.from_dict(roh))[0]
+
+
+def risikohinweis(stufe: str | None) -> str | None:
+    """Text für „Stärken & Risiken“ bei festgesetztem oder gefährdetem Gebiet, sonst None."""
+    if stufe in RISIKO_STUFEN:
+        return str(cfg()["einstufung"][stufe])
+    return None

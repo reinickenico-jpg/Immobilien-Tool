@@ -23,6 +23,7 @@ from realestate import (
     design,
     dokumente,
     finance,
+    hochwasser,
     kalkulation,
     marktdaten,
     marktwert,
@@ -363,6 +364,14 @@ def gespeicherter_abgleich(prop: Property) -> dict | None:
     return json.loads(roh) if roh else None
 
 
+def hochwasser_stufe(prop: Property) -> str | None:
+    """Hochwasser-Stufe aus dem gespeicherten Live-Abgleich (kein Netzabruf); None = nicht abgefragt."""
+    try:
+        return hochwasser.stufe_aus_abgleich((gespeicherter_abgleich(prop) or {}).get("hochwasser"))
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def risiko_punkte(prop: Property, A, pid: int | None = -1) -> list:  # noqa: ANN001
     """Stärken & Risiken aus allen gespeicherten Quellen – gleiche Grundlage für Analyse, Entscheidung, Vergleich.
 
@@ -508,6 +517,7 @@ def objekt_kontext(pid: int | None) -> dict:
         else None,
         "max_eigenzuschuss_monat": vh_raw.get("max_eigenzuschuss_monat"),
         "mea_quote": weg.mea_quote(weg_laden(pid)),
+        "hochwasser_stufe": hochwasser_stufe(ss.prop) if ss.prop else None,
     }
 
 
