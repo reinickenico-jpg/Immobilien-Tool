@@ -501,6 +501,7 @@ class Ergebnis:
     nebenkosten: float | None
     annahmen: dict[str, Any] = field(default_factory=dict)
     warnungen: list[str] = field(default_factory=list)
+    steuer_einmalig: float = 0.0  # Steuerwirkung im Jahr 1 aus sofort abziehbarer Renovierung (nicht monatlich)
 
 
 def rechnen(prop: Property, ass: Assumptions, name: str = "Basis") -> Ergebnis:
@@ -550,6 +551,7 @@ def rechnen(prop: Property, ass: Assumptions, name: str = "Basis") -> Ergebnis:
             "Renovierung/Reparatur": float(prop.renovierung_sofort or 0.0),
         },
         warnungen=list(fin.warnungen),
+        steuer_einmalig=tax.steuerwirkung_einmalig,
     )
 
 
