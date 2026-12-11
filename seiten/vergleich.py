@@ -57,6 +57,7 @@ def page_compare() -> None:
             "Break-even-Preis": s_["break_even_preis"],
             "Nettovermögen Ende Prognose": kz.get("nettovermoegen_ende"),
             "Bewertung (1–5)": s_["bewertung"],
+            "IRR Eigenkapital": kz.get("eigenkapitalrendite_irr"),
         }.items():
             roh[zeile][spalte] = wert
         spalten[spalte] = {
@@ -71,7 +72,16 @@ def page_compare() -> None:
             "Miete €/m²": num(a.fin.miete_je_qm),
             "Bruttorendite": pct(s_["bruttorendite"]),
             "Faktor": num(s_["faktor"], 1),
+            "Gesamtkapitalbedarf": eur(a.fin.gesamtkapitalbedarf, 0),
+            "Eigenkapital": eur(a.fin.eigenkapital, 0),
+            "Darlehen": eur(a.fin.darlehen, 0),
+            "Zins / Tilgung": f"{pct(ss.ass.financing.sollzins)} / {pct(a.fin.anfangstilgung)}",
             "Rate/M": eur(s_["rate"]),
+            "Restschuld Ende Zinsbindung": eur(a.fin.restschuld_zinsbindung, 0),
+            "Zinsen bis Ende Zinsbindung": eur(a.fin.zinsen_zinsbindung, 0),
+            "IRR Eigenkapital": pct(kz.get("eigenkapitalrendite_irr"))
+            if kz.get("eigenkapitalrendite_irr") is not None
+            else "nicht definiert",
             "CF vor St./M": eur(s_["cf_vor_monat"]),
             "CF nach St./M": eur(s_["cf_nach_monat"]),
             "DSCR": num(s_["dscr_vor"]),

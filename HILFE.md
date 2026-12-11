@@ -196,7 +196,7 @@ oben) und **neue Preis-Meldungen** als Link direkt zur passenden Seite. Ist kein
 | Akquisition | Prozess & Aufgaben | Pipeline (Phasen), Aufgaben, Suchprofil & Schnellcheck, Preisüberwachung, Besichtigungsprotokoll |
 | Akquisition | Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
 | Akquisition | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
-| Analyse | Investmentrechner | Schnellrechnung mit offenen Formeln, Szenarien (optimistisch/Basis/vorsichtig), Stresstest, maximaler Kaufpreis |
+| Analyse | Investmentrechner | Schnellrechnung mit offenen Formeln, Szenarien (optimistisch/Basis/vorsichtig, anpassbar, mit Langfristvergleich), Stresstest, maximaler Kaufpreis |
 | Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Maßnahmenplan, Marktwert, Diagramme, Live-Regler, Export |
 | Analyse | Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
 | Analyse | Vergleich | Bis zu 4 Objekte nebeneinander auf gleicher Rechenbasis, gewichtete Bewertung, Datenlage belegt/geschätzt/fehlt |
@@ -326,9 +326,18 @@ nichts.
 - **Zielmiete** ist eine Annahme und erscheint in einer eigenen Spalte – gerechnet wird mit der Ist-Miete.
 - **Steuern separat:** Cashflow nach Steuern und Steuereffekt (AfA, Zinsen, Werbungskosten, dein Steuerprofil) stehen
   neben dem Cashflow, nie darin.
-- **Szenarien:** optimistisch (Miete +5 %, Leerstand 1 %, Rücklage ×0,8, Zins −0,5 Pp., Anschlusszins −1 Pp.), Basis
-  (deine Eingaben) und vorsichtig (Miete −5 %, Leerstand 8 %, Rücklage ×1,5, Zins +0,5 Pp., Anschlusszins +2 Pp.,
-  Reparatur 50 €/m²). Jeweils mit Rate und Cashflow **nach der Zinsbindung** (Restschuld mit Anschlusszins).
+- **Szenarien:** optimistisch (Miete +5 %, Leerstand 1 %, Rücklage ×0,8, Zins −0,5 Pp., Anschlusszins −1 Pp.,
+  Mietsteigerung 2 %, Wertsteigerung 1,5 % p. a.), Basis (deine Eingaben) und vorsichtig (Miete −5 %, Leerstand 8 %,
+  Rücklage ×1,5, Zins +0,5 Pp., Anschlusszins +2 Pp., Reparatur 50 €/m², Mietsteigerung 1 %, Wertsteigerung 0 %
+  p. a.). Jeweils mit Rate und Cashflow **nach der Zinsbindung** (Restschuld mit Anschlusszins).
+- **Szenarien anpassen:** Unter *Szenarien anpassen* änderst du jede Stellschraube je Szenario. Eine leere Zelle
+  heißt: Es gilt deine aktuelle Annahme. Mit **Szenarien speichern** bleiben die Werte lokal erhalten, **Auf Standard
+  zurücksetzen** holt die Werte aus `config/defaults.json → cockpit.szenarien` zurück.
+- **Langfristig:** Für jedes Szenario rechnet das Tool dieselbe Prognose und denselben Verkauf wie in der Analyse.
+  Die Tabelle zeigt nach 5, 10, 15, 20 und 30 Jahren den kumulierten Cashflow nach Steuern, Restschuld, Wert,
+  **Equity** (Wert − Restschuld, ohne Verkauf), das **Vermögen bei Verkauf** (Nettoerlös + kumulierter Cashflow −
+  Eigenkapital) und den IRR. Die Kurve zeigt das Vermögen bei Verkauf in jedem Jahr. Das sind Modellrechnungen
+  mit Annahmen: Ein gutes Szenario ist keine Renditezusage.
 - **Stresstest:** eigene Regler für Mietänderung, Leerstand, einmalige Reparatur und Anschlusszins.
 - **Maximaler Kaufpreis:** gewünschten Cashflow und verfügbares Eigenkapital eingeben – das Tool sucht den höchsten
   Preis, bei dem der Cashflow genau erreicht wird (Miete, Kosten, Finanzierung unverändert). Deckt das Eigenkapital
@@ -372,6 +381,10 @@ Alles zu einem Objekt an einer Stelle. Der Kaufprozess hat diese Schritte:
 ## Vergleich mit Gewichtung
 
 Bis zu **4 Objekte** nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
+
+- **Finanzierung im Vergleich:** Gesamtkapitalbedarf, Eigenkapital, Darlehen, Zins und Tilgung, Rate, Restschuld und
+  Zinsen bis Ende der Zinsbindung sowie der IRR auf das Eigenkapital („nicht definiert“ bei Vollfinanzierung ohne
+  Eigenkapital). So siehst du, wie unterschiedlich viel Kapital und Zinsen die Objekte binden.
 
 - **Gewichtete Bewertung** (Regler, Standard 40/25/15/20): Wirtschaftlichkeit (Bruttorendite, Cashflow, DSCR), Lage
   (Standortbewertung), Zustand (Objektakte + Energieklasse), Risiken (Durchschnitt der Punkte aus *Stärken &

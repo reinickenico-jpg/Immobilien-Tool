@@ -7,6 +7,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Szenarien anpassbar und langfristig** (*Investmentrechner → Szenarien*, Modell-Version 1.16.0): Du änderst jede
+  Stellschraube je Szenario selbst (lokal gespeichert, zurücksetzbar). Neu sind Miet- und Wertsteigerung je Szenario.
+  Der Langfristvergleich zeigt nach 5–30 Jahren kumulierten Cashflow, Restschuld, Wert, Equity, Vermögen bei Verkauf
+  und IRR, dazu eine Kurve des Vermögens je Verkaufsjahr.
+- **Vergleich:** Finanzierungszeilen je Objekt (Gesamtkapitalbedarf, Eigenkapital, Darlehen, Zins/Tilgung,
+  Restschuld und Zinsen bis Ende der Zinsbindung, IRR, bester IRR hervorgehoben).
 - **Maßnahmenplan** unter *Analyse → Technik & WEG* (Modell-Version 1.15.0): je Maßnahme Kosten, Jahr, Priorität,
   Mehrmiete, Einsparung, Energie (kWh) und steuerliche Einordnung, mit Kostenpuffer (Standard 15 %). Wirkt auf
   Cashflow, Steuer, Objektwert und IRR der Prognose, mit Spalte *Maßnahmen* in *Entwicklung über Jahre* und eigenem

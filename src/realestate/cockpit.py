@@ -319,6 +319,7 @@ BESSER_GROESSER = {
     "Break-even-Preis": True,
     "Nettovermögen Ende Prognose": True,
     "Bewertung (1–5)": True,
+    "IRR Eigenkapital": True,
 }
 
 
@@ -552,8 +553,38 @@ def rechnen(prop: Property, ass: Assumptions, name: str = "Basis") -> Ergebnis:
     )
 
 
+# Stellschrauben je Szenario: Feld → (Beschriftung, Art). Art "faktor" = Multiplikator, "quote" = Anteil (ersetzt
+# die Annahme), "delta" = absolute Änderung eines Zinssatzes, "euro_qm" = € je m² Wohnfläche einmalig.
+SZENARIO_FELDER: dict[str, tuple[str, str]] = {
+    "miete_faktor": ("Miete (Faktor auf IST)", "faktor"),
+    "mietausfall_quote": ("Mietausfall", "quote"),
+    "ruecklage_faktor": ("Rücklage (Faktor)", "faktor"),
+    "zins_delta": ("Zinsänderung", "delta"),
+    "anschlusszins_delta": ("Anschlusszins-Änderung", "delta"),
+    "reparatur_je_qm": ("Reparatur einmalig €/m²", "euro_qm"),
+    "mietsteigerung_pa": ("Mietsteigerung p. a.", "quote"),
+    "wertsteigerung_pa": ("Wertsteigerung p. a.", "quote"),
+}
+
+
+def szenario_specs(eigene: dict | None = None) -> dict[str, dict]:
+    """Szenarien aus der Konfiguration, je Feld überschrieben durch eigene Werte (``None`` = Konfiguration)."""
+    basis = {n: dict(v) for n, v in _cfg().get("szenarien", {}).items() if not n.startswith("_")}
+    for name, werte in (eigene or {}).items():
+        if name not in basis or not isinstance(werte, dict):
+            continue
+        for feld, wert in werte.items():
+            if feld not in SZENARIO_FELDER:
+                continue
+            if wert is None:
+                basis[name].pop(feld, None)
+            else:
+                basis[name][feld] = float(wert)
+    return basis
+
+
 def szenario_anwenden(prop: Property, ass: Assumptions, spec: dict) -> tuple[Property, Assumptions, list[str]]:
-    """Szenario aus der Konfiguration: Mietfaktor, Leerstand, Rücklage, Zins, Anschlusszins, Reparatur je m²."""
+    """Szenario: Mietfaktor, Leerstand, Rücklage, Zins, Anschlusszins, Reparatur je m², Miet- und Wertsteigerung."""
     p, a = prop.model_copy(deep=True), ass.model_copy(deep=True)
     hinweise = []
     faktor = float(spec.get("miete_faktor", 1.0))
@@ -565,6 +596,11 @@ def szenario_anwenden(prop: Property, ass: Assumptions, spec: dict) -> tuple[Pro
     a.operating.private_ruecklage_quote *= float(spec.get("ruecklage_faktor", 1.0))
     a.financing.sollzins = max(a.financing.sollzins + float(spec.get("zins_delta", 0.0)), 0.0)
     a.financing.anschlusszins = max(a.financing.anschlusszins + float(spec.get("anschlusszins_delta", 0.0)), 0.0)
+    if "mietsteigerung_pa" in spec:
+        a.projection.mietsteigerung_pa = float(spec["mietsteigerung_pa"])
+        a.projection.mietsteigerung_modus = "jaehrlich"  # eigene Steigerung ersetzt Stufen der Basis
+    if "wertsteigerung_pa" in spec:
+        a.projection.wertsteigerung_pa = float(spec["wertsteigerung_pa"])
     rep = float(spec.get("reparatur_je_qm", 0.0))
     if rep:
         if p.wohnflaeche:
@@ -574,11 +610,9 @@ def szenario_anwenden(prop: Property, ass: Assumptions, spec: dict) -> tuple[Pro
     return p, a, hinweise
 
 
-def szenarien(prop: Property, ass: Assumptions) -> list[Ergebnis]:
+def szenarien(prop: Property, ass: Assumptions, specs: dict[str, dict] | None = None) -> list[Ergebnis]:
     out = []
-    for name, spec in _cfg().get("szenarien", {}).items():
-        if name.startswith("_"):
-            continue
+    for name, spec in (specs if specs is not None else szenario_specs()).items():
         p, a, hinweise = szenario_anwenden(prop, ass, spec)
         e = rechnen(p, a, name)
         e.warnungen += hinweise
