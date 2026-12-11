@@ -70,7 +70,9 @@ def test_spekulationsfrist_und_vorfaelligkeit(ass):
     e = ex.berechnen(p, ass, f, cfg(wiederanlagezins=0.0))
     v = {x.jahr: x for x in e.verkaeufe}
     assert v[5].steuer > 0 and not v[5].steuerfrei
-    assert v[10].steuer == 0 and v[10].steuerfrei
+    # Regression: Verkauf am Ende von Jahr 10 = genau 10 Jahre → noch steuerpflichtig (§ 23 EStG „nicht mehr als“)
+    assert v[10].steuer > 0 and not v[10].steuerfrei
+    assert v[11].steuer == 0 and v[11].steuerfrei
     # Jahr 3: Restschuld × Sollzins × 7 verbleibende Jahre (Wiederanlage 0 %), ab Jahr 10 keine Entschädigung
     assert v[3].vorfaelligkeit == pytest.approx(v[3].restschuld * ass.financing.sollzins * 7)
     assert v[10].vorfaelligkeit == 0
