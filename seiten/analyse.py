@@ -30,6 +30,7 @@ from realestate import (
     mietenstufe,
     montecarlo,
     objekt_dashboard,
+    projection,
     regionalstatistik,
     sanierung,
     standort,
@@ -83,6 +84,7 @@ from seiten.basis import (
     datenqualitaet_box,
     db,
     dokumente_abschnitt,
+    gespeicherter_abgleich,
     info,
     kaufpreisangebot_abschnitt,
     kein_objekt,
@@ -361,6 +363,8 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
             else:
                 pr.stufen_intervall_jahre = st.slider("alle n Jahre", 1, 10, pr.stufen_intervall_jahre)
                 pr.stufen_erhoehung = st.slider("Erhöhung je Stufe %", 0.0, 20.0, pr.stufen_erhoehung * 100, 0.5) / 100
+            if hinweis := projection.kappung_hinweis(a, marktwert_laden(ss.pid).kappungsgrenze):
+                st.markdown(design.marke(design.WARNUNG, hinweis))
             pr.kostensteigerung_pa = (
                 st.slider("Kostensteigerung p.a. %", 0.0, 6.0, pr.kostensteigerung_pa * 100, 0.1) / 100
             )
@@ -500,13 +504,25 @@ def bereich_uebersicht(A: FullAnalysis, f: FinanceResult, prop: Property, t: Tax
     """Bereich „Übersicht“: Zusammenfassungen, Diagramme, darunter die Details (Objekt-Dashboard, Teil 2).
 
     Die Datenqualität steht unter den Diagrammen; der Objekt-Kopf zeigt die Lücken bereits oben an."""
-    themen = objekt_dashboard.zusammenfassung(A)
+    vergleich = objekt_dashboard.lage_vergleich(
+        zensus_lage(prop), marktwert_laden(ss.pid), (gespeicherter_abgleich(prop) or {}).get("abgerufen")
+    )
+    themen = objekt_dashboard.zusammenfassung(A, vergleich)
     for reihe in (list(themen)[:3], list(themen)[3:]):
         for col, thema in zip(st.columns(3), reihe, strict=False):
             with col.container(border=True):
                 st.markdown(f"**{thema}**")
                 for z in themen[thema]:
                     st.markdown(f"{z.titel}: **{z.wert}**", help=info(z.glossar) if z.glossar else None)
+                if thema == "Lage":
+                    st.caption(
+                        "Abweichung in Klammern: eigener Wert gegenüber Vergleich. Zensus-Mieten (Bestandsmieten 2022) "
+                        "einmalig unter *Lage* laden; Mietspiegel und Vergleichspreise unter *Entscheidung → "
+                        "Marktwert* eintragen."
+                    )
+                if thema == "Risiko" and A.risiken:
+                    st.markdown("\n".join(f"- {r}" for r in objekt_dashboard.risiken_kurz(A.risiken)))
+                    st.caption("Volltext: *Risiken → Stärken & Risiken* oder unten „Risiken, Plausibilität …“.")
 
     c1, c2 = st.columns(2)
     einnahmen, ausgaben = objekt_dashboard.einnahmen_ausgaben(f)

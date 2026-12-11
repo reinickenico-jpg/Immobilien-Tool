@@ -110,3 +110,42 @@ def test_diagramme(analyse):
     assert {t.x[0] for t in fig.data} == {"Einnahmen", "Ausgaben"}
     fig = charts.szenarien_cashflow(["a", "b"], [1.0, None], [0.5, -1.0])
     assert len(fig.data) == 2
+
+
+def test_lage_kachel_zeigt_vergleichswerte_und_stand(analyse):
+    """Nutzerfrage: „Was ist der Vergleichswert in der Gegend?“ – Kachel zeigt Zensus, Mietspiegel, Vergleichspreise."""
+    from datetime import date
+
+    from realestate.marktwert import ANGEBOT, TRANSAKTION, MarktwertEingaben, Vergleich
+
+    eingaben = MarktwertEingaben(
+        mietspiegel_qm=6.0,
+        vergleiche=[
+            Vergleich(preis_qm=1500, art=ANGEBOT, datum=date(2026, 1, 1)),
+            Vergleich(preis_qm=1000, art=TRANSAKTION, datum=date(2026, 1, 1)),
+            Vergleich(preis_qm=1200, art=TRANSAKTION, datum=date(2026, 1, 1)),
+        ],
+    )
+    zensus = {"miete_mikro": {"wert": 5.5}, "miete_makro": {"wert": None}}
+    v = objekt_dashboard.lage_vergleich(zensus, eingaben, "2026-12-07T21:08:00")
+    assert (v.preis_qm, v.preis_art, v.preis_anzahl) == (1100, "Kaufpreise", 2)  # Kaufpreise vor Angeboten
+    zeilen = {z.titel: z.wert for z in objekt_dashboard.zusammenfassung(analyse, v)["Lage"]}
+    assert zeilen["Live-Abgleich vom"] == "07.12.2026"
+    assert "Zensus Umfeld 5,50 €" in zeilen["Vergleich Miete"] and "Mietspiegel 6,00 €" in zeilen["Vergleich Miete"]
+    assert "Zensus Region" not in zeilen["Vergleich Miete"]  # fehlender Wert wird nicht als 0 gezeigt
+    assert zeilen["Vergleich Preis"].startswith("Median 2 Kaufpreise 1.100 €")
+    assert "%" in zeilen["Vergleich Preis"]
+
+
+def test_lage_kachel_ohne_vergleich(analyse):
+    zeilen = {z.titel: z.wert for z in objekt_dashboard.zusammenfassung(analyse)["Lage"]}
+    assert zeilen["Live-Abgleich vom"] == "noch nicht abgefragt"
+    assert zeilen["Vergleich Miete"] == zeilen["Vergleich Preis"] == "keiner erfasst"
+
+
+def test_risiken_kurz():
+    """Nutzerfrage: „Risiken 2 – aber welche?“ – die Kachel listet sie gekürzt."""
+    lang = "A" * 200 + ". Zweiter Satz."
+    kurz = objekt_dashboard.risiken_kurz(["Hochwassergebiet. Versicherung prüfen.", lang])
+    assert kurz[0] == "Hochwassergebiet"
+    assert len(kurz[1]) == objekt_dashboard.RISIKO_KURZ_ZEICHEN and kurz[1].endswith("…")

@@ -6,6 +6,14 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Lage-Kachel mit Vergleichswerten:** Miete/m² gegenüber Zensus-2022-Bestandsmiete (Umfeld, Region) und
+  Mietspiegel, Preis/m² gegenüber dem Median der erfassten Vergleichspreise, jeweils mit Abweichung in %, dazu das
+  Datum des letzten Live-Abgleichs. Fehlt ein Vergleich, steht „keiner erfasst“.
+- **Risiko-Kachel listet die Risiken** (erster Satz) statt nur ihrer Anzahl.
+- **Hinweis zur Kappungsgrenze:** Übersteigt die angenommene Mietsteigerung (jährlich oder in Stufen) in drei
+  Jahren 20 % bzw. 15 %, erscheint unter *Annahmen → Prognose* ein Hinweis (§ 558 Abs. 3 BGB).
+
 ## [0.20.1] – 2026-12-11
 
 ### Behoben
