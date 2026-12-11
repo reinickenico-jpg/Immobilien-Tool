@@ -334,11 +334,45 @@ def markdown_report(a: FullAnalysis, vergleich: list[dict] | None = None) -> str
             f"Mitte {eur(mw.band_mitte, 0)}; Kaufpreis {mw.position}.",
             "",
         ]
+    L += massnahmen_abschnitt(a)
     L += kennzahlen_abschnitt(a)
     warns = sorted(set(f.warnungen + t.warnungen + a.projection.get("warnungen", [])))
     if warns:
         L += ["**Annahmen, Warnungen und fehlende Informationen:**", ""] + [f"- {w}" for w in warns] + [""]
     return "\n".join(L)
+
+
+def massnahmen_abschnitt(a: FullAnalysis) -> list[str]:
+    """Maßnahmenplan: je Maßnahme Kosten, Jahr, Ertrag – dieselbe Rechnung wie in der App (leer ohne Plan)."""
+    from . import massnahmen
+
+    if not a.prop.massnahmen:
+        return []
+    o, pr = a.ass.operating, a.ass.projection
+    L = [
+        "### Maßnahmenplan",
+        "",
+        f"Kosten inkl. {pct(o.massnahmen_puffer_quote, 0)} Puffer, im Maßnahmenjahr mit "
+        f"{pct(pr.kostensteigerung_pa, 1)} "
+        "Kostensteigerung p. a.; bezahlt aus Eigenmitteln, Mehrmiete und Einsparung ab dem Folgejahr "
+        "(in Prognose, Cashflow und IRR enthalten). Schätzungen – Angebote einholen.",
+        "",
+        _row("Prio", "Jahr", "Maßnahme", "Steuerlich", "Kosten inkl. Puffer", "im Maßnahmenjahr", "Ertrag/Jahr"),
+        _row("---", "---:", "---", "---", "---:", "---:", "---:"),
+    ]
+    for z in massnahmen.uebersicht(a.prop.massnahmen, o.massnahmen_puffer_quote, pr.kostensteigerung_pa):
+        L.append(
+            _row(
+                z.prioritaet,
+                str(z.jahr),
+                z.name,
+                z.steuer,
+                eur(z.kosten_mit_puffer, 0) if z.kosten_mit_puffer is not None else "fehlt",
+                eur(z.kosten_im_jahr, 0) if z.kosten_im_jahr is not None else "fehlt",
+                eur(z.ertrag_jahr, 0),
+            )
+        )
+    return L + [""]
 
 
 def kennzahlen_abschnitt(a: FullAnalysis) -> list[str]:

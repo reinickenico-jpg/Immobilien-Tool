@@ -75,6 +75,7 @@ def default_assumptions() -> Assumptions:
             hausgeld_default_je_we=bet["hausgeld_nu_default_je_we_monat"],
             hausgeld_default_anteil_ruecklage=bet["hausgeld_default_anteil_weg_ruecklage"],
             notar_grundbuch_quote=d["erwerb"]["notar_grundbuch_quote"],
+            massnahmen_puffer_quote=d["massnahmen"]["kostenpuffer_quote"],
         ),
         tax=TaxProfile(
             veranlagung=st["veranlagung"],

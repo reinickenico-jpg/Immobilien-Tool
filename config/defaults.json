@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.14.0",
+  "model_version": "1.15.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -722,6 +722,14 @@
         "Familien"
       ]
     ]
+  },
+  "massnahmen": {
+    "_hinweis": "Maßnahmenplan (Analyse → Sanierung → Maßnahmenplan): Kostenpuffer auf jede Kostenschätzung (Unvorhergesehenes, Preissteigerung bis zur Vergabe); Kosten steigen außerdem mit prognose.kostensteigerung_pa bis zum Maßnahmenjahr. Sofort abziehbarer Erhaltungsaufwand in den ersten 3 Jahren über 15 % der Gebäude-AK (netto) wird nach § 6 Abs. 1 Nr. 1a EStG als Herstellungskosten über die AfA gerechnet.",
+    "kostenpuffer_quote": 0.15,
+    "prioritaeten": ["hoch", "mittel", "niedrig"],
+    "anschaffungsnah_jahre": 3,
+    "modernisierungsumlage_quote": 0.08,
+    "_umlage_hinweis": "§ 559 BGB: Modernisierungsumlage höchstens 8 % der Kosten pro Jahr (zusätzlich Kappung 3 €/m² in 6 Jahren, 2 €/m² bei Miete unter 7 €/m²). Mehr Mietsteigerung nur mit Mieterhöhung nach § 558 BGB oder Neuvermietung – das Tool warnt."
   },
   "kennzahlen": {
     "_hinweis": "Kennzahlen-Übersicht (Analyse → Übersicht → Kennzahlen): IRR, Kapitalwert und Eigenkapitalmultiplikator für einen Verkauf nach horizont_jahre (sonst letztes Prognosejahr); Meilensteine = Stand nach diesen Jahren, soweit die Prognose reicht.",

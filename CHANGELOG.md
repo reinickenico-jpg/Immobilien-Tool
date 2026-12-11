@@ -7,6 +7,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Maßnahmenplan** unter *Analyse → Technik & WEG* (Modell-Version 1.15.0): je Maßnahme Kosten, Jahr, Priorität,
+  Mehrmiete, Einsparung, Energie (kWh) und steuerliche Einordnung, mit Kostenpuffer (Standard 15 %). Wirkt auf
+  Cashflow, Steuer, Objektwert und IRR der Prognose, mit Spalte *Maßnahmen* in *Entwicklung über Jahre* und eigenem
+  Abschnitt im Bericht. Warnungen bei der 15-%-Grenze (§ 6 Abs. 1 Nr. 1a EStG) und bei einer Mietsteigerung über
+  der Modernisierungsumlage (§ 559 BGB).
 - **Finanzierungskosten** (Modell-Version 1.14.0): Bankgebühren (Schätzgebühr, Wertgutachten) und
   Bereitstellungszinsen bei späterer Auszahlung (Satz je Monat, bereitstellungsfreie Monate). Beides zahlst du
   aus Eigenmitteln, es zählt zum **Gesamtkapitalbedarf** und mindert im ersten Jahr das Steuerergebnis. Dazu

@@ -197,7 +197,7 @@ oben) und **neue Preis-Meldungen** als Link direkt zur passenden Seite. Ist kein
 | Akquisition | Makleranfrage | Kopierfertige Anfrage nach Unterlagen (wird nie automatisch gesendet) |
 | Akquisition | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | Analyse | Investmentrechner | Schnellrechnung mit offenen Formeln, Szenarien (optimistisch/Basis/vorsichtig), Stresstest, maximaler Kaufpreis |
-| Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Marktwert, Diagramme, Live-Regler, Export |
+| Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Maßnahmenplan, Marktwert, Diagramme, Live-Regler, Export |
 | Analyse | Entscheidung | Kauf-Freigabe mit Ampel, Ausschlusskriterien, nächste Schritte, Investmentmemorandum (PDF/Excel), KI-Investment-Komitee als zweite Meinung |
 | Analyse | Vergleich | Bis zu 4 Objekte nebeneinander auf gleicher Rechenbasis, gewichtete Bewertung, Datenlage belegt/geschätzt/fehlt |
 | Analyse | Checklisten | Suche, Exposé-Prüfung, Unterlagen, Besichtigung, Bank, Kaufvertrag/Notar, Übergabe |
@@ -226,7 +226,7 @@ Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
 | Finanzierung | Finanzierung, Entwicklung über Jahre |
 | Steuern | Steuern |
 | Lage | Lage |
-| Technik & WEG | Sanierungsfahrplan, WEG & Sonderumlagen |
+| Technik & WEG | Sanierungsfahrplan, Maßnahmenplan, WEG & Sonderumlagen |
 | Dokumente | Dokumente (hochladen, Checklistenpunkt abhaken) |
 | Risiken | Stärken & Risiken, Stresstests |
 | Entscheidung | Marktwert, Zielpreise & Verhandlung, Bewertung & Fazit, Export – plus Link zur Kauf-Freigabe |
@@ -620,6 +620,40 @@ Unter **Analyse → Sanierungsfahrplan** plant das Tool die großen Bauteile üb
 - Ohne Baujahr und ohne letzte Erneuerung ist ein Bauteil „nicht planbar“.
 - Das Register (Erneuerung, Zustand, Kosten mit Quelle) speicherst du je Objekt. Die Faustwerte stehen in
   `config/defaults.json → sanierung`, die Lebensdauern unter `risiko.komponenten_zyklus_jahre`.
+
+## Maßnahmenplan (was willst du selbst sanieren oder modernisieren?)
+
+Der Sanierungsfahrplan zeigt, was **fällig wird**. Im **Maßnahmenplan** (*Analyse → Technik & WEG →
+Maßnahmenplan*) trägst du ein, was du **selbst planst**, z. B. neue Bäder, Fenster oder eine Wärmepumpe. Jede
+Maßnahme fließt in die Prognose, den Cashflow, die Steuer und die Eigenkapitalrendite (IRR) ein.
+
+| Feld | Bedeutung |
+|---|---|
+| Kosten € (heute) | deine Schätzung oder das Angebot, ohne Puffer. Leer = „fehlt“, nie still 0 € |
+| Jahr | Prognosejahr, in dem du zahlst (1 = erstes Jahr). Bezahlt wird aus **Eigenmitteln** in diesem Jahr |
+| Priorität | hoch, mittel oder niedrig – sortiert die Tabelle |
+| Mehrmiete €/Monat | für das ganze Objekt, zu heutiger Miete; wirkt **ab dem Folgejahr** und steigt mit der Miete |
+| Einsparung €/Jahr | nur was **bei dir** ankommt (z. B. weniger Wartung). Heizkosten spart meist der Mieter |
+| Energie kWh/Jahr | nur zur Information |
+| Steuerlich | „erhaltung“ = sofort abziehbar im Maßnahmenjahr; „herstellung“ = über die AfA, erhöht den Objektwert |
+
+So rechnet das Tool:
+
+- **Kostenpuffer:** 15 % auf jede Schätzung, einstellbar in der Seitenleiste unter *Kosten & Rücklagen*.
+  Bis zum Maßnahmenjahr steigen die Kosten zusätzlich mit der Kostensteigerung der Prognose.
+- **15-%-Grenze:** Liegt der Erhaltungsaufwand der ersten 3 Jahre samt sofortiger Renovierung über 15 % der
+  Gebäude-Anschaffungskosten (netto), zählt er als *anschaffungsnahe Herstellungskosten* und läuft über die AfA
+  (§ 6 Abs. 1 Nr. 1a EStG). Das Tool sagt das dazu.
+- **Mietsteigerung:** Nach einer Modernisierung darfst du höchstens 8 % der Kosten pro Jahr umlegen (§ 559 BGB,
+  dazu Kappungsgrenzen). Planst du mehr, warnt das Tool: Das geht nur über eine Mieterhöhung nach § 558 BGB oder
+  bei Neuvermietung.
+- **Rendite der Maßnahme** = (Mehrmiete × 12 + Einsparung) ÷ Kosten inkl. Puffer; **Amortisation** ist der
+  Kehrwert in Jahren (statisch, ohne Steuer und Finanzierung).
+- Die Kosten je Jahr stehen in *Finanzierung → Entwicklung über Jahre* in der Spalte **Maßnahmen** und im Bericht
+  im Abschnitt *Maßnahmenplan*.
+- Änderungen in der Tabelle wirken erst, wenn du auf **„Maßnahmenplan übernehmen und neu rechnen“** klickst.
+- Vereinfachung: Die AfA auf Herstellungskosten zählt schon im Maßnahmenjahr voll. Alles sind Schätzungen –
+  hol Angebote ein und klär die steuerliche Einordnung mit deiner Steuerberatung.
 
 ## Standortbewertung (Makro, Mikro, Zukunft)
 

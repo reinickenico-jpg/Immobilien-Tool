@@ -25,6 +25,7 @@ from realestate import (
     kreisraster,
     marktdaten,
     marktwert,
+    massnahmen,
     mietenstufe,
     montecarlo,
     regionalstatistik,
@@ -51,6 +52,7 @@ from realestate.formatting import eur, num, pct, qm
 from realestate.models import (
     Assumptions,
     DarlehensAenderung,
+    Investitionsmassnahme,
     Property,
 )
 from realestate.pipeline import FullAnalysis, run
@@ -292,6 +294,17 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
                 value=o.sonstige_kosten_monat,
                 step=5.0,
             )
+            o.massnahmen_puffer_quote = (
+                st.slider(
+                    "Kostenpuffer Maßnahmenplan %",
+                    0.0,
+                    50.0,
+                    o.massnahmen_puffer_quote * 100,
+                    1.0,
+                    help="Aufschlag auf jede Kostenschätzung im Maßnahmenplan (Unvorhergesehenes).",
+                )
+                / 100
+            )
             o.unklare_miete_als_kalt = st.checkbox(
                 "Unklare Mietart als kalt annehmen (mit Warnung)", o.unklare_miete_als_kalt
             )
@@ -433,6 +446,9 @@ def page_analysis() -> None:
     if (box := slot.get("Sanierungsfahrplan")) is not None:
         with box:
             bereich_sanierungsfahrplan(A, prop)
+    if (box := slot.get("Maßnahmenplan")) is not None:
+        with box:
+            bereich_massnahmenplan(A, ass, prop)
     if (box := slot.get("Marktwert")) is not None:
         with box:
             bereich_marktwert(A, prop)
@@ -905,6 +921,8 @@ def bereich_entwicklung_ueber_jahre(A: FullAnalysis, ass: Assumptions, prop: Pro
             "DSCR",
             "LTV",
         ]
+        if prop.massnahmen:
+            show.insert(7, "Maßnahmen", df["massnahmen_kosten"])
         st.dataframe(
             show.style.format(
                 {
@@ -918,6 +936,7 @@ def bereich_entwicklung_ueber_jahre(A: FullAnalysis, ass: Assumptions, prop: Pro
                         "Wert",
                         "Nettovermögen",
                     ]
+                    + (["Maßnahmen"] if prop.massnahmen else [])
                 }
                 | {
                     "Miete/M": "{:,.2f}",
@@ -1063,6 +1082,108 @@ def bereich_stresstests(A: FullAnalysis, ass: Assumptions, prop: Property) -> No
 def bereich_sanierungsfahrplan(A: FullAnalysis, prop: Property) -> None:
     """Bereich „Sanierungsfahrplan“ der Analyse."""
     sanierung_tab(prop, A)
+
+
+def bereich_massnahmenplan(A: FullAnalysis, ass: Assumptions, prop: Property) -> None:
+    """Bereich „Maßnahmenplan“: geplante Maßnahmen mit Wirkung auf Cashflow, Steuer und Rendite der Prognose."""
+    o, pr = ass.operating, ass.projection
+    st.caption(
+        "Plane Sanierungen und Modernisierungen: Kosten in heutigen Preisen (ohne Puffer), Jahr der Prognose, "
+        "Mehrmiete pro Monat und Einsparung pro Jahr ab dem Folgejahr. Bezahlt wird aus Eigenmitteln im "
+        f"Maßnahmenjahr; Kostenpuffer {pct(o.massnahmen_puffer_quote, 0)} (Seitenleiste „Kosten & Rücklagen“) und "
+        f"Kostensteigerung {pct(pr.kostensteigerung_pa, 1)} p. a. kommen dazu. Alles Schätzungen – Angebote einholen."
+    )
+    spalten = list(Investitionsmassnahme.model_fields)
+    df = pd.DataFrame([m.model_dump() for m in prop.massnahmen], columns=spalten)
+    neu = st.data_editor(
+        df,
+        num_rows="dynamic",
+        width="stretch",
+        key="massnahmen_editor",
+        column_config={
+            "name": st.column_config.TextColumn("Maßnahme", required=True),
+            "kosten": st.column_config.NumberColumn("Kosten € (heute)", min_value=0.0, step=500.0),
+            "jahr": st.column_config.NumberColumn("Jahr", min_value=1, max_value=60, step=1, default=1),
+            "prioritaet": st.column_config.SelectboxColumn(
+                "Priorität", options=massnahmen.prioritaeten(), default="mittel"
+            ),
+            "mietsteigerung_monat": st.column_config.NumberColumn(
+                "Mehrmiete €/Monat", min_value=0.0, step=10.0, default=0.0
+            ),
+            "einsparung_jahr": st.column_config.NumberColumn(
+                "Einsparung €/Jahr", min_value=0.0, step=50.0, default=0.0, help="nur was beim Eigentümer ankommt"
+            ),
+            "energieeinsparung_kwh": st.column_config.NumberColumn(
+                "Energie kWh/Jahr", min_value=0.0, step=100.0, help="nur zur Information"
+            ),
+            "steuer": st.column_config.SelectboxColumn(
+                "Steuerlich",
+                options=list(massnahmen.STEUERARTEN),
+                default=massnahmen.ERHALTUNG,
+                help="erhaltung = sofort abziehbar, herstellung = über die AfA",
+            ),
+        },
+    )
+    liste = []
+    for r in neu.to_dict("records"):
+        werte = {k: none_if_nan(v) for k, v in r.items()}
+        if not werte.get("name"):
+            continue
+        werte["jahr"] = int(werte.get("jahr") or 1)
+        for k, standard in (("mietsteigerung_monat", 0.0), ("einsparung_jahr", 0.0)):
+            werte[k] = werte.get(k) or standard
+        werte["prioritaet"] = werte.get("prioritaet") or "mittel"
+        werte["steuer"] = werte.get("steuer") or massnahmen.ERHALTUNG
+        liste.append(Investitionsmassnahme.model_validate(werte))
+    if liste != prop.massnahmen:
+        if st.button("Maßnahmenplan übernehmen und neu rechnen", key="massnahmen_save", icon=":material/save:"):
+            ss.prop.massnahmen = liste
+            if ss.pid:
+                save_current()
+            st.rerun()
+        st.caption("Änderungen wirken erst nach „übernehmen“ auf die Prognose.")
+    if not prop.massnahmen:
+        st.info("Noch keine Maßnahmen geplant. Zeile hinzufügen, Werte eintragen und übernehmen.")
+        return
+
+    zeilen = massnahmen.uebersicht(prop.massnahmen, o.massnahmen_puffer_quote, pr.kostensteigerung_pa)
+    rows = (A.projection or {}).get("zeilen", [])
+    c = st.columns(4)
+    c[0].metric("Kosten inkl. Puffer (heute)", eur(sum(z.kosten_mit_puffer or 0.0 for z in zeilen), 0))
+    c[1].metric("Kosten in den Maßnahmenjahren", eur(sum(r.get("massnahmen_kosten", 0.0) for r in rows), 0))
+    c[2].metric("Mehrmiete €/Monat (heute)", eur(sum(m.mietsteigerung_monat for m in prop.massnahmen), 0))
+    kennz = (A.projection or {}).get("kennzahlen", {})
+    c[3].metric("IRR Eigenkapital (mit Plan)", pct(kennz.get("eigenkapitalrendite_irr")))
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Priorität": z.prioritaet,
+                    "Jahr": z.jahr,
+                    "Maßnahme": z.name,
+                    "Steuerlich": z.steuer,
+                    "Kosten heute": eur(z.kosten_heute, 0) if z.kosten_heute is not None else "fehlt",
+                    "inkl. Puffer": eur(z.kosten_mit_puffer, 0) if z.kosten_mit_puffer is not None else "fehlt",
+                    "im Maßnahmenjahr": eur(z.kosten_im_jahr, 0) if z.kosten_im_jahr is not None else "fehlt",
+                    "Ertrag €/Jahr": eur(z.ertrag_jahr, 0),
+                    "Rendite": pct(z.rendite) if z.rendite is not None else "–",
+                    "Amortisation": f"{num(z.amortisation_jahre, 1)} J." if z.amortisation_jahre else "keine",
+                    "Energie kWh/Jahr": num(z.energieeinsparung_kwh, 0) if z.energieeinsparung_kwh else "–",
+                }
+                for z in zeilen
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "Rendite = (Mehrmiete × 12 + Einsparung) ÷ Kosten inkl. Puffer; Amortisation = Kehrwert (statisch, "
+        "ohne Steuer und Finanzierung). Die Wirkung auf Cashflow und IRR steht unter Finanzierung → "
+        "Entwicklung über Jahre (Spalte „Maßnahmen“)."
+    )
+    for h in (A.projection or {}).get("warnungen", []):
+        if "„" in h or "anschaffungsnah" in h:
+            st.warning(h, icon=":material/info:")
 
 
 def bereich_marktwert(A: FullAnalysis, prop: Property) -> None:

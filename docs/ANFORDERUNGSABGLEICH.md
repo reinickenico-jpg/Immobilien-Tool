@@ -26,7 +26,7 @@ Rechenfunktion für Oberfläche, Bericht und Export, Parameter in `config/defaul
 | Anforderung | Status | Wo / Lücke | PR |
 |---|---|---|---|
 | Kaufpreis, €/m², Grunderwerbsteuer je Land | vorhanden | `finance.acquisition_costs`, Stand-Datum der Sätze | – |
-| Notar- und Grundbuchkosten | teilweise | eine Quote für beides (2 %), nicht getrennt | B |
+| Notar- und Grundbuchkosten | vorhanden | getrennt (1,5 % + 0,5 %), einzeln überschreibbar | B ✓ |
 | Maklerprovision, sonstige Kosten, Renovierung | vorhanden | Quote/fest/Mindestbetrag; `weitere_erwerbskosten`; `renovierung_sofort` | – |
 | Gesamtkapitalbedarf, Überschreibbarkeit | vorhanden | `K` + Renovierung; GrESt- und Notar-Quote überschreibbar | – |
 
@@ -39,7 +39,7 @@ Rechenfunktion für Oberfläche, Bericht und Export, Parameter in `config/defaul
 | Anschlussfinanzierung, Zinssimulation | vorhanden | Anschlusszins, max. Anschlusszins, Zinsstress, Bundesbank-Marktvergleich | – |
 | Beleihungsauslauf | vorhanden | `bank.py` (Bank-Sicht) | – |
 | Eigenkapitalquote | vorhanden | Reiter *Kennzahlen* (PR A) | A |
-| Bereitstellungszinsen, Finanzierungsnebenkosten, Zinskosten über die Laufzeit | fehlt | – | B |
+| Bereitstellungszinsen, Finanzierungsnebenkosten, Zinskosten über die Laufzeit | vorhanden | `finance.bereitstellungszinsen`, `FinanceResult.zinsen_*`, Gesamtkapitalbedarf | B ✓ |
 
 ## 4. Mieteinnahmen
 
@@ -96,7 +96,7 @@ Eigenkapitalmultiplikator und Amortisationsdauer. IRR und Kapitalwert gab es nur
 | Anforderung | Status | Wo / Lücke | PR |
 |---|---|---|---|
 | Bauteil-Fahrplan (Fälligkeit, Kostenband) über 30 Jahre | vorhanden | `sanierung.py` | – |
-| Eigene Maßnahmen mit Jahr, Priorität, Mietsteigerung, Energieeinsparung, Kostenpuffer, Wirkung auf Cashflow und Rendite | fehlt | – | C |
+| Eigene Maßnahmen mit Jahr, Priorität, Mietsteigerung, Energieeinsparung, Kostenpuffer, Wirkung auf Cashflow und Rendite | vorhanden | `massnahmen.py`, Prognose (Cashflow, AfA, Wert, IRR), Bereich *Maßnahmenplan* | C ✓ |
 
 ## 11. Szenarien
 

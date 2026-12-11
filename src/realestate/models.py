@@ -100,6 +100,25 @@ class SpecialLevy(BaseModel):
     faellig: date | None = None
 
 
+class Investitionsmassnahme(BaseModel):
+    """Geplante Sanierungs- oder Modernisierungsmaßnahme (Maßnahmenplan, gespeichert mit dem Objekt).
+
+    ``kosten``: Schätzung in heutigen Preisen ohne Puffer (der Kostenpuffer kommt aus den Annahmen dazu);
+    ``jahr``: Prognosejahr (1 = erstes Jahr), bezahlt aus Eigenmitteln in diesem Jahr; ``mietsteigerung_monat``
+    und ``einsparung_jahr`` wirken ab dem Folgejahr. ``steuer``: "erhaltung" (sofort abziehbar) oder
+    "herstellung" (über die AfA, erhöht den Objektwert um die Kosten).
+    """
+
+    name: str = "Maßnahme"
+    kosten: float | None = Field(default=None, ge=0)
+    jahr: int = Field(default=1, ge=1, le=60)
+    prioritaet: str = "mittel"  # "hoch" | "mittel" | "niedrig"
+    mietsteigerung_monat: float = Field(default=0.0, ge=0)  # € je Monat für das ganze Objekt, heutige Miete
+    einsparung_jahr: float = Field(default=0.0, ge=0)  # € je Jahr beim Eigentümer (z. B. Energie, Wartung)
+    energieeinsparung_kwh: float | None = Field(default=None, ge=0)  # kWh je Jahr, nur zur Information
+    steuer: str = "erhaltung"  # "erhaltung" | "herstellung"
+
+
 class Property(BaseModel):
     name: str = "Neues Objekt"
     url: str | None = None
@@ -139,6 +158,7 @@ class Property(BaseModel):
 
     renovierung_sofort: float = 0.0  # gesonderter Investitionsbedarf, keine Erwerbsnebenkosten
     renovierung_finanziert: bool = True
+    massnahmen: list[Investitionsmassnahme] = Field(default_factory=list)  # Maßnahmenplan über die Prognose
 
     angegebene_wohnflaeche_gesamt: float | None = None  # laut Inserat, für Plausibilitätsprüfung
     angegebene_miete_gesamt: float | None = None  # laut Inserat (Monat), für Plausibilitätsprüfung
@@ -223,6 +243,7 @@ class OperatingAssumptions(BaseModel):
     provision_quote_szenario: float | None = None  # nur wenn Provision unbekannt
     unklare_miete_als_kalt: bool = True  # mit Warnung, Status "angenommen"
     sonstige_kosten_monat: float = 0.0  # z. B. Versicherung/Rechtsschutz, nicht umlagefähig
+    massnahmen_puffer_quote: float = Field(default=0.15, ge=0, le=1)  # Kostenpuffer auf den Maßnahmenplan
 
 
 class TaxProfile(BaseModel):

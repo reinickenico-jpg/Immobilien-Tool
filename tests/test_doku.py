@@ -302,3 +302,11 @@ def test_finanzierungskosten_in_hilfe():
     n, g = f"{notar:.1f}".replace(".", ","), f"{grundbuch:.1f}".replace(".", ",")
     assert f"Notar inkl. Grundschuld {n} %, Grundbuchamt {g} %" in HILFE
     assert f"({e['notar_anteil']:.0%} Notar".replace("%", " %") in HILFE
+
+
+def test_massnahmenplan_in_hilfe():
+    c = load_defaults()["massnahmen"]
+    assert "## Maßnahmenplan" in HILFE
+    assert f"{c['kostenpuffer_quote']:.0%}".replace("%", " %") in HILFE
+    assert f"{c['modernisierungsumlage_quote']:.0%}".replace("%", " %") in HILFE
+    assert f"ersten {c['anschaffungsnah_jahre']} Jahre" in HILFE
