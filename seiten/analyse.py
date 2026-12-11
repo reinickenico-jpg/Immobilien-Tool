@@ -101,6 +101,7 @@ from seiten.basis import (
     zensus_laden_knopf,
     zensus_lage,
 )
+from seiten.erfassen import import_hinweis
 
 EK_REGLER_MAX_ANTEIL_KAUFPREIS = 1.3  # Regler bis Kaufpreis plus Nebenkosten und Puffer
 
@@ -407,6 +408,8 @@ def page_analysis(fest: str | None = None) -> None:
     A = run(prop, ass, ss.lage or None, ss.lage_text, ss.bewertung_manuell, **objekt_kontext(ss.pid))
     f, t, b = A.fin, A.tax, A.fin.betrieb
     objekt_kopf(prop, A, titel)
+    if not fest:
+        import_hinweis()  # nach einem Exposé-Import: Lücken markiert, Sprung in den Erfassungsschritt
     if (
         miet_delta
         or (ss.prop.kaufpreis and prop.kaufpreis != ss.prop.kaufpreis)

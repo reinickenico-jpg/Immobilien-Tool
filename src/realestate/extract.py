@@ -413,7 +413,7 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
                 hinweis=f"aus PLZ {prop.plz} abgeleitet (PLZ-Gebiete folgen nicht exakt den Landesgrenzen)",
             )
         )
-        hinweise.append(f"Bundesland {bl} aus PLZ {prop.plz} abgeleitet – bitte prüfen (Grunderwerbsteuer).")
+        hinweise.append(f"Bundesland {bl_plz} aus PLZ {prop.plz} abgeleitet – bitte prüfen (Grunderwerbsteuer).")
 
     n = int(found["einheiten"][0]) if "einheiten" in found else 1
     if n > 50:
