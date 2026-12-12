@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.21.0] – 2026-12-12
+
 ### Neu
 - **Lage-Kachel mit Vergleichswerten:** Miete/m² gegenüber Zensus-2022-Bestandsmiete (Umfeld, Region) und
   Mietspiegel, Preis/m² gegenüber dem Median der erfassten Vergleichspreise, jeweils mit Abweichung in %, dazu das
@@ -19,6 +21,10 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Knopf. Unter *Annahmen → Prognose* steht der Vergleich direkt unter dem Regler. Die Daten liegen im Tool
   (`data/preisindex_wohnimmobilien.json`, Stand 2. Vierteljahr 2026) und werden mit `scripts/build_preisindex.py`
   aus den beiden Excel-Dateien erzeugt. Die Standard-Wertsteigerung (1 %) bleibt unverändert.
+
+### Geändert
+- **Hilfe:** neue Frage „Kann ich das Tool am Handy im Browser öffnen?“ (nein – nur auf dem eigenen PC erreichbar,
+  weil das Tool kein Passwort hat).
 
 ## [0.20.1] – 2026-12-11
 
