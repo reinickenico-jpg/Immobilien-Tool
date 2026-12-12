@@ -37,7 +37,8 @@ Das schwarze Fenster offen lassen, solange du das Tool nutzt. Deine Daten liegen
 3. **Lage** (Reiter in der Analyse) – der **Live-Abgleich** holt automatisch Gemeinde, Einwohnerentwicklung und
    Umfeld (ÖPNV, Einkauf, Ärzte). Mit API-Schlüssel recherchiert die **KI** Mietspiegel, Angebotsmieten,
    Leerstand und Arbeitsmarkt mit Quellen. „Vorschläge übernehmen“ setzt Punkte im Lage-Score.
-   Außerdem zeigt die Lage die **Wohngeld-Mietenstufe** der Gemeinde (I bis VII, siehe unten).
+   Außerdem zeigt die Lage die **Wohngeld-Mietenstufe** der Gemeinde (I bis VII) und die **Wertentwicklung von
+   Eigentumswohnungen im Kreistyp** mit Vorschlag für die Wertsteigerung (beides siehe unten).
 4. **Objektakte** oder **Prozess & Aufgaben** – Phase setzen (z. B. „Besichtigung“); passende Aufgaben mit Fristen entstehen
    automatisch. Dort auch Suchprofil/Schnellcheck, Preisüberwachung und Besichtigungsprotokoll.
 5. **Vergleich** – mehrere Angebote nebeneinander, alle mit denselben aktuellen Annahmen gerechnet.
@@ -242,7 +243,7 @@ Seite. Ist kein Objekt geladen, bieten *Analyse* und *Entscheidung* eine Auswahl
 | Neue Analyse | Investmentrechner | Schnellrechnung mit offenen Formeln, Szenarien (optimistisch/Basis/vorsichtig, anpassbar, mit Langfristvergleich), Stresstest, maximaler Kaufpreis |
 | Neue Analyse | Analyse | Stärken & Risiken, alle Berechnungen, Sanierungsfahrplan, Maßnahmenplan, Marktwert, Diagramme, Live-Regler (Kaufpreis, Miete, Eigenkapital, Zins …), Export |
 | Immobilienvergleich | Vergleich | Bis zu 4 Objekte nebeneinander auf gleicher Rechenbasis, gewichtete Bewertung, Datenlage belegt/geschätzt/fehlt |
-| Standortanalyse | Lage | Lage des geladenen Objekts: Lagedaten, Karte, Hochwasser, Bodenrichtwert, Mietenstufe, eigene Einschätzung (gleicher Inhalt wie *Analyse → Lage*) |
+| Standortanalyse | Lage | Lage des geladenen Objekts: Lagedaten, Karte, Hochwasser, Bodenrichtwert, Mietenstufe, Wertentwicklung im Kreistyp, eigene Einschätzung (gleicher Inhalt wie *Analyse → Lage*) |
 | Standortanalyse | Rendite-Preisatlas | Karte und Ranking von Kaufpreis/m², Miete/m² und Rendite je Standort |
 | Finanzierung | Finanzierungsplan | Darlehen, Rate, Zinsbindung, Restschuld und Entwicklung über die Jahre (gleicher Inhalt wie *Analyse → Finanzierung*) |
 | Finanzierung | Bankgespräch | Haushaltsrechnung, Vermögensaufstellung (mit Stichtag, Kommentar, verpfändet), Investitionsübersicht für die Bank, Bankangebote vergleichen |
@@ -538,9 +539,13 @@ Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
   Kappungsgrenzenverordnung 15 % – einstellbar unter *Marktwert*), erscheint ein Hinweis: Bei bestehenden Verträgen
   ist das nur mit Staffel- oder Indexmiete oder bei Neuvermietung erreichbar, und höchstens bis zur ortsüblichen
   Vergleichsmiete (§ 558 BGB).
-- Die **Wertsteigerung** ist ein fester Satz pro Jahr auf Kaufpreis plus Renovierung (Standard 1 %) – sie wird
-  nicht aus der regionalen Preisentwicklung abgeleitet. Was das Objekt heute wert ist, zeigt *Entscheidung →
-  Marktwert* (Vergleichs-, Ertrags-, Sachwert, DCF aus deinen regionalen Angaben und dem Bodenrichtwert).
+- Die **Wertsteigerung** ist ein fester Satz pro Jahr auf Kaufpreis plus Renovierung (Standard 1 %). Darunter
+  steht zum Vergleich, wie sich die Preise für Eigentumswohnungen im **Kreistyp** des Objekts in den letzten 5 und
+  10 Jahren entwickelt haben; unter *Lage* kannst du den vorsichtigen Vorschlag mit einem Klick übernehmen (siehe
+  *Wertentwicklung im Kreistyp*). Was das Objekt heute wert ist, zeigt *Entscheidung → Marktwert* (Vergleichs-,
+  Ertrags-, Sachwert, DCF aus deinen regionalen Angaben und dem Bodenrichtwert).
+- Die Regler unter *Annahmen (live)* gelten für die aktuelle Seite. Damit ein Wert auf allen Seiten gilt, klicke
+  *Annahmen als Standard für diese Sitzung übernehmen*.
 
 | Annahme | Standard |
 |---|---|
@@ -849,6 +854,29 @@ gültig ab 1.1.2023). Sie sagt, wie hoch das Mietniveau der Gemeinde im Vergleic
   Anlage, steht dort ein Hinweis; dann *Live-Abgleich aktualisieren* oder die Anlage selbst nachschlagen.
 - Die Tabelle liegt im Tool (`data/mietenstufen_wogv.json`, amtliches Werk); ändert der Gesetzgeber die Stufen,
   wird die Datei mit einer neuen Version aktualisiert.
+
+### Wertentwicklung im Kreistyp (Vorschlag für die Wertsteigerung)
+
+Im Reiter **Lage** steht, wie sich die Preise für **Eigentumswohnungen** im Kreistyp des Objekts entwickelt haben –
+als durchschnittliche Veränderung pro Jahr über die letzten 5 und 10 Jahre, mit Diagramm des Preisverlaufs.
+
+- **Quelle:** Statistisches Bundesamt, Statistischer Bericht „Preisindizes für Wohnimmobilien: Vierteljahresergebnisse
+  nach Kreistypen“ (amtlich, vierteljährlich). Welcher Kreis zu welchem Typ gehört, kommt aus der Raumgliederung des
+  BBSR. Beides liegt im Tool (`data/preisindex_wohnimmobilien.json`) – kein Konto und kein Internet nötig.
+- **Fünf Kreistypen:** Metropole (Berlin, Hamburg, München, Köln, Frankfurt am Main, Stuttgart, Düsseldorf),
+  kreisfreie Großstadt, städtischer Kreis, ländlicher Kreis mit Verdichtungsansätzen, dünn besiedelter ländlicher
+  Kreis. Eine Preisentwicklung **je Stadt** gibt es amtlich nicht – der Wert gilt für alle Kreise dieses Typs
+  (Chemnitz z. B. zählt wie Leipzig oder Dortmund zu den kreisfreien Großstädten).
+- **Vorschlag:** der **niedrigere** der beiden Jahreswerte (vorsichtig), gerundet auf 0,1 %. Der Knopf
+  *… als Wertsteigerung übernehmen* setzt ihn in die Annahmen; vorher rechnet die Prognose weiter mit deinem Wert.
+  Die Zeiträume stehen in `config/defaults.json` (`preisindex`).
+- **Richtig lesen:** Die Raten sind **nominal** (mit Inflation) und beschreiben die **Vergangenheit**. Der 10-Jahres-Wert
+  enthält den Preisboom bis 2022, der 5-Jahres-Wert den Rückgang danach. Mehrfamilienhäuser enthält der Index nicht –
+  für ein Wohnungspaket ist er ein Anhaltspunkt, keine Bewertung.
+- **Kein Vorschlag?** Das Tool rät nicht. Fehlt der Gemeindeschlüssel (z. B. noch kein Live-Abgleich), steht dort ein
+  Hinweis; dann *Jetzt aktualisieren*.
+- **Aktualität:** Die Tabelle wird mit neuen Versionen des Tools aktualisiert. Ist sie älter als 200 Tage, erscheint ein
+  Hinweis.
 
 ### Regionalstatistik: Arbeitslosenquote und Neubau des Kreises (kostenloses Konto)
 

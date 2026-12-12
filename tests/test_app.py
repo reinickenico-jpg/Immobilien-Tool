@@ -272,3 +272,33 @@ def test_fokus_modus_blendet_seite_im_umschalter_aus(tmp_path, monkeypatch):
     seite_oeffnen(at, "Makleranfrage")  # per Link weiter erreichbar
     assert not at.exception
     assert at.session_state["_aktuelle_seite"] == "Makleranfrage"
+
+
+def _regler_wertsteigerung(at):  # noqa: ANN001, ANN202
+    return next(r for r in at.slider if r.label == "Wertsteigerung p.a. %")
+
+
+def test_regler_wertsteigerung_folgt_uebernommenem_vorschlag(tmp_path, monkeypatch):
+    """Regression: Nach „als Wertsteigerung übernehmen“ zeigte der Regler im Browser weiter den alten Wert,
+    obwohl schon mit dem neuen gerechnet wurde. Der Regler muss der übernommenen Annahme folgen."""
+    from seiten.analyse import WERTSTEIGERUNG_UEBERNOMMEN
+
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path))
+    offline_machen(monkeypatch)
+    at = st_testing.AppTest.from_file(APP, default_timeout=120).run()
+    seite_oeffnen(at, "Objekt erfassen")
+    [b for b in at.button if b.label == "Beispiel laden"][0].click().run()
+    seite_oeffnen(at, "Analyse")
+    assert _regler_wertsteigerung(at).value == pytest.approx(at.session_state["ass"].projection.wertsteigerung_pa * 100)
+    _regler_wertsteigerung(at).set_value(2.5).run()
+    assert _regler_wertsteigerung(at).value == pytest.approx(2.5)  # eigene Einstellung bleibt erhalten
+    seite_oeffnen(at, "Lage")
+    at.session_state["ass"].projection.wertsteigerung_pa = 0.016  # wie der Knopf „übernehmen“
+    at.session_state[WERTSTEIGERUNG_UEBERNOMMEN] = 1
+    at.run()
+    assert not at.exception
+    assert _regler_wertsteigerung(at).value == pytest.approx(1.6)
+    _regler_wertsteigerung(at).set_value(2.5).run()
+    at.session_state[WERTSTEIGERUNG_UEBERNOMMEN] = 2  # Annahme schon 1,6 %, nur der Regler wich ab
+    at.run()
+    assert _regler_wertsteigerung(at).value == pytest.approx(1.6)

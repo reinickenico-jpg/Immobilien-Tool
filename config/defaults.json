@@ -147,6 +147,12 @@
       }
     }
   },
+  "preisindex": {
+    "_hinweis": "Vorschlag für die Wertsteigerung aus dem Preisindex für Eigentumswohnungen im Kreistyp (Destatis, Kreistypen BBSR), Tabelle data/preisindex_wohnimmobilien.json. Vorgeschlagen wird der niedrigste Jahreswert der Zeiträume (vorsichtig), gerundet auf rundung_stellen Nachkommastellen des Anteils (3 = 0,1 %). Ältere Tabelle als daten_max_alter_tage: Hinweis in der App.",
+    "zeitraeume_jahre": [5, 10],
+    "rundung_stellen": 3,
+    "daten_max_alter_tage": 200
+  },
   "mietenstufen": {
     "_hinweis": "Abweichung des Mietniveaus vom Bundesdurchschnitt je Wohngeld-Mietenstufe, § 12 Abs. 5 WoGG (geprüft 10.12.2026). Tabelle der Gemeinden: data/mietenstufen_wogv.json.",
     "niveau": {
