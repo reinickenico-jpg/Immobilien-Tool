@@ -1636,3 +1636,7 @@ Angebotsmieten aus Mietspiegeln und der KI-Recherche.
   unter *Koordinaten* von Hand ein, z. B. per Rechtsklick in einer Online-Karte.
 - **Wo sind meine Daten?** Windows-Programm: `C:\Users\<Name>\Immobilien-Tool\daten`; aus dem Quellcode:
   `data/local/`. Nie ins Repository hochladen.
+- **Kann ich das Tool am Handy im Browser öffnen?** Nein, nur am PC, auf dem es läuft. Das Windows-Programm ist
+  absichtlich nur auf diesem Rechner erreichbar (`localhost`), weil das Tool kein Passwort hat und deine Objekt- und
+  Finanzdaten sonst jeder im selben Netz sehen könnte. Die Oberfläche passt sich zwar an schmale Bildschirme an, ein
+  Zugang vom Handy ist aber nicht vorgesehen.
