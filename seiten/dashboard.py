@@ -359,7 +359,7 @@ def analysen_abschnitt() -> None:
         )
     )
     fig.add_hline(y=100 * z["bruttorendite_min"], line_dash="dash", line_color=charts.SERIES[1])
-    fig.update_layout(title="Bruttorendite – Vergleich", height=310, margin=dict(l=10, r=10, t=45, b=10))
+    fig.update_layout(title="Bruttorendite – Vergleich", height=310, margin=dict(l=10, r=10, t=45, b=10), **charts.SEP)
     fig.update_yaxes(ticksuffix="%")
     left.plotly_chart(fig, width="stretch")
     scatter = [i for i in known if i["cf_vor_monat"] is not None]
@@ -373,7 +373,7 @@ def analysen_abschnitt() -> None:
             hovertemplate="%{text}<br>%{x:.0f} €/Monat<br>%{y:.2f} %<extra></extra>",
         )
     )
-    fig.update_layout(title="Rendite vs. Cashflow", height=310, margin=dict(l=10, r=10, t=45, b=10))
+    fig.update_layout(title="Rendite vs. Cashflow", height=310, margin=dict(l=10, r=10, t=45, b=10), **charts.SEP)
     fig.update_xaxes(title="Cashflow vor Steuer €/Monat")
     fig.update_yaxes(ticksuffix="%")
     middle.plotly_chart(fig, width="stretch")
@@ -387,7 +387,9 @@ def analysen_abschnitt() -> None:
             textinfo="percent",
         )
     )
-    fig.update_layout(title="Investitionsstruktur", height=310, showlegend=False, margin=dict(l=10, r=10, t=45, b=10))
+    fig.update_layout(
+        title="Investitionsstruktur", height=310, showlegend=False, margin=dict(l=10, r=10, t=45, b=10), **charts.SEP
+    )
     right.plotly_chart(fig, width="stretch")
     st.subheader("Objektvergleich")
     fields = {

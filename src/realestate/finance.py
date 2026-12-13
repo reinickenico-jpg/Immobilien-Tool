@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from .config import grest_table, load_defaults
+from .formatting import pct as fpct
 from .models import (
     Assumptions,
     DarlehensAenderung,
@@ -117,7 +118,7 @@ def acquisition_costs(prop: Property, ass: Assumptions, price: float | None = No
     if prov_status == "unbekannt":
         warn.append("Provision unbekannt – nicht als 0 behandelt. Bitte Provision erfassen oder ein Szenario wählen.")
     elif prov_status == "szenario":
-        warn.append(f"Provision ist ein Szenario ({op.provision_quote_szenario:.2%}), nicht belegt.")
+        warn.append(f"Provision ist ein Szenario ({fpct(op.provision_quote_szenario)}), nicht belegt.")
 
     weitere = float(prop.weitere_erwerbskosten or 0.0)
     gesamt = None
@@ -542,7 +543,7 @@ def operating_costs(prop: Property, ass: Assumptions, price: float | None = None
         else:
             warn.append(
                 "Eigene Rücklage in €/m² gewählt, aber Wohnfläche unbekannt – vorläufig "
-                f"{op.private_ruecklage_quote:.1%} vom Kaufpreis angesetzt."
+                f"{fpct(op.private_ruecklage_quote, 1)} vom Kaufpreis angesetzt."
             )
     status = "belegt" if not default_used else ("angenommen" if H > 0 else "unbekannt")
     return OperatingCosts(

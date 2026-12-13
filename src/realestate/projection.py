@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from .finance import EPS, FinanceResult, aenderungen_je_jahr, amortization_schedule, analyze
+from .formatting import pct as fpct
 from .massnahmen import plan as massnahmen_plan
 from .models import Assumptions, Property
 from .rentcompare import KAPPUNG_ZEITRAUM_JAHRE, KAPPUNGSGRENZE_REGEL
@@ -242,7 +243,7 @@ def project(
     if any(r["cf_vor_steuern"] < 0 for r in rows):
         warn.append("In mindestens einem Jahr negativer Cashflow vor Steuern – Liquiditätsreserve einplanen.")
     if any(r["zinssatz"] != f.sollzins for r in rows):
-        warn.append(f"Nach {zb} Jahren Anschlusszins {f.anschlusszins:.2%} angesetzt (Stressannahme, editierbar).")
+        warn.append(f"Nach {zb} Jahren Anschlusszins {fpct(f.anschlusszins)} angesetzt (Stressannahme, editierbar).")
     return {"zeilen": rows, "kennzahlen": kennz, "warnungen": warn}
 
 

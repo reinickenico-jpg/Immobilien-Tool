@@ -458,7 +458,7 @@ def _leerstand_umfeld(z: dict, genau: bool, ind: Any, sw: dict, stand: str | Non
     lm = z.get("leerstand_mikro") or {}
     if not genau or lm.get("wert") is None:
         return ind("mikro", "leerstand_umfeld", "unbekannt", None, None)
-    text = f"{_de(lm['wert'], 1)} % (Mittel der 1-km-Zellen im Umkreis {lm['radius_m'] / 1000:.1f} km)"
+    text = f"{_de(lm['wert'], 1)} % (Mittel der 1-km-Zellen im Umkreis {_de(lm['radius_m'] / 1000, 1)} km)"
     punkte = _schwelle(lm["wert"], sw.get("leerstandsquote", []), hoeher_besser=False)
     return ind("mikro", "leerstand_umfeld", text, punkte, "Zensus 2022", stand)
 

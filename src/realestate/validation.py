@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from .finance import FinanceResult
+from .formatting import num as fnum
+from .formatting import pct as fpct
 from .models import Property, RentType, UnitType
 
 
@@ -22,7 +24,7 @@ def validate(prop: Property, fin: FinanceResult | None = None) -> list[dict]:
     if not prop.provisionsfrei and prop.provision_quote is None and prop.provision_fest is None:
         add("warnung", "provision", "Provision unbekannt – nicht als 0 behandelt.")
     if prop.provision_quote is not None and prop.provision_quote > 0.15:
-        add("warnung", "provision", f"Provision {prop.provision_quote:.2%} – Prozent statt Dezimal eingegeben?")
+        add("warnung", "provision", f"Provision {fpct(prop.provision_quote)} – Prozent statt Dezimal eingegeben?")
     if prop.provision_quote is not None and 0 < prop.provision_quote < 0.005:
         add("info", "provision", "Sehr niedrige Provisionsquote – Angabe prüfen.")
     if not prop.units:
@@ -94,11 +96,11 @@ def validate(prop: Property, fin: FinanceResult | None = None) -> list[dict]:
             add(
                 "warnung",
                 "faktor",
-                f"Kaufpreisfaktor {fin.kaufpreisfaktor:.1f} sehr niedrig – Miete als Jahreswert eingegeben? "
+                f"Kaufpreisfaktor {fnum(fin.kaufpreisfaktor, 1)} sehr niedrig – Miete als Jahreswert eingegeben? "
                 "Zustand/Lage kritisch prüfen.",
             )
         if fin.kaufpreisfaktor > 40:
-            add("info", "faktor", f"Kaufpreisfaktor {fin.kaufpreisfaktor:.1f} sehr hoch.")
+            add("info", "faktor", f"Kaufpreisfaktor {fnum(fin.kaufpreisfaktor, 1)} sehr hoch.")
     return out
 
 

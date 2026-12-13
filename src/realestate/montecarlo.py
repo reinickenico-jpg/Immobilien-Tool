@@ -24,6 +24,7 @@ import numpy as np
 
 from .config import load_defaults
 from .finance import FinanceResult, aenderungen_je_jahr, amortization_schedule, yearly_summary
+from .formatting import pct as fpct
 from .models import Assumptions, Property
 
 GROESSEN = ("mietausfall", "mietsteigerung", "kostensteigerung", "wertsteigerung", "anschlusszins")
@@ -164,7 +165,7 @@ def simulieren(
     vt = c.get("verteilungen", {})
     annahmen = [
         f"{n} Pfade, {h} Jahre, Seed {s}",
-        *(f"{g}: Mittel {mittel[g]:.2%}, Streuung {vt.get(g, {}).get('sd', 0):.2%}" for g in GROESSEN),
+        *(f"{g}: Mittel {fpct(mittel[g])}, Streuung {fpct(vt.get(g, {}).get('sd', 0))}" for g in GROESSEN),
         "Sonderumlage: {:.0%} p. a., {}–{} €/m²".format(
             vt.get("sonderumlage", {}).get("wahrscheinlichkeit_pa", 0),
             vt.get("sonderumlage", {}).get("qm_von", 0),
