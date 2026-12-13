@@ -9,7 +9,7 @@ import streamlit as st
 
 from realestate import charts, cockpit, datenqualitaet, design, glossar, rechencache
 from realestate.formatting import eur, num, pct, qm
-from seiten.basis import db, lage_punkte, risiko_punkte, ss
+from seiten.basis import db, dok_kennzahlen, lage_punkte, risiko_punkte, ss
 
 MAX_OBJEKTE = 4  # mehr Spalten sind auf dem Bildschirm nicht mehr lesbar
 
@@ -204,8 +204,8 @@ def bewertung_abschnitt(gerechnet: list) -> None:
 def datenqualitaet_abschnitt(gerechnet: list) -> None:
     st.subheader("Datenlage: belegt, geschätzt oder fehlend")
     zeilen: dict[str, dict[str, str]] = {}
-    for _pid, pr, a in gerechnet:
-        q = datenqualitaet.bewerten(pr, a.fin)
+    for pid, pr, a in gerechnet:
+        q = datenqualitaet.bewerten(pr, a.fin, dok_kennzahlen(pid))
         zeilen[cockpit.kurzname(pr.name)] = {
             f.bezeichnung: design.zeichen(datenqualitaet.ANZEIGE[f.status], f.status) for f in q.felder
         }

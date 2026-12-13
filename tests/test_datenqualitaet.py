@@ -8,6 +8,7 @@ Vergleichsdaten der Spezifikation (nicht erneut verifiziert).
 import pytest
 
 from realestate import datenqualitaet as dq
+from realestate.config import default_assumptions
 from realestate.finance import analyze, break_even_price
 from realestate.models import Property, RentType, SourceEvidence, Status, Unit
 
@@ -108,3 +109,30 @@ def test_platzhalter_hinweis(ass):
     p = erfurt()
     p.units[0].notiz = "Gesamtmiete gleichmäßig verteilt (Platzhalter)"
     assert any("Originale fehlen" in h for h in dq.bewerten(p, analyze(p, ass)).hinweise)
+
+
+def test_werte_aus_unterlagen_zaehlen():
+    """Regression: Rücklagenstand und Grundbuch aus hochgeladenen Unterlagen standen weiter als „fehlt“ / „nicht
+    geprüft“ in Datenqualität und „Nächster Schritt“ – sie wurden nur in Stärken & Risiken ausgewertet."""
+    p = erfurt()
+    fin = analyze(p, default_assumptions())
+    ohne = {f.schluessel: f for f in dq.bewerten(p, fin).felder}
+    assert ohne["ruecklage_bestand"].status == dq.FEHLT and ohne["grundbuch"].status == dq.FEHLT
+    kz = {
+        "weg_ruecklage_stand": 48_500.0,
+        "weg_ruecklage_datum": "2025-12-31",
+        "weg_zufuehrung_jahr": 6_000.0,
+        "gb_gelesen": True,
+    }
+    mit = {f.schluessel: f for f in dq.bewerten(p, fin, kz).felder}
+    assert mit["ruecklage_bestand"].status == dq.BELEGT
+    assert mit["ruecklage_bestand"].detail == "aus Unterlagen: WEG gesamt 48.500 €, Stand 31.12.2025"
+    # Zuführung der ganzen WEG wird gezeigt, aber nicht als belegt gezählt (Rechnung braucht den Anteil je Wohnung)
+    assert (
+        mit["weg_zufuehrung"].status == dq.ANGENOMMEN
+        and "6.000 €/Jahr für die ganze WEG" in mit["weg_zufuehrung"].detail
+    )
+    # Grundbuch gelesen, Art des Eigentums nicht erkannt → nicht mehr „fehlt“, aber auch nicht still „belegt“
+    assert mit["grundbuch"].status == dq.ANGENOMMEN and "gelesen" in mit["grundbuch"].detail
+    p.erbbaurecht = False
+    assert {f.schluessel: f for f in dq.bewerten(p, fin, kz).felder}["grundbuch"].detail == "Volleigentum"

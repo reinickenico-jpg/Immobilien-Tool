@@ -116,10 +116,12 @@ def _eur(x: float) -> str:
     return f"{x:,.0f} €".replace(",", ".")
 
 
-def naechste_schritte(prop: Property, ass: Assumptions) -> list[Schritt]:
-    """Offene Angaben, sortiert nach Wirkung: erst blockierende, dann größte Cashflow-Spanne, dann Risiko-Angaben."""
+def naechste_schritte(prop: Property, ass: Assumptions, kennzahlen: dict | None = None) -> list[Schritt]:
+    """Offene Angaben, sortiert nach Wirkung: erst blockierende, dann größte Cashflow-Spanne, dann Risiko-Angaben.
+
+    ``kennzahlen``: aus Unterlagen gelesene Werte; was dort belegt ist, gilt nicht mehr als offen."""
     fin = analyze(prop, ass)
-    q = dq.bewerten(prop, fin)
+    q = dq.bewerten(prop, fin, kennzahlen)
     offen = [f for f in q.felder if f.status != dq.BELEGT]
     ohne_cf = fin.cf_vor_steuern_monat is None
     basis_p, basis_a = _kopie(prop, ass)

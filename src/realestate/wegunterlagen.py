@@ -92,7 +92,7 @@ def zusammenfuehren(alt: dict, neu: dict) -> dict:
             out[k] = max(v, out.get(k) or 0)
         elif isinstance(v, list):  # z. B. Grundbuchlasten aus mehreren Auszügen: vereinigen
             out[k] = list(dict.fromkeys([*(out.get(k) or []), *v]))
-        elif k in ("weg_zufuehrung_erhoeht", "gb_erbbaurecht", "gb_gelesen"):
+        elif k in ("weg_zufuehrung_erhoeht", "gb_erbbaurecht", "gb_gelesen", "gb_volleigentum"):
             out[k] = bool(v or out.get(k))
         else:
             out[k] = v
