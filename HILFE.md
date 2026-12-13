@@ -1687,7 +1687,7 @@ Tests und fachliche Rechenregeln. Ihre Verbesserungsvorschläge stehen am jeweil
 Fehlende oder abgebrochene Prüfungen werden als unvollständig gekennzeichnet.
 Die Entscheidung über die Übernahme bleibt beim Menschen. Die KI prüft Repository-Code und Testdaten;
 deine lokale Immobiliendatenbank und persönlichen Unterlagen gehören nicht in diese Prüfung.
-Die Einrichtung ist in [der Agentenübersicht](docs/AGENTEN.md) beschrieben.
+Die Einrichtung ist in [der Agentenübersicht](https://github.com/reinickenico-jpg/Immobilien-Tool/blob/main/docs/AGENTEN.md) beschrieben.
 
 ## Häufige Fragen
 
