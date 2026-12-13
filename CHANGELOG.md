@@ -6,8 +6,6 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
-## [0.22.0] – 2026-12-13
-
 ### Neu
 - **Grundstücksmarktbericht als PDF einlesen:** Unter *Entscheidung → Marktwert* lädst du den Bericht des
   Gutachterausschusses hoch. Das Tool listet Kaufpreise €/m² Wohnfläche, Liegenschaftszins, Sachwertfaktor und
@@ -20,6 +18,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Marktwert-Grundlagen nach Objektwechsel:** Quelle und Stand des Grundstücksmarktberichts sowie die
   Mietspiegel-Felder zeigten nach dem Wechsel zu einem anderen Objekt noch die Einträge des vorigen und schrieben sie
   beim Speichern dorthin zurück.
+
+## [0.22.0] – 2026-12-13
 
 ### Neu
 - **Mieterhöhungen selbst festlegen:** Unter *Annahmen → Prognose* gibt es neben „jährlich“ und „in Stufen“ den
