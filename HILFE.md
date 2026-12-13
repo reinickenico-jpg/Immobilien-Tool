@@ -1679,6 +1679,16 @@ Jährlich aktualisiert, aber nur je Gemeinde bzw. Kreis, sind z. B. Einwohner (W
 Arbeitslosenquote, Baufertigstellungen und Wohnungsbestand (Regionalstatistik mit eigenem Konto) sowie
 Angebotsmieten aus Mietspiegeln und der KI-Recherche.
 
+## Wie werden neue Programmstände geprüft?
+
+Auf GitHub laufen bei neuen Pull Requests automatische Tests und ein Browser-Rundgang.
+Für größere oder besonders wichtige Änderungen gibt es zusätzlich drei optionale KI-Prüfer für Code,
+Tests und fachliche Rechenregeln. Ihre Verbesserungsvorschläge stehen am jeweiligen Pull Request.
+Fehlende oder abgebrochene Prüfungen werden als unvollständig gekennzeichnet.
+Die Entscheidung über die Übernahme bleibt beim Menschen. Die KI prüft Repository-Code und Testdaten;
+deine lokale Immobiliendatenbank und persönlichen Unterlagen gehören nicht in diese Prüfung.
+Die Einrichtung ist in [der Agentenübersicht](https://github.com/reinickenico-jpg/Immobilien-Tool/blob/main/docs/AGENTEN.md) beschrieben.
+
 ## Häufige Fragen
 
 - **„Provision unbekannt – keine Erwerbskosten?“** Absichtlich: Unbekanntes wird nicht als 0 gerechnet. Provision

@@ -62,6 +62,14 @@ Pull Requests vor. Offene Datenbankverbindungen in Tests gelten als Fehler (`fil
 `--cov` misst die Testabdeckung von `src/realestate` und `seiten`. Der Check schlägt fehl, wenn sie unter die
 Untergrenze `fail_under` in `pyproject.toml` fällt. Die Liste zeigt je Datei die Zeilen, die kein Test erreicht.
 
+## Agenten für die Codeprüfung
+
+Der optionale Workflow **Agentenprüfung** ergänzt die normale CI bei größeren oder kritischen Änderungen.
+Code-Reviewer, Test-Agent und Fachlogik-Prüfer arbeiten mit versionierten Definitionen und Skills; ihre
+Ergebnisse erscheinen gemeinsam am Pull Request. Zugangsdaten werden einmal als GitHub-Secret eingerichtet.
+Die [Übersicht der Agenten](docs/AGENTEN.md) verlinkt alle Definitionen, Skills, Läufe und Aktivierungsschritte.
+Fehlende Zugangsdaten oder abgebrochene Prüfungen werden ausdrücklich als unvollständig gemeldet.
+
 ## Funktionen
 
 | Bereich | Inhalt |

@@ -6,6 +6,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- Optionale Agentenprüfung für größere und kritische Pull Requests: Code-Reviewer, Test-Agent und
+  Fachlogik-Prüfer mit versionierten Skills, separaten Testbelegen und gemeinsamem Bericht am PR.
+  Manuell per PR-Label oder Workflow startbar. Fehlende Zugangsdaten, Modellfehler und unvollständige
+  Ergebnisse bleiben sichtbar; kein automatischer Fix oder Merge. Einrichtung und Übersicht in `docs/AGENTEN.md`.
+
 ## [0.23.0] – 2026-12-13
 
 ### Neu
