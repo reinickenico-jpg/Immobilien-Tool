@@ -1691,6 +1691,22 @@ Die Einrichtung ist in [der Agentenübersicht](https://github.com/reinickenico-j
 
 ## Häufige Fragen
 
+- **Kann das Tool Preise aus Homeday, ImmoScout24 & Co. abrufen?** Nein. Preisportale haben keine freie
+  Schnittstelle und verbieten das automatische Auslesen meist; das Tool nutzt nur amtliche, öffentliche oder von dir
+  lizenzierte Quellen. Außerdem sind die Portalwerte (z. B. Homeday-Preisatlas) **Schätzungen** aus Angebots- und
+  Modelldaten, keine tatsächlich gezahlten Kaufpreise. Als grobe Orientierung kannst du sie **von Hand** eintragen,
+  unter *Entscheidung → Marktwert → Grundlagen erfassen*:
+  - **Kaufpreis je m²** als Vergleichspreis der Art *Angebot*, Quelle z. B. „Homeday Preisatlas, Leipzig-Gohlis“
+    und das Datum, an dem du nachgesehen hast. Angebote bekommen automatisch 10 % Abschlag; echte Kaufpreise
+    (*Transaktion*, z. B. aus dem Grundstücksmarktbericht) gehen immer vor.
+  - **Miete je m²** ins Feld *Marktmiete €/m²*. Für Mieterhöhungen zählt rechtlich die ortsübliche
+    Vergleichsmiete (Mietspiegel, Gutachten oder drei Vergleichswohnungen, § 558a BGB), nicht ein Portalwert.
+- **Brauche ich für BORIS (Bodenrichtwerte) eine Anmeldung?** Nein. In 13 Ländern holt der Live-Abgleich den
+  Bodenrichtwert ohne Konto (übertragen werden nur die Koordinaten). Ausnahmen: Bayern kostenpflichtig (örtlicher
+  Gutachterausschuss), Schleswig-Holstein nur mit Registrierung und Vereinbarung (Wert im DigitalerAtlasNord
+  ansehen), Saarland nur Ansehen im Geoportal, Hamburg mit abweichendem Modell, Bremen ohne freien Dienst,
+  Baden-Württemberg ohne landesweiten Dienst. Ansehen kannst du die Werte in den meisten Ländern kostenlos auf
+  boris.de; dann mit Stichtag unter *Grundlagen erfassen* eintragen.
 - **„Provision unbekannt – keine Erwerbskosten?“** Absichtlich: Unbekanntes wird nicht als 0 gerechnet. Provision
   eintragen oder in der Seitenleiste ein Provisions-Szenario aktivieren.
 - **Warum sind die Einzelmieten nach dem Import leer?** Steht im Exposé nur eine Gesamtmiete für mehrere
