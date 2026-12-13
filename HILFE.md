@@ -306,8 +306,9 @@ Kennzahl. In der *Übersicht* folgen:
     der Region sowie dem Mietspiegel, dein Preis/m² gegenüber dem Median deiner Vergleichspreise (gezahlte Kaufpreise
     vor Angeboten). In Klammern die Abweichung, z. B. „+7 %“ = deine Miete liegt 7 % über dem Vergleich. Mietspiegel
     und Vergleichspreise trägst du unter *Entscheidung → Marktwert* ein; fehlt alles, steht „keiner erfasst“ – es
-    wird nichts geschätzt. Eine freie amtliche Quelle für Kaufpreise je m² gibt es nicht (Grundstücksmarktbericht
-    des Gutachterausschusses selbst eintragen).
+    wird nichts geschätzt. Eine freie amtliche Quelle für Kaufpreise je m² gibt es nicht – den
+    Grundstücksmarktbericht des Gutachterausschusses kannst du aber als PDF einlesen (*Entscheidung → Marktwert →
+    Grundstücksmarktbericht (PDF) einlesen*).
   - **Risiko** listet die erkannten Risiken (erster Satz); den vollen Text zeigt *Risiken → Stärken & Risiken*.
 - Diagramme: **Einnahmen und Ausgaben je Monat** (Ausgaben nach Art gestapelt, Zins und Tilgung getrennt, weil die
   Tilgung Vermögen aufbaut), **Zusammensetzung der Kaufnebenkosten**, **Cashflow im Jahresverlauf**, **Wert,
@@ -1176,6 +1177,26 @@ Wertermittlungsverordnung (ImmoWertV), **kein Gutachten**:
     *Miete* vor. Ist der Mietspiegel älter als 2 Jahre, kommt ein Hinweis (Mietspiegel werden nach 2 Jahren
     angepasst). Ohne Mietspiegel nimmt das Tool die KI-Recherche oder den Median deiner Vergleichsmieten – und
     sonst gar nichts: Das Feld bleibt leer statt 0.
+- **Grundstücksmarktbericht (PDF) einlesen:** Statt abzutippen kannst du den Bericht des Gutachterausschusses als
+  PDF hochladen (oben unter *Marktwert*). So geht's:
+  1. PDF wählen. Den Bericht bekommst du beim Gutachterausschuss deiner Stadt bzw. deines Kreises oder über das
+     Landesportal – viele sind kostenlos, manche kosten Geld. Das Tool lädt nichts selbst herunter.
+  2. **Suchbegriff** (vorbelegt mit dem Ort des Objekts): Fundstellen auf Seiten mit diesem Wort stehen oben; mit
+     „Nur Seiten mit …“ blendest du die anderen aus. Bei Berichten für eine einzelne Stadt lieber alles anzeigen –
+     dort steht der Ortsname nicht auf jeder Seite.
+  3. Die Tabelle zeigt jeden gefundenen **Kaufpreis €/m² Wohnfläche**, **Liegenschaftszins**, **Sachwertfaktor**
+     und **Miete €/m²** mit **Seite** und der **Zeile im Bericht**. Ein Bericht enthält viele Werte (Teilmärkte,
+     Baujahre, Gemeinden, Standardabweichungen) – das Tool rät nicht, welcher passt. **Du hakst an, was zu deinem
+     Objekt passt** (z. B. Eigentumswohnung, Weiterverkauf, Baujahresgruppe).
+  4. **Stand des Berichts** prüfen (vorgeschlagen aus „Stichtag“ oder dem Jahr im Titel) und **Auswahl
+     übernehmen**.
+
+  Was passiert: Kaufpreise kommen als *Transaktion* mit Datum und Quelle (Datei, Seite) zu den Vergleichspreisen
+  (doppelte nicht noch einmal). Liegenschaftszins und Sachwertfaktor ersetzen die bisherigen Werte, Quelle und
+  Stand des Berichts werden gesetzt. Eine Miete geht in *Marktmiete €/m²*. Von Liegenschaftszins, Sachwertfaktor
+  und Miete darfst du je nur **einen** Wert wählen. Das PDF selbst wird nicht gespeichert. Gescannte PDFs ohne Text
+  kann das Tool nicht lesen – dann die Werte von Hand eintragen. Text im PDF wird nie als Anweisung behandelt; die
+  plausiblen Bereiche stehen in `config/defaults.json → marktwert.marktbericht`.
 - Das Marktwertband ist **nicht** dein Zielpreis: Was du zahlen solltest, ergibt sich aus Rendite und Cashflow
   (Reiter *Zielpreise*). Die Faustwerte stehen in `config/defaults.json → marktwert`.
 

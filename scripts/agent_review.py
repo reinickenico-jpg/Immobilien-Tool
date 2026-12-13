@@ -170,6 +170,9 @@ def prepare() -> None:
     write_json(OUT / "plan.json", plan)
     emit_outputs({key: plan[key] for key in ("number", "head_sha", "base_sha", "eligible", "required", "can_run")})
     print("Agentenprüfung:", "; ".join(reasons) if reasons else "Kein zusätzlicher Prüflauf erforderlich.")
+    print("Claude-Zugangsdaten:", "vorhanden" if credentials else "fehlen")
+    if not eligible:
+        print("KI-Lauf ausgelassen: Draft, Fork, Bot, geschlossener PR oder anderes Label.")
 
 
 def checks() -> None:

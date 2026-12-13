@@ -4,6 +4,7 @@ Aus app.py ausgelagert; Logik und Rechnungen liegen in src/realestate (ohne Stre
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -24,6 +25,7 @@ from realestate import (
     kennzahlen,
     ki,
     kreisraster,
+    marktbericht,
     marktdaten,
     marktwert,
     massnahmen,
@@ -2057,9 +2059,115 @@ def sanierung_tab(prop: Property, A) -> None:  # noqa: ANN001
     )
 
 
+def marktwert_stand(pid: int | None, e: marktwert.MarktwertEingaben) -> str:
+    """Kennung für Widget-Schlüssel der Marktwert-Grundlagen: Objekt plus gespeicherter Stand."""
+    return f"{pid}_{hashlib.sha1(e.model_dump_json().encode('utf-8')).hexdigest()[:10]}"
+
+
+def _fund_wert(f: marktbericht.Fund) -> str:
+    if f.art == marktbericht.LIEGENSCHAFTSZINS:
+        return pct(f.wert, 2)
+    if f.art == marktbericht.SACHWERTFAKTOR:
+        return num(f.wert, 2)
+    return eur(f.wert, 2 if f.art == marktbericht.MIETE_QM else 0) + "/m²"
+
+
+def marktbericht_import(prop: Property) -> None:
+    """Grundstücksmarktbericht (PDF) hochladen, Funde mit Seite zeigen, Auswahl in die Grundlagen übernehmen."""
+    st.caption(
+        "Den Bericht bekommst du beim Gutachterausschuss deines Landes/Kreises (oft kostenlos als PDF). Das Tool "
+        "sucht Kaufpreise je m² Wohnfläche, Liegenschaftszins, Sachwertfaktor und Mieten und zeigt jede Fundstelle mit "
+        "Seite – **du wählst aus, was zum Objekt passt** (Teilmarkt, Baujahr, Gemeinde). Das PDF bleibt nicht "
+        "gespeichert, nur die gewählten Werte mit Quelle."
+    )
+    c1, c2 = st.columns([3, 2], vertical_alignment="bottom")
+    up = c1.file_uploader("Grundstücksmarktbericht (PDF, bleibt lokal)", type=["pdf"], key="mw_gmb_pdf")
+    begriff = c2.text_input(
+        "Suchbegriff für die Seite", value=prop.ort or "", key="mw_gmb_ort", help="Seiten mit diesem Wort stehen oben"
+    )
+    if up is None:
+        return
+    merk = (up.name, up.size, begriff)
+    if ss.get("mw_gmb_merk") != merk:
+        try:
+            ss["mw_gmb_auslese"] = marktbericht.auslesen(marktbericht.pdf_seiten(up.getvalue()), begriff)
+            ss["mw_gmb_fehler"] = None
+        except marktbericht.KeinText as exc:
+            ss["mw_gmb_auslese"], ss["mw_gmb_fehler"] = None, str(exc)
+        except Exception as exc:  # noqa: BLE001 – beschädigtes PDF darf die Seite nicht abbrechen
+            ss["mw_gmb_auslese"], ss["mw_gmb_fehler"] = None, f"PDF nicht lesbar: {exc}"
+        ss["mw_gmb_merk"] = merk
+    if ss.get("mw_gmb_fehler"):
+        st.warning(ss["mw_gmb_fehler"])
+        return
+    a: marktbericht.Auslese = ss["mw_gmb_auslese"]
+    if not a.funde:
+        st.info(f"Auf {a.seiten} Seiten keine passenden Werte gefunden – bitte von Hand eintragen.")
+        return
+    anzahl = {art: sum(f.art == art for f in a.funde) for art in marktbericht.ARTEN}
+    st.caption(
+        f"{a.seiten} Seiten gelesen: "
+        + " · ".join(f"{marktbericht.ARTEN[k]} {n}" for k, n in anzahl.items() if n)
+        + (f". Seiten mit „{begriff}“ stehen oben." if begriff else ".")
+    )
+    stand = st.date_input(
+        "Stand des Berichts",
+        value=a.stand,
+        format="DD.MM.YYYY",
+        key="mw_gmb_stand",
+        help=f"Vorschlag: {a.stand_herkunft}. Bitte prüfen – Datum gilt für die übernommenen Werte.",
+    )
+    nur_ort = bool(begriff) and any(f.ort_auf_seite for f in a.funde)
+    if nur_ort:
+        nur_ort = st.checkbox(f"Nur Seiten mit „{begriff}“", value=False, key="mw_gmb_nur_ort")
+    sichtbar = [f for f in a.funde if f.ort_auf_seite or not nur_ort]
+    tabelle = pd.DataFrame(
+        [
+            {
+                "Übernehmen": False,
+                "Art": f.bezeichnung,
+                "Wert": _fund_wert(f),
+                "Seite": f.seite,
+                "Zeile im Bericht": f.zeile,
+            }
+            for f in sichtbar
+        ]
+    )
+    auswahl = st.data_editor(
+        tabelle,
+        hide_index=True,
+        width="stretch",
+        disabled=["Art", "Wert", "Seite", "Zeile im Bericht"],
+        column_config={"Übernehmen": st.column_config.CheckboxColumn("Übernehmen")},
+        key=f"mw_gmb_tab_{nur_ort}_{hash(merk)}",
+    )
+    gewaehlt = [f for f, ja in zip(sichtbar, auswahl["Übernehmen"], strict=True) if ja]
+    st.caption(
+        "Kaufpreise werden als *Transaktion* zu den Vergleichspreisen ergänzt. Liegenschaftszins, Sachwertfaktor und "
+        "Miete (→ Marktmiete) gibt es je Objekt nur einmal – davon je einen Wert wählen."
+    )
+    if not ss.pid:
+        st.caption("Objekt speichern, um Werte zu übernehmen.")
+        return
+    if st.button("Auswahl übernehmen", key="mw_gmb_ok", icon=":material/download:", disabled=not gewaehlt):
+        try:
+            neu = marktbericht.uebernehmen(marktwert_laden(ss.pid), gewaehlt, up.name, stand)
+        except ValueError as exc:
+            st.warning(str(exc))
+            return
+        db.kv_set(f"marktwert:{ss.pid}", json.loads(neu.model_dump_json()))
+        st.success(f"{len(gewaehlt)} Wert(e) aus „{up.name}“ übernommen.")
+        st.rerun()
+
+
 def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
     """Marktwert (Roadmap #9): Vergleichs-, Ertrags-, Sachwert und DCF getrennt; Band ≠ Investitionspreis."""
+    with st.expander("Grundstücksmarktbericht (PDF) einlesen", icon=":material/upload_file:"):
+        marktbericht_import(prop)
     e = marktwert_laden(ss.pid)
+    # Schlüssel je Objekt und gespeichertem Stand: Felder zeigen nach Objektwechsel oder „Auswahl übernehmen“ die
+    # gespeicherten Werte, statt den alten Feldinhalt zu behalten und beim Speichern zurückzuschreiben
+    stand = marktwert_stand(ss.pid, e)
     mea_q = objekt_kontext(ss.pid).get("mea_quote")
     with st.expander(
         "Grundlagen erfassen (Vergleichspreise, BORIS, Grundstücksmarktbericht, Mietspiegel)", expanded=not e.vergleiche
@@ -2078,7 +2186,7 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
             df,
             num_rows="dynamic",
             width="stretch",
-            key="mw_vergleiche",
+            key=f"mw_vergleiche_{stand}",
             column_config={
                 "preis_qm": st.column_config.NumberColumn("€/m²", min_value=0.0, step=50.0),
                 "art": st.column_config.SelectboxColumn(
@@ -2119,21 +2227,24 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
             step=0.1,
         )
         swf = c[1].number_input("Sachwertfaktor (leer = 1,0)", 0.0, 3.0, value=e.sachwertfaktor, step=0.05) or None
-        gmb_q = c[2].text_input("Quelle (Bericht, Seite)", value=e.gmb_quelle or "", key="mw_gmb_q")
-        gmb_d = c[3].date_input("Stand des Berichts", value=e.gmb_stand, format="DD.MM.YYYY", key="mw_gmb_d")
+        gmb_q = c[2].text_input("Quelle (Bericht, Seite)", value=e.gmb_quelle or "", key=f"mw_gmb_q_{stand}")
+        gmb_d = c[3].date_input("Stand des Berichts", value=e.gmb_stand, format="DD.MM.YYYY", key=f"mw_gmb_d_{stand}")
         nhk = st.number_input("Herstellungskosten €/m² (für Sachwert)", 0.0, value=e.herstellungskosten_qm) or None
         st.markdown("**Mietspiegel** (ortsübliche Vergleichsmiete, § 558 BGB)")
         c = st.columns(4)
-        msp = c[0].number_input("Vergleichsmiete €/m²", 0.0, value=e.mietspiegel_qm, step=0.1, key="mw_msp") or None
-        msp_q = c[1].text_input("Quelle (Mietspiegel, Feld)", value=e.mietspiegel_quelle or "", key="mw_msp_q")
-        msp_d = c[2].date_input("Stand", value=e.mietspiegel_stand, format="DD.MM.YYYY", key="mw_msp_d")
+        msp = (
+            c[0].number_input("Vergleichsmiete €/m²", 0.0, value=e.mietspiegel_qm, step=0.1, key=f"mw_msp_{stand}")
+            or None
+        )
+        msp_q = c[1].text_input("Quelle (Mietspiegel, Feld)", value=e.mietspiegel_quelle or "", key=f"mw_msp_q_{stand}")
+        msp_d = c[2].date_input("Stand", value=e.mietspiegel_stand, format="DD.MM.YYYY", key=f"mw_msp_d_{stand}")
         kapp = c[3].selectbox(
             "Kappungsgrenze",
             [None, 0.20, 0.15],
             index=[None, 0.20, 0.15].index(e.kappungsgrenze) if e.kappungsgrenze in (0.20, 0.15) else 0,
             format_func=lambda x: "nicht festgelegt" if x is None else f"{int(x * 100)} %",
             help="15 % in Gebieten mit Kappungsgrenzenverordnung, sonst 20 %",
-            key="mw_kapp",
+            key=f"mw_kapp_{stand}",
         )
         vergleiche = []
         for r in neu.to_dict("records"):

@@ -853,6 +853,19 @@
     "dcf_jahre": 10,
     "diskontzins": 0.055,
     "exit_aufschlag": 0.005,
+    "marktbericht": {
+      "_hinweis": "Plausible Bereiche beim Einlesen eines Grundstücksmarktberichts (PDF). Werte außerhalb werden nicht vorgeschlagen; übernommen wird nur, was der Nutzer auswählt.",
+      "max_seiten": 400,
+      "liegenschaftszins_min": 0.001,
+      "liegenschaftszins_max": 0.1,
+      "sachwertfaktor_min": 0.3,
+      "sachwertfaktor_max": 3.0,
+      "kaufpreis_qm_min": 300,
+      "kaufpreis_qm_max": 20000,
+      "miete_qm_min": 2,
+      "miete_qm_max": 40,
+      "max_funde_je_art": 150
+    },
     "belege": {
       "_hinweis": "Ab diesem Alter des Stands gibt das Tool einen Hinweis. Grundstücksmarktberichte erscheinen meist jährlich oder alle 2 Jahre; Mietspiegel werden nach 2 Jahren angepasst (§ 558c/§ 558d BGB).",
       "grundstuecksmarktbericht_max_alter_jahre": 3,

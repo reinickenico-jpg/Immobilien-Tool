@@ -13,6 +13,18 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Manuell per PR-Label oder Workflow startbar. Fehlende Zugangsdaten, Modellfehler und unvollständige
   Ergebnisse bleiben sichtbar; kein automatischer Fix oder Merge. Einrichtung und Übersicht in `docs/AGENTEN.md`.
 
+- **Grundstücksmarktbericht als PDF einlesen:** Unter *Entscheidung → Marktwert* lädst du den Bericht des
+  Gutachterausschusses hoch. Das Tool listet Kaufpreise €/m² Wohnfläche, Liegenschaftszins, Sachwertfaktor und
+  Mieten mit Seite und Zeile, Seiten mit dem Ort des Objekts zuerst. Übernommen wird nur, was du anhakst: Kaufpreise
+  als *Transaktion* mit Quelle und Stand zu den Vergleichspreisen, Liegenschaftszins und Sachwertfaktor mit Quelle
+  und Stand des Berichts. Das PDF wird nicht gespeichert; plausible Bereiche in
+  `config/defaults.json → marktwert.marktbericht`. Rechenregeln unverändert.
+
+### Behoben
+- **Marktwert-Grundlagen nach Objektwechsel:** Quelle und Stand des Grundstücksmarktberichts sowie die
+  Mietspiegel-Felder zeigten nach dem Wechsel zu einem anderen Objekt noch die Einträge des vorigen und schrieben sie
+  beim Speichern dorthin zurück.
+
 ## [0.22.0] – 2026-12-13
 
 ### Neu
