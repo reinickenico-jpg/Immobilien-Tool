@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.22.0] – 2026-12-13
+
 ### Neu
 - **Grundstücksmarktbericht als PDF einlesen:** Unter *Entscheidung → Marktwert* lädst du den Bericht des
   Gutachterausschusses hoch. Das Tool listet Kaufpreise €/m² Wohnfläche, Liegenschaftszins, Sachwertfaktor und
