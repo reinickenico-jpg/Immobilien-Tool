@@ -596,19 +596,23 @@ def rechnen(prop: Property, ass: Assumptions, name: str = "Basis") -> Ergebnis:
     )
 
 
-# Stellschrauben je Szenario: Feld → (Beschriftung, Art). Art "faktor" = Multiplikator, "quote" = Anteil (ersetzt
-# die Annahme), "delta" = absolute Änderung eines Zinssatzes, "euro_qm" = € je m² Wohnfläche einmalig.
+# Stellschrauben je Szenario: Feld → (Beschriftung, Art). Art "faktor" = Multiplikator, "quote" = Anteil bzw. Satz
+# (ersetzt die Annahme), "euro_qm" = € je m² Wohnfläche einmalig.
 SZENARIO_FELDER: dict[str, tuple[str, str]] = {
     "miete_faktor": ("Miete (Faktor auf IST)", "faktor"),
     "mietausfall_quote": ("Mietausfall", "quote"),
     "ruecklage_faktor": ("Rücklage (Faktor)", "faktor"),
-    "zins_delta": ("Zinsänderung", "delta"),
-    "anschlusszins_delta": ("Anschlusszins-Änderung", "delta"),
+    "sollzins": ("Zins", "quote"),
+    "anschlusszins": ("Anschlusszins", "quote"),
     "reparatur_je_qm": ("Reparatur einmalig €/m²", "euro_qm"),
     "mietsteigerung_pa": ("Mietsteigerung p. a.", "quote"),
     "wertsteigerung_pa": ("Wertsteigerung p. a.", "quote"),
 }
 
+
+# Zins-Änderungen in Prozentpunkten (Konfiguration und ältere gespeicherte Szenarien). Ein fester Zins je Szenario
+# (``sollzins``/``anschlusszins``) hat Vorrang.
+ZINS_DELTAS = {"sollzins": "zins_delta", "anschlusszins": "anschlusszins_delta"}
 
 EIGENE_SZENARIEN_KEY = "szenarien_eigene"  # lokale Anpassungen im Key-Value-Speicher
 MIETPFAD = "mietpfad"  # eigene Mieterhöhungen je Szenario: [[ab Jahr, Erhöhung], …] – ersetzt die Mietsteigerung
@@ -627,13 +631,33 @@ def szenario_specs(eigene: dict | None = None) -> dict[str, dict]:
                 else:
                     basis[name].pop(MIETPFAD, None)
                 continue
-            if feld not in SZENARIO_FELDER:
+            if feld not in SZENARIO_FELDER and feld not in ZINS_DELTAS.values():
                 continue
             if wert is None:
                 basis[name].pop(feld, None)
             else:
                 basis[name][feld] = float(wert)
     return basis
+
+
+def szenario_zinsen(ass: Assumptions, spec: dict) -> dict[str, float]:
+    """Zins und Anschlusszins eines Szenarios: fester Satz, sonst Annahme ± Prozentpunkte (nie unter 0)."""
+    out = {}
+    for feld, delta in ZINS_DELTAS.items():
+        if spec.get(feld) is not None:
+            out[feld] = max(float(spec[feld]), 0.0)
+        else:
+            out[feld] = max(getattr(ass.financing, feld) + float(spec.get(delta, 0.0)), 0.0)
+    return out
+
+
+def zins_eingabe(ass: Assumptions, spec: dict, feld: str, wert: float | None) -> float | None:
+    """Zins aus dem Editor → zu speichernder fester Satz; ``None``, wenn er dem Standard des Szenarios entspricht
+    (dann folgt das Szenario weiter deiner Annahme bzw. der Änderung in Prozentpunkten)."""
+    if wert is None:
+        return None
+    standard = szenario_zinsen(ass, {k: v for k, v in spec.items() if k not in ZINS_DELTAS})[feld]
+    return None if abs(wert - standard) < 1e-9 else wert
 
 
 def mietpfade_aus_zeilen(zeilen: list[dict], namen: list[str]) -> dict[str, list[list[float]]]:
@@ -665,8 +689,8 @@ def szenario_anwenden(prop: Property, ass: Assumptions, spec: dict) -> tuple[Pro
     if "mietausfall_quote" in spec:
         a.operating.mietausfall_quote = float(spec["mietausfall_quote"])
     a.operating.private_ruecklage_quote *= float(spec.get("ruecklage_faktor", 1.0))
-    a.financing.sollzins = max(a.financing.sollzins + float(spec.get("zins_delta", 0.0)), 0.0)
-    a.financing.anschlusszins = max(a.financing.anschlusszins + float(spec.get("anschlusszins_delta", 0.0)), 0.0)
+    zinsen = szenario_zinsen(ass, spec)
+    a.financing.sollzins, a.financing.anschlusszins = zinsen["sollzins"], zinsen["anschlusszins"]
     if spec.get(MIETPFAD):
         # eigener Mietpfad des Szenarios hat Vorrang vor einer pauschalen Steigerung
         a.projection.mietsteigerung_modus = "individuell"
