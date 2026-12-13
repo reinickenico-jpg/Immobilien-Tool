@@ -116,6 +116,15 @@ Neben der App-Version gibt es die **Modell-Version** (`config/defaults.json → 
 Parameter. Sie wird mit jeder gespeicherten Analyse abgelegt; bei Änderung einer Formel oder eines Standardparameters
 erhöhen und im Changelog nennen.
 
+## Prüfagenten und Skills
+
+Die versionierten Prüfer liegen unter `.claude/agents/`, ihre Anleitungen unter `.claude/skills/`.
+Übersicht und Einrichtung: [docs/AGENTEN.md](docs/AGENTEN.md). Nutze für einen Review die passende Rolle
+(`code-reviewer`, `test-agent`, `fachlogik-pruefer`) ausdrücklich im Modus Review.
+GitHub startet sie über `.github/workflows/agent-review.yml` bei größeren oder kritischen Änderungen.
+Ein Agentenbericht ist keine automatische Merge-Freigabe; vorgeschlagene Tests gelten erst nach Ausführung
+als geprüft. Die bestehenden Prüfungen bleiben erforderlich.
+
 ## Prüfungen
 
 - `ruff check .` und `ruff format --check .`
