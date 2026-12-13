@@ -6,6 +6,16 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Mieterhöhungen selbst festlegen:** Unter *Annahmen → Prognose* gibt es neben „jährlich“ und „in Stufen“ den
+  Modus **selbst festlegen** – eine Tabelle „Ab Jahr / Plus %“, z. B. ab Jahr 4 +5 %, ab Jahr 10 +10 %. Je Szenario
+  geht das unter *Investmentrechner → Szenarien anpassen → Mietentwicklung je Szenario*; die Szenario-Tabelle und
+  der Bericht zeigen die Mietentwicklung je Szenario. Der Kappungs-Hinweis prüft auch den eigenen Pfad.
+
+### Geändert
+- **Monte-Carlo mit Stufen bzw. eigenem Pfad:** Die Simulation nimmt als Mittelwert die gleichwertige jährliche
+  Steigerung des gewählten Mietpfads statt des Satzes aus dem Modus „jährlich“. Modell-Version 1.19.0.
+
 ## [0.21.0] – 2026-12-12
 
 ### Neu

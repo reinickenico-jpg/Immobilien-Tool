@@ -411,6 +411,11 @@ nichts.
 - **Szenarien anpassen:** Unter *Szenarien anpassen* änderst du jede Stellschraube je Szenario. Eine leere Zelle
   heißt: Es gilt deine aktuelle Annahme. Mit **Szenarien speichern** bleiben die Werte lokal erhalten, **Auf Standard
   zurücksetzen** holt die Werte aus `config/defaults.json → cockpit.szenarien` zurück.
+- **Mietentwicklung je Szenario** (im selben Kasten): Hier legst du die Mieterhöhungen Jahr für Jahr selbst fest.
+  Jede Zeile ist ein Jahr („Ab Jahr“), jede Spalte ein Szenario, die Zelle die Erhöhung in %. Beispiel: „nach 3 Jahren
+  +5 %, nach weiteren 6 Jahren +10 %“ = Zeile *Ab Jahr 4* mit 5 und Zeile *Ab Jahr 10* mit 10. Jahr 1 ist die heutige
+  Miete; zwischen den Zeilen bleibt die Miete gleich. Hat ein Szenario hier Werte, ersetzen sie seine Zeile
+  „Mietsteigerung p. a.“. Die Szenario-Tabelle zeigt die Mietentwicklung je Szenario in Worten.
 - **Langfristig:** Für jedes Szenario rechnet das Tool dieselbe Prognose und denselben Verkauf wie in der Analyse.
   Die Tabelle zeigt nach 5, 10, 15, 20 und 30 Jahren den kumulierten Cashflow nach Steuern, Restschuld, Wert,
   **Equity** (Wert − Restschuld, ohne Verkauf), das **Vermögen bei Verkauf** (Nettoerlös + kumulierter Cashflow −
@@ -535,6 +540,10 @@ Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 
 - *jährlich*: fester Satz pro Jahr (Standard 1,5 %);
 - *in Stufen*: z. B. „alle 3 Jahre“ und „Erhöhung je Stufe 10 %“ – die Miete steigt dann in Jahr 4, 7, 10 … um 10 %.
+- *selbst festlegen*: In einer kleinen Tabelle trägst du jede Erhöhung einzeln ein (**Ab Jahr**, **Plus %**), z. B.
+  Ab Jahr 4 / 5 und Ab Jahr 10 / 10. Jahr 1 ist die heutige Miete, dazwischen bleibt sie gleich; halb ausgefüllte
+  Zeilen zählen nicht. Darunter steht der Pfad in Worten. Je Szenario geht das unter *Investmentrechner → Szenarien
+  anpassen → Mietentwicklung je Szenario*.
 - Steigt die angenommene Miete in drei Jahren um mehr als die **Kappungsgrenze** (20 %, in Gebieten mit
   Kappungsgrenzenverordnung 15 % – einstellbar unter *Marktwert*), erscheint ein Hinweis: Bei bestehenden Verträgen
   ist das nur mit Staffel- oder Indexmiete oder bei Neuvermietung erreichbar, und höchstens bis zur ortsüblichen
@@ -1114,6 +1123,8 @@ Simulation lässt alle Risiken gleichzeitig wirken und spielt viele mögliche Zu
   kumulierten Cashflow vor Steuern und das Vermögen; dazu die **Liquiditätsreserve**, die in 95 % der Pfade reicht,
   und der Anteil der Pfade mit Verlust.
 - **Seed:** Gleicher Seed = gleiches Ergebnis. So kannst du Varianten fair vergleichen.
+- Bei Mietsteigerung *in Stufen* oder *selbst festlegen* nimmt die Simulation als Mittelwert die gleichwertige
+  jährliche Steigerung über den Simulationszeitraum (gleicher Endwert der Miete) und sagt das dazu.
 - Steuern werden nicht simuliert; ein 2. Darlehen läuft vereinfacht mit konstanter Rate. Fehlen Miete, Kaufpreis
   oder Finanzierung, rechnet die Simulation nicht (keine erfundenen Werte).
 - Streuungen und Zusammenhänge stehen in `config/defaults.json → montecarlo` und sind Faustwerte.

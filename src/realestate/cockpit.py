@@ -21,7 +21,8 @@ from . import design
 from .config import load_defaults
 from .finance import FinanceResult, analyze, annuity_payment, solve_monotone
 from .formatting import eur, pct
-from .models import Assumptions, Property, RentType, Unit
+from .models import Assumptions, MietSchritt, Property, RentType, Unit
+from .projection import mietpfad_text
 from .prozess import KAUFPROZESS, phase_normalisieren
 from .tax import tax_analysis
 from .validation import energieklasse
@@ -540,6 +541,7 @@ class Ergebnis:
     annahmen: dict[str, Any] = field(default_factory=dict)
     warnungen: list[str] = field(default_factory=list)
     steuer_einmalig: float = 0.0  # Steuerwirkung im Jahr 1 aus sofort abziehbarer Renovierung (nicht monatlich)
+    mietpfad: str = ""  # angenommene Mietentwicklung in Worten (für die Szenario-Tabelle)
 
 
 def rechnen(prop: Property, ass: Assumptions, name: str = "Basis") -> Ergebnis:
@@ -590,6 +592,7 @@ def rechnen(prop: Property, ass: Assumptions, name: str = "Basis") -> Ergebnis:
         },
         warnungen=list(fin.warnungen),
         steuer_einmalig=tax.steuerwirkung_einmalig,
+        mietpfad=mietpfad_text(ass),
     )
 
 
@@ -608,6 +611,7 @@ SZENARIO_FELDER: dict[str, tuple[str, str]] = {
 
 
 EIGENE_SZENARIEN_KEY = "szenarien_eigene"  # lokale Anpassungen im Key-Value-Speicher
+MIETPFAD = "mietpfad"  # eigene Mieterhöhungen je Szenario: [[ab Jahr, Erhöhung], …] – ersetzt die Mietsteigerung
 
 
 def szenario_specs(eigene: dict | None = None) -> dict[str, dict]:
@@ -617,6 +621,12 @@ def szenario_specs(eigene: dict | None = None) -> dict[str, dict]:
         if name not in basis or not isinstance(werte, dict):
             continue
         for feld, wert in werte.items():
+            if feld == MIETPFAD:
+                if wert:
+                    basis[name][MIETPFAD] = [[int(j), float(e)] for j, e in wert]
+                else:
+                    basis[name].pop(MIETPFAD, None)
+                continue
             if feld not in SZENARIO_FELDER:
                 continue
             if wert is None:
@@ -624,6 +634,24 @@ def szenario_specs(eigene: dict | None = None) -> dict[str, dict]:
             else:
                 basis[name][feld] = float(wert)
     return basis
+
+
+def mietpfade_aus_zeilen(zeilen: list[dict], namen: list[str]) -> dict[str, list[list[float]]]:
+    """Tabellenzeilen {"Ab Jahr": j, Szenario: Erhöhung %} → je Szenario sortierte [[Jahr, Anteil], …].
+
+    Zeilen ohne gültiges Jahr (< 2) und leere Zellen fallen weg; doppelte Jahre werden zusammengerechnet."""
+    out: dict[str, dict[int, float]] = {n: {} for n in namen}
+    for z in zeilen:
+        j = z.get("Ab Jahr")
+        if j is None or j != j or int(j) < 2:  # j != j: NaN
+            continue
+        for n in namen:
+            v = z.get(n)
+            if v is None or v != v:
+                continue
+            alt = out[n].get(int(j), 0.0)
+            out[n][int(j)] = (1 + alt) * (1 + float(v) / 100) - 1
+    return {n: [[j, e] for j, e in sorted(d.items())] for n, d in out.items() if d}
 
 
 def szenario_anwenden(prop: Property, ass: Assumptions, spec: dict) -> tuple[Property, Assumptions, list[str]]:
@@ -639,7 +667,16 @@ def szenario_anwenden(prop: Property, ass: Assumptions, spec: dict) -> tuple[Pro
     a.operating.private_ruecklage_quote *= float(spec.get("ruecklage_faktor", 1.0))
     a.financing.sollzins = max(a.financing.sollzins + float(spec.get("zins_delta", 0.0)), 0.0)
     a.financing.anschlusszins = max(a.financing.anschlusszins + float(spec.get("anschlusszins_delta", 0.0)), 0.0)
-    if "mietsteigerung_pa" in spec:
+    if spec.get(MIETPFAD):
+        # eigener Mietpfad des Szenarios hat Vorrang vor einer pauschalen Steigerung
+        a.projection.mietsteigerung_modus = "individuell"
+        a.projection.mietschritte = [MietSchritt(jahr=int(j), erhoehung=float(e)) for j, e in spec[MIETPFAD]]
+    elif "mietsteigerung_pa" in spec:
+        if a.projection.mietsteigerung_modus == "individuell":
+            hinweise.append(
+                "Pauschale Mietsteigerung des Szenarios ersetzt deinen eigenen Mietpfad aus den Annahmen – "
+                "eigenen Pfad je Szenario unter „Mietentwicklung je Szenario“ eintragen."
+            )
         a.projection.mietsteigerung_pa = float(spec["mietsteigerung_pa"])
         a.projection.mietsteigerung_modus = "jaehrlich"  # eigene Steigerung ersetzt Stufen der Basis
     if "wertsteigerung_pa" in spec:

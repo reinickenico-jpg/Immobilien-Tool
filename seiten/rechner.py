@@ -271,6 +271,15 @@ def szenario_editor() -> dict[str, dict]:
             for n in namen:
                 v = zeile[n]
                 werte[n][f] = None if pd.isna(v) else float(v) / _SKALA[art]
+        st.markdown("**Mietentwicklung je Szenario** (optional)")
+        st.caption(
+            "Eigene Mieterhöhungen je Jahr: Zeile = ab welchem Jahr, Zelle = Erhöhung in % für dieses Szenario "
+            "(Jahr 1 = heutige Miete, „nach 3 Jahren +5 %“ = ab Jahr 4). Dazwischen bleibt die Miete gleich. Hat ein "
+            "Szenario hier Werte, ersetzen sie seine Zeile „Mietsteigerung p. a.“."
+        )
+        pfade = mietpfad_tabelle(specs, namen)
+        for n in namen:
+            werte[n][cockpit.MIETPFAD] = pfade.get(n) or None
         c1, c2 = st.columns(2)
         if c1.button("Szenarien speichern", icon=":material/save:", key="szenarien_speichern"):
             db.kv_set(SZENARIEN_KEY, werte)
@@ -283,6 +292,39 @@ def szenario_editor() -> dict[str, dict]:
     return specs
 
 
+def mietpfad_tabelle(specs: dict[str, dict], namen: list[str]) -> dict[str, list[list[float]]]:
+    """Editor „Ab Jahr“ × Szenario (Erhöhung %) → je Szenario [[Jahr, Erhöhung], …]; leere Zellen fallen weg."""
+    jahre = sorted({int(j) for n in namen for j, _ in specs[n].get(cockpit.MIETPFAD, [])})
+    df = pd.DataFrame(
+        [
+            {
+                "Ab Jahr": j,
+                **{
+                    n: next((e * 100 for jj, e in specs[n].get(cockpit.MIETPFAD, []) if int(jj) == j), None)
+                    for n in namen
+                },
+            }
+            for j in jahre
+        ],
+        columns=["Ab Jahr", *namen],
+    ).astype({"Ab Jahr": "Int64", **{n: "float" for n in namen}})
+    neu = st.data_editor(
+        df,
+        num_rows="dynamic",
+        hide_index=True,
+        width="stretch",
+        key="szenario_mietpfad",
+        column_config={
+            "Ab Jahr": st.column_config.NumberColumn("Ab Jahr", min_value=2, max_value=100, step=1, format="%d"),
+            **{
+                n: st.column_config.NumberColumn(f"{n} %", min_value=-50.0, max_value=100.0, format="%.1f")
+                for n in namen
+            },
+        },
+    )
+    return cockpit.mietpfade_aus_zeilen(neu.to_dict("records"), namen)
+
+
 def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
     specs = szenario_editor()
     erg = cockpit.szenarien(prop, ass, specs)
@@ -292,6 +334,7 @@ def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
                 {
                     "Szenario": x.name,
                     "Miete": f"{(specs[x.name].get('miete_faktor', 1) - 1) * 100:+.0f} %",
+                    "Mietentwicklung": x.mietpfad,
                     "Leerstand": pct(x.annahmen["Leerstand"], 1),
                     "Zins": pct(x.annahmen["Zins"], 2),
                     "Reparatur einmalig": _e(x.annahmen["Renovierung/Reparatur"]),

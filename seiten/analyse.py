@@ -57,6 +57,7 @@ from realestate.models import (
     Assumptions,
     DarlehensAenderung,
     Investitionsmassnahme,
+    MietSchritt,
     Property,
 )
 from realestate.pipeline import FullAnalysis, run
@@ -191,6 +192,41 @@ def ruecklage_eingabe(p: Property, a: Assumptions) -> None:
 # entsteht ein neuer Regler mit dem neuen Wert – auch wenn die Annahme schon so war und nur der Regler abwich.
 # (Ein fester Schlüssel mit vorab gesetztem Wert verlor im Browser beim Seitenwechsel den Wert.)
 WERTSTEIGERUNG_UEBERNOMMEN = "_wertsteigerung_uebernommen"
+
+
+MIETMODI = {"jaehrlich": "jährlich", "stufen": "in Stufen", "individuell": "selbst festlegen"}
+
+
+def mietpfad_editor(schritte: list[MietSchritt], key: str) -> list[MietSchritt]:
+    """Tabelle „ab Jahr / Erhöhung %“ für eigene Mieterhöhungen; unvollständige Zeilen werden ignoriert."""
+    st.caption(
+        "Jahr 1 = heutige Miete. „Nach 3 Jahren +5 %“ heißt: ab Jahr 4, plus 5. Dazwischen bleibt die Miete gleich."
+    )
+    df = pd.DataFrame(
+        {"Ab Jahr": [s.jahr for s in schritte], "Plus %": [s.erhoehung * 100 for s in schritte]},
+    ).astype({"Ab Jahr": "Int64", "Plus %": "float"})
+    neu = st.data_editor(
+        df,
+        num_rows="dynamic",
+        hide_index=True,
+        width="stretch",
+        key=key,
+        column_config={
+            "Ab Jahr": st.column_config.NumberColumn("Ab Jahr", min_value=2, max_value=100, step=1, format="%d"),
+            "Plus %": st.column_config.NumberColumn("Plus %", min_value=-50.0, max_value=100.0, format="%.1f"),
+        },
+    )
+    return mietschritte_aus_tabelle(neu)
+
+
+def mietschritte_aus_tabelle(df: pd.DataFrame) -> list[MietSchritt]:
+    """Zeilen mit Jahr und Erhöhung → sortierte Mietschritte (leere oder halbe Zeilen fallen weg)."""
+    out = []
+    for _, z in df.iterrows():
+        if pd.isna(z["Ab Jahr"]) or pd.isna(z["Plus %"]):
+            continue
+        out.append(MietSchritt(jahr=int(z["Ab Jahr"]), erhoehung=float(z["Plus %"]) / 100))
+    return sorted(out, key=lambda s: s.jahr)
 
 
 def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Assumptions, float]:
@@ -356,20 +392,24 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
         pr = a.projection
         with st.expander("Prognose"):
             pr.jahre = st.slider("Betrachtungsjahre", 5, 50, pr.jahre)
+            modi = list(MIETMODI)
             pr.mietsteigerung_modus = st.radio(
                 "Mietsteigerung",
-                ["jaehrlich", "stufen"],
+                modi,
                 horizontal=True,
-                format_func=lambda x: "jährlich" if x == "jaehrlich" else "in Stufen",
-                index=0 if pr.mietsteigerung_modus == "jaehrlich" else 1,
+                format_func=MIETMODI.__getitem__,
+                index=modi.index(pr.mietsteigerung_modus) if pr.mietsteigerung_modus in MIETMODI else 0,
             )
             if pr.mietsteigerung_modus == "jaehrlich":
                 pr.mietsteigerung_pa = (
                     st.slider("Mietsteigerung p.a. %", -2.0, 5.0, pr.mietsteigerung_pa * 100, 0.1) / 100
                 )
-            else:
+            elif pr.mietsteigerung_modus == "stufen":
                 pr.stufen_intervall_jahre = st.slider("alle n Jahre", 1, 10, pr.stufen_intervall_jahre)
                 pr.stufen_erhoehung = st.slider("Erhöhung je Stufe %", 0.0, 20.0, pr.stufen_erhoehung * 100, 0.5) / 100
+            else:
+                pr.mietschritte = mietpfad_editor(pr.mietschritte, key="mietpfad_annahmen")
+                st.caption("Miete: " + projection.mietpfad_text(a))
             if hinweis := projection.kappung_hinweis(a, marktwert_laden(ss.pid).kappungsgrenze):
                 st.markdown(design.marke(design.WARNUNG, hinweis))
             pr.kostensteigerung_pa = (
