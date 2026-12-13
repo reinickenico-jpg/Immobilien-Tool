@@ -16,11 +16,43 @@ from .tax import afa_satz, gesamtsteuer, zve_schaetzung
 
 
 def rent_factor(year: int, ass: Assumptions) -> float:
+    """Miete im Prognosejahr ``year`` relativ zu heute (Jahr 1 = 1,0) nach dem gewählten Modus."""
     pr = ass.projection
+    if pr.mietsteigerung_modus == "individuell":
+        f = 1.0
+        for s in pr.mietschritte:
+            if s.jahr <= year:
+                f *= 1 + s.erhoehung
+        return f
     if pr.mietsteigerung_modus == "stufen":
         n = (year - 1) // max(pr.stufen_intervall_jahre, 1)
         return (1 + pr.stufen_erhoehung) ** n
     return (1 + pr.mietsteigerung_pa) ** (year - 1)
+
+
+def mittlere_mietsteigerung(ass: Assumptions, jahre: int) -> float:
+    """Gleichwertige jährliche Mietsteigerung über ``jahre`` Jahre (geometrisches Mittel des Mietpfads)."""
+    if ass.projection.mietsteigerung_modus == "jaehrlich" or jahre < 2:
+        return ass.projection.mietsteigerung_pa
+    return float(rent_factor(jahre, ass) ** (1 / (jahre - 1)) - 1)
+
+
+def _prozent(x: float) -> str:
+    return f"{x * 100:+.1f}".replace(".", ",") + " %"
+
+
+def mietpfad_text(ass: Assumptions) -> str:
+    """Kurzbeschreibung der angenommenen Mietentwicklung, z. B. „ab Jahr 4 +5,0 %, ab Jahr 10 +10,0 %“."""
+    pr = ass.projection
+    if pr.mietsteigerung_modus == "individuell":
+        if not pr.mietschritte:
+            return "keine Mieterhöhung eingetragen"
+        return ", ".join(
+            f"ab Jahr {s.jahr} {_prozent(s.erhoehung)}" for s in sorted(pr.mietschritte, key=lambda s: s.jahr)
+        )
+    if pr.mietsteigerung_modus == "stufen":
+        return f"alle {pr.stufen_intervall_jahre} Jahre {_prozent(pr.stufen_erhoehung)}"
+    return f"{_prozent(pr.mietsteigerung_pa)} pro Jahr"
 
 
 def max_mietsteigerung(ass: Assumptions, zeitraum: int = KAPPUNG_ZEITRAUM_JAHRE) -> float:

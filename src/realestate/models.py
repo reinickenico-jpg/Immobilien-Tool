@@ -268,10 +268,20 @@ class TaxProfile(BaseModel):
     tarifjahr: int = 2026
 
 
+class MietSchritt(BaseModel):
+    """Eigene Mieterhöhung: ab Prognosejahr ``jahr`` (1 = heute) steigt die Miete um ``erhoehung`` (0,05 = +5 %).
+
+    „Nach 3 Jahren 5 % mehr“ ist ``jahr=4``. Zwischen den Schritten bleibt die Miete gleich."""
+
+    jahr: int = Field(ge=2, le=100)
+    erhoehung: float = Field(gt=-1)
+
+
 class Projection(BaseModel):
     jahre: int = 30
     mietsteigerung_pa: float = 0.015
-    mietsteigerung_modus: str = "jaehrlich"  # "jaehrlich" | "stufen"
+    mietsteigerung_modus: str = "jaehrlich"  # "jaehrlich" | "stufen" | "individuell"
+    mietschritte: list[MietSchritt] = Field(default_factory=list)  # nur für "individuell"
     stufen_intervall_jahre: int = 5
     stufen_erhoehung: float = 0.05
     kostensteigerung_pa: float = 0.02

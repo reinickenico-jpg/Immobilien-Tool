@@ -25,6 +25,7 @@ import numpy as np
 from .config import load_defaults
 from .finance import FinanceResult, aenderungen_je_jahr, amortization_schedule, yearly_summary
 from .models import Assumptions, Property
+from .projection import mittlere_mietsteigerung
 
 GROESSEN = ("mietausfall", "mietsteigerung", "kostensteigerung", "wertsteigerung", "anschlusszins")
 QUANTILE = (0.05, 0.5, 0.95)
@@ -92,7 +93,8 @@ def simulieren(
     f = ass.financing
     mittel = {
         "mietausfall": ass.operating.mietausfall_quote,
-        "mietsteigerung": ass.projection.mietsteigerung_pa,
+        # Stufen und eigener Mietpfad als gleichwertige jährliche Steigerung über den Simulationszeitraum
+        "mietsteigerung": mittlere_mietsteigerung(ass, h),
         "kostensteigerung": ass.projection.kostensteigerung_pa,
         "wertsteigerung": ass.projection.wertsteigerung_pa,
         "anschlusszins": f.anschlusszins,
@@ -100,6 +102,9 @@ def simulieren(
     z = ziehungen(rng, n, h, mittel, c)
     b = fin.betrieb
     hinweise: list[str] = ["Cashflow vor Steuern; Steuerwirkung nicht simuliert."]
+    if ass.projection.mietsteigerung_modus != "jaehrlich":
+        mittel_pct = f"{mittel['mietsteigerung'] * 100:.2f}".replace(".", ",")
+        hinweise.append(f"Mietsteigerung in Stufen bzw. eigener Pfad: gemittelt auf {mittel_pct} % pro Jahr simuliert.")
     if b.F is None:
         hinweise.append("Private Rücklage nicht berechenbar – mit 0 € angesetzt.")
     kosten0 = (b.H + b.M + b.U + b.S + (b.F or 0.0)) * 12
