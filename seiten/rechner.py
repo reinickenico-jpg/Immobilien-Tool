@@ -233,12 +233,19 @@ def formeln(e: cockpit.RechnerEingaben, r: cockpit.Ergebnis) -> None:
 
 
 SZENARIEN_KEY = cockpit.EIGENE_SZENARIEN_KEY  # Standard: config/defaults.json → cockpit.szenarien
-# Anzeige im Editor: Anteile und Zins-Deltas in Prozent(punkten), Faktoren und €/m² unverändert
-_SKALA = {"faktor": 1.0, "quote": 100.0, "delta": 100.0, "euro_qm": 1.0}
-_EINHEIT = {"faktor": "", "quote": " %", "delta": " ± %-Punkte", "euro_qm": ""}
+# Anzeige im Editor: Anteile und Zinssätze in Prozent, Faktoren und €/m² unverändert
+_SKALA = {"faktor": 1.0, "quote": 100.0, "euro_qm": 1.0}
+_EINHEIT = {"faktor": "", "quote": " %", "euro_qm": ""}
 
 
-def szenario_editor() -> dict[str, dict]:
+def _zelle(ass, spec: dict, feld: str, art: str) -> float | None:  # noqa: ANN001
+    """Editor-Wert: Zinssätze immer als tatsächlicher Satz des Szenarios, sonst der eigene Wert oder leer."""
+    if feld in cockpit.ZINS_DELTAS:
+        return cockpit.szenario_zinsen(ass, spec)[feld] * 100
+    return spec[feld] * _SKALA[art] if feld in spec else None
+
+
+def szenario_editor(ass) -> dict[str, dict]:  # noqa: ANN001
     """Szenarien bearbeiten (Zeilen = Stellschrauben, Spalten = Szenarien). Leer = aktuelle Annahme."""
     eigene = db.kv_get(SZENARIEN_KEY, {}) or {}
     specs = cockpit.szenario_specs(eigene)
@@ -246,17 +253,15 @@ def szenario_editor() -> dict[str, dict]:
     felder = cockpit.SZENARIO_FELDER
     df = pd.DataFrame(
         [
-            {
-                "Stellschraube": label + _EINHEIT[art],
-                **{n: (specs[n][f] * _SKALA[art] if f in specs[n] else None) for n in namen},
-            }
+            {"Stellschraube": label + _EINHEIT[art], **{n: _zelle(ass, specs[n], f, art) for n in namen}}
             for f, (label, art) in felder.items()
         ]
     )
     with st.expander("Szenarien anpassen", expanded=False, icon=":material/tune:"):
         st.caption(
             "Leere Zelle = es gilt deine aktuelle Annahme (Basis). Faktor 1,05 = 5 % mehr Miete; Mietausfall, Miet- "
-            "und Wertsteigerung in %; Zinsänderung in Prozentpunkten (0,5 = +0,5 %-Punkte). Gespeichert wird lokal."
+            "und Wertsteigerung in %. **Zins und Anschlusszins** stehen als tatsächlicher Satz je Szenario da und "
+            "lassen sich direkt ändern (z. B. 4,5). Unverändert folgen sie deinen Eingaben oben. Gespeichert wird lokal."
         )
         neu = st.data_editor(
             df,
@@ -266,11 +271,23 @@ def szenario_editor() -> dict[str, dict]:
             key="szenario_editor",
             column_config={n: st.column_config.NumberColumn(n, format="%.2f") for n in namen},
         )
-        werte: dict[str, dict] = {n: {} for n in namen}
+        # Zins-Änderungen in Prozentpunkten aus älteren Speicherständen bleiben erhalten
+        werte: dict[str, dict] = {
+            n: {d: w for d, w in (eigene.get(n) or {}).items() if d in cockpit.ZINS_DELTAS.values()} for n in namen
+        }
         for (f, (_, art)), (_, zeile) in zip(felder.items(), neu.iterrows(), strict=True):
             for n in namen:
-                v = zeile[n]
-                werte[n][f] = None if pd.isna(v) else float(v) / _SKALA[art]
+                v = None if pd.isna(zeile[n]) else float(zeile[n]) / _SKALA[art]
+                werte[n][f] = cockpit.zins_eingabe(ass, specs[n], f, v) if f in cockpit.ZINS_DELTAS else v
+        st.markdown("**Mietentwicklung je Szenario** (optional)")
+        st.caption(
+            "Eigene Mieterhöhungen je Jahr: Zeile = ab welchem Jahr, Zelle = Erhöhung in % für dieses Szenario "
+            "(Jahr 1 = heutige Miete, „nach 3 Jahren +5 %“ = ab Jahr 4). Dazwischen bleibt die Miete gleich. Hat ein "
+            "Szenario hier Werte, ersetzen sie seine Zeile „Mietsteigerung p. a.“."
+        )
+        pfade = mietpfad_tabelle(specs, namen)
+        for n in namen:
+            werte[n][cockpit.MIETPFAD] = pfade.get(n) or None
         c1, c2 = st.columns(2)
         if c1.button("Szenarien speichern", icon=":material/save:", key="szenarien_speichern"):
             db.kv_set(SZENARIEN_KEY, werte)
@@ -283,8 +300,41 @@ def szenario_editor() -> dict[str, dict]:
     return specs
 
 
+def mietpfad_tabelle(specs: dict[str, dict], namen: list[str]) -> dict[str, list[list[float]]]:
+    """Editor „Ab Jahr“ × Szenario (Erhöhung %) → je Szenario [[Jahr, Erhöhung], …]; leere Zellen fallen weg."""
+    jahre = sorted({int(j) for n in namen for j, _ in specs[n].get(cockpit.MIETPFAD, [])})
+    df = pd.DataFrame(
+        [
+            {
+                "Ab Jahr": j,
+                **{
+                    n: next((e * 100 for jj, e in specs[n].get(cockpit.MIETPFAD, []) if int(jj) == j), None)
+                    for n in namen
+                },
+            }
+            for j in jahre
+        ],
+        columns=["Ab Jahr", *namen],
+    ).astype({"Ab Jahr": "Int64", **{n: "float" for n in namen}})
+    neu = st.data_editor(
+        df,
+        num_rows="dynamic",
+        hide_index=True,
+        width="stretch",
+        key="szenario_mietpfad",
+        column_config={
+            "Ab Jahr": st.column_config.NumberColumn("Ab Jahr", min_value=2, max_value=100, step=1, format="%d"),
+            **{
+                n: st.column_config.NumberColumn(f"{n} %", min_value=-50.0, max_value=100.0, format="%.1f")
+                for n in namen
+            },
+        },
+    )
+    return cockpit.mietpfade_aus_zeilen(neu.to_dict("records"), namen)
+
+
 def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
-    specs = szenario_editor()
+    specs = szenario_editor(ass)
     erg = cockpit.szenarien(prop, ass, specs)
     st.dataframe(
         pd.DataFrame(
@@ -292,6 +342,7 @@ def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
                 {
                     "Szenario": x.name,
                     "Miete": f"{(specs[x.name].get('miete_faktor', 1) - 1) * 100:+.0f} %",
+                    "Mietentwicklung": x.mietpfad,
                     "Leerstand": pct(x.annahmen["Leerstand"], 1),
                     "Zins": pct(x.annahmen["Zins"], 2),
                     "Reparatur einmalig": _e(x.annahmen["Renovierung/Reparatur"]),
@@ -373,7 +424,17 @@ def stress_tab(prop: Property, ass) -> None:  # noqa: ANN001
         )
         / 100,
         "reparatur_je_qm": c[2].slider("Reparatur einmalig €/m²", 0, 500, 0, 10, key=R + "s_rep"),
-        "anschlusszins_delta": c[3].slider("Anschlusszins + Prozentpunkte", -2.0, 6.0, 0.0, 0.25, key=R + "s_az") / 100,
+        "anschlusszins": c[3].slider(
+            "Anschlusszins %",
+            0.0,
+            15.0,
+            ass.financing.anschlusszins * 100,
+            0.25,
+            # Schlüssel mit dem Ausgangswert: ändert sich der Anschlusszins oben, startet der Regler dort neu
+            key=f"{R}s_az_{ass.financing.anschlusszins}",
+            help="Tatsächlicher Anschlusszins nach der Zinsbindung. Startwert = Anschlusszins aus den Eingaben oben.",
+        )
+        / 100,
     }
     p, a, hinweise = cockpit.szenario_anwenden(prop, ass, spec)
     basis, stress = cockpit.rechnen(prop, ass), cockpit.rechnen(p, a, "Stress")
@@ -390,6 +451,8 @@ def stress_tab(prop: Property, ass) -> None:  # noqa: ANN001
         _e(stress.cf_nach_zinsbindung_monat),
         _delta(stress.cf_nach_zinsbindung_monat, basis.cf_nach_zinsbindung_monat),
     )
+    if abs(a.financing.anschlusszins - ass.financing.anschlusszins) > 1e-9:
+        c[2].caption(f"Anschlusszins {pct(a.financing.anschlusszins, 2)} statt {pct(ass.financing.anschlusszins, 2)}")
     for h in hinweise:
         st.caption(h)
 

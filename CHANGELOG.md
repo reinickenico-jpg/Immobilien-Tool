@@ -6,6 +6,20 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Mieterhöhungen selbst festlegen:** Unter *Annahmen → Prognose* gibt es neben „jährlich“ und „in Stufen“ den
+  Modus **selbst festlegen** – eine Tabelle „Ab Jahr / Plus %“, z. B. ab Jahr 4 +5 %, ab Jahr 10 +10 %. Je Szenario
+  geht das unter *Investmentrechner → Szenarien anpassen → Mietentwicklung je Szenario*; die Szenario-Tabelle und
+  der Bericht zeigen die Mietentwicklung je Szenario. Der Kappungs-Hinweis prüft auch den eigenen Pfad.
+
+### Geändert
+- **Zinsen direkt je Szenario:** Im Szenario-Editor stehen Zins und Anschlusszins als tatsächlicher Satz für jedes
+  der drei Szenarien und sind dort direkt änderbar (statt „± Prozentpunkte“). Auch der Stresstest-Regler zeigt den
+  Anschlusszins selbst (Startwert = Eingabe oben) statt eines Aufschlags. Ältere gespeicherte Szenarien mit
+  Änderungen in Prozentpunkten rechnen unverändert weiter.
+- **Monte-Carlo mit Stufen bzw. eigenem Pfad:** Die Simulation nimmt als Mittelwert die gleichwertige jährliche
+  Steigerung des gewählten Mietpfads statt des Satzes aus dem Modus „jährlich“. Modell-Version 1.19.0.
+
 ### Behoben
 - **Hochgeladene Unterlagen fehlten in Datenqualität und *Nächster Schritt*:** Rücklagenstand und Grundbuch aus
   WEG-Unterlagen bzw. Grundbuchauszug flossen nur in *Stärken & Risiken*. Jetzt gelten sie dort als belegt; die

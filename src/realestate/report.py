@@ -438,6 +438,7 @@ def szenarien_abschnitt(a: FullAnalysis, specs: dict[str, dict] | None = None) -
                 pct(m.irr) if m and m.irr is not None else "–",
             )
         )
+    L += ["", "Mietentwicklung: " + "; ".join(f"{x.name} {x.mietpfad}" for x in erg) + "."]
     return L + ["", "*Modellrechnung mit Annahmen (Investmentrechner → Szenarien) – keine Renditezusage.*", ""]
 
 
