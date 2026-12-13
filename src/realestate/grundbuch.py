@@ -34,6 +34,10 @@ VERMERKE: list[tuple[str, str]] = [
 ]
 _GRUNDBUCH = re.compile(r"grundbuch\s+von|abteilung\s+(?:i{1,3}|[123])\b|bestandsverzeichnis", re.I)
 _ERBBAUGRUNDBUCH = re.compile(r"(?:wohnungs|teil)?erbbau(?:grundbuch|recht)", re.I)
+# Kopf eines Wohnungs-/Teileigentumsgrundbuchs: Sondereigentum am Grundstück, kein Erbbaurecht (das hieße
+# „Wohnungserbbaugrundbuch“). Nur der Kopf zählt – im Text kann „Wohnungsgrundbuch“ auch als Verweis stehen.
+_WOHNUNGSGRUNDBUCH = re.compile(r"\b(?:wohnungs|teileigentums)grundbuch\b", re.I)
+KOPF_ZEICHEN = 5000
 _GRUNDSCHULD = re.compile(
     r"(\d{1,3}(?:\.\d{3})+(?:,\d{2})?)\s*(?:€|EUR|Euro|DM)[^\n]{0,80}?(?:grundschuld|hypothek)"
     r"|(?:grundschuld|hypothek)[^\n\d]{0,80}?(\d{1,3}(?:\.\d{3})+(?:,\d{2})?)\s*(?:€|EUR|Euro|DM)",
@@ -67,8 +71,11 @@ def auslesen(text: str) -> dict:
     if not ist_grundbuch(text):
         return out
     out["gb_gelesen"] = True
-    if _ERBBAUGRUNDBUCH.search(text[:5000]):  # Kopf: „Erbbaugrundbuch“ / „Wohnungserbbaugrundbuch“
+    kopf = text[:KOPF_ZEICHEN]
+    if _ERBBAUGRUNDBUCH.search(kopf):  # Kopf: „Erbbaugrundbuch“ / „Wohnungserbbaugrundbuch“
         out["gb_erbbaurecht"] = True
+    elif _WOHNUNGSGRUNDBUCH.search(kopf):
+        out["gb_volleigentum"] = True
     abt2 = _abschnitt(text, "(?:ii|2)")
     lasten = []
     for name, muster, _schwere in ABT2:
@@ -82,6 +89,7 @@ def auslesen(text: str) -> dict:
         out["gb_abt2"] = lasten
     if any(x.startswith("Erbbaurecht") and "(gelöscht?)" not in x for x in lasten):
         out["gb_erbbaurecht"] = True
+        out.pop("gb_volleigentum", None)  # Erbbaurecht in Abt. II geht vor dem Kopf
     vermerke = [n for n, m in VERMERKE if re.search(m, text, re.I)]
     if vermerke:
         out["gb_vermerke"] = vermerke

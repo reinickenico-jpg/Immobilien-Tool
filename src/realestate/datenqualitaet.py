@@ -100,7 +100,46 @@ def _mieten(prop: Property, fin: FinanceResult) -> tuple[str, str]:
     return BELEGT, f"{len(vermietet)}/{len(wohnungen)} vermietet, Einzelmieten erfasst"
 
 
-def bewerten(prop: Property, fin: FinanceResult) -> Qualitaet:
+def _de_zahl(x: float) -> str:
+    return f"{x:,.0f} €".replace(",", ".")
+
+
+def _ruecklage(prop: Property, kz: dict) -> tuple[str, str]:
+    """Stand der Erhaltungsrücklage: eigener Wert (anteilig) oder der WEG-Gesamtstand aus Protokoll/Wirtschaftsplan."""
+    if prop.weg_ruecklage_bestand is not None:
+        return _wert(prop, True, "weg_ruecklage_bestand"), "erfasst"
+    stand = kz.get("weg_ruecklage_stand")
+    if stand:
+        datum = kz.get("weg_ruecklage_datum") or ""
+        wann = f", Stand {datum[8:10]}.{datum[5:7]}.{datum[:4]}" if len(datum) == 10 else ""
+        return BELEGT, f"aus Unterlagen: WEG gesamt {_de_zahl(stand)}{wann}"
+    return FEHLT, "fehlt"
+
+
+def _zufuehrung(fin: FinanceResult, kz: dict) -> tuple[str, str]:
+    """Zuführung: in der Rechnung nur belegt, wenn je Wohnung erfasst. Ein Wirtschaftsplan nennt sie meist für die
+    ganze WEG – das Tool rechnet sie nicht selbst herunter (MEA-Anteil oft unbekannt), zeigt sie aber an."""
+    if fin.betrieb.W_bekannt:
+        return BELEGT, "bekannt"
+    jahr = kz.get("weg_zufuehrung_jahr")
+    if jahr:
+        return ANGENOMMEN, (
+            f"Wirtschaftsplan: {_de_zahl(jahr)}/Jahr für die ganze WEG – Anteil je Wohnung unter Hausgeld eintragen"
+        )
+    return ANGENOMMEN, "illustrativ 50 %"
+
+
+def _grundbuch(prop: Property, kz: dict) -> tuple[str, str]:
+    if prop.erbbaurecht is not None:
+        return BELEGT, "Erbbaurecht" if prop.erbbaurecht else "Volleigentum"
+    if kz.get("gb_gelesen"):
+        return ANGENOMMEN, "Grundbuch gelesen, Art des Eigentums nicht erkannt – Kopf des Auszugs prüfen"
+    return FEHLT, "nicht geprüft"
+
+
+def bewerten(prop: Property, fin: FinanceResult, kennzahlen: dict | None = None) -> Qualitaet:
+    """``kennzahlen``: aus hochgeladenen Unterlagen gelesene Werte (``dokkennzahlen``) – sie zählen wie erfasste."""
+    kz = kennzahlen or {}
     pruefungen: list[tuple[str, str, bool, Callable[[], tuple[str, str]]]] = [
         (
             "kaufpreis",
@@ -158,19 +197,13 @@ def bewerten(prop: Property, fin: FinanceResult) -> Qualitaet:
             "weg_zufuehrung",
             "Zuführung Erhaltungsrücklage",
             False,
-            lambda: (
-                BELEGT if fin.betrieb.W_bekannt else ANGENOMMEN,
-                "bekannt" if fin.betrieb.W_bekannt else "illustrativ 50 %",
-            ),
+            lambda: _zufuehrung(fin, kz),
         ),
         (
             "ruecklage_bestand",
             "Stand Erhaltungsrücklage",
             False,
-            lambda: (
-                _wert(prop, prop.weg_ruecklage_bestand is not None, "weg_ruecklage_bestand"),
-                "erfasst" if prop.weg_ruecklage_bestand is not None else "fehlt",
-            ),
+            lambda: _ruecklage(prop, kz),
         ),
         (
             "baujahr",
@@ -197,10 +230,7 @@ def bewerten(prop: Property, fin: FinanceResult) -> Qualitaet:
             "grundbuch",
             "Grundbuch/Erbbaurecht geprüft",
             False,
-            lambda: (
-                BELEGT if prop.erbbaurecht is not None else FEHLT,
-                {True: "Erbbaurecht", False: "Volleigentum", None: "nicht geprüft"}[prop.erbbaurecht],
-            ),
+            lambda: _grundbuch(prop, kz),
         ),
     ]
     felder = []

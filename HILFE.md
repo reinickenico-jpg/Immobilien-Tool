@@ -1351,6 +1351,13 @@ Baujahr, Energieausweis, Adresse und Grundbuch. Kritische Felder zählen doppelt
 kein Widerspruch mehr offen ist, steht dort **„Entscheidungsreif“**. Fehlende Werte werden nie als 0 gerechnet –
 ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
 
+**Werte aus hochgeladenen Unterlagen zählen mit:** Ein Rücklagenstand aus WEG-Protokoll oder Wirtschaftsplan gilt
+als belegt („aus Unterlagen: WEG gesamt …“), auch wenn im Formular nichts steht. Ein Grundbuchauszug setzt
+*Grundbuch* auf belegt (Erbbaurecht oder Volleigentum). Die **Zuführung** aus dem Wirtschaftsplan gilt für die
+ganze WEG – das Tool zeigt sie an, deinen Anteil trägst du unter *Hausgeld* ein. Werte aus dem Exposé (z. B.
+Wohnfläche, Bundesland) bleiben „angenommen“, bis du sie bestätigst; das ist Absicht, kein Lesefehler.
+Gescannte PDFs haben keinen Text – die liest nur Claude über *KI über claude.ai*.
+
 ## Dateien, Links und Risiken
 
 - **Link & Dateien** (unter *Objekt erfassen*): beliebig viele Dateien (PDF, Word .docx, Excel .xlsx, TXT, HTML,
@@ -1450,7 +1457,10 @@ können abweichen. Zu sehen unter *Analyse → Übersicht* (Kasten **Objekt**) u
 
 **Grundbuchauszug:** Aus einem Auszug mit Text liest das Tool, aus Scans Claude über *KI über claude.ai*:
 - **Erbbaurecht** („Erbbaugrundbuch“, „Wohnungserbbaugrundbuch“ oder Erbbaurecht in Abt. II) – füllt das Feld
-  *Erbbaurecht* nur, wenn es leer ist. Findet sich nichts, bleibt es leer (nie automatisch „nein“).
+  *Erbbaurecht* nur, wenn es leer ist.
+- **Volleigentum:** Steht im Kopf des Auszugs „Wohnungsgrundbuch“ oder „Teileigentumsgrundbuch“ und kein
+  Erbbaurecht, trägt das Tool *Erbbaurecht: nein* ein. Findet sich keines von beiden, bleibt das Feld leer (nie
+  automatisch „nein“) und die Datenqualität meldet „Kopf des Auszugs prüfen“.
 - **Abteilung II** (Lasten): Nießbrauch und Wohnungsrecht (kritisch), Vorkaufsrecht, Wege- und Leitungsrecht,
   Dienstbarkeiten, Reallasten, Vormerkungen – jeweils mit der Textzeile. Steht „gelöscht“ in der Zeile, ist der
   Eintrag als „evtl. gelöscht“ markiert.

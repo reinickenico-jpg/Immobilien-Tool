@@ -14,6 +14,7 @@ from realestate.models import Property
 from seiten.basis import (
     SEITEN_OBJ,
     db,
+    dok_kennzahlen,
     dokumente_abschnitt,
     loesch_meldung_zeigen,
     loeschen_knopf,
@@ -257,7 +258,7 @@ SYMBOL_ART = {
 
 def naechste_schritte_box(prop: Property) -> None:
     """Welche offene Angabe die Rechnung am stärksten verändert – zuerst klären, was die Entscheidung ändert."""
-    schritte = naechster_schritt.naechste_schritte(prop, ss.ass)
+    schritte = naechster_schritt.naechste_schritte(prop, ss.ass, dok_kennzahlen(ss.pid))
     wichtig = [s for s in schritte if s.art != naechster_schritt.GERING]
     if not wichtig:
         st.success("Alle rechenrelevanten Angaben sind belegt.", icon=":material/task_alt:")

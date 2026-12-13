@@ -220,3 +220,39 @@ def test_ki_tab_paket_und_antwort_fliessen_in_risiken(tmp_path, monkeypatch):
     funde = db.kv_get(f"dokfunde:{pid}")
     assert {f["schwere"] for f in funde if f["datei"] == "claude.ai"} == {0, 3}
     assert any("2 Funde übernommen (1 positiv, 1 zu prüfen" in s.value for s in at.success)
+
+
+GB_TEXT = (
+    "Amtsgericht Musterstadt\nGrundbuch von Musterstadt Blatt 4711\nWohnungsgrundbuch\nBestandsverzeichnis\n"
+    "Abteilung I\nEigentümer: Erika Beispiel\nAbteilung II\nkeine Eintragungen\nAbteilung III\nkeine\n"
+)
+
+
+def _grundbuch_skript() -> None:
+    import streamlit as st
+    from seiten.basis import dok_kennzahlen, dokument_ablegen, init_state, save_current, set_current, ss
+    from tests.test_unterlagen_auswerten import GB_TEXT
+
+    from realestate.models import Property, Unit
+
+    init_state()
+    if not ss.get("pid"):
+        set_current(Property(name="Testobjekt", units=[Unit(bezeichnung="WE 1", wohnflaeche=80)]), None)
+        pid = save_current()
+        aw = dokument_ablegen(pid, "Grundbuch.txt", GB_TEXT.encode("utf-8"))
+        ss["meldungen"] = aw.hinweise
+    st.write(f"erbbaurecht={ss.prop.erbbaurecht}")
+    st.write(f"gelesen={dok_kennzahlen(ss.pid).get('gb_gelesen')}")
+
+
+def test_grundbuch_hochladen_traegt_eigentumsart_ins_objekt(tmp_path, monkeypatch):
+    """Regression: Ein hochgeladener Grundbuchauszug wurde nur für Stärken & Risiken gelesen; am Objekt blieb
+    „Grundbuch/Erbbaurecht geprüft: nicht geprüft“ stehen. Nur der Weg über claude.ai übernahm das Erbbaurecht."""
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setenv("IMMO_DATEN", str(tmp_path / "daten"))
+    at = AppTest.from_function(_grundbuch_skript, default_timeout=60).run()
+    assert not at.exception, [e.message for e in at.exception]
+    texte = [m.value for m in at.markdown]
+    assert "erbbaurecht=False" in texte and "gelesen=True" in texte
+    assert any("Volleigentum" in m for m in at.session_state["meldungen"])
