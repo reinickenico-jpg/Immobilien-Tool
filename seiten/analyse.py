@@ -4,6 +4,7 @@ Aus app.py ausgelagert; Logik und Rechnungen liegen in src/realestate (ohne Stre
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -2057,9 +2058,17 @@ def sanierung_tab(prop: Property, A) -> None:  # noqa: ANN001
     )
 
 
+def marktwert_stand(pid: int | None, e: marktwert.MarktwertEingaben) -> str:
+    """Kennung für Widget-Schlüssel der Marktwert-Grundlagen: Objekt plus gespeicherter Stand."""
+    return f"{pid}_{hashlib.sha1(e.model_dump_json().encode('utf-8')).hexdigest()[:10]}"
+
+
 def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
     """Marktwert (Roadmap #9): Vergleichs-, Ertrags-, Sachwert und DCF getrennt; Band ≠ Investitionspreis."""
     e = marktwert_laden(ss.pid)
+    # Schlüssel je Objekt und gespeichertem Stand: Felder zeigen nach Objektwechsel oder „Auswahl übernehmen“ die
+    # gespeicherten Werte, statt den alten Feldinhalt zu behalten und beim Speichern zurückzuschreiben
+    stand = marktwert_stand(ss.pid, e)
     mea_q = objekt_kontext(ss.pid).get("mea_quote")
     with st.expander(
         "Grundlagen erfassen (Vergleichspreise, BORIS, Grundstücksmarktbericht, Mietspiegel)", expanded=not e.vergleiche
@@ -2078,7 +2087,7 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
             df,
             num_rows="dynamic",
             width="stretch",
-            key="mw_vergleiche",
+            key=f"mw_vergleiche_{stand}",
             column_config={
                 "preis_qm": st.column_config.NumberColumn("€/m²", min_value=0.0, step=50.0),
                 "art": st.column_config.SelectboxColumn(
@@ -2119,21 +2128,24 @@ def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
             step=0.1,
         )
         swf = c[1].number_input("Sachwertfaktor (leer = 1,0)", 0.0, 3.0, value=e.sachwertfaktor, step=0.05) or None
-        gmb_q = c[2].text_input("Quelle (Bericht, Seite)", value=e.gmb_quelle or "", key="mw_gmb_q")
-        gmb_d = c[3].date_input("Stand des Berichts", value=e.gmb_stand, format="DD.MM.YYYY", key="mw_gmb_d")
+        gmb_q = c[2].text_input("Quelle (Bericht, Seite)", value=e.gmb_quelle or "", key=f"mw_gmb_q_{stand}")
+        gmb_d = c[3].date_input("Stand des Berichts", value=e.gmb_stand, format="DD.MM.YYYY", key=f"mw_gmb_d_{stand}")
         nhk = st.number_input("Herstellungskosten €/m² (für Sachwert)", 0.0, value=e.herstellungskosten_qm) or None
         st.markdown("**Mietspiegel** (ortsübliche Vergleichsmiete, § 558 BGB)")
         c = st.columns(4)
-        msp = c[0].number_input("Vergleichsmiete €/m²", 0.0, value=e.mietspiegel_qm, step=0.1, key="mw_msp") or None
-        msp_q = c[1].text_input("Quelle (Mietspiegel, Feld)", value=e.mietspiegel_quelle or "", key="mw_msp_q")
-        msp_d = c[2].date_input("Stand", value=e.mietspiegel_stand, format="DD.MM.YYYY", key="mw_msp_d")
+        msp = (
+            c[0].number_input("Vergleichsmiete €/m²", 0.0, value=e.mietspiegel_qm, step=0.1, key=f"mw_msp_{stand}")
+            or None
+        )
+        msp_q = c[1].text_input("Quelle (Mietspiegel, Feld)", value=e.mietspiegel_quelle or "", key=f"mw_msp_q_{stand}")
+        msp_d = c[2].date_input("Stand", value=e.mietspiegel_stand, format="DD.MM.YYYY", key=f"mw_msp_d_{stand}")
         kapp = c[3].selectbox(
             "Kappungsgrenze",
             [None, 0.20, 0.15],
             index=[None, 0.20, 0.15].index(e.kappungsgrenze) if e.kappungsgrenze in (0.20, 0.15) else 0,
             format_func=lambda x: "nicht festgelegt" if x is None else f"{int(x * 100)} %",
             help="15 % in Gebieten mit Kappungsgrenzenverordnung, sonst 20 %",
-            key="mw_kapp",
+            key=f"mw_kapp_{stand}",
         )
         vergleiche = []
         for r in neu.to_dict("records"):

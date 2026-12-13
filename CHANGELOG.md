@@ -6,6 +6,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Marktwert-Grundlagen nach Objektwechsel:** Quelle und Stand des Grundstücksmarktberichts sowie die
+  Mietspiegel-Felder zeigten nach dem Wechsel zu einem anderen Objekt noch die Einträge des vorigen und schrieben sie
+  beim Speichern dorthin zurück.
+
 ### Neu
 - **Mieterhöhungen selbst festlegen:** Unter *Annahmen → Prognose* gibt es neben „jährlich“ und „in Stufen“ den
   Modus **selbst festlegen** – eine Tabelle „Ab Jahr / Plus %“, z. B. ab Jahr 4 +5 %, ab Jahr 10 +10 %. Je Szenario
