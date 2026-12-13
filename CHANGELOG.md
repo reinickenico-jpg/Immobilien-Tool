@@ -12,6 +12,11 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   Manuell per PR-Label oder Workflow startbar. Fehlende Zugangsdaten, Modellfehler und unvollständige
   Ergebnisse bleiben sichtbar; kein automatischer Fix oder Merge. Einrichtung und Übersicht in `docs/AGENTEN.md`.
 
+### Geändert
+- **Hilfe:** neue Fragen „Kann das Tool Preise aus Homeday, ImmoScout24 & Co. abrufen?“ (nein – Werte von
+  Hand als *Angebot* bzw. Marktmiete eintragen) und „Brauche ich für BORIS eine Anmeldung?“ (nein, außer in
+  einzelnen Ländern).
+
 ## [0.23.0] – 2026-12-13
 
 ### Neu
