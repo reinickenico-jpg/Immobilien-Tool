@@ -256,7 +256,8 @@ def szenario_editor() -> dict[str, dict]:
     with st.expander("Szenarien anpassen", expanded=False, icon=":material/tune:"):
         st.caption(
             "Leere Zelle = es gilt deine aktuelle Annahme (Basis). Faktor 1,05 = 5 % mehr Miete; Mietausfall, Miet- "
-            "und Wertsteigerung in %; Zinsänderung in Prozentpunkten (0,5 = +0,5 %-Punkte). Gespeichert wird lokal."
+            "und Wertsteigerung in %; Zinsänderung und Anschlusszins-Änderung in Prozentpunkten **auf** deinen Zins "
+            "(0,5 = +0,5 %-Punkte, 0 = unverändert). Gespeichert wird lokal."
         )
         neu = st.data_editor(
             df,
@@ -416,7 +417,17 @@ def stress_tab(prop: Property, ass) -> None:  # noqa: ANN001
         )
         / 100,
         "reparatur_je_qm": c[2].slider("Reparatur einmalig €/m²", 0, 500, 0, 10, key=R + "s_rep"),
-        "anschlusszins_delta": c[3].slider("Anschlusszins + Prozentpunkte", -2.0, 6.0, 0.0, 0.25, key=R + "s_az") / 100,
+        "anschlusszins_delta": c[3].slider(
+            "Anschlusszins + Prozentpunkte",
+            -2.0,
+            6.0,
+            0.0,
+            0.25,
+            key=R + "s_az",
+            help="Aufschlag auf den Anschlusszins aus den Eingaben oben. 0 = unverändert – den Zins selbst nicht "
+            "noch einmal eintragen (4,5 hieße +4,5 Prozentpunkte).",
+        )
+        / 100,
     }
     p, a, hinweise = cockpit.szenario_anwenden(prop, ass, spec)
     basis, stress = cockpit.rechnen(prop, ass), cockpit.rechnen(p, a, "Stress")
@@ -433,6 +444,7 @@ def stress_tab(prop: Property, ass) -> None:  # noqa: ANN001
         _e(stress.cf_nach_zinsbindung_monat),
         _delta(stress.cf_nach_zinsbindung_monat, basis.cf_nach_zinsbindung_monat),
     )
+    c[2].caption(f"gerechnet mit Anschlusszins {pct(a.financing.anschlusszins, 2)}")
     for h in hinweise:
         st.caption(h)
 

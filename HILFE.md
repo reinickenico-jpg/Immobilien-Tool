@@ -423,6 +423,10 @@ nichts.
   mit Annahmen: Ein gutes Szenario ist keine Renditezusage. Der Bericht (*Analyse → Export*) enthält die Szenarien
   mit deinen eigenen Werten, dazu Equity und IRR nach 10 Jahren.
 - **Stresstest:** eigene Regler für Mietänderung, Leerstand, einmalige Reparatur und Anschlusszins.
+  **Anschlusszins + Prozentpunkte** ist ein *Aufschlag* auf den Anschlusszins aus den Eingaben oben: 0 heißt
+  „unverändert“. Hast du oben 4,5 % eingetragen, lässt du den Regler auf 0 – stellst du 4,5 ein, rechnet das Tool
+  mit 9 %. Unter dem Cashflow steht, mit welchem Anschlusszins gerechnet wurde. Dasselbe gilt für die Zeilen
+  „Zinsänderung“ und „Anschlusszins-Änderung“ unter *Szenarien anpassen*.
 - **Maximaler Kaufpreis:** verfügbares Eigenkapital und Sollzins eingeben, dann die Kriterien wählen: Mindest-Cashflow
   (€ je Monat vor Steuern), Mindest-Nettomietrendite (%) und „Eigenkapital deckt die Nebenkosten“. Jedes Kriterium
   ergibt einen höchsten Preis; der Maximalpreis ist der kleinste davon. Die Tabelle zeigt, welches Kriterium den Preis

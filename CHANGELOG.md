@@ -13,6 +13,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   der Bericht zeigen die Mietentwicklung je Szenario. Der Kappungs-Hinweis prüft auch den eigenen Pfad.
 
 ### Geändert
+- **Stresstest-Anschlusszins klarer:** Der Regler „Anschlusszins + Prozentpunkte“ erklärt, dass er ein Aufschlag ist
+  (0 = unverändert), und unter dem Ergebnis steht der tatsächlich gerechnete Anschlusszins.
 - **Monte-Carlo mit Stufen bzw. eigenem Pfad:** Die Simulation nimmt als Mittelwert die gleichwertige jährliche
   Steigerung des gewählten Mietpfads statt des Satzes aus dem Modus „jährlich“. Modell-Version 1.19.0.
 
