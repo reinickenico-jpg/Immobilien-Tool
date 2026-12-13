@@ -73,7 +73,7 @@ Untergrenze `fail_under` in `pyproject.toml` fällt. Die Liste zeigt je Datei di
 | Kalkulation | Erwerbskosten je Bundesland, Notar und Grundbuch getrennt, Provision inkl. Mindestbetrag, Bankgebühren und Bereitstellungszinsen (aus Eigenmitteln, Gesamtkapitalbedarf), Zinsen bis Zinsbindungsende und Volltilgung, Vollfinanzierung inkl. tatsächlicher Nebenkosten (kein 110-%-Deckel), Rate, Restschuld, Volltilgung, 2. Darlehen, Sondertilgung, Anschlusszins |
 | Cashflow | Mietausfall 3 %, Hausgeld (n.u. inkl. WEG-Rücklage, keine Doppelzählung), Mietverwaltung 35 €/WE, Leerstandskosten, private Rücklage 1 % KP |
 | Sanierung | Bauteilregister mit Eigentum, Erneuerung, Zustand und Kostenquelle; Zeitplan 30 Jahre mit Kostensteigerung; Finanzierung aus WEG- bzw. privater Rücklage, Sonderumlagen und Eigenmittel ohne Doppelbelastung; **Maßnahmenplan** je Maßnahme mit Kosten, Jahr, Priorität, Mehrmiete, Einsparung und Steuerart, Kostenpuffer 15 %, Wirkung auf Cashflow, AfA, Wert und IRR (15-%-Grenze und § 559 BGB geprüft) |
-| Marktwert | Vergleichs-, Ertrags-, Sachwert und DCF getrennt (vereinfacht nach ImmoWertV), Transaktionen vor Angeboten, BORIS-Bodenrichtwert mit Stichtag, Grundstücksanteil aus Fläche × MEA, Liegenschaftszins/Sachwertfaktor und Mietspiegel mit Quelle und Stand (Hinweis bei veralteten Belegen), Marktwertband getrennt vom Investitionspreis; fehlende Daten = unbekannt |
+| Marktwert | Vergleichs-, Ertrags-, Sachwert und DCF getrennt (vereinfacht nach ImmoWertV), Transaktionen vor Angeboten, BORIS-Bodenrichtwert mit Stichtag, Grundstücksanteil aus Fläche × MEA, Liegenschaftszins/Sachwertfaktor und Mietspiegel mit Quelle und Stand (Hinweis bei veralteten Belegen), Grundstücksmarktbericht als PDF einlesen (Fundstellen mit Seite, Übernahme nur auf Auswahl), Marktwertband getrennt vom Investitionspreis; fehlende Daten = unbekannt |
 | Verhandlung | Rendite-Preise 9/10 %, CF-neutral vor/nach Steuern, maximaler Eigenzuschuss, Erstangebot/Ziel/Abbruchgrenze, belegte Argumente mit Quelle, Angebotsentwurf ohne Versand |
 | Entscheidung | Kauf-Freigabe (Nein / Gesperrt / Nur mit Preisnachlass / Freigabe), harte Ausschlusskriterien (optional auch Überschwemmungsgebiet festgesetzt/HQ100), Hochwasser-Befund als Risiko, Schnellcheck und Expertenmodus, nächste Schritte, Investmentmemorandum als PDF und Excel mit denselben Zahlen |
 | Kennzahlen | Brutto-/Nettorendite, Cap Rate, Gesamt- und Eigenkapitalrendite, Faktor, NOI, DSCR, Debt Yield, CoC, IRR, Kapitalwert, Eigenkapitalmultiplikator, Amortisationsdauer, Break-even-Miete/-Preis, Zielpreise 7–12 %, Angebotsstrategie; Reiter *Kennzahlen* mit Formel je Kennzahl und Meilensteinen nach 5–30 Jahren (realisiert vs. nicht realisiert) |
@@ -159,6 +159,7 @@ src/realestate/
   verkauf.py                 Exit je Verkaufsjahr (Kosten, Vorfälligkeit, Spekulationssteuer, IRR/NPV) und ETF-Vergleich
   montecarlo.py              Monte-Carlo-Simulation kombinierter Risiken (reproduzierbar per Seed)
   marktwert.py               Vergleichs-, Ertrags-, Sachwert, DCF und Marktwertband
+  marktbericht.py            Grundstücksmarktbericht (PDF): Fundstellen mit Seite, Übernahme auf Auswahl
   verhandlung.py             Preisgrenzen, belegte Argumente, Angebotsentwurf
   entscheidung.py            Kauf-Freigabe, Ausschlusskriterien, nächste Schritte, Memorandum (PDF/Excel)
   report.py / charts.py      Export, Diagramme
@@ -228,7 +229,8 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
   Vergleich im Reiter *Steuern*, nicht in der Prognose. Inventar-AfA, Sonder-AfA § 7b und Verlustrücktrag nicht
   modelliert. Privat vs. GmbH ist eine grobe Orientierung.
 - **Marktwert:** vereinfachte Verfahren ohne Gutachterausschuss-Anbindung; Vergleichspreise, Bodenrichtwert und
-  Liegenschaftszins trägst du selbst ein; den Bodenrichtwert holt der Live-Abgleich in 13 Ländern automatisch
+  Liegenschaftszins trägst du selbst ein oder liest sie aus dem Grundstücksmarktbericht (PDF mit Text, keine Scans;
+  welcher Wert passt, wählst du selbst); den Bodenrichtwert holt der Live-Abgleich in 13 Ländern automatisch
   (nicht: Bayern kostenpflichtig, Hamburg mit abweichendem Modell, Bremen ohne freien Dienst, Saarland und
   Schleswig-Holstein nur mit Erlaubnis bzw. Vereinbarung, Baden-Württemberg ohne landesweiten Dienst).
 - **Hochwasser:** Die bundesweiten Gefahrenkarten (BfG) nennen keine Lizenz im Dienst; genutzt wird nur die

@@ -25,6 +25,7 @@ from realestate import (
     kennzahlen,
     ki,
     kreisraster,
+    marktbericht,
     marktdaten,
     marktwert,
     massnahmen,
@@ -2063,8 +2064,106 @@ def marktwert_stand(pid: int | None, e: marktwert.MarktwertEingaben) -> str:
     return f"{pid}_{hashlib.sha1(e.model_dump_json().encode('utf-8')).hexdigest()[:10]}"
 
 
+def _fund_wert(f: marktbericht.Fund) -> str:
+    if f.art == marktbericht.LIEGENSCHAFTSZINS:
+        return pct(f.wert, 2)
+    if f.art == marktbericht.SACHWERTFAKTOR:
+        return num(f.wert, 2)
+    return eur(f.wert, 2 if f.art == marktbericht.MIETE_QM else 0) + "/m²"
+
+
+def marktbericht_import(prop: Property) -> None:
+    """Grundstücksmarktbericht (PDF) hochladen, Funde mit Seite zeigen, Auswahl in die Grundlagen übernehmen."""
+    st.caption(
+        "Den Bericht bekommst du beim Gutachterausschuss deines Landes/Kreises (oft kostenlos als PDF). Das Tool "
+        "sucht Kaufpreise je m² Wohnfläche, Liegenschaftszins, Sachwertfaktor und Mieten und zeigt jede Fundstelle mit "
+        "Seite – **du wählst aus, was zum Objekt passt** (Teilmarkt, Baujahr, Gemeinde). Das PDF bleibt nicht "
+        "gespeichert, nur die gewählten Werte mit Quelle."
+    )
+    c1, c2 = st.columns([3, 2], vertical_alignment="bottom")
+    up = c1.file_uploader("Grundstücksmarktbericht (PDF, bleibt lokal)", type=["pdf"], key="mw_gmb_pdf")
+    begriff = c2.text_input(
+        "Suchbegriff für die Seite", value=prop.ort or "", key="mw_gmb_ort", help="Seiten mit diesem Wort stehen oben"
+    )
+    if up is None:
+        return
+    merk = (up.name, up.size, begriff)
+    if ss.get("mw_gmb_merk") != merk:
+        try:
+            ss["mw_gmb_auslese"] = marktbericht.auslesen(marktbericht.pdf_seiten(up.getvalue()), begriff)
+            ss["mw_gmb_fehler"] = None
+        except marktbericht.KeinText as exc:
+            ss["mw_gmb_auslese"], ss["mw_gmb_fehler"] = None, str(exc)
+        except Exception as exc:  # noqa: BLE001 – beschädigtes PDF darf die Seite nicht abbrechen
+            ss["mw_gmb_auslese"], ss["mw_gmb_fehler"] = None, f"PDF nicht lesbar: {exc}"
+        ss["mw_gmb_merk"] = merk
+    if ss.get("mw_gmb_fehler"):
+        st.warning(ss["mw_gmb_fehler"])
+        return
+    a: marktbericht.Auslese = ss["mw_gmb_auslese"]
+    if not a.funde:
+        st.info(f"Auf {a.seiten} Seiten keine passenden Werte gefunden – bitte von Hand eintragen.")
+        return
+    anzahl = {art: sum(f.art == art for f in a.funde) for art in marktbericht.ARTEN}
+    st.caption(
+        f"{a.seiten} Seiten gelesen: "
+        + " · ".join(f"{marktbericht.ARTEN[k]} {n}" for k, n in anzahl.items() if n)
+        + (f". Seiten mit „{begriff}“ stehen oben." if begriff else ".")
+    )
+    stand = st.date_input(
+        "Stand des Berichts",
+        value=a.stand,
+        format="DD.MM.YYYY",
+        key="mw_gmb_stand",
+        help=f"Vorschlag: {a.stand_herkunft}. Bitte prüfen – Datum gilt für die übernommenen Werte.",
+    )
+    nur_ort = bool(begriff) and any(f.ort_auf_seite for f in a.funde)
+    if nur_ort:
+        nur_ort = st.checkbox(f"Nur Seiten mit „{begriff}“", value=False, key="mw_gmb_nur_ort")
+    sichtbar = [f for f in a.funde if f.ort_auf_seite or not nur_ort]
+    tabelle = pd.DataFrame(
+        [
+            {
+                "Übernehmen": False,
+                "Art": f.bezeichnung,
+                "Wert": _fund_wert(f),
+                "Seite": f.seite,
+                "Zeile im Bericht": f.zeile,
+            }
+            for f in sichtbar
+        ]
+    )
+    auswahl = st.data_editor(
+        tabelle,
+        hide_index=True,
+        width="stretch",
+        disabled=["Art", "Wert", "Seite", "Zeile im Bericht"],
+        column_config={"Übernehmen": st.column_config.CheckboxColumn("Übernehmen")},
+        key=f"mw_gmb_tab_{nur_ort}_{hash(merk)}",
+    )
+    gewaehlt = [f for f, ja in zip(sichtbar, auswahl["Übernehmen"], strict=True) if ja]
+    st.caption(
+        "Kaufpreise werden als *Transaktion* zu den Vergleichspreisen ergänzt. Liegenschaftszins, Sachwertfaktor und "
+        "Miete (→ Marktmiete) gibt es je Objekt nur einmal – davon je einen Wert wählen."
+    )
+    if not ss.pid:
+        st.caption("Objekt speichern, um Werte zu übernehmen.")
+        return
+    if st.button("Auswahl übernehmen", key="mw_gmb_ok", icon=":material/download:", disabled=not gewaehlt):
+        try:
+            neu = marktbericht.uebernehmen(marktwert_laden(ss.pid), gewaehlt, up.name, stand)
+        except ValueError as exc:
+            st.warning(str(exc))
+            return
+        db.kv_set(f"marktwert:{ss.pid}", json.loads(neu.model_dump_json()))
+        st.success(f"{len(gewaehlt)} Wert(e) aus „{up.name}“ übernommen.")
+        st.rerun()
+
+
 def marktwert_tab(prop: Property, A) -> None:  # noqa: ANN001
     """Marktwert (Roadmap #9): Vergleichs-, Ertrags-, Sachwert und DCF getrennt; Band ≠ Investitionspreis."""
+    with st.expander("Grundstücksmarktbericht (PDF) einlesen", icon=":material/upload_file:"):
+        marktbericht_import(prop)
     e = marktwert_laden(ss.pid)
     # Schlüssel je Objekt und gespeichertem Stand: Felder zeigen nach Objektwechsel oder „Auswahl übernehmen“ die
     # gespeicherten Werte, statt den alten Feldinhalt zu behalten und beim Speichern zurückzuschreiben
