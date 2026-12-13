@@ -25,6 +25,7 @@ from realestate import (
     finance,
     glossar,
     hochwasser,
+    importabgleich,
     kalkulation,
     marktdaten,
     marktwert,
@@ -275,6 +276,11 @@ def knopf(label: str, text: str | None, hinweis: str, **kw) -> bool:  # noqa: AN
     return True
 
 
+def dok_kennzahlen(pid: int | None) -> dict:
+    """Aus hochgeladenen Unterlagen gelesene Kennzahlen des Objekts (Rücklage, Grundbuch …); leer ohne Objekt."""
+    return (db.kv_get(f"dokkennzahlen:{pid}", {}) or {}) if pid else {}
+
+
 def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) -> dokumente.DokumentAuswertung:
     """Speichert die Datei lokal, wertet sie aus und hängt die Funde an das Objekt."""
     sicher = betrieb.sicherer_dateiname(name)
@@ -296,6 +302,13 @@ def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) 
     kz = db.kv_get(f"dokkennzahlen:{pid}", {}) or {}
     kz = wegunterlagen.zusammenfuehren(kz, aw.kennzahlen)  # jüngster Rücklagenstand, größte Angaben
     db.kv_set(f"dokkennzahlen:{pid}", kz)
+    # Grundbuch: Erbbaurecht/Volleigentum mit Beleg ins Objekt (nur Lücke füllen, nie überschreiben)
+    if pid == ss.get("pid") and ss.get("prop") is not None:
+        angepasst, meldungen = importabgleich.erbbaurecht_anwenden(ss.prop, aw.kennzahlen)
+        if angepasst is not ss.prop:
+            set_current(angepasst, pid)
+            save_current()
+        aw.hinweise.extend(meldungen)
     return aw
 
 
@@ -434,7 +447,7 @@ def risiko_punkte(prop: Property, A, pid: int | None = -1) -> list:  # noqa: ANN
     funde = db.kv_get(f"dokfunde:{pid}", []) if pid else []
     rech = (recherche_laden(prop) or {}).get("daten")
     weg_a = weg.auswerten(weg_laden(pid), ss.ass.financing.liquiditaetsreserve) if pid else None
-    kz = db.kv_get(f"dokkennzahlen:{pid}", {}) if pid else {}
+    kz = dok_kennzahlen(pid)
     return risiken.bewerten(prop, A.fin, A.tax, abg, funde, besicht, rech, weg_a, kz or None)
 
 
@@ -556,7 +569,7 @@ def objekt_kopf(prop: Property, A, bereich: str) -> None:  # noqa: ANN001
     """Kopfbereich des Objekt-Workspace (Roadmap #23): Objekt, Adresse, Preis, Datenqualität.
 
     Nur native Elemente – Inseratsdaten (Name, Adresse) nie als HTML."""
-    q = datenqualitaet.bewerten(prop, A.fin)
+    q = datenqualitaet.bewerten(prop, A.fin, dok_kennzahlen(ss.pid))
     links, rechts = st.columns([3, 2], vertical_alignment="bottom")
     with links:
         st.caption(bereich.upper())
@@ -606,7 +619,7 @@ def marktwert_laden(pid: int | None) -> marktwert.MarktwertEingaben:
 
 def datenqualitaet_box(prop: Property, A) -> None:  # noqa: ANN001
     """Datenqualität (Roadmap #8): Pflichtfelder mit Belegstatus, Konflikte, kritische Lücken."""
-    q = datenqualitaet.bewerten(prop, A.fin)
+    q = datenqualitaet.bewerten(prop, A.fin, dok_kennzahlen(ss.pid))
     titel = (
         design.marke(design.OK, "entscheidungsreif")
         if q.entscheidungsreif

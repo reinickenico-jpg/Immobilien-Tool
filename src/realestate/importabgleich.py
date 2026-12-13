@@ -217,7 +217,8 @@ def energieklasse_anwenden(p: Property, fund: tuple[str, str] | None) -> tuple[P
 
 
 def erbbaurecht_anwenden(p: Property, kennzahlen: dict) -> tuple[Property, list[str]]:
-    """Grundbuchauszug: Erbbaurecht belegt → Lücke füllen; ohne Fund nichts ändern (kein „nein“ aus Schweigen)."""
+    """Grundbuchauszug: Erbbaurecht belegt → Lücke füllen. „Nein“ nur mit Beleg (Kopf „Wohnungsgrundbuch“), nie aus
+    Schweigen; ein vorhandener Wert wird nie überschrieben."""
     if not kennzahlen.get("gb_gelesen"):
         return p, []
     meldungen = []
@@ -235,6 +236,10 @@ def erbbaurecht_anwenden(p: Property, kennzahlen: dict) -> tuple[Property, list[
             meldungen.append(
                 "Grundbuch nennt ein Erbbaurecht, im Objekt steht „nein“ – bitte prüfen (nicht überschrieben)."
             )
-    elif not lasten and not kennzahlen.get("gb_vermerke"):
+    elif kennzahlen.get("gb_volleigentum") and p.erbbaurecht is None:
+        neu = p.model_copy(deep=True)
+        neu.erbbaurecht = False
+        return neu, ["Kein Erbbaurecht: Wohnungsgrundbuch laut Kopf des Auszugs (Volleigentum) übernommen", *meldungen]
+    if not kennzahlen.get("gb_erbbaurecht") and not lasten and not kennzahlen.get("gb_vermerke"):
         meldungen.append("Grundbuch gelesen: keine Lasten in Abt. II erkannt – Auszug trotzdem selbst prüfen.")
     return p, meldungen

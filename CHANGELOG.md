@@ -6,6 +6,13 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Hochgeladene Unterlagen fehlten in Datenqualität und *Nächster Schritt*:** Rücklagenstand und Grundbuch aus
+  WEG-Unterlagen bzw. Grundbuchauszug flossen nur in *Stärken & Risiken*. Jetzt gelten sie dort als belegt; die
+  WEG-Zuführung aus dem Wirtschaftsplan wird angezeigt (Anteil je Wohnung weiter unter *Hausgeld*).
+- **Grundbuchauszug ohne Erbbaurecht blieb „nicht geprüft“:** Ein Wohnungs- oder Teileigentumsgrundbuch setzt jetzt
+  *Erbbaurecht: nein* (Volleigentum), auch beim direkten Hochladen – bisher nur über *KI über claude.ai*.
+
 ## [0.21.0] – 2026-12-12
 
 ### Neu

@@ -65,3 +65,11 @@ def test_angabe_ohne_wirkung_wird_als_gering_gefuehrt():
     zf = [s for s in schritte if s.feld == "weg_zufuehrung"]
     assert zf and zf[0].art == ns.GERING
     assert schritte[-1].art in (ns.GERING, ns.RISIKO)
+
+
+def test_rücklage_aus_unterlagen_ist_kein_offener_schritt():
+    p = _objekt(weg_ruecklage_bestand=None)
+    ass = default_assumptions()
+    assert "ruecklage_bestand" in {s.feld for s in ns.naechste_schritte(p, ass)}
+    kz = {"weg_ruecklage_stand": 30_000.0, "weg_ruecklage_datum": "2025-06-30"}
+    assert "ruecklage_bestand" not in {s.feld for s in ns.naechste_schritte(p, ass, kz)}

@@ -31,6 +31,7 @@ from seiten.basis import (
     SEITEN_OBJ,
     beispieldaten_knopf,
     db,
+    dok_kennzahlen,
     loesch_meldung_zeigen,
     loeschen_knopf,
     loeschen_ui,
@@ -229,7 +230,12 @@ def objektkarte(k: cockpit.Karte, prop: Property, akte: cockpit.Akte) -> None:
         if k.miete_status != "belegt":
             st.caption(f"Mietdaten: {k.miete_status}")
         schritt = next(
-            (s for s in naechster_schritt.naechste_schritte(prop, ss.ass) if s.art != naechster_schritt.GERING), None
+            (
+                s
+                for s in naechster_schritt.naechste_schritte(prop, ss.ass, dok_kennzahlen(k.id))
+                if s.art != naechster_schritt.GERING
+            ),
+            None,
         )
         if schritt is not None:
             wirkung = f" (bis {eur(schritt.wirkung, 0)}/Monat)" if schritt.wirkung else ""

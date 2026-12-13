@@ -71,9 +71,23 @@ def test_erbbaugrundbuch_fuellt_luecke_nie_nein_aus_schweigen():
     assert neu.erbbaurecht is True and "übernommen" in m[0]
     neu, m = importabgleich.erbbaurecht_anwenden(Property(erbbaurecht=False), k)
     assert neu.erbbaurecht is False and any("bitte prüfen" in x for x in m)
-    ohne = grundbuch.auslesen(GRUNDBUCH)
-    neu, _ = importabgleich.erbbaurecht_anwenden(Property(), ohne)
+    ohne_kopf = grundbuch.auslesen(GRUNDBUCH.replace("Wohnungsgrundbuch\n", ""))
+    neu, _ = importabgleich.erbbaurecht_anwenden(Property(), ohne_kopf)
     assert neu.erbbaurecht is None  # kein Erbbaurecht gefunden ≠ „nein“
+
+
+def test_wohnungsgrundbuch_belegt_volleigentum():
+    """Regression: Ein gelesener Grundbuchauszug ließ „Grundbuch/Erbbaurecht geprüft“ auf „nicht geprüft“ stehen.
+    Der Kopf „Wohnungsgrundbuch“ belegt Volleigentum (ein Erbbaurecht hieße „Wohnungserbbaugrundbuch“)."""
+    k = grundbuch.auslesen(GRUNDBUCH)
+    assert k["gb_volleigentum"] is True and "gb_erbbaurecht" not in k
+    neu, m = importabgleich.erbbaurecht_anwenden(Property(), k)
+    assert neu.erbbaurecht is False and "Volleigentum" in m[0] and any("Leitungsrecht" in x for x in m)
+    neu, _ = importabgleich.erbbaurecht_anwenden(Property(erbbaurecht=True), k)
+    assert neu.erbbaurecht is True  # vorhandener Wert wird nie überschrieben
+    assert "gb_volleigentum" not in grundbuch.auslesen(ERBBAU)
+    mit_last = grundbuch.auslesen(GRUNDBUCH.replace("Leitungsrecht", "Erbbaurecht"))
+    assert mit_last.get("gb_erbbaurecht") and "gb_volleigentum" not in mit_last  # Abt. II geht vor dem Kopf
 
 
 def test_grundbuch_in_staerken_und_risiken():
