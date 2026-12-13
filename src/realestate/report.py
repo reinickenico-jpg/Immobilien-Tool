@@ -423,8 +423,16 @@ def szenarien_abschnitt(a: FullAnalysis, specs: dict[str, dict] | None = None) -
     L = [
         "### Szenarien",
         "",
-        _row("Szenario", "CF vor St./M", "CF nach St./M", "CF nach Zinsbindung/M", f"Equity {h} J.", f"IRR {h} J."),
-        _row("---", "---:", "---:", "---:", "---:", "---:"),
+        _row(
+            "Szenario",
+            "CF vor St./M",
+            "CF nach St./M",
+            "CF nach Zinsbindung/M",
+            f"Equity {h} J.",
+            f"DSCR {h} J.",
+            f"IRR {h} J.",
+        ),
+        _row("---", "---:", "---:", "---:", "---:", "---:", "---:"),
     ]
     for x in erg:
         m = next((m for m in lang[x.name].meilensteine if m.jahr == h), None) if x.name in lang else None
@@ -435,6 +443,7 @@ def szenarien_abschnitt(a: FullAnalysis, specs: dict[str, dict] | None = None) -
                 eur(x.cf_nach_steuern_monat, 0),
                 eur(x.cf_nach_zinsbindung_monat, 0),
                 eur(m.equity, 0) if m else "–",
+                kennzahlen.dscr_text(m) if m else "–",
                 pct(m.irr) if m and m.irr is not None else "–",
             )
         )
@@ -455,8 +464,17 @@ def kennzahlen_abschnitt(a: FullAnalysis) -> list[str]:
     if ms:
         L += [
             "",
-            _row("Jahre", "Kum. CF n. St.", "Nettoerlös", "Gesamtergebnis", "Wert (geschätzt)", "Restschuld", "Equity"),
-            _row("---:", "---:", "---:", "---:", "---:", "---:", "---:"),
+            _row(
+                "Jahre",
+                "Kum. CF n. St.",
+                "Nettoerlös",
+                "Gesamtergebnis",
+                "Wert (geschätzt)",
+                "Restschuld",
+                "Equity",
+                "DSCR",
+            ),
+            _row("---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"),
         ]
         for m in ms:
             L.append(
@@ -468,6 +486,7 @@ def kennzahlen_abschnitt(a: FullAnalysis) -> list[str]:
                     eur(m.wert, 0),
                     eur(m.restschuld, 0),
                     eur(m.equity, 0),
+                    kennzahlen.dscr_text(m),
                 )
             )
         L += [

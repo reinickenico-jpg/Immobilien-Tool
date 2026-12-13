@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .config import load_defaults
+from .config import load_defaults, ziele
 from .formatting import eur, num, pct
 from .glossar import erklaerung
 from .verkauf import ExitErgebnis, Verkauf
@@ -51,6 +51,15 @@ class Meilenstein:
     equity: float  # Wert − Restschuld (nicht realisiert)
     irr: float | None
     multiplikator: float | None
+    dscr: float | None = None  # NOI ÷ Kapitaldienst in diesem Jahr; None = kein Kapitaldienst (schuldenfrei)
+
+
+def dscr_text(m: Meilenstein) -> str:
+    """DSCR für Tabellen und Bericht: Zahl, unter dem Ziel mit Text; ohne Kapitaldienst „schuldenfrei“."""
+    if m.dscr is None:
+        return "schuldenfrei" if m.restschuld <= 0 else "–"
+    ziel = ziele()["dscr_min"]
+    return num(m.dscr, 2) + (f" (unter {num(ziel, 2)})" if m.dscr < ziel else "")
 
 
 def anzeige(k: Kennzahl) -> str:
@@ -149,6 +158,7 @@ def meilensteine(rows: list[dict], exit_: ExitErgebnis | None) -> list[Meilenste
                 r["wert"] - r["restschuld"],
                 v.irr,
                 multiplikator(zahlungen(exit_.eigenkapital, rows, j, v.nettoerloes)),
+                r.get("dscr"),
             )
         )
     return out

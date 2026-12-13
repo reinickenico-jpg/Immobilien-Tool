@@ -432,9 +432,11 @@ nichts.
 - **Langfristig:** Für jedes Szenario rechnet das Tool dieselbe Prognose und denselben Verkauf wie in der Analyse.
   Die Tabelle zeigt nach 5, 10, 15, 20 und 30 Jahren den kumulierten Cashflow nach Steuern, Restschuld, Wert,
   **Equity** (Wert − Restschuld, ohne Verkauf), das **Vermögen bei Verkauf** (Nettoerlös + kumulierter Cashflow −
-  Eigenkapital) und den IRR. Die Kurve zeigt das Vermögen bei Verkauf in jedem Jahr. Das sind Modellrechnungen
-  mit Annahmen: Ein gutes Szenario ist keine Renditezusage. Der Bericht (*Analyse → Export*) enthält die Szenarien
-  mit deinen eigenen Werten, dazu Equity und IRR nach 10 Jahren.
+  Eigenkapital), den **DSCR** und den IRR. Der DSCR (NOI ÷ Zins und Tilgung) gilt für das jeweilige Jahr – nach
+  der Zinsbindung also mit Anschlusszins und Anschlusstilgung. Liegt er unter dem Ziel, steht es dabei, z. B.
+  „0,95 (unter 1,20)“; ist der Kredit abbezahlt, steht „schuldenfrei“. Die Kurve zeigt das Vermögen bei Verkauf in
+  jedem Jahr. Das sind Modellrechnungen mit Annahmen: Ein gutes Szenario ist keine Renditezusage. Der Bericht
+  (*Analyse → Export*) enthält die Szenarien mit deinen eigenen Werten, dazu Equity, DSCR und IRR nach 10 Jahren.
 - **Stresstest:** eigene Regler für Mietänderung, Leerstand, einmalige Reparatur und Anschlusszins.
   Der Regler **Anschlusszins %** ist der tatsächliche Zins nach der Zinsbindung und startet bei deinem Wert aus
   den Eingaben oben (z. B. 4,5). Weicht er ab, steht unter dem Ergebnis „Anschlusszins … statt …“.
@@ -1347,6 +1349,8 @@ Cash-on-Cash, Eigenkapitalrendite und Multiplikator nicht definiert.
   Verkaufskosten, Restschuld, Vorfälligkeit und Steuer innerhalb der Spekulationsfrist) und Gesamtergebnis
   (Nettoerlös + kumulierter Cashflow − eingesetztes Eigenkapital);
 - **nicht realisiert** – geschätzter Wert, Wertsteigerung und Equity (Wert − Restschuld), solange du nicht verkaufst.
+
+Dazu steht je Meilenstein der **DSCR** dieses Jahres (wie im Investmentrechner unter *Langfristig*).
 
 **Hochrechnung für ein Jahr:** Unter *Analyse → Finanzierung → Entwicklung über Jahre* wählst du ein Kalenderjahr
 und siehst Nettokaltmiete, Wert, Cashflow vor und nach Steuern, Restschuld und Nettovermögen in diesem Jahr (wie

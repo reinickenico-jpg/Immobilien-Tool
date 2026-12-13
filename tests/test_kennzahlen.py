@@ -4,6 +4,8 @@ import pytest
 
 from realestate import kennzahlen as kz
 from realestate import report, verkauf
+from realestate.config import ziele
+from realestate.formatting import num
 from realestate.pipeline import run
 from test_entscheidung import gutes_objekt
 
@@ -107,3 +109,36 @@ def test_bericht_enthaelt_kennzahlen_anhang(ass):
     md = report.markdown_report(a)
     assert "## 13. Alle Kennzahlen und Meilensteine" in md
     assert "Kapitalisierungsrate (Cap Rate)" in md
+
+
+def test_meilensteine_mit_dscr_je_jahr(ass):
+    """DSCR je Meilenstein = DSCR der Prognose im selben Jahr (nach Zinsbindung mit Anschlusszins)."""
+    ass.financing.eigenkapital = 20_000
+    _, rows, ex, _ = _alles(gutes_objekt(), ass)
+    for m in kz.meilensteine(rows, ex):
+        assert m.dscr == pytest.approx(rows[m.jahr - 1]["dscr"])
+    m = kz.meilensteine(rows, ex)[0]
+    ziel = ziele()["dscr_min"]
+    assert kz.dscr_text(m) == num(m.dscr, 2) + (f" (unter {num(ziel, 2)})" if m.dscr < ziel else "")
+
+
+def test_dscr_text_schuldenfrei_und_unter_ziel():
+    basis = dict(
+        jahr=30,
+        kum_cf_nach_steuern=0.0,
+        nettoerloes=0.0,
+        gesamtergebnis=0.0,
+        wert=1.0,
+        wertsteigerung=0.0,
+        tilgung_kum=0.0,
+        equity=1.0,
+        irr=None,
+        multiplikator=None,
+    )
+    assert kz.dscr_text(kz.Meilenstein(restschuld=0.0, dscr=None, **basis)) == "schuldenfrei"
+    assert kz.dscr_text(kz.Meilenstein(restschuld=5.0, dscr=None, **basis)) == "–"
+    assert (
+        kz.dscr_text(kz.Meilenstein(restschuld=5.0, dscr=0.95, **basis))
+        == f"0,95 (unter {num(ziele()['dscr_min'], 2)})"
+    )
+    assert kz.dscr_text(kz.Meilenstein(restschuld=5.0, dscr=1.35, **basis)) == "1,35"
