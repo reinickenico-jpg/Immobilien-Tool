@@ -59,11 +59,23 @@ def listing_id_from_url(url: str) -> str | None:
 # ---------------------------------------------------------------------------
 
 
+MIO = re.compile(r"\s*(?:Mio\.?|Millionen)(?!\w)", re.I)
+TSD = re.compile(r"\s*(?:Tsd\.?|T€|TEUR)(?!\w)", re.I)
+
+
 def parse_de_number(s: str) -> float | None:
-    """'1.234,56' -> 1234.56 ; '79.000' -> 79000 ; '3,57' -> 3.57 ; '1234.5' -> 1234.5"""
+    """'1.234,56' -> 1234.56 ; '79.000' -> 79000 ; '3,57' -> 3.57 ; '1234.5' -> 1234.5 ; '1,2 Mio' -> 1200000"""
+    faktor = 1.0
+    for muster, f in ((MIO, 1e6), (TSD, 1e3)):
+        if m := muster.search(s):
+            s, faktor = s[: m.start()], f
+            break
     s = s.strip().replace("\xa0", "").replace(" ", "").replace("€", "").replace("EUR", "")
     if not s:
         return None
+    if faktor != 1.0:
+        wert = parse_de_number(s)
+        return None if wert is None else wert * faktor
     if "," in s:
         s = s.replace(".", "").replace(",", ".")
     elif re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
@@ -145,6 +157,28 @@ FIELD_PATTERNS: list[tuple[str, str]] = [
     ("denkmal", r"\b(Denkmal(?:schutz)?|denkmalgeschützt)\b"),
     ("erbbaurecht", r"\b(Erbbaurecht|Erbpacht)\b"),
 ]
+
+
+_JAEHRLICH = re.compile(r"p\.?\s*a\.?(?!\w)|pro\s+Jahr|j(?:ä|ae)hrlich|/\s*Jahr|im\s+Jahr|\bJahres", re.I)
+_SOLL = re.compile(r"\b(?:Soll|potenziell|möglich|erzielbar|geplant|Markt|Ziel)", re.I)
+_JE_QM = re.compile(r"(?:pro|je|/)\s*(?:m²|m2|qm|Quadratmeter)", re.I)
+UMFELD_ZEICHEN = 15  # Zeichen vor und nach einem Treffer (gleiche Zeile) für „p. a.“, „Soll“ oder „/m²“
+
+
+def _umfeld(text: str, m: re.Match) -> str:
+    """Treffer plus wenige Zeichen davor und danach, ohne über die Zeile hinauszugehen."""
+    vor = text[max(m.start() - UMFELD_ZEICHEN, 0) : m.start()].rsplit("\n", 1)[-1]
+    nach = text[m.end() : m.end() + UMFELD_ZEICHEN].split("\n", 1)[0]
+    return vor + m.group(0) + nach
+
+
+def _passt(key: str, text: str, m: re.Match) -> bool:
+    """Treffer verwerfen, die nur ähnlich heißen: Kaufpreis je m², Soll-Miete statt Ist-Miete."""
+    if key == "kaufpreis":
+        return not _JE_QM.search(_umfeld(text, m))
+    if key == "mieteinnahmen":
+        return not _SOLL.search(_umfeld(text, m).split(m.group(1))[0])
+    return True
 
 
 def _snippet(text: str, m: re.Match, width: int = 60) -> str:
@@ -291,10 +325,18 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
     ev: list[SourceEvidence] = []
     hinweise: list[str] = []
     found: dict[str, tuple[str, str]] = {}
+    jaehrlich: dict[str, bool] = {}
+    nach_wert: dict[
+        str, str
+    ] = {}  # Text direkt hinter dem Wert (für „Mio.“)  # Wert als Jahresbetrag angegeben (p. a., jährlich …)
     for key, pat in FIELD_PATTERNS:
-        matches = list(re.finditer(pat, text, flags=re.IGNORECASE))
+        matches = [m for m in re.finditer(pat, text, flags=re.IGNORECASE) if _passt(key, text, m)]
         if not matches:
             continue
+        if key == "kaufpreis":
+            nach_wert[key] = text[matches[0].end(1) : matches[0].end(1) + UMFELD_ZEICHEN]
+        if key in ("hausgeld", "mieteinnahmen"):
+            jaehrlich[key] = bool(_JAEHRLICH.search(_umfeld(text, matches[0])))
         vals = {m.group(1) for m in matches}
         m = matches[0]
         status = Status.BELEGT
@@ -314,6 +356,12 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         return parse_de_number(found[key][0]) if key in found else None
 
     prop.kaufpreis = num("kaufpreis")
+    if prop.kaufpreis is not None and "kaufpreis" in nach_wert:
+        # „1,2 Mio. €“ / „890 T€“: Einheit steht hinter der Zahl
+        if MIO.match(nach_wert["kaufpreis"]):
+            prop.kaufpreis *= 1e6
+        elif TSD.match(nach_wert["kaufpreis"]):
+            prop.kaufpreis *= 1e3
     if prop.kaufpreis is None:
         prices = list(re.finditer(rf"(?im)^\s*{NUM}\s*(?:€|EUR)\s*(?:VB)?\s*$", text))
         candidates = {parse_de_number(m.group(1)) for m in prices}
@@ -421,6 +469,8 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         n = 1
     miete = num("mieteinnahmen")
     miete_jahr = num("mieteinnahmen_jahr")
+    if miete_jahr is None and miete is not None and jaehrlich.get("mieteinnahmen"):
+        miete_jahr = miete
     if miete_jahr is not None:
         miete = miete_jahr / 12
         hinweise.append("Miete als Jahreswert erkannt und durch 12 geteilt – prüfen.")
@@ -440,6 +490,9 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         vermietet = None
         hinweise.append("Mögliche Teilvermietung – Vermietungsstatus je Einheit prüfen.")
     hg = num("hausgeld")
+    if hg is not None and jaehrlich.get("hausgeld"):
+        hg /= 12
+        hinweise.append("Hausgeld als Jahreswert erkannt und durch 12 geteilt – prüfen.")
     hg_nu = num("hausgeld_nu")
     if hg_nu is None:
         hg_nu = num("hausgeld_nu_vorn")

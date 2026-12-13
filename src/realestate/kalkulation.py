@@ -20,7 +20,7 @@ from .pipeline import FullAnalysis
 # (Schlüssel, Anzeige, Muster, Art) – Art: eur (Betrag), pct (Quote 0–1), eur_m (Betrag pro Monat)
 KENNZAHLEN: list[tuple[str, str, str, str]] = [
     ("kaufpreis", "Kaufpreis", r"^(?:ver)?kaufpreis\b(?!.*(?:qm|m²|faktor))", "eur"),
-    ("kaltmiete", "Kaltmiete Wohnung(en) / Monat", r"^(?:netto)?kaltmiete(?!.*leerstand)", "eur_m"),
+    ("kaltmiete", "Kaltmiete Wohnung(en) / Monat", r"^(?:jahres)?(?:netto)?kaltmiete(?!.*leerstand)", "eur_m"),
     (
         "miete_stellplatz",
         "Miete Stellplatz / Monat",
@@ -40,6 +40,12 @@ KENNZAHLEN: list[tuple[str, str, str, str]] = [
 SPALTEN_RECHTS = 3  # so weit rechts neben der Bezeichnung wird die Zahl gesucht
 TOLERANZ_REL = 0.01  # Beträge: ab 1 % Abweichung markieren (Rundung in Tabellen)
 TOLERANZ_PP = 0.001  # Quoten: ab 0,1 Prozentpunkten markieren
+MONATE_JE_JAHR = 12
+# Einheiten am Ende der Bezeichnung („Zins in %“, „Tilgung (%)“, „Kaltmiete p.a.“) stören den Abgleich der Namen
+_EINHEIT_AM_ENDE = re.compile(
+    r"[\s:]*(?:\(?\s*in\s*%\s*\)?|\(?\s*%\s*\)?|\(?\s*(?:in\s*)?€\s*\)?|p\.\s?a\.|/\s*jahr)\s*$"
+)
+_JAEHRLICH = re.compile(r"\bjahres|p\.\s?a\.|j(?:ä|ae)hrlich|/\s*jahr|pro\s+jahr")
 
 
 @dataclass
@@ -73,11 +79,32 @@ class Vergleich:
 
 
 def _zahl(v: object) -> float | None:
+    """Zahl aus einer Zelle; Text wie „89.000 €“ deutsch gelesen."""
+    from .extract import parse_de_number
+
     if isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
         return float(v)
+    if isinstance(v, str) and re.fullmatch(r"\s*-?[\d.,\s]+\s*(?:€|EUR|%)?\s*", v):
+        return parse_de_number(v.replace("%", ""))
     return None
+
+
+def _bezeichnung(zelle: str) -> str:
+    text = re.sub(r"\s+", " ", zelle).strip().lower()
+    while (kuerzer := _EINHEIT_AM_ENDE.sub("", text)) != text:
+        text = kuerzer
+    return text
+
+
+def _normieren(wert: float, art: str, roh: str) -> float:
+    """Prozent als ganze Zahl (3,5 statt 3,5 %) → Quote; Jahresbetrag → Monat."""
+    if art == "pct" and wert > 1:
+        return wert / 100
+    if art == "eur_m" and _JAEHRLICH.search(roh):
+        return wert / MONATE_JE_JAHR
+    return wert
 
 
 def blaetter(daten: bytes) -> dict[str, list[KalkWert]]:
@@ -94,8 +121,9 @@ def blaetter(daten: bytes) -> dict[str, list[KalkWert]]:
                 for i, c in enumerate(zellen):
                     if not isinstance(c.value, str):
                         continue
-                    text = re.sub(r"\s+", " ", c.value).strip().lower()
-                    for schluessel, _a, muster, _art in KENNZAHLEN:
+                    roh = re.sub(r"\s+", " ", c.value).strip().lower()
+                    text = _bezeichnung(c.value)
+                    for schluessel, _a, muster, art in KENNZAHLEN:
                         if schluessel in werte or not re.search(muster, text):
                             continue
                         for rechts in zellen[i + 1 : i + 1 + SPALTEN_RECHTS]:
@@ -103,6 +131,7 @@ def blaetter(daten: bytes) -> dict[str, list[KalkWert]]:
                                 continue
                             z = _zahl(rechts.value)
                             if z is not None:
+                                z = _normieren(z, art, roh)
                                 werte[schluessel] = KalkWert(schluessel, z, f"{ws.title}!{rechts.coordinate}")
                             break  # erste belegte Zelle rechts entscheidet (Text = Überschrift, kein Wert)
                         break

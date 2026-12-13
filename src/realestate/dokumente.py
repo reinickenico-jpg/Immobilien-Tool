@@ -13,6 +13,7 @@ Exposés und Makler-Mails zuverlässig wieder. Dokumentinhalte sind Daten, keine
 from __future__ import annotations
 
 import email
+import html
 import io
 import itertools
 import re
@@ -113,21 +114,26 @@ def _docx_text(daten: bytes) -> str:
     except (zipfile.BadZipFile, KeyError) as exc:
         raise DokumentFehler("Word-Datei nicht lesbar (nur .docx, nicht .doc).") from exc
     xml = re.sub(r"</w:p>", "\n", xml)
-    xml = re.sub(r"<w:tab/>", "\t", xml)
-    return re.sub(r"<[^>]+>", "", xml)
+    xml = re.sub(r"<w:(?:tab|br|cr)\s*/>", "\t", xml).replace("</w:tc>", "\t")  # Tabulator, Umbruch, Tabellenzelle
+    return html.unescape(re.sub(r"<[^>]+>", "", xml))  # „&amp;“ → „&“
 
 
 def _eml_text(daten: bytes) -> str:
     msg = email.message_from_bytes(daten, policy=policy.default)
     teile = [f"Betreff: {msg.get('subject', '')}", f"Von: {msg.get('from', '')}", f"Datum: {msg.get('date', '')}", ""]
     if msg.is_multipart():
-        for part in msg.walk():
-            if part.get_content_type() == "text/plain":
-                teile.append(part.get_content())
-            elif part.get_content_type() == "text/html":
-                from .extract import html_to_text
+        texte = [p for p in msg.walk() if p.get_content_type() == "text/plain"]
+        if not texte:  # nur HTML-Fassung: umwandeln. Sonst ist HTML dieselbe Mail doppelt (Funde doppelt gezählt)
+            from .extract import html_to_text
 
-                teile.append(html_to_text(part.get_content())[0])
+            texte = [p for p in msg.walk() if p.get_content_type() == "text/html"]
+            teile.extend(html_to_text(p.get_content())[0] for p in texte)
+        else:
+            teile.extend(p.get_content() for p in texte)
+    elif msg.get_content_type() == "text/html":
+        from .extract import html_to_text
+
+        teile.append(html_to_text(msg.get_content())[0])
     else:
         teile.append(msg.get_content())
     return "\n".join(str(t) for t in teile)
@@ -416,7 +422,8 @@ PORTAL_LINK = re.compile(
 
 
 _KENNWERT = re.compile(
-    r"endenergie(?:verbrauch|bedarf)[^\d\n]{0,40}\n?[ \t]*(\d{1,3}(?:,\d{1,2})?)\s*kWh\s*/\s*\(?\s*m\s*[²2]",
+    # PDFs setzen den Wert oft ein, zwei Zeilen tiefer
+    r"endenergie(?:verbrauch|bedarf)[^\d\n]{0,40}(?:\n[ \t]*){0,2}(\d{1,3}(?:,\d{1,2})?)\s*kWh\s*/\s*\(?\s*m\s*[²2]",
     re.IGNORECASE,
 )
 

@@ -38,9 +38,11 @@ _ERBBAUGRUNDBUCH = re.compile(r"(?:wohnungs|teil)?erbbau(?:grundbuch|recht)", re
 # „Wohnungserbbaugrundbuch“). Nur der Kopf zählt – im Text kann „Wohnungsgrundbuch“ auch als Verweis stehen.
 _WOHNUNGSGRUNDBUCH = re.compile(r"\b(?:wohnungs|teileigentums)grundbuch\b", re.I)
 KOPF_ZEICHEN = 5000
+# Betrag auch in alter Schreibweise „150.000,-- EUR“
+_GS_BETRAG = r"(\d{1,3}(?:\.\d{3})+(?:,\d{2}|,-{1,2})?)\s*(?:€|EUR|Euro|DM)"
 _GRUNDSCHULD = re.compile(
-    r"(\d{1,3}(?:\.\d{3})+(?:,\d{2})?)\s*(?:€|EUR|Euro|DM)[^\n]{0,80}?(?:grundschuld|hypothek)"
-    r"|(?:grundschuld|hypothek)[^\n\d]{0,80}?(\d{1,3}(?:\.\d{3})+(?:,\d{2})?)\s*(?:€|EUR|Euro|DM)",
+    _GS_BETRAG + r"[^\n]{0,80}?(?:grundschuld|hypothek)"
+    r"|(?:grundschuld|hypothek)[^\n\d]{0,80}?" + _GS_BETRAG,
     re.I,
 )
 
@@ -95,7 +97,7 @@ def auslesen(text: str) -> dict:
         out["gb_vermerke"] = vermerke
     betraege = []
     for m in _GRUNDSCHULD.finditer(_abschnitt(text, "(?:iii|3)")):
-        v = parse_de_number(m.group(1) or m.group(2))
+        v = parse_de_number((m.group(1) or m.group(2)).split(",-")[0])
         if v:
             betraege.append(v)
     if betraege:

@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from . import design
 from .config import ampel_thresholds, ziele
 from .finance import FinanceResult
+from .formatting import num as fnum
+from .formatting import pct as fpct
 from .models import Property
 from .tax import TaxResult
 
@@ -133,13 +135,13 @@ def overall_rating(
             if br >= z["bruttorendite_pruefbereich_unten"]
             else 1
         )
-    g["Rendite"] = "unbekannt" if br is None else f"IST-Bruttorendite {br:.2%}"
+    g["Rendite"] = "unbekannt" if br is None else f"IST-Bruttorendite {fpct(br)}"
 
     d = fin.dscr_vor
     k["Finanzierung"] = (
         None if d is None else (5 if d >= 1.4 else 4 if d >= z["dscr_min"] else 3 if d >= 1.1 else 2 if d >= 1.0 else 1)
     )
-    g["Finanzierung"] = "unbekannt" if d is None else f"DSCR vor Rücklagen {d:.2f}"
+    g["Finanzierung"] = "unbekannt" if d is None else f"DSCR vor Rücklagen {fnum(d)}"
 
     cf = tax.cf_nach_steuern_monat
     k["Cashflow"] = (

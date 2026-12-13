@@ -36,6 +36,7 @@ from pydantic import BaseModel, Field
 
 from .config import load_defaults
 from .finance import FinanceResult, safe_div
+from .formatting import pct as fpct
 from .models import Property
 
 ANGEBOT, TRANSAKTION = "angebot", "transaktion"
@@ -180,7 +181,7 @@ def _liegenschaftszins(eingaben: MarktwertEingaben) -> tuple[float, list[str]]:
     if eingaben.liegenschaftszins:
         return eingaben.liegenschaftszins, []
     p = _cfg().get("liegenschaftszins", 0.035)
-    return p, [f"Liegenschaftszins {p:.1%} als Faustwert – regionalen Wert des Gutachterausschusses verwenden."]
+    return p, [f"Liegenschaftszins {fpct(p, 1)} als Faustwert – regionalen Wert des Gutachterausschusses verwenden."]
 
 
 def ertragswert(
@@ -199,7 +200,7 @@ def ertragswert(
     annahmen = annahmen + a2 + [f"Bewirtschaftungskosten {bwk:.0%} des Rohertrags (Faustwert)."]
     reinertrag = roh * (1 - bwk)
     wert = reinertrag * barwertfaktor(p, n)
-    grundlage = f"{roh_text}, Reinertrag {reinertrag:,.0f} €/Jahr, RND {n} J., p {p:.2%}".replace(",", ".")
+    grundlage = f"{roh_text}, Reinertrag {reinertrag:,.0f} €/Jahr, RND {n} J.".replace(",", ".") + f", p {fpct(p)}"
     if bodenwert is not None:
         wert += bodenwert * (1 + p) ** -n
     else:
@@ -255,7 +256,7 @@ def dcf(prop: Property, fin: FinanceResult, eingaben: MarktwertEingaben) -> Verf
     verkauf = reinertrag * (1 + g) ** jahre / exit_rendite
     wert = barwert + verkauf / (1 + d) ** jahre
     annahmen = annahmen + [
-        f"Mietsteigerung {g:.1%} p. a., Diskontzins {d:.1%}, Exit-Rendite {exit_rendite:.1%} (Annahmen)."
+        f"Mietsteigerung {fpct(g, 1)} p. a., Diskontzins {fpct(d, 1)}, Exit-Rendite {fpct(exit_rendite, 1)} (Annahmen)."
     ]
     im_band = eingaben.liegenschaftszins is not None
     if not im_band:
@@ -272,7 +273,7 @@ def grundstuecksanteil(eingaben: MarktwertEingaben, mea_quote: float | None = No
         return eingaben.grundstuecksanteil_qm, "eingetragen"
     if eingaben.grundstueck_qm and mea_quote and 0 < mea_quote <= 1:
         return eingaben.grundstueck_qm * mea_quote, (
-            f"Grundstück {eingaben.grundstueck_qm:,.0f} m² × MEA {mea_quote:.2%}".replace(",", ".")
+            f"Grundstück {eingaben.grundstueck_qm:,.0f} m²".replace(",", ".") + f" × MEA {fpct(mea_quote)}"
         )
     return None, "unbekannt"
 

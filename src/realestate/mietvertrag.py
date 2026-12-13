@@ -24,7 +24,8 @@ TOLERANZ_QM = 1.0  # m²; kleinere Abweichungen sind Rundung
 _BETRAEGE: list[tuple[str, str]] = [
     (
         "kaltmiete",
-        r"(?:netto\s*kaltmiete|kaltmiete|grundmiete|nettomiete|miete\s+für\s+die\s+wohnung)(?!\s*(?:je|pro)\s*m)",
+        # Wortanfang: „drei Monatskaltmieten (1.500 €)“ bei der Kaution ist keine Kaltmiete
+        r"\b(?:netto\s*kaltmiete|kaltmiete|grundmiete|nettomiete|miete\s+für\s+die\s+wohnung)(?!n\b)(?!\s*(?:je|pro)\s*m)",
     ),
     ("betriebskosten", r"(?:betriebskosten|nebenkosten)(?:\s*-?\s*voraus(?:zahlung)?)?(?!\s*abrechnung)"),
     ("heizkosten", r"heiz(?:ungs)?(?:-\s*und\s*warmwasser)?kosten(?:\s*-?\s*voraus(?:zahlung)?)?"),
@@ -32,6 +33,26 @@ _BETRAEGE: list[tuple[str, str]] = [
 ]
 _MIETBEGINN = re.compile(
     r"(?:mietverhältnis\s+beginnt\s+am|mietbeginn|beginn\s+des\s+mietverhältnisses)\D{0,20}(\d{1,2})\.(\d{1,2})\.(\d{2,4})",
+    re.IGNORECASE,
+)
+MONATE = (
+    "januar",
+    "februar",
+    "märz",
+    "april",
+    "mai",
+    "juni",
+    "juli",
+    "august",
+    "september",
+    "oktober",
+    "november",
+    "dezember",
+)
+_MIETBEGINN_TEXT = re.compile(
+    r"(?:mietverhältnis\s+beginnt\s+am|mietbeginn|beginn\s+des\s+mietverhältnisses)\D{0,20}?(\d{1,2})\.\s*("
+    + "|".join(MONATE)
+    + r")\s+(\d{4})",
     re.IGNORECASE,
 )
 _WOHNFLAECHE = re.compile(r"wohnfläche\D{0,40}?(\d{1,4}(?:,\d{1,2})?)\s*(?:m²|m2|qm)", re.IGNORECASE)
@@ -82,8 +103,14 @@ def auslesen(text: str, dateiname: str = "") -> Mietvertrag:
                 setattr(mv, feld, wert)
                 mv.belege[feld] = _stelle(text, m)
     m = _MIETBEGINN.search(text)
-    if m:
-        tag, monat, jahr = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    mt = None if m else _MIETBEGINN_TEXT.search(text)  # „1. April 2019“
+    if m or mt:
+        if m:
+            tag, monat, jahr = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        else:
+            assert mt is not None
+            m = mt
+            tag, monat, jahr = int(mt.group(1)), MONATE.index(mt.group(2).lower()) + 1, int(mt.group(3))
         jahr += 2000 if jahr < 100 else 0
         try:
             mv.mietbeginn = date(jahr, monat, tag)

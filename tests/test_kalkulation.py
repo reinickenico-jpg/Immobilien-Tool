@@ -105,3 +105,22 @@ def test_analyse_dokumente_zeigt_bild_und_vergleich(tmp_path, monkeypatch):
     assert any("foto.heic" in c.value for c in at.caption)  # ohne Vorschau, aber genannt
     tabelle = next(d.value for d in at.dataframe if "Zelle" in d.value.columns)
     assert "! abweichend" in set(tabelle[""]) and "Musterwohnung!B5" in set(tabelle["Zelle"])
+
+
+def _mappe(zeilen: list[tuple]) -> bytes:
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    for z in zeilen:
+        wb.active.append(list(z))
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+def test_prozent_als_zahl_jahresmiete_und_textzellen():
+    """Regression: „Zins in %“ mit 3,5 verglich 3,5 mit 0,035; „Kaltmiete p.a.“ wurde als Monatswert gelesen."""
+    daten = _mappe([("Zins in %", 3.5), ("Tilgung (%)", 2), ("Kaltmiete p.a.", 6000), ("Darlehen", "90.000 €")])
+    w = {x.schluessel: x.wert for x in kalkulation.blaetter(daten)["Sheet"]}
+    assert w["zins"] == pytest.approx(0.035) and w["tilgung"] == pytest.approx(0.02)
+    assert w["kaltmiete"] == pytest.approx(500) and w["darlehen"] == 90000

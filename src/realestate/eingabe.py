@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from pydantic import ValidationError
 
+from .formatting import num as fnum
 from .models import Property, RentType
 
 BAUJAHR_MIN, BAUJAHR_MAX = 1500, 2035
@@ -100,9 +101,9 @@ def plausibilitaet(p: Property) -> list[str]:
         if u.wohnflaeche and u.ist_kaltmiete:
             qm = u.ist_kaltmiete / u.wohnflaeche
             if qm < MIETE_QM_MIN:
-                out.append(f"{u.bezeichnung}: Miete {qm:.2f} €/m² sehr niedrig – Tippfehler?")
+                out.append(f"{u.bezeichnung}: Miete {fnum(qm)} €/m² sehr niedrig – Tippfehler?")
             elif qm > MIETE_QM_MAX:
-                out.append(f"{u.bezeichnung}: Miete {qm:.2f} €/m² sehr hoch – Jahres- statt Monatsmiete?")
+                out.append(f"{u.bezeichnung}: Miete {fnum(qm)} €/m² sehr hoch – Jahres- statt Monatsmiete?")
         if u.ist_miete and u.hausgeld_gesamt and u.hausgeld_gesamt > u.ist_miete:
             out.append(f"{u.bezeichnung}: Hausgeld höher als die Miete – Jahreswert oder Gesamt-WEG eingetragen?")
         if (
