@@ -12,6 +12,23 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   WEG-Zuführung aus dem Wirtschaftsplan wird angezeigt (Anteil je Wohnung weiter unter *Hausgeld*).
 - **Grundbuchauszug ohne Erbbaurecht blieb „nicht geprüft“:** Ein Wohnungs- oder Teileigentumsgrundbuch setzt jetzt
   *Erbbaurecht: nein* (Volleigentum), auch beim direkten Hochladen – bisher nur über *KI über claude.ai*.
+  Meldet Claude in der Unterlagen-Auswertung ausdrücklich „kein Erbbaurecht“, gilt das ebenso.
+- **Exposé: Jahreswerte als Monatswerte gelesen:** „Hausgeld 3.000 € p. a.“ ergab 3.000 € im Monat, „Mieteinnahmen
+  (Ist) jährlich 36.480 €“ ebenso. Jetzt wird umgerechnet. Außerdem zählt „Mieteinnahmen (Soll)“ nicht mehr als
+  Ist-Miete, „Kaufpreis pro m²“ nicht mehr als Kaufpreis, und „1,2 Mio. €“ bzw. „890 T€“ werden verstanden.
+- **claude.ai-Antworten:** Ein als Text geschriebener Wert „89.000“ wurde zu 89 € (jetzt 89.000 €).
+- **Mietvertrag:** „Kaution: drei Monatskaltmieten (1.500 €)“ wurde als Kaltmiete gelesen; Mietbeginn mit
+  Monatsnamen („1. April 2019“) wird jetzt erkannt.
+- **WEG-Unterlagen:** Rücklagenstand „Erhaltungsrücklage per 31.12.2023: …“ und Zuführung „Zuführung
+  Instandhaltungsrücklage …“ werden erkannt; eine monatliche Zuführung wird aufs Jahr hochgerechnet.
+- **Grundbuch und Energieausweis:** Grundschulden in der Schreibweise „150.000,-- EUR“ und Kennwerte, die zwei Zeilen
+  unter der Bezeichnung stehen, werden gelesen.
+- **Word und E-Mail:** „&amp;“ und Zeilenumbrüche in .docx werden richtig gelesen; E-Mails mit Text- und
+  HTML-Fassung zählen Funde nicht mehr doppelt, reine HTML-Mails erscheinen ohne HTML-Code.
+- **Eigene Excel-Kalkulation:** Zins „3,5“ statt „3,5 %“, „Kaltmiete p.a.“ und Zahlen als Text werden richtig
+  verglichen statt als große Abweichung gemeldet.
+- **Zahlen in Meldungen deutsch:** „DSCR vor Rücklagen 0.50“, „IST-Bruttorendite 3.75%“, „Kaufpreisfaktor 25.3“ und
+  weitere Hinweise zeigen jetzt Komma und Leerzeichen vor „%“; die Dashboard-Diagramme zeigen deutsche Zahlen.
 
 ## [0.21.0] – 2026-12-12
 

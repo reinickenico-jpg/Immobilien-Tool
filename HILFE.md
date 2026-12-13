@@ -85,6 +85,16 @@ Einheitentabelle zeigen*. Zustand und Objektart pflegst du in der **Objektakte**
 5. Denselben Ordner noch einmal einlesen legt **kein zweites Objekt** an: Lücken werden ergänzt, deine Korrekturen
    bleiben.
 
+**So liest das Tool Zahlen:**
+- **Jahreswerte** („Hausgeld 3.000 € p. a.“, „Mieteinnahmen (Ist) jährlich“, „Kaltmiete (p.a.)“) rechnet es auf
+  den Monat um und sagt das dazu. Zuführungen im Wirtschaftsplan mit „monatlich“ rechnet es aufs Jahr hoch.
+- **Soll-Miete** („Mieteinnahmen (Soll)“) zählt nie als Ist-Miete; **Kaufpreis je m²** nie als Kaufpreis.
+- **„1,2 Mio. €“** und **„890 T€“** werden verstanden, ebenso alte Schreibweisen wie „150.000,-- EUR“.
+- Im **Mietvertrag** zählt „Kaution: drei Monatskaltmieten (1.500 €)“ nicht als Kaltmiete; ein Mietbeginn wie
+  „1. April 2019“ wird erkannt. Die **Rücklage** wird auch als „Erhaltungsrücklage per 31.12.2023: …“ erkannt.
+- **Word** (.docx): Sonderzeichen wie „&“ und Zeilenumbrüche bleiben erhalten. **E-Mails** mit Text- und HTML-Fassung
+  werden nur einmal gelesen (sonst zählten Funde doppelt).
+
 **Dateinamen mit Kürzeln** werden erkannt, auch wenn ein PDF gescannt ist und keinen Text hat:
 
 | Kürzel im Dateinamen | erkannt als |
@@ -1369,6 +1379,9 @@ Gescannte PDFs haben keinen Text – die liest nur Claude über *KI über claude
 - **Vergleich mit deiner Kalkulation** (gleiche Stelle): Liegt eine eigene Excel-Tabelle (`.xlsx`) beim Objekt, liest das
   Tool die erste Zahl rechts neben bekannten Bezeichnungen und stellt sie der eigenen Rechnung gegenüber – mit Zelle als
   Beleg. **Nichts wird übernommen.** Bei mehreren Tabellenblättern (z. B. je Wohnung) wählst du das Blatt aus.
+  Steht der Zins als „3,5“ statt „3,5 %“ in der Zelle, liest das Tool 3,5 %. Eine Bezeichnung mit „p. a.“ oder
+  „Jahres…“ (z. B. „Kaltmiete p.a.“) wird auf den Monat umgerechnet. Zahlen, die als Text in der Zelle stehen
+  („90.000 €“), werden ebenfalls gelesen.
 
   | Bezeichnung in deiner Tabelle (Beispiele) | verglichen mit |
   |---|---|
