@@ -239,7 +239,8 @@ def erbbaurecht_anwenden(p: Property, kennzahlen: dict) -> tuple[Property, list[
     elif kennzahlen.get("gb_volleigentum") and p.erbbaurecht is None:
         neu = p.model_copy(deep=True)
         neu.erbbaurecht = False
-        return neu, ["Kein Erbbaurecht: Wohnungsgrundbuch laut Kopf des Auszugs (Volleigentum) übernommen", *meldungen]
+        quelle = kennzahlen.get("gb_volleigentum_quelle") or "Wohnungsgrundbuch laut Kopf des Auszugs"
+        return neu, [f"Kein Erbbaurecht: {quelle} (Volleigentum) übernommen", *meldungen]
     if not kennzahlen.get("gb_erbbaurecht") and not lasten and not kennzahlen.get("gb_vermerke"):
         meldungen.append("Grundbuch gelesen: keine Lasten in Abt. II erkannt – Auszug trotzdem selbst prüfen.")
     return p, meldungen

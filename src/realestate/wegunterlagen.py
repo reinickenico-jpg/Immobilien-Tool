@@ -27,10 +27,22 @@ _RUECKLAGE = [
         + BETRAG,
         re.I,
     ),
+    # „Erhaltungsrücklage per 31.12.2023: 45.230,10 €“ – nicht „Zuführung zur …rücklage“
+    re.compile(
+        r"(?<!zur\s)(?<!die\s)\b(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage\s*(?:per|zum|am|stand\s+(?:per|zum|am))\s*"
+        + DATUM
+        + r"[^\d\n]{0,5}"
+        + BETRAG,
+        re.I,
+    ),
 ]
 _ZUFUEHRUNG_WP = re.compile(
-    r"(?:vorschuss|zuf(?:ü|ue)hrung)\s+zur\s+erhaltungsr(?:ü|ue)cklage[^\d\n]{0,20}" + BETRAG, re.I
+    r"(?:vorschuss|zuf(?:ü|ue)hrung)\s+(?:zur\s+|an\s+die\s+)?(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage"
+    r"([^\d\n]{0,20})" + BETRAG + r"([^\d\n]{0,15})",
+    re.I,
 )
+_MONATLICH = re.compile(r"monatlich|mtl\.?|pro\s+monat|/\s*monat", re.I)
+MONATE_JE_JAHR = 12
 _VOLUMEN = re.compile(
     r"(?:gesamtvolumen|gesamtkosten|gesamtsumme)(?:\s+der\s+maßnahmen)?[^\d\n]{0,25}" + BETRAG + r"\s*(?:€|EUR|Euro)",
     re.I,
@@ -65,8 +77,13 @@ def auslesen(text: str) -> dict:
     if staende:
         d, wert = max(staende)
         out["weg_ruecklage_stand"], out["weg_ruecklage_datum"] = wert, d.isoformat()
-    zuf = [parse_de_number(m.group(1)) for m in _ZUFUEHRUNG_WP.finditer(text)]
-    zuf = [z for z in zuf if z and z >= MIN_ZUFUEHRUNG_WEG]
+    zuf = []
+    for m in _ZUFUEHRUNG_WP.finditer(text):
+        z = parse_de_number(m.group(2))
+        if z and _MONATLICH.search(m.group(1) + m.group(3)):
+            z *= MONATE_JE_JAHR  # Wirtschaftsplan nennt teils den Monatsbetrag
+        if z and z >= MIN_ZUFUEHRUNG_WEG:
+            zuf.append(z)
     if zuf:
         out["weg_zufuehrung_jahr"] = zuf[0]
     vol = [v for v in (parse_de_number(m.group(1)) for m in _VOLUMEN.finditer(text)) if v]

@@ -240,10 +240,8 @@ def _zahl(v: KiWert) -> float | None:
 
     if v.wert is None:
         return None
-    try:
-        return float(v.wert)
-    except ValueError:
-        return parse_de_number(v.wert)
+    # nicht float() zuerst: „89.000“ (deutsch, 89 Tausend) würde sonst zu 89,0
+    return parse_de_number(str(v.wert))
 
 
 def ki_zu_property(ki: KiExpose, quelle: str) -> tuple[Property, list[str]]:
@@ -580,6 +578,9 @@ def dokumente_kennzahlen(d: KiDokumente) -> dict:
         kz["gb_gelesen"] = True
         if d.erbbaurecht:
             kz["gb_erbbaurecht"] = True
+        elif d.erbbaurecht is False:  # Claude hat den Auszug gelesen und ausdrücklich kein Erbbaurecht gefunden
+            kz["gb_volleigentum"] = True
+            kz["gb_volleigentum_quelle"] = "laut Auswertung des Grundbuchauszugs durch Claude"
         if lasten:
             kz["gb_abt2"] = lasten
         if d.grundbuch_vermerke:
