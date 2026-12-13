@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.23.0] – 2026-12-13
+
 ### Neu
 
 - Optionale Agentenprüfung für größere und kritische Pull Requests: Code-Reviewer, Test-Agent und

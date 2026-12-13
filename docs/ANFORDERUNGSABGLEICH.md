@@ -1,4 +1,4 @@
-# Anforderungsabgleich (Stand 13.12.2026, App 0.22.0)
+# Anforderungsabgleich (Stand 13.12.2026, App 0.23.0)
 
 Abgleich des Tools mit dem Anforderungskatalog „Vollständige Überprüfung und Optimierung“ (Teil 1:
 Immobilienanalyse und Funktionen). **Vorhanden** = umgesetzt und getestet · **teilweise** = Kern vorhanden, Lücke
