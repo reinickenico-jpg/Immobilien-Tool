@@ -6,6 +6,12 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **DSCR über die Jahre:** Die Tabelle *Investmentrechner → Szenarien → Langfristig* zeigt je Szenario und
+  Meilenstein (5/10/15/20/30 Jahre) den DSCR dieses Jahres – nach der Zinsbindung mit Anschlusszins. Unter dem Ziel
+  steht es dabei („0,95 (unter 1,20)“), nach Abzahlung „schuldenfrei“. Ebenso in *Kennzahlen → Meilensteine bei
+  Verkauf* und im Bericht. Rechenregeln unverändert.
+
 ## [0.24.0] – 2026-12-13
 
 ### Neu

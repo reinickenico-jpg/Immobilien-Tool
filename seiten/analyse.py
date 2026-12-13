@@ -723,6 +723,7 @@ def bereich_kennzahlen(A: FullAnalysis, ass: Assumptions, prop: Property) -> Non
                     "Wertsteigerung (nicht realisiert)": eur(m.wertsteigerung, 0),
                     "Restschuld": eur(m.restschuld, 0),
                     "Equity (nicht realisiert)": eur(m.equity, 0),
+                    "DSCR": kennzahlen.dscr_text(m),
                     "IRR": pct(m.irr) if m.irr is not None else "–",
                     "EK-Multiplikator": num(m.multiplikator, 2) if m.multiplikator is not None else "–",
                 }

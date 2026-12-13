@@ -8,7 +8,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from realestate import charts, cockpit, langfrist
+from realestate import charts, cockpit, kennzahlen, langfrist
 from realestate.config import BUNDESLAENDER, grest_table
 from realestate.formatting import eur, pct
 from realestate.models import Property, UnitType
@@ -392,6 +392,7 @@ def langfrist_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None:  #
             "Wert (geschätzt)": _e(m.wert),
             "Equity": _e(m.equity),
             "Vermögen bei Verkauf": _e(m.gesamtergebnis),
+            "DSCR": kennzahlen.dscr_text(m),
             "IRR": pct(m.irr, 1) if m.irr is not None else "–",
         }
         for s in erg
@@ -405,6 +406,8 @@ def langfrist_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None:  #
         width="stretch",
     )
     st.caption(
+        "DSCR = NOI ÷ Kapitaldienst (Zins + Tilgung) im jeweiligen Jahr – nach der Zinsbindung mit Anschlusszins; "
+        "unter 1 deckt die Miete die Rate nicht. "
         "Equity = Wert − Restschuld (nicht realisiert). Vermögen bei Verkauf = Nettoerlös + kumulierter Cashflow nach "
         "Steuern − eingesetztes Eigenkapital. IRR „–“ = nicht definiert (z. B. Vollfinanzierung ohne Eigenkapital). "
         "Modellrechnung mit Annahmen – keine Vorhersage und keine Renditezusage."
