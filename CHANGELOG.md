@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.22.0] – 2026-12-13
+
 ### Neu
 - **Mieterhöhungen selbst festlegen:** Unter *Annahmen → Prognose* gibt es neben „jährlich“ und „in Stufen“ den
   Modus **selbst festlegen** – eine Tabelle „Ab Jahr / Plus %“, z. B. ab Jahr 4 +5 %, ab Jahr 10 +10 %. Je Szenario
