@@ -1,5 +1,5 @@
 -r requirements.txt
-PyYAML>=6.0  # Agentendefinitionen, Skills und Workflow-Konfiguration in Tests prüfen
+PyYAML>=6.0.4  # Agentendefinitionen, Skills und Workflow-Konfiguration in Tests prüfen
 pytest>=9.2.0
 pytest-cov>=5  # Testabdeckung im GitHub-Check „Tests“ (Untergrenze in pyproject.toml)
 ruff>=0.6
