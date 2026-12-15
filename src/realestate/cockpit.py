@@ -21,7 +21,7 @@ from . import design
 from .config import load_defaults
 from .finance import FinanceResult, analyze, annuity_payment, solve_monotone
 from .formatting import eur, pct
-from .models import Assumptions, MietSchritt, Property, RentType, Unit
+from .models import Assumptions, MietSchritt, Property, RentType, Unit, UnitType
 from .projection import mietpfad_text
 from .prozess import KAUFPROZESS, phase_normalisieren
 from .tax import tax_analysis
@@ -722,6 +722,42 @@ def szenarien(prop: Property, ass: Assumptions, specs: dict[str, dict] | None = 
         e = rechnen(p, a, name)
         e.warnungen += hinweise
         out.append(e)
+    return out
+
+
+# Einheitliche Szenario-Namen über alle Bereiche: Best/Base/Worst = optimistisch/Basis/vorsichtig
+SZENARIO_KURZ = {"optimistisch": "Best", "Basis": "Base", "vorsichtig": "Worst"}
+MIETBASEN = {"IST": "IST-Miete (heute gezahlt)", "SOLL": "SOLL-Miete (Ziel-/Marktmiete, Annahme)"}
+
+
+def soll_objekt(prop: Property) -> tuple[Property, list[str]]:
+    """Objekt mit SOLL- statt IST-Miete je Wohnung (auch Leerstand wird zur Zielmiete vermietet gerechnet).
+
+    Fehlt die SOLL-Miete einer Einheit, bleibt deren IST-Stand – mit Hinweis, nie still als 0."""
+    p = prop.model_copy(deep=True)
+    hinweise = []
+    for u in p.units:
+        if u.soll_miete is None:
+            if u.typ == UnitType.WOHNUNG:
+                hinweise.append(f"{u.bezeichnung}: keine SOLL-Miete – IST-Stand übernommen.")
+            continue
+        u.ist_miete, u.vermietet, u.mietart = u.soll_miete, True, RentType.KALT
+    return p, hinweise
+
+
+def szenario_matrix(
+    prop: Property, ass: Assumptions, specs: dict[str, dict] | None = None
+) -> dict[str, list[Ergebnis]]:
+    """IST und SOLL je Szenario (Best/Base/Worst) – dieselbe Rechnung wie ``szenarien``.
+
+    SOLL fehlt im Ergebnis, wenn keine einzige Einheit eine SOLL-Miete hat (sonst wäre SOLL = IST irreführend)."""
+    out = {"IST": szenarien(prop, ass, specs)}
+    if any(u.soll_miete is not None for u in prop.units):
+        p, hinweise = soll_objekt(prop)
+        erg = szenarien(p, ass, specs)
+        for e in erg:
+            e.warnungen = hinweise + e.warnungen
+        out["SOLL"] = erg
     return out
 
 

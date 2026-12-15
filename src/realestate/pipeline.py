@@ -11,7 +11,7 @@ from .models import Assumptions, Property
 from .projection import project
 from .scoring import LocationScore, OverallRating, location_score, overall_rating, red_flags
 from .tax import TaxResult, tax_analysis
-from .validation import validate
+from .validation import annahmen_pruefen, validate
 from .verhandlung import Verhandlungsrahmen, rahmen
 from .weg import WegAuswertung
 
@@ -125,7 +125,7 @@ def run(
         lage,
         bewertung,
         red_flags(prop, fin, hochwasser_stufe),
-        validate(prop, fin),
+        validate(prop, fin) + annahmen_pruefen(ass),
         mw,
         vr,
         hochwasser_stufe,

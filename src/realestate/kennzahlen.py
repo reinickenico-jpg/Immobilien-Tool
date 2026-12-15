@@ -36,6 +36,7 @@ class Kennzahl:
     formel: str
     erklaerung: str
     hinweis: str = ""  # warum kein Wert (oder Einschränkung)
+    eingaben: str = ""  # Eingangsparameter und berücksichtigte Kosten (aus glossar, eine Stelle)
 
 
 @dataclass
@@ -82,7 +83,7 @@ def _k(gruppe: str, name: str, wert: float | None, einheit: str, hinweis: str, z
     e = erklaerung(name)
     if e is None:
         raise KeyError(f"Kennzahl ohne Erklärung in glossar.py: {name}")
-    return Kennzahl(gruppe, name, wert, einheit, e.formel, e.bedeutung.rstrip(".") + zusatz + ".", hinweis)
+    return Kennzahl(gruppe, name, wert, einheit, e.formel, e.bedeutung.rstrip(".") + zusatz + ".", hinweis, e.kosten)
 
 
 def cfg() -> dict:

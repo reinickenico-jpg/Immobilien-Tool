@@ -1314,5 +1314,19 @@
   },
   "komitee": {
     "effort": "medium"
+  },
+  "annahmen_plausibel": {
+    "_hinweis": "Plausible Bereiche je Annahme [min, max] als Dezimal bzw. Jahre. Außerhalb: Warnung im Datencheck (keine Sperre). Quoten über 1 deuten auf Prozent statt Dezimal hin.",
+    "financing.sollzins": [0.0, 0.1],
+    "financing.anschlusszins": [0.0, 0.12],
+    "financing.anfangstilgung": [0.0, 0.1],
+    "financing.zinsbindung_jahre": [1, 30],
+    "operating.mietausfall_quote": [0.0, 0.25],
+    "operating.private_ruecklage_quote": [0.0, 0.05],
+    "projection.mietsteigerung_pa": [-0.05, 0.06],
+    "projection.kostensteigerung_pa": [-0.02, 0.08],
+    "projection.wertsteigerung_pa": [-0.05, 0.06],
+    "tax.grenzsteuersatz_vereinfacht": [0.0, 0.5],
+    "tax.gebaeudeanteil": [0.3, 1.0]
   }
 }

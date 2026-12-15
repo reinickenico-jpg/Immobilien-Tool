@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from .config import load_defaults
 from .finance import FinanceResult
 from .formatting import num as fnum
 from .formatting import pct as fpct
-from .models import Property, RentType, UnitType
+from .models import Assumptions, Property, RentType, UnitType
+
+# Annahmen in Jahren (keine Quote) – für die Anzeige und die Prozent-statt-Dezimal-Prüfung
+ANNAHMEN_IN_JAHREN = {"financing.zinsbindung_jahre"}
 
 
 def validate(prop: Property, fin: FinanceResult | None = None) -> list[dict]:
@@ -101,6 +105,42 @@ def validate(prop: Property, fin: FinanceResult | None = None) -> list[dict]:
             )
         if fin.kaufpreisfaktor > 40:
             add("info", "faktor", f"Kaufpreisfaktor {fnum(fin.kaufpreisfaktor, 1)} sehr hoch.")
+    return out
+
+
+def annahmen_pruefen(ass: Assumptions) -> list[dict]:
+    """Plausibilität der Annahmen (Bereiche aus ``config/defaults.json → annahmen_plausibel``).
+
+    Befunde wie bei ``validate``: Quoten über 1 sind ein Fehler (Prozent statt Dezimal), sonst Warnung außerhalb des
+    Bereichs. Gesperrt wird nichts – Annahmen bleiben Entscheidung des Nutzers, aber sichtbar."""
+    out: list[dict] = []
+    bereiche = {k: v for k, v in load_defaults()["annahmen_plausibel"].items() if not k.startswith("_")}
+    for pfad, (unten, oben) in bereiche.items():
+        teil, feld = pfad.split(".", 1)
+        wert = getattr(getattr(ass, teil), feld)
+        if wert is None:
+            continue
+        jahre = pfad in ANNAHMEN_IN_JAHREN
+        zeigen = (lambda x: f"{fnum(x, 0)} Jahre") if jahre else fpct
+        if not jahre and wert > 1:
+            out.append({"schwere": "fehler", "feld": feld, "text": f"{feld} = {fnum(wert)} – Prozent statt Dezimal?"})
+        elif not unten <= wert <= oben:
+            out.append(
+                {
+                    "schwere": "warnung",
+                    "feld": feld,
+                    "text": f"Annahme {feld} = {zeigen(wert)} liegt außerhalb von {zeigen(unten)} bis {zeigen(oben)}.",
+                }
+            )
+    f = ass.financing
+    if f.anschlusszins < f.sollzins:
+        out.append(
+            {
+                "schwere": "info",
+                "feld": "anschlusszins",
+                "text": f"Anschlusszins {fpct(f.anschlusszins)} liegt unter dem Sollzins {fpct(f.sollzins)} – kein Stress.",
+            }
+        )
     return out
 
 

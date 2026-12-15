@@ -683,6 +683,7 @@ def bereich_kennzahlen(A: FullAnalysis, ass: Assumptions, prop: Property) -> Non
                         "Kennzahl": k.name,
                         "Wert": kennzahlen.anzeige(k),
                         "Formel": k.formel,
+                        "Eingangswerte": k.eingaben,
                         "Bedeutung": k.erklaerung + (f" ({k.hinweis})" if k.hinweis else ""),
                     }
                     for k in liste

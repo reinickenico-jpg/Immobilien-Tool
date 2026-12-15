@@ -429,6 +429,11 @@ nichts.
   +5 %, nach weiteren 6 Jahren +10 %“ = Zeile *Ab Jahr 4* mit 5 und Zeile *Ab Jahr 10* mit 10. Jahr 1 ist die heutige
   Miete; zwischen den Zeilen bleibt die Miete gleich. Hat ein Szenario hier Werte, ersetzen sie seine Zeile
   „Mietsteigerung p. a.“. Die Szenario-Tabelle zeigt die Mietentwicklung je Szenario in Worten.
+- **Szenario-Matrix (IST/SOLL × Best/Base/Worst):** Best = optimistisch, Base = Basis, Worst = vorsichtig. Die
+  Matrix rechnet jedes Szenario zweimal: mit der **IST-Miete** (heute gezahlt) und mit der **SOLL-Miete** (deine Ziel-
+  oder Marktmiete je Wohnung, eine Annahme). Bei SOLL zählen auch leere Wohnungen mit ihrer Zielmiete. Hat eine
+  Wohnung keine SOLL-Miete, bleibt ihr IST-Stand – das steht als Hinweis darunter. Ist gar keine SOLL-Miete erfasst,
+  zeigt die Matrix nur IST (sonst wäre SOLL = IST irreführend).
 - **Langfristig:** Für jedes Szenario rechnet das Tool dieselbe Prognose und denselben Verkauf wie in der Analyse.
   Die Tabelle zeigt nach 5, 10, 15, 20 und 30 Jahren den kumulierten Cashflow nach Steuern, Restschuld, Wert,
   **Equity** (Wert − Restschuld, ohne Verkauf), das **Vermögen bei Verkauf** (Nettoerlös + kumulierter Cashflow −
@@ -1327,8 +1332,8 @@ Amortisationsdauer, Investment-Score.
 
 ### Alle Kennzahlen auf einen Blick (Reiter *Kennzahlen*)
 
-Unter **Analyse → Übersicht → Kennzahlen** stehen alle Kennzahlen in zwei Tabellen, jede mit Formel und
-Bedeutung. Fehlt eine Eingabe, steht „–“ mit dem Grund da – nie eine 0. Bericht (Abschnitt 13) und App nutzen
+Unter **Analyse → Übersicht → Kennzahlen** stehen alle Kennzahlen in zwei Tabellen, jede mit Formel,
+**Eingangswerten** (welche Eingaben und Kosten einfließen) und Bedeutung. Fehlt eine Eingabe, steht „–“ mit dem Grund da – nie eine 0. Bericht (Abschnitt 13) und App nutzen
 dieselbe Rechnung.
 
 | Kennzahl | So wird gerechnet |
@@ -1401,6 +1406,12 @@ Bundesland, Provision, IST-Kaltmieten je Wohnung, Wohnfläche und Hausgeld-Aufte
 Baujahr, Energieausweis, Adresse und Grundbuch. Kritische Felder zählen doppelt. Erst wenn keine kritische Lücke und
 kein Widerspruch mehr offen ist, steht dort **„Entscheidungsreif“**. Fehlende Werte werden nie als 0 gerechnet –
 ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
+
+**Annahmen werden mitgeprüft:** Unter *Plausibilität* erscheint ein Hinweis, wenn eine Annahme außerhalb eines
+üblichen Bereichs liegt (z. B. Sollzins über 10 %, Mietausfall über 25 %, Mietsteigerung über 6 % p. a.,
+Zinsbindung über 30 Jahre). Eine Quote über 100 % ist ein Fehler – meist „3“ statt „0,03“ eingegeben. Liegt der
+Anschlusszins unter dem Sollzins, steht dort „kein Stress“. Gesperrt wird nichts; die Bereiche stehen in
+`config/defaults.json → annahmen_plausibel`.
 
 **Werte aus hochgeladenen Unterlagen zählen mit:** Ein Rücklagenstand aus WEG-Protokoll oder Wirtschaftsplan gilt
 als belegt („aus Unterlagen: WEG gesamt …“), auch wenn im Formular nichts steht. Ein Grundbuchauszug setzt
