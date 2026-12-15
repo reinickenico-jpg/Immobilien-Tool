@@ -59,15 +59,15 @@ def default_assumptions() -> Assumptions:
     return Assumptions(
         financing=Financing(
             sollzins=fin["sollzins"],
-            tilgungsmodus=fin.get("tilgungsmodus", "prozent"),
+            tilgungsmodus=fin["tilgungsmodus"],
             anfangstilgung=fin["anfangstilgung"],
-            volltilgung_jahre=fin.get("volltilgung_jahre", 30),
+            volltilgung_jahre=fin["volltilgung_jahre"],
             zinsbindung_jahre=fin["zinsbindung_jahre"],
             anschlusszins=fin["anschlusszins"],
             eigenkapital=fin["eigenkapital"],
-            finanzierungsmodus=fin.get("finanzierungsmodus", "individuell"),
-            bereitstellungszins_monat=fin.get("bereitstellungszins_monat", 0.0025),
-            bereitstellungsfreie_monate=fin.get("bereitstellungsfreie_monate", 3),
+            finanzierungsmodus=fin["finanzierungsmodus"],
+            bereitstellungszins_monat=fin["bereitstellungszins_monat"],
+            bereitstellungsfreie_monate=fin["bereitstellungsfreie_monate"],
         ),
         operating=OperatingAssumptions(
             mietausfall_quote=bet["mietausfall_quote"],

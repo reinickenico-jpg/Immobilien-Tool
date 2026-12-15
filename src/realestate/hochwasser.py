@@ -185,7 +185,7 @@ def abfragen(
         return None
     c = cfg()
     abruf = abruf or _abruf_http
-    versuche = 1 + int(c.get("wiederholungen", 0))
+    versuche = 1 + int(c["wiederholungen"])
     gebiete = []
     for d in dienste:
         params = abfrage_parameter(lat, lon, list(d["felder"].values()))

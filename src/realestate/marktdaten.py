@@ -627,7 +627,7 @@ def parameter_veraltet(heute: date | None = None) -> list[str]:
     """Rechts-/Steuerparameter, deren Stand-Datum älter als erlaubt ist."""
     d = load_defaults()
     heute = heute or date.today()
-    max_tage = int(d.get("parameter_max_alter_tage", 180))
+    max_tage = int(d["parameter_max_alter_tage"])
     out = []
     for name, stand in d.get("parameter_stand", {}).items():
         if (heute - date.fromisoformat(stand)).days > max_tage:

@@ -400,12 +400,12 @@ def privat_vs_gmbh(
     g = c.get("gmbh", {})
     kst = g.get("koerperschaftsteuer_soli", 0.15825)
     abg = g.get("ausschuettung_abgeltung", 0.26375)
-    kosten = g.get("gruendung", 0.0) + g.get("kosten_jahr", 0.0) * len(ergebnisse)
+    kosten = g["gruendung"] + g["kosten_jahr"] * len(ergebnisse)
 
     privat = sum(e * steuersatz_privat for e in ergebnisse)
     vortrag = gmbh = 0.0
     for i, e in enumerate(ergebnisse):
-        e_g = e - g.get("kosten_jahr", 0.0) - (g.get("gruendung", 0.0) if i == 0 else 0.0)
+        e_g = e - g["kosten_jahr"] - (g["gruendung"] if i == 0 else 0.0)
         if e_g < 0:
             vortrag -= e_g
             continue
