@@ -43,8 +43,11 @@ from realestate.config import (
     model_version,
     setze_eigene_ampel,
 )
+from realestate.finance import FINANZIERUNGSMODI, analyze
 from realestate.formatting import eur, num, pct, qm
 from realestate.models import (
+    Assumptions,
+    Financing,
     Property,
     TaxProfile,
 )
@@ -186,6 +189,42 @@ def info(kennzahl: str, zusatz: str | None = None) -> str | None:
     if zusatz:
         return f"{zusatz}\n\n{text}" if text else zusatz
     return text
+
+
+EK_REGLER_MAX_ANTEIL_KAUFPREIS = 1.3  # Regler bis Kaufpreis plus Nebenkosten und Puffer
+
+
+def fin_modus_waehlen(f: Financing, p: Property | None, a: Assumptions, zusatz: str | None = None) -> None:
+    """Finanzierungsmodus wählen; Eigenkapital nur im Modus „individuell“ eingeben, sonst aus dem Rechenkern zeigen.
+
+    Gemeinsamer Baustein für Analyse-Seitenleiste und Erfassungsschritt – beide nutzen dieselbe Rechenstelle
+    (``finance.erwerbs_eigenkapital`` über ``analyze``)."""
+    modi = list(FINANZIERUNGSMODI)
+    f.finanzierungsmodus = st.radio(
+        "Eigenkapital festlegen über",
+        modi,
+        index=modi.index(f.finanzierungsmodus),
+        format_func=lambda m: FINANZIERUNGSMODI[m],
+        help=info("Finanzierungsmodus", zusatz),
+    )
+    if f.finanzierungsmodus == "individuell":
+        ek_max = max(
+            float(round(((p.kaufpreis if p else None) or 0.0) * EK_REGLER_MAX_ANTEIL_KAUFPREIS, -3)),
+            f.eigenkapital,
+            1000.0,
+        )
+        f.eigenkapital = st.slider(
+            "Eigenkapital €",
+            0.0,
+            ek_max,
+            float(min(f.eigenkapital, ek_max)),
+            1000.0,
+            format="%.0f",
+            help=info("Eigenkapitalbedarf", zusatz),
+        )
+    elif p is not None:
+        ek = analyze(p, a).erwerbseigenkapital
+        st.caption(f"Erwerbseigenkapital laut Modus: **{eur(ek, 0)}** (ohne Renovierung und Finanzierungskosten).")
 
 
 def ampel_label(label: str, value, key: str) -> str:  # noqa: ANN001

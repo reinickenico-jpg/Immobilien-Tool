@@ -166,7 +166,7 @@ Nummer. Du kannst jeden Schritt direkt anklicken.
 | 2 Kaufpreis & Nebenkosten | Kaufpreis, provisionsfrei oder Provision (% oder fester Betrag, Mindestprovision), weitere Erwerbskosten, Inventar |
 | 3 Einheiten & Mieten | eine Zeile je Wohnung: Fläche, IST-Miete, Mietart, Hausgeld; Wohnfläche und Miete laut Inserat zum Abgleich |
 | 4 Gebäude & Zustand | Heizung, Energie, Stellplätze, WEG-Rücklage, Renovierung (sofort, mitfinanziert), Denkmal, Erbbaurecht, Satzungen, Modernisierung, Geschosse, Aufzug, Grundstück, Mängel |
-| 5 Finanzierung | Eigenkapital, Sollzins, Anfangstilgung, Zinsbindung (gilt für diese Sitzung; Feinheiten in der Analyse links) |
+| 5 Finanzierung | Finanzierungsmodus (Eigenkapital nur bei „selbst festlegen“), Sollzins, Anfangstilgung, Zinsbindung (gilt für diese Sitzung; Feinheiten in der Analyse links) |
 | 6 Prüfen & Ergebnis | auffällige Werte, Sprung zu den Schritten mit Lücken, Notizen, *Analyse öffnen* |
 
 - **Schritt speichern** prüft die Eingaben, speichert das Objekt (Zwischenstand, auch wenn noch etwas fehlt) und
@@ -403,7 +403,7 @@ nichts.
 | Ergebnis | Formel |
 |---|---|
 | Gesamtinvestition | Kaufpreis + Erwerbsnebenkosten (Grunderwerbsteuer des Bundeslands, Notar, Grundbuch, Provision) + Renovierung + einmalige Finanzierungskosten |
-| Darlehen | Gesamtinvestition − Eigenkapital (Renovierung nicht mitfinanziert: zusätzlich − Renovierung) |
+| Darlehen | Erwerbskosten − Erwerbseigenkapital laut Finanzierungsmodus (+ Renovierung, wenn mitfinanziert) |
 | Eigenkapitalbedarf | Gesamtinvestition − Darlehen |
 | Bruttomietrendite | Ist-Kaltmiete × 12 / Kaufpreis |
 | Nettomietrendite | (Jahresmiete nach Leerstand − Eigentümerkosten inkl. Rücklagen) / Gesamtinvestition |
@@ -575,7 +575,8 @@ Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 
 | Annahme | Standard |
 |---|---|
-| Sollzins | 5,75 % |
+| Sollzins | 4,5 % |
+| Finanzierungsmodus | Bank finanziert den Kaufpreis – Nebenkosten aus Eigenkapital |
 | Anfangstilgung | 1,5 % |
 | Zinsbindung | 10 Jahre |
 | Anschlusszins (Stress) | 7 % |
@@ -590,9 +591,24 @@ Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 | Zielrendite brutto | mindestens 9 %, bevorzugt 10 % |
 | DSCR | mindestens 1,20 |
 
-**Finanzierung:** Standardmäßig werden Kaufpreis **plus alle tatsächlichen Nebenkosten** finanziert
-(„110-%-Finanzierung“, aber ohne 110-%-Grenze und ohne pauschale 10 %). Ob deine Bank das macht, ist eine
-eigene Frage.
+**Finanzierung – Finanzierungsmodus:** Unter *Finanzierung* wählst du bei **Eigenkapital festlegen über**, wie viel
+eigenes Geld in den Kauf geht:
+
+| Finanzierungsmodus | Erwerbseigenkapital | Darlehen |
+|---|---|---|
+| Bank finanziert den Kaufpreis – Nebenkosten aus Eigenkapital (**Standard für neue Analysen**) | Erwerbsnebenkosten (Grunderwerbsteuer, Notar, Grundbuch, Makler, weitere) | Kaufpreis (+ Renovierung, wenn mitfinanziert) |
+| Vollfinanzierung – auch die Nebenkosten finanziert | 0 € | Kaufpreis + alle tatsächlichen Nebenkosten („110 %“, ohne pauschale 10 %) |
+| Eigenkapital selbst festlegen | dein Betrag | Erwerbskosten − dein Betrag |
+
+- Einmalige Finanzierungskosten (Bankgebühren, Bereitstellungszinsen) und eine nicht mitfinanzierte Renovierung kommen
+  immer zum Eigenkapitalbedarf dazu.
+- Alle Bereiche – Kennzahlen, Prognose, Exit/IRR, Szenarien, Bericht, Export – rechnen mit demselben Wert aus einer
+  Rechenstelle.
+- **Ältere gespeicherte Analysen** (vor Modell-Version 1.20.0) behalten ihr damals festes Eigenkapital und damit ihre
+  Zahlen („Eigenkapital selbst festlegen“). Wer sie auf den neuen Standard umstellen möchte, wählt den Modus neu.
+- Der **Investmentrechner** und der **Maximale Kaufpreis** rechnen immer mit dem dort eingegebenen Eigenkapital; die
+  Eingabe ist mit dem Wert laut Modus vorbelegt.
+- Ob deine Bank so finanziert, hängt von Bonität und Beleihungswert ab – mit dem Bankangebot abgleichen.
 
 ### Finanzierungskosten: Bankgebühren, Bereitstellungszinsen, Zinsen über die Laufzeit
 
@@ -1302,7 +1318,7 @@ Was das Tool mit der Antwort macht:
 Fährst du mit der Maus über das Fragezeichen neben einer Kennzahl (am Handy: antippen), erscheint die Erklärung mit
 **Bedeutung**, **Formel**, **berücksichtigten Kosten**, **Einordnung** und **Grenzen**. Die Grenzwerte in der Einordnung
 sind deine Zielwerte aus den Einstellungen. Unter der Tabelle im *Vergleich* stehen dieselben Erklärungen zum Aufklappen.
-Erklärt sind: Gesamtinvestition, Eigenkapitalbedarf, Kreditrate, Bruttomietrendite, Nettomietrendite,
+Erklärt sind: Gesamtinvestition, Eigenkapitalbedarf, Finanzierungsmodus, Kreditrate, Bruttomietrendite, Nettomietrendite,
 Kapitalisierungsrate (Cap Rate), Gesamtkapitalrendite, Eigenkapitalrendite (Jahr 1), Cash-on-Cash-Return, Interner
 Zinsfuß (IRR), Kapitalwert (NPV), Eigenkapitalmultiplikator, Cashflow monatlich (nach Finanzierung), Cashflow jährlich
 (nach Finanzierung), Cashflow vor Finanzierung, Cashflow nach Steuern, Operatives Nettoergebnis (NOI),

@@ -10,6 +10,7 @@ import streamlit as st
 
 from realestate import charts, cockpit, kennzahlen, langfrist
 from realestate.config import BUNDESLAENDER, grest_table
+from realestate.finance import analyze
 from realestate.formatting import eur, pct
 from realestate.models import Property, UnitType
 from seiten.basis import SEITEN_OBJ, db, info, ss
@@ -44,7 +45,8 @@ def _vorbelegen(prop: Property | None) -> None:
         "ruecklage": a.operating.private_ruecklage_quote * 100,
         "leerstand": a.operating.mietausfall_quote * 100,
         "sonstige": a.operating.sonstige_kosten_monat,
-        "ek": a.financing.eigenkapital,
+        # Erwerbseigenkapital nach dem gewählten Finanzierungsmodus (dieselbe Rechenstelle wie die Analyse)
+        "ek": analyze(prop, a).erwerbseigenkapital if prop else float(a.financing.eigenkapital),
         "zins": a.financing.sollzins * 100,
         "tilgung": a.financing.anfangstilgung * 100,
         "zinsbindung": a.financing.zinsbindung_jahre,

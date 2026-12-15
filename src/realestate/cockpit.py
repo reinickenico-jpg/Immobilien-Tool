@@ -498,6 +498,7 @@ def rechner_objekt(e: RechnerEingaben, miete: float | None = None) -> Property:
 
 def rechner_annahmen(e: RechnerEingaben, basis: Assumptions) -> Assumptions:
     a = basis.model_copy(deep=True)
+    a.financing.finanzierungsmodus = "individuell"  # der Rechner nimmt das eingegebene Eigenkapital
     a.financing.eigenkapital = e.eigenkapital
     a.financing.sollzins = e.zins
     a.financing.tilgungsmodus = "prozent"
@@ -772,6 +773,7 @@ def max_kaufpreis_kriterien(
     die kleinste davon. Ist ein Kriterium bei keinem Preis erfüllbar (z. B. Miete zu niedrig für den Ziel-Cashflow),
     sind die Kriterien nicht gleichzeitig erreichbar – das wird ausgewiesen statt einen Preis zu erfinden."""
     a = ass.model_copy(deep=True)
+    a.financing.finanzierungsmodus = "individuell"  # „verfügbares Eigenkapital“ ist fest vorgegeben
     a.financing.eigenkapital = eigenkapital
     obergrenze = max(prop.kaufpreis or 100_000.0, 1.0) * 4
 

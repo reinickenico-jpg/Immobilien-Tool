@@ -88,6 +88,10 @@ def test_finanzierung_und_live_ergebnis(tmp_path, monkeypatch):
     at.run()
     assert not at.exception
     assert any(m.label.endswith("Cashflow / Monat") for m in at.metric)  # Ergebnis am Rand
+    # Projektstandard: Bank finanziert den Kaufpreis – Eigenkapital-Eingabe erst im Modus „individuell“
+    assert at.session_state["ass"].financing.finanzierungsmodus == "kaufpreis"
+    assert not any(n.label == "Eigenkapital €" for n in at.number_input)
+    next(r for r in at.radio if r.label == "Eigenkapital festlegen über").set_value("individuell").run()
     next(n for n in at.number_input if n.label == "Eigenkapital €").set_value(30_000.0)
     next(n for n in at.number_input if n.label == "Sollzins %").set_value(4.0)
     next(b for b in at.button if b.label == "Schritt speichern").click().run()

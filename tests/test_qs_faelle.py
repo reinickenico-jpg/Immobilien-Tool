@@ -47,7 +47,8 @@ def _etw(miete: float | None = 700.0, vermietet: bool | None = True, **kw) -> Pr
 
 def _ass(**fin) -> Assumptions:  # noqa: ANN003
     a = default_assumptions()
-    for k, v in {"eigenkapital": 30_000, "sollzins": 0.035, "anfangstilgung": 0.02, **fin}.items():
+    werte = {"finanzierungsmodus": "individuell", "eigenkapital": 30_000, "sollzins": 0.035, "anfangstilgung": 0.02}
+    for k, v in {**werte, **fin}.items():
         setattr(a.financing, k, v)
     return a
 

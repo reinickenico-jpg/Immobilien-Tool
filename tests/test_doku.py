@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from realestate.config import default_assumptions, grest_table, load_defaults, ziele
-from realestate.finance import TILGUNGSMODI
+from realestate.finance import FINANZIERUNGSMODI, TILGUNGSMODI
 from realestate.formatting import eur
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +25,7 @@ def test_standardannahmen_in_hilfe():
     a = default_assumptions()
     erwartet = [
         f"| Sollzins | {_pct(a.financing.sollzins)} |",
+        f"| Finanzierungsmodus | {FINANZIERUNGSMODI[a.financing.finanzierungsmodus]} |",
         f"| Anfangstilgung | {_pct(a.financing.anfangstilgung)} |",
         f"| Zinsbindung | {a.financing.zinsbindung_jahre} Jahre |",
         f"| Anschlusszins (Stress) | {_pct(a.financing.anschlusszins)} |",
@@ -316,3 +317,8 @@ def test_massnahmenplan_in_hilfe():
     assert f"{c['kostenpuffer_quote']:.0%}".replace("%", " %") in HILFE
     assert f"{c['modernisierungsumlage_quote']:.0%}".replace("%", " %") in HILFE
     assert f"ersten {c['anschaffungsnah_jahre']} Jahre" in HILFE
+
+
+def test_finanzierungsmodi_in_hilfe():
+    for text in FINANZIERUNGSMODI.values():
+        assert text in HILFE
