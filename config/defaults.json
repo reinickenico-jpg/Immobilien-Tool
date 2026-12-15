@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.19.0",
+  "model_version": "1.20.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -25,7 +25,7 @@
     "notar_anteil": 0.75
   },
   "finanzierung": {
-    "sollzins": 0.0575,
+    "sollzins": 0.045,
     "_bereitstellung_hinweis": "Bereitstellungszinsen fallen an, wenn das Darlehen später als nach den bereitstellungsfreien Monaten ausgezahlt wird (typisch Neubau/Sanierung); Satz je Monat auf den nicht ausgezahlten Betrag, Faustwert 0,25 %.",
     "bereitstellungszins_monat": 0.0025,
     "bereitstellungsfreie_monate": 3,
@@ -34,7 +34,8 @@
     "volltilgung_jahre": 30,
     "zinsbindung_jahre": 10,
     "anschlusszins": 0.07,
-    "eigenkapital": 0.0
+    "eigenkapital": 0.0,
+    "finanzierungsmodus": "kaufpreis"
   },
   "betrieb": {
     "mietausfall_quote": 0.03,
@@ -1313,5 +1314,19 @@
   },
   "komitee": {
     "effort": "medium"
+  },
+  "annahmen_plausibel": {
+    "_hinweis": "Plausible Bereiche je Annahme [min, max] als Dezimal bzw. Jahre. Außerhalb: Warnung im Datencheck (keine Sperre). Quoten über 1 deuten auf Prozent statt Dezimal hin.",
+    "financing.sollzins": [0.0, 0.1],
+    "financing.anschlusszins": [0.0, 0.12],
+    "financing.anfangstilgung": [0.0, 0.1],
+    "financing.zinsbindung_jahre": [1, 30],
+    "operating.mietausfall_quote": [0.0, 0.25],
+    "operating.private_ruecklage_quote": [0.0, 0.05],
+    "projection.mietsteigerung_pa": [-0.05, 0.06],
+    "projection.kostensteigerung_pa": [-0.02, 0.08],
+    "projection.wertsteigerung_pa": [-0.05, 0.06],
+    "tax.grenzsteuersatz_vereinfacht": [0.0, 0.5],
+    "tax.gebaeudeanteil": [0.3, 1.0]
   }
 }

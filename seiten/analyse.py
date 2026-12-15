@@ -88,6 +88,7 @@ from seiten.basis import (
     datenqualitaet_box,
     db,
     dokumente_abschnitt,
+    fin_modus_waehlen,
     gespeicherter_abgleich,
     info,
     kaufpreisangebot_abschnitt,
@@ -108,8 +109,6 @@ from seiten.basis import (
     zensus_lage,
 )
 from seiten.erfassen import import_hinweis
-
-EK_REGLER_MAX_ANTEIL_KAUFPREIS = 1.3  # Regler bis Kaufpreis plus Nebenkosten und Puffer
 
 AENDERUNG_SPALTEN = {
     "jahr": "Ab Jahr",
@@ -260,18 +259,7 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
                         u.nebenkosten_vorauszahlung *= 1 + miet_delta
         f = a.financing
         with st.expander("Finanzierung", expanded=True):
-            ek_max = max(
-                float(round((p.kaufpreis or 0.0) * EK_REGLER_MAX_ANTEIL_KAUFPREIS, -3)), f.eigenkapital, 1000.0
-            )
-            f.eigenkapital = st.slider(
-                "Eigenkapital €",
-                0.0,
-                ek_max,
-                float(min(f.eigenkapital, ek_max)),
-                1000.0,
-                format="%.0f",
-                help=info("Eigenkapitalbedarf", "Szenario: verändert nur diese Rechnung, nicht die Einstellungen."),
-            )
+            fin_modus_waehlen(f, p, a, "Szenario: verändert nur diese Rechnung, nicht die Einstellungen.")
             f.sollzins = st.slider("Sollzins %", 0.0, 10.0, f.sollzins * 100, 0.05) / 100
             modi = list(TILGUNGSMODI)
             f.tilgungsmodus = st.radio(
@@ -296,7 +284,6 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
             )
             if not f.anschluss_rate_beibehalten:
                 f.anschluss_tilgung = st.slider("Anschlusstilgung %", 0.0, 8.0, f.anschluss_tilgung * 100, 0.25) / 100
-            f.eigenkapital = st.number_input("Erwerbseigenkapital €", 0.0, value=f.eigenkapital, step=1000.0)
             f.liquiditaetsreserve = st.number_input(
                 "Liquiditätsreserve € (separat)", 0.0, value=f.liquiditaetsreserve, step=1000.0
             )
@@ -490,6 +477,7 @@ def page_analysis(fest: str | None = None) -> None:
         miet_delta
         or (ss.prop.kaufpreis and prop.kaufpreis != ss.prop.kaufpreis)
         or ass.financing.eigenkapital != ss.ass.financing.eigenkapital
+        or ass.financing.finanzierungsmodus != ss.ass.financing.finanzierungsmodus
     ):
         st.info("Szenario aktiv (Regler): Kaufpreis, Miete oder Eigenkapital weichen von den erfassten Daten ab.")
     st.markdown(f"#### {A.bewertung.fazit}")
@@ -695,6 +683,7 @@ def bereich_kennzahlen(A: FullAnalysis, ass: Assumptions, prop: Property) -> Non
                         "Kennzahl": k.name,
                         "Wert": kennzahlen.anzeige(k),
                         "Formel": k.formel,
+                        "Eingangswerte": k.eingaben,
                         "Bedeutung": k.erklaerung + (f" ({k.hinweis})" if k.hinweis else ""),
                     }
                     for k in liste

@@ -71,6 +71,14 @@ def eintraege() -> dict[str, Erklaerung]:
             "Viele Banken erwarten, dass mindestens die Erwerbsnebenkosten aus Eigenkapital kommen.",
             "Ohne Liquiditätsreserve für Reparaturen und Leerstand – die kommt zusätzlich dazu.",
         ),
+        "Finanzierungsmodus": Erklaerung(
+            "Legt fest, wie viel Eigenkapital in den Kauf geht und wie viel die Bank finanziert.",
+            "Kaufpreis: Eigenkapital = Erwerbskosten − Kaufpreis; Vollfinanzierung: 0 €; individuell: deine Eingabe",
+            "Erwerbsnebenkosten (Grunderwerbsteuer, Notar, Grundbuch, Makler, weitere); Renovierung und "
+            "Finanzierungskosten kommen je nach Einstellung dazu",
+            "Projektstandard für neue Analysen: Die Bank finanziert den Kaufpreis, die Nebenkosten zahlst du selbst.",
+            "Ob eine Bank so finanziert, hängt von Bonität und Beleihungswert ab – mit dem Bankangebot abgleichen.",
+        ),
         "Kreditrate": Erklaerung(
             "Monatliche Zahlung an die Bank.",
             "Darlehen × (Sollzins + Anfangstilgung) ÷ 12, je Darlehen",

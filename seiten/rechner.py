@@ -10,6 +10,7 @@ import streamlit as st
 
 from realestate import charts, cockpit, kennzahlen, langfrist
 from realestate.config import BUNDESLAENDER, grest_table
+from realestate.finance import analyze
 from realestate.formatting import eur, pct
 from realestate.models import Property, UnitType
 from seiten.basis import SEITEN_OBJ, db, info, ss
@@ -44,7 +45,8 @@ def _vorbelegen(prop: Property | None) -> None:
         "ruecklage": a.operating.private_ruecklage_quote * 100,
         "leerstand": a.operating.mietausfall_quote * 100,
         "sonstige": a.operating.sonstige_kosten_monat,
-        "ek": a.financing.eigenkapital,
+        # Erwerbseigenkapital nach dem gewählten Finanzierungsmodus (dieselbe Rechenstelle wie die Analyse)
+        "ek": analyze(prop, a).erwerbseigenkapital if prop else float(a.financing.eigenkapital),
         "zins": a.financing.sollzins * 100,
         "tilgung": a.financing.anfangstilgung * 100,
         "zinsbindung": a.financing.zinsbindung_jahre,
@@ -373,7 +375,29 @@ def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
     for x in erg:
         for w in x.warnungen:
             st.caption(f"{x.name}: {w}")
+    matrix_abschnitt(prop, ass, specs)
     langfrist_abschnitt(prop, ass, specs)
+
+
+def matrix_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None:  # noqa: ANN001
+    """IST- und SOLL-Miete je Szenario nebeneinander – dieselbe Rechnung wie die Tabelle oben."""
+    st.markdown("**Szenario-Matrix: IST- und SOLL-Miete × Best / Base / Worst**")
+    matrix = cockpit.szenario_matrix(prop, ass, specs)
+    if "SOLL" not in matrix:
+        st.caption("Keine SOLL-Miete erfasst – Matrix nur mit IST-Miete. SOLL-Mieten trägst du je Wohnung ein.")
+    zeilen = []
+    for i, x in enumerate(matrix["IST"]):
+        zeile = {"Szenario": f"{cockpit.SZENARIO_KURZ.get(x.name, x.name)} ({x.name})"}
+        for basis, liste in matrix.items():
+            y = liste[i]
+            zeile[f"{basis}: Miete / Monat"] = _e(y.miete_monat)
+            zeile[f"{basis}: Cashflow / Monat"] = _e(y.cf_monat)
+            zeile[f"{basis}: Nettomietrendite"] = pct(y.nettorendite)
+        zeilen.append(zeile)
+    st.dataframe(pd.DataFrame(zeilen), hide_index=True, width="stretch")
+    st.caption(" · ".join(f"{k} = {v}" for k, v in cockpit.MIETBASEN.items() if k in matrix))
+    for w in sorted({w for x in matrix.get("SOLL", []) for w in x.warnungen if "SOLL-Miete" in w}):
+        st.caption(f"SOLL: {w}")
 
 
 def langfrist_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None:  # noqa: ANN001

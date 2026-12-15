@@ -244,6 +244,27 @@ TILGUNGSMODI = {
 }
 
 
+FINANZIERUNGSMODI = {
+    "kaufpreis": "Bank finanziert den Kaufpreis – Nebenkosten aus Eigenkapital",
+    "voll": "Vollfinanzierung – auch die Nebenkosten finanziert",
+    "individuell": "Eigenkapital selbst festlegen",
+}
+
+
+def erwerbs_eigenkapital(fin: Financing, kaufpreis: float | None, erwerbskosten: float | None) -> float:
+    """Erwerbseigenkapital je Finanzierungsmodus – die einzige Stelle, an der es bestimmt wird.
+
+    - kaufpreis: Eigenkapital = Erwerbskosten K − Kaufpreis P (die Kaufnebenkosten); fehlt P oder K, gilt das
+      eingegebene Eigenkapital (nie still 0)
+    - voll: 0 € (Kaufpreis und Nebenkosten finanziert)
+    - individuell: wie eingegeben (Stand aller Analysen vor Modell-Version 1.20.0)"""
+    if fin.finanzierungsmodus == "kaufpreis" and kaufpreis is not None and erwerbskosten is not None:
+        return erwerbskosten - kaufpreis
+    if fin.finanzierungsmodus == "voll":
+        return 0.0
+    return float(fin.eigenkapital)
+
+
 def effektive_anfangstilgung(principal: float | None, fin: Financing) -> tuple[float, str | None]:
     """Anfangstilgung (Dezimal) je nach gewähltem Tilgungsmodus; zweiter Wert = Warnung.
 
@@ -605,6 +626,9 @@ class FinanceResult:
     finanzierungskosten_einmalig: float = 0.0  # Finanzierungsnebenkosten + Bereitstellungszinsen (aus Eigenmitteln)
     zinsen_zinsbindung: float | None = None  # Summe der Zinsen bis Ende der Zinsbindung
     zinsen_gesamt: float | None = None  # Summe der Zinsen bis zur Volltilgung (max. 60 Jahre, mit Anschlusszins)
+    # Erwerbseigenkapital nach Finanzierungsmodus (ohne Renovierung und einmalige Finanzierungskosten)
+    erwerbseigenkapital: float = 0.0
+    finanzierungsmodus: str = "individuell"
 
     @property
     def gesamtkapitalbedarf(self) -> float | None:
@@ -628,16 +652,19 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
     K = kosten.gesamt
     reno = float(prop.renovierung_sofort or 0.0)
 
+    erwerbs_ek = erwerbs_eigenkapital(fin, P, K)
+    if fin.finanzierungsmodus == "kaufpreis" and (P is None or K is None):
+        warn.append("Finanzierungsmodus „Kaufpreis“: Erwerbskosten unbekannt – eingegebenes Eigenkapital verwendet.")
     L: float | None = None
     if K is not None:
-        L = K - fin.eigenkapital + (reno if prop.renovierung_finanziert else 0.0)
+        L = K - erwerbs_ek + (reno if prop.renovierung_finanziert else 0.0)
         if L < 0:
             warn.append("Eigenkapital übersteigt den Finanzierungsbedarf – Darlehen auf 0 gesetzt.")
             L = 0.0
     bereitstellung = bereitstellungszinsen(L, fin)
     fin_kosten = float(fin.finanzierungsnebenkosten or 0.0) + bereitstellung
     # einmalige Finanzierungskosten zahlt der Käufer aus Eigenmitteln (Banken finanzieren sie in der Regel nicht)
-    eigenkapital = fin.eigenkapital + (0.0 if prop.renovierung_finanziert else reno) + fin_kosten
+    eigenkapital = erwerbs_ek + (0.0 if prop.renovierung_finanziert else reno) + fin_kosten
 
     tilgung, tilg_warn = effektive_anfangstilgung(L, fin)
     if tilg_warn:
@@ -725,6 +752,8 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         darlehen2=fin.darlehen2_betrag,
         finanzierungsquote=safe_div(L, P),
         eigenkapital=eigenkapital,
+        erwerbseigenkapital=erwerbs_ek,
+        finanzierungsmodus=fin.finanzierungsmodus,
         rate=A,
         rate_d1=rate_d1,
         rate_d2=rate_d2,

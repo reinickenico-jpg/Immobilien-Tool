@@ -166,7 +166,7 @@ Nummer. Du kannst jeden Schritt direkt anklicken.
 | 2 Kaufpreis & Nebenkosten | Kaufpreis, provisionsfrei oder Provision (% oder fester Betrag, Mindestprovision), weitere Erwerbskosten, Inventar |
 | 3 Einheiten & Mieten | eine Zeile je Wohnung: Fläche, IST-Miete, Mietart, Hausgeld; Wohnfläche und Miete laut Inserat zum Abgleich |
 | 4 Gebäude & Zustand | Heizung, Energie, Stellplätze, WEG-Rücklage, Renovierung (sofort, mitfinanziert), Denkmal, Erbbaurecht, Satzungen, Modernisierung, Geschosse, Aufzug, Grundstück, Mängel |
-| 5 Finanzierung | Eigenkapital, Sollzins, Anfangstilgung, Zinsbindung (gilt für diese Sitzung; Feinheiten in der Analyse links) |
+| 5 Finanzierung | Finanzierungsmodus (Eigenkapital nur bei „selbst festlegen“), Sollzins, Anfangstilgung, Zinsbindung (gilt für diese Sitzung; Feinheiten in der Analyse links) |
 | 6 Prüfen & Ergebnis | auffällige Werte, Sprung zu den Schritten mit Lücken, Notizen, *Analyse öffnen* |
 
 - **Schritt speichern** prüft die Eingaben, speichert das Objekt (Zwischenstand, auch wenn noch etwas fehlt) und
@@ -403,7 +403,7 @@ nichts.
 | Ergebnis | Formel |
 |---|---|
 | Gesamtinvestition | Kaufpreis + Erwerbsnebenkosten (Grunderwerbsteuer des Bundeslands, Notar, Grundbuch, Provision) + Renovierung + einmalige Finanzierungskosten |
-| Darlehen | Gesamtinvestition − Eigenkapital (Renovierung nicht mitfinanziert: zusätzlich − Renovierung) |
+| Darlehen | Erwerbskosten − Erwerbseigenkapital laut Finanzierungsmodus (+ Renovierung, wenn mitfinanziert) |
 | Eigenkapitalbedarf | Gesamtinvestition − Darlehen |
 | Bruttomietrendite | Ist-Kaltmiete × 12 / Kaufpreis |
 | Nettomietrendite | (Jahresmiete nach Leerstand − Eigentümerkosten inkl. Rücklagen) / Gesamtinvestition |
@@ -429,6 +429,11 @@ nichts.
   +5 %, nach weiteren 6 Jahren +10 %“ = Zeile *Ab Jahr 4* mit 5 und Zeile *Ab Jahr 10* mit 10. Jahr 1 ist die heutige
   Miete; zwischen den Zeilen bleibt die Miete gleich. Hat ein Szenario hier Werte, ersetzen sie seine Zeile
   „Mietsteigerung p. a.“. Die Szenario-Tabelle zeigt die Mietentwicklung je Szenario in Worten.
+- **Szenario-Matrix (IST/SOLL × Best/Base/Worst):** Best = optimistisch, Base = Basis, Worst = vorsichtig. Die
+  Matrix rechnet jedes Szenario zweimal: mit der **IST-Miete** (heute gezahlt) und mit der **SOLL-Miete** (deine Ziel-
+  oder Marktmiete je Wohnung, eine Annahme). Bei SOLL zählen auch leere Wohnungen mit ihrer Zielmiete. Hat eine
+  Wohnung keine SOLL-Miete, bleibt ihr IST-Stand – das steht als Hinweis darunter. Ist gar keine SOLL-Miete erfasst,
+  zeigt die Matrix nur IST (sonst wäre SOLL = IST irreführend).
 - **Langfristig:** Für jedes Szenario rechnet das Tool dieselbe Prognose und denselben Verkauf wie in der Analyse.
   Die Tabelle zeigt nach 5, 10, 15, 20 und 30 Jahren den kumulierten Cashflow nach Steuern, Restschuld, Wert,
   **Equity** (Wert − Restschuld, ohne Verkauf), das **Vermögen bei Verkauf** (Nettoerlös + kumulierter Cashflow −
@@ -575,7 +580,8 @@ Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 
 | Annahme | Standard |
 |---|---|
-| Sollzins | 5,75 % |
+| Sollzins | 4,5 % |
+| Finanzierungsmodus | Bank finanziert den Kaufpreis – Nebenkosten aus Eigenkapital |
 | Anfangstilgung | 1,5 % |
 | Zinsbindung | 10 Jahre |
 | Anschlusszins (Stress) | 7 % |
@@ -590,9 +596,24 @@ Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 | Zielrendite brutto | mindestens 9 %, bevorzugt 10 % |
 | DSCR | mindestens 1,20 |
 
-**Finanzierung:** Standardmäßig werden Kaufpreis **plus alle tatsächlichen Nebenkosten** finanziert
-(„110-%-Finanzierung“, aber ohne 110-%-Grenze und ohne pauschale 10 %). Ob deine Bank das macht, ist eine
-eigene Frage.
+**Finanzierung – Finanzierungsmodus:** Unter *Finanzierung* wählst du bei **Eigenkapital festlegen über**, wie viel
+eigenes Geld in den Kauf geht:
+
+| Finanzierungsmodus | Erwerbseigenkapital | Darlehen |
+|---|---|---|
+| Bank finanziert den Kaufpreis – Nebenkosten aus Eigenkapital (**Standard für neue Analysen**) | Erwerbsnebenkosten (Grunderwerbsteuer, Notar, Grundbuch, Makler, weitere) | Kaufpreis (+ Renovierung, wenn mitfinanziert) |
+| Vollfinanzierung – auch die Nebenkosten finanziert | 0 € | Kaufpreis + alle tatsächlichen Nebenkosten („110 %“, ohne pauschale 10 %) |
+| Eigenkapital selbst festlegen | dein Betrag | Erwerbskosten − dein Betrag |
+
+- Einmalige Finanzierungskosten (Bankgebühren, Bereitstellungszinsen) und eine nicht mitfinanzierte Renovierung kommen
+  immer zum Eigenkapitalbedarf dazu.
+- Alle Bereiche – Kennzahlen, Prognose, Exit/IRR, Szenarien, Bericht, Export – rechnen mit demselben Wert aus einer
+  Rechenstelle.
+- **Ältere gespeicherte Analysen** (vor Modell-Version 1.20.0) behalten ihr damals festes Eigenkapital und damit ihre
+  Zahlen („Eigenkapital selbst festlegen“). Wer sie auf den neuen Standard umstellen möchte, wählt den Modus neu.
+- Der **Investmentrechner** und der **Maximale Kaufpreis** rechnen immer mit dem dort eingegebenen Eigenkapital; die
+  Eingabe ist mit dem Wert laut Modus vorbelegt.
+- Ob deine Bank so finanziert, hängt von Bonität und Beleihungswert ab – mit dem Bankangebot abgleichen.
 
 ### Finanzierungskosten: Bankgebühren, Bereitstellungszinsen, Zinsen über die Laufzeit
 
@@ -1302,7 +1323,7 @@ Was das Tool mit der Antwort macht:
 Fährst du mit der Maus über das Fragezeichen neben einer Kennzahl (am Handy: antippen), erscheint die Erklärung mit
 **Bedeutung**, **Formel**, **berücksichtigten Kosten**, **Einordnung** und **Grenzen**. Die Grenzwerte in der Einordnung
 sind deine Zielwerte aus den Einstellungen. Unter der Tabelle im *Vergleich* stehen dieselben Erklärungen zum Aufklappen.
-Erklärt sind: Gesamtinvestition, Eigenkapitalbedarf, Kreditrate, Bruttomietrendite, Nettomietrendite,
+Erklärt sind: Gesamtinvestition, Eigenkapitalbedarf, Finanzierungsmodus, Kreditrate, Bruttomietrendite, Nettomietrendite,
 Kapitalisierungsrate (Cap Rate), Gesamtkapitalrendite, Eigenkapitalrendite (Jahr 1), Cash-on-Cash-Return, Interner
 Zinsfuß (IRR), Kapitalwert (NPV), Eigenkapitalmultiplikator, Cashflow monatlich (nach Finanzierung), Cashflow jährlich
 (nach Finanzierung), Cashflow vor Finanzierung, Cashflow nach Steuern, Operatives Nettoergebnis (NOI),
@@ -1311,8 +1332,8 @@ Amortisationsdauer, Investment-Score.
 
 ### Alle Kennzahlen auf einen Blick (Reiter *Kennzahlen*)
 
-Unter **Analyse → Übersicht → Kennzahlen** stehen alle Kennzahlen in zwei Tabellen, jede mit Formel und
-Bedeutung. Fehlt eine Eingabe, steht „–“ mit dem Grund da – nie eine 0. Bericht (Abschnitt 13) und App nutzen
+Unter **Analyse → Übersicht → Kennzahlen** stehen alle Kennzahlen in zwei Tabellen, jede mit Formel,
+**Eingangswerten** (welche Eingaben und Kosten einfließen) und Bedeutung. Fehlt eine Eingabe, steht „–“ mit dem Grund da – nie eine 0. Bericht (Abschnitt 13) und App nutzen
 dieselbe Rechnung.
 
 | Kennzahl | So wird gerechnet |
@@ -1385,6 +1406,12 @@ Bundesland, Provision, IST-Kaltmieten je Wohnung, Wohnfläche und Hausgeld-Aufte
 Baujahr, Energieausweis, Adresse und Grundbuch. Kritische Felder zählen doppelt. Erst wenn keine kritische Lücke und
 kein Widerspruch mehr offen ist, steht dort **„Entscheidungsreif“**. Fehlende Werte werden nie als 0 gerechnet –
 ohne IST-Miete gibt es z. B. keine Rendite und keinen Cashflow.
+
+**Annahmen werden mitgeprüft:** Unter *Plausibilität* erscheint ein Hinweis, wenn eine Annahme außerhalb eines
+üblichen Bereichs liegt (z. B. Sollzins über 10 %, Mietausfall über 25 %, Mietsteigerung über 6 % p. a.,
+Zinsbindung über 30 Jahre). Eine Quote über 100 % ist ein Fehler – meist „3“ statt „0,03“ eingegeben. Liegt der
+Anschlusszins unter dem Sollzins, steht dort „kein Stress“. Gesperrt wird nichts; die Bereiche stehen in
+`config/defaults.json → annahmen_plausibel`.
 
 **Werte aus hochgeladenen Unterlagen zählen mit:** Ein Rücklagenstand aus WEG-Protokoll oder Wirtschaftsplan gilt
 als belegt („aus Unterlagen: WEG gesamt …“), auch wenn im Formular nichts steht. Ein Grundbuchauszug setzt
@@ -1682,6 +1709,26 @@ stattfindet (nächster voraussichtlich 2031). Kleinräumige amtliche Mieten im 1
 Jährlich aktualisiert, aber nur je Gemeinde bzw. Kreis, sind z. B. Einwohner (Wikidata/Statistikämter),
 Arbeitslosenquote, Baufertigstellungen und Wohnungsbestand (Regionalstatistik mit eigenem Konto) sowie
 Angebotsmieten aus Mietspiegeln und der KI-Recherche.
+
+## Schnittstelle für andere Programme und KI
+
+Für Fortgeschrittene: Das Tool rechnet auch ohne Oberfläche. Eine JSON-Datei mit dem Objekt (und auf Wunsch nur den
+Annahmen, die vom Standard abweichen) geht rein, das komplette Ergebnis kommt als JSON heraus:
+
+```
+python -m realestate.api eingabe.json
+```
+
+- **Eingabe:** `objekt` (Pflicht, Aufbau wie im JSON-Export unter *objekt*), `annahmen` (optional, nur Abweichungen,
+  z. B. `{"financing": {"sollzins": 0.04, "finanzierungsmodus": "voll"}}`) und `szenarien` (optional, eigene Werte wie
+  im Investmentrechner).
+- **Ausgabe:** Versionen (App, Modell, Schnittstelle), die vollständigen Eingaben mit ergänzten Standardwerten,
+  Finanzierung (Modus, Eigenkapital, Darlehen), alle Kennzahlen mit Formel und Eingangswerten, Meilensteine,
+  Szenario-Matrix IST/SOLL × Best/Base/Worst, Langfristvergleich, Befunde und Warnungen.
+- **Gleiche Zahlen wie die App:** Die Schnittstelle nutzt dieselbe Rechnung; ein Test vergleicht sie mit Analyse,
+  Investmentrechner, Langfristvergleich und Export.
+- **Ungültige Eingaben** (z. B. Text statt Zahl, unbekannter Finanzierungsmodus) werden mit Feld und Grund gemeldet;
+  gerechnet wird dann nicht. Es wird nichts gespeichert, nichts aus dem Netz geladen und nichts verschickt.
 
 ## Wie werden neue Programmstände geprüft?
 

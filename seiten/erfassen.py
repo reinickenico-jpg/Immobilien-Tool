@@ -30,6 +30,7 @@ from realestate.config import (
     BUNDESLAENDER,
 )
 from realestate.extract import extract_from_text, links_aus_text, listing_id_from_url
+from realestate.finance import FINANZIERUNGSMODI, analyze
 from realestate.formatting import eur, pct
 from realestate.models import (
     LeaseType,
@@ -1294,16 +1295,32 @@ def _schritt_gebaeude(p: Property, titel: str) -> None:
 def _schritt_finanzierung(p: Property, titel: str) -> None:
     """Finanzierung gilt für die Sitzung (wie die Regler in der Analyse); Feinheiten dort in der Seitenleiste."""
     f = ss.ass.financing
+    # außerhalb des Formulars, damit die Eigenkapital-Eingabe sofort erscheint bzw. verschwindet
+    modi = list(FINANZIERUNGSMODI)
+    f.finanzierungsmodus = st.radio(
+        "Eigenkapital festlegen über",
+        modi,
+        index=modi.index(f.finanzierungsmodus),
+        format_func=lambda m: FINANZIERUNGSMODI[m],
+        help=info("Finanzierungsmodus"),
+    )
     with st.form("schritt_finanzierung"):
         c1, c2 = st.columns(2)
-        ek = c1.number_input(
-            "Eigenkapital €",
-            min_value=0.0,
-            value=float(f.eigenkapital),
-            step=1000.0,
-            format="%.0f",
-            help=info("Eigenkapitalbedarf"),
-        )
+        if f.finanzierungsmodus == "individuell":
+            ek = c1.number_input(
+                "Eigenkapital €",
+                min_value=0.0,
+                value=float(f.eigenkapital),
+                step=1000.0,
+                format="%.0f",
+                help=info("Eigenkapitalbedarf"),
+            )
+        else:
+            ek = float(f.eigenkapital)  # bleibt gespeichert für den Modus „individuell“
+            c1.caption(
+                f"Erwerbseigenkapital laut Modus: **{eur(analyze(p, ss.ass).erwerbseigenkapital, 0)}** "
+                "(ohne Renovierung und Finanzierungskosten)."
+            )
         zins = c2.number_input(
             "Sollzins %", min_value=0.0, max_value=15.0, value=f.sollzins * 100, step=0.05, format="%.2f"
         )

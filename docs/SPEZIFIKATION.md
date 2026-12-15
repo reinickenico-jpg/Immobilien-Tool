@@ -7,8 +7,12 @@ Baue ein deutschsprachiges Tool zur Analyse deutscher Wohnimmobilien als Kapital
 - Ziel-Bruttomietrendite mindestens 9 %, bevorzugt mindestens 10 %; 7–9 % nur als Prüfbereich.
 - Möglichst neutraler oder positiver Nachsteuer-Cashflow; kein festgelegter maximaler Eigenzuschuss.
 - DSCR vor Rücklagen idealerweise mindestens 1,20.
-- Sollzins 5,75 %, Anfangstilgung 1,5 %, Zinsbindung 10 Jahre; editierbar.
-- Vollständige Finanzierung des Kaufpreises PLUS sämtlicher tatsächlicher Erwerbsnebenkosten. Umgangssprachlich „110 % Finanzierung“, aber KEINE Obergrenze von 110 %, keine pauschalen 10 % Nebenkosten. Erwerbseigenkapital im Standardmodell 0 EUR. Bankzusage und zusätzliche Liquiditätsreserve separat behandeln.
+- Sollzins 4,5 % (Modell-Version 1.20.0, bis 1.19.0: 5,75 %), Anfangstilgung 1,5 %, Zinsbindung 10 Jahre; editierbar.
+- Finanzierungsmodus (ab Modell-Version 1.20.0), berechnet an einer Stelle (`finance.erwerbs_eigenkapital`):
+  - **Kaufpreis (Projektstandard für neue Analysen):** Bank finanziert den Kaufpreis; Erwerbseigenkapital = tatsächliche Erwerbsnebenkosten (K − P).
+  - **Vollfinanzierung:** Kaufpreis PLUS sämtliche tatsächlichen Erwerbsnebenkosten. Umgangssprachlich „110 % Finanzierung“, aber KEINE Obergrenze von 110 %, keine pauschalen 10 % Nebenkosten. Erwerbseigenkapital 0 EUR (Standard bis 1.19.0).
+  - **Individuell:** Erwerbseigenkapital wie eingegeben. Gespeicherte Analysen ohne Modus laden so und behalten ihre Zahlen.
+  - Fehlen Kaufpreis oder Erwerbskosten, gilt das eingegebene Eigenkapital mit Hinweis (nie still 0). Bankzusage und zusätzliche Liquiditätsreserve separat behandeln.
 - Mietausfallreserve 3 % der tatsächlich vereinbarten Nettokaltmiete; bei erhöhtem Standortrisiko zusätzliche Szenarien.
 - Private Instandhaltungs-/Renovierungsrücklage jährlich 1 % des Kaufpreises zusätzlich zur WEG-Erhaltungsrücklage.
 - Zusätzliche Mietverwaltung 35 EUR je Wohnung und Monat; Überschneidungen mit Hausgeld prüfen.
@@ -144,6 +148,7 @@ README.md
 Datenmodell: Property, Unit, SourceEvidence, AcquisitionCosts, Financing, OperatingCosts, TaxProfile, Scenario, AnalysisResult. Optionale Felder nullable; niemals fehlende Werte still als 0 interpretieren. Speichere Rohdaten und Annahmen getrennt, versioniere Modellparameter und Berechnungen. URL-Eingabe plus manuelles Formular als Fallback. Interaktive Regler für Kaufpreis, Miete, Zins, Tilgung, Provision, Hausgeld, Verwaltung, Rücklagen, Gebäudeanteil und Steuerwirkung. Live-Neuberechnung aller abhängigen Werte. Tabellen und Diagramme für Cashflow, Rendite, Tilgung, Sensitivität. Export JSON, CSV und Markdown; PDF optional. Lokale Datenbank mit Vergleichsansicht und Dublettenerkennung per Inserats-ID. API-Schlüssel über Umgebungsvariablen, keine Geheimnisse committen. Keine personenbezogenen Mieterdaten unnötig speichern.
 
 ### Abnahmetests
+Gerechnet mit der Referenzfinanzierung bis Modell-Version 1.19.0 (Sollzins 5,75 %, Erwerbseigenkapital fest 0 EUR = Vollfinanzierung); die Tests schreiben diese Annahmen ausdrücklich fest.
 - P=79.000, Sachsen, Provision 3,57 %, Notar 2 %: L=87.745,30; Rate rund 530,13; R=510, H=120, W=43,85, M=70, F=65,8333: CF rund -291,26; NOI rund 348,55 monatlich; Bruttorendite 7,7468 %; CoC null.
 - P=330.000, Hessen, provisionsfrei: L=356.400 (108 %), Rate=2.153,25; keine künstliche 110-%-Aufstockung.
 - P=399.000, Sachsen-Anhalt, Provision 6,55 %: L=453.064,50 (113,55 %); kein künstlicher Eigenkapitalbedarf durch 110-%-Deckel.

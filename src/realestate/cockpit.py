@@ -21,7 +21,7 @@ from . import design
 from .config import load_defaults
 from .finance import FinanceResult, analyze, annuity_payment, solve_monotone
 from .formatting import eur, pct
-from .models import Assumptions, MietSchritt, Property, RentType, Unit
+from .models import Assumptions, MietSchritt, Property, RentType, Unit, UnitType
 from .projection import mietpfad_text
 from .prozess import KAUFPROZESS, phase_normalisieren
 from .tax import tax_analysis
@@ -498,6 +498,7 @@ def rechner_objekt(e: RechnerEingaben, miete: float | None = None) -> Property:
 
 def rechner_annahmen(e: RechnerEingaben, basis: Assumptions) -> Assumptions:
     a = basis.model_copy(deep=True)
+    a.financing.finanzierungsmodus = "individuell"  # der Rechner nimmt das eingegebene Eigenkapital
     a.financing.eigenkapital = e.eigenkapital
     a.financing.sollzins = e.zins
     a.financing.tilgungsmodus = "prozent"
@@ -724,6 +725,42 @@ def szenarien(prop: Property, ass: Assumptions, specs: dict[str, dict] | None = 
     return out
 
 
+# Einheitliche Szenario-Namen über alle Bereiche: Best/Base/Worst = optimistisch/Basis/vorsichtig
+SZENARIO_KURZ = {"optimistisch": "Best", "Basis": "Base", "vorsichtig": "Worst"}
+MIETBASEN = {"IST": "IST-Miete (heute gezahlt)", "SOLL": "SOLL-Miete (Ziel-/Marktmiete, Annahme)"}
+
+
+def soll_objekt(prop: Property) -> tuple[Property, list[str]]:
+    """Objekt mit SOLL- statt IST-Miete je Wohnung (auch Leerstand wird zur Zielmiete vermietet gerechnet).
+
+    Fehlt die SOLL-Miete einer Einheit, bleibt deren IST-Stand – mit Hinweis, nie still als 0."""
+    p = prop.model_copy(deep=True)
+    hinweise = []
+    for u in p.units:
+        if u.soll_miete is None:
+            if u.typ == UnitType.WOHNUNG:
+                hinweise.append(f"{u.bezeichnung}: keine SOLL-Miete – IST-Stand übernommen.")
+            continue
+        u.ist_miete, u.vermietet, u.mietart = u.soll_miete, True, RentType.KALT
+    return p, hinweise
+
+
+def szenario_matrix(
+    prop: Property, ass: Assumptions, specs: dict[str, dict] | None = None
+) -> dict[str, list[Ergebnis]]:
+    """IST und SOLL je Szenario (Best/Base/Worst) – dieselbe Rechnung wie ``szenarien``.
+
+    SOLL fehlt im Ergebnis, wenn keine einzige Einheit eine SOLL-Miete hat (sonst wäre SOLL = IST irreführend)."""
+    out = {"IST": szenarien(prop, ass, specs)}
+    if any(u.soll_miete is not None for u in prop.units):
+        p, hinweise = soll_objekt(prop)
+        erg = szenarien(p, ass, specs)
+        for e in erg:
+            e.warnungen = hinweise + e.warnungen
+        out["SOLL"] = erg
+    return out
+
+
 @dataclass
 class PreisGrenze:
     kriterium: str
@@ -772,6 +809,7 @@ def max_kaufpreis_kriterien(
     die kleinste davon. Ist ein Kriterium bei keinem Preis erfüllbar (z. B. Miete zu niedrig für den Ziel-Cashflow),
     sind die Kriterien nicht gleichzeitig erreichbar – das wird ausgewiesen statt einen Preis zu erfinden."""
     a = ass.model_copy(deep=True)
+    a.financing.finanzierungsmodus = "individuell"  # „verfügbares Eigenkapital“ ist fest vorgegeben
     a.financing.eigenkapital = eigenkapital
     obergrenze = max(prop.kaufpreis or 100_000.0, 1.0) * 4
 

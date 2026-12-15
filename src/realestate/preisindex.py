@@ -190,7 +190,7 @@ def veraltet(t: dict | None = None, heute: date | None = None) -> bool:
     """True, wenn die mitgelieferte Tabelle älter ist als ``preisindex.daten_max_alter_tage``."""
     t = t or tabelle()
     alter = ((heute or date.today()) - date.fromisoformat(t["abgerufen"])).days
-    return alter > cfg().get("daten_max_alter_tage", 400)
+    return alter > cfg()["daten_max_alter_tage"]
 
 
 def _zahl(x: Any) -> float | None:

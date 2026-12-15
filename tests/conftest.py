@@ -58,9 +58,24 @@ def standard_ampel():
     setze_eigene_ampel(None)
 
 
+# Referenzfinanzierung der Abnahme- und Excel-Abgleichsfälle (Modell-Version bis 1.19.0): Sollzins 5,75 %,
+# Eigenkapital fest 0 € (110-%-Finanzierung). Die Fälle prüfen Formeln, nicht den Projektstandard – daher sind die
+# Annahmen hier ausdrücklich festgeschrieben und hängen nicht an config/defaults.json. Den Projektstandard prüft
+# tests/test_finanzierungsmodus.py.
+REFERENZ_SOLLZINS = 0.0575
+
+
+def referenz_annahmen():
+    a = default_assumptions()
+    a.financing.sollzins = REFERENZ_SOLLZINS
+    a.financing.finanzierungsmodus = "individuell"
+    a.financing.eigenkapital = 0.0
+    return a
+
+
 @pytest.fixture
 def ass():
-    return default_assumptions()
+    return referenz_annahmen()
 
 
 @pytest.fixture

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -206,7 +207,7 @@ class DarlehensAenderung(BaseModel):
 
 
 class Financing(BaseModel):
-    sollzins: float = 0.0575
+    sollzins: float = 0.045
     # Tilgung frei wählbar: "prozent" (Anfangstilgung p.a.), "rate" (Wunschrate €/Monat) oder
     # "laufzeit" (Volltilgung in n Jahren bei gleichbleibendem Zins)
     tilgungsmodus: str = "prozent"
@@ -217,7 +218,11 @@ class Financing(BaseModel):
     anschlusszins: float = 0.07
     anschluss_rate_beibehalten: bool = True  # sonst neue Anfangstilgung
     anschluss_tilgung: float = 0.02
-    eigenkapital: float = 0.0  # Erwerbseigenkapital, Standard 0
+    # "kaufpreis" (Bank finanziert P, Nebenkosten aus EK), "voll" (EK 0) oder "individuell" (EK wie eingegeben).
+    # Default "individuell": gespeicherte Analysen ohne dieses Feld behalten ihr festes Eigenkapital.
+    # Neue Analysen erhalten den Projektstandard aus config/defaults.json.
+    finanzierungsmodus: Literal["kaufpreis", "voll", "individuell"] = "individuell"
+    eigenkapital: float = 0.0  # Erwerbseigenkapital
     liquiditaetsreserve: float = 0.0  # separat, nicht Teil des Darlehens
     sondertilgung_pa: float = 0.0
     # Einmalige Finanzierungskosten, aus Eigenmitteln bezahlt (Schätzgebühr, Kontoführung, Wertgutachten …)
