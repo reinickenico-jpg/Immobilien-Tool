@@ -1710,6 +1710,26 @@ Jährlich aktualisiert, aber nur je Gemeinde bzw. Kreis, sind z. B. Einwohner (W
 Arbeitslosenquote, Baufertigstellungen und Wohnungsbestand (Regionalstatistik mit eigenem Konto) sowie
 Angebotsmieten aus Mietspiegeln und der KI-Recherche.
 
+## Schnittstelle für andere Programme und KI
+
+Für Fortgeschrittene: Das Tool rechnet auch ohne Oberfläche. Eine JSON-Datei mit dem Objekt (und auf Wunsch nur den
+Annahmen, die vom Standard abweichen) geht rein, das komplette Ergebnis kommt als JSON heraus:
+
+```
+python -m realestate.api eingabe.json
+```
+
+- **Eingabe:** `objekt` (Pflicht, Aufbau wie im JSON-Export unter *objekt*), `annahmen` (optional, nur Abweichungen,
+  z. B. `{"financing": {"sollzins": 0.04, "finanzierungsmodus": "voll"}}`) und `szenarien` (optional, eigene Werte wie
+  im Investmentrechner).
+- **Ausgabe:** Versionen (App, Modell, Schnittstelle), die vollständigen Eingaben mit ergänzten Standardwerten,
+  Finanzierung (Modus, Eigenkapital, Darlehen), alle Kennzahlen mit Formel und Eingangswerten, Meilensteine,
+  Szenario-Matrix IST/SOLL × Best/Base/Worst, Langfristvergleich, Befunde und Warnungen.
+- **Gleiche Zahlen wie die App:** Die Schnittstelle nutzt dieselbe Rechnung; ein Test vergleicht sie mit Analyse,
+  Investmentrechner, Langfristvergleich und Export.
+- **Ungültige Eingaben** (z. B. Text statt Zahl, unbekannter Finanzierungsmodus) werden mit Feld und Grund gemeldet;
+  gerechnet wird dann nicht. Es wird nichts gespeichert, nichts aus dem Netz geladen und nichts verschickt.
+
 ## Wie werden neue Programmstände geprüft?
 
 Auf GitHub laufen bei neuen Pull Requests automatische Tests und ein Browser-Rundgang.
