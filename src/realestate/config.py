@@ -65,6 +65,7 @@ def default_assumptions() -> Assumptions:
             zinsbindung_jahre=fin["zinsbindung_jahre"],
             anschlusszins=fin["anschlusszins"],
             eigenkapital=fin["eigenkapital"],
+            finanzierungsmodus=fin.get("finanzierungsmodus", "individuell"),
             bereitstellungszins_monat=fin.get("bereitstellungszins_monat", 0.0025),
             bereitstellungsfreie_monate=fin.get("bereitstellungsfreie_monate", 3),
         ),
