@@ -628,16 +628,21 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
     K = kosten.gesamt
     reno = float(prop.renovierung_sofort or 0.0)
 
+    erwerbs_ek = fin.eigenkapital
+    if fin.finanzierungsmodus == "kaufpreis" and K is not None and P is not None:
+        erwerbs_ek = K - P
+    elif fin.finanzierungsmodus == "voll":
+        erwerbs_ek = 0.0
     L: float | None = None
     if K is not None:
-        L = K - fin.eigenkapital + (reno if prop.renovierung_finanziert else 0.0)
+        L = K - erwerbs_ek + (reno if prop.renovierung_finanziert else 0.0)
         if L < 0:
             warn.append("Eigenkapital übersteigt den Finanzierungsbedarf – Darlehen auf 0 gesetzt.")
             L = 0.0
     bereitstellung = bereitstellungszinsen(L, fin)
     fin_kosten = float(fin.finanzierungsnebenkosten or 0.0) + bereitstellung
     # einmalige Finanzierungskosten zahlt der Käufer aus Eigenmitteln (Banken finanzieren sie in der Regel nicht)
-    eigenkapital = fin.eigenkapital + (0.0 if prop.renovierung_finanziert else reno) + fin_kosten
+    eigenkapital = erwerbs_ek + (0.0 if prop.renovierung_finanziert else reno) + fin_kosten
 
     tilgung, tilg_warn = effektive_anfangstilgung(L, fin)
     if tilg_warn:
