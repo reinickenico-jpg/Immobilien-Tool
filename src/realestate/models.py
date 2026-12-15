@@ -206,7 +206,7 @@ class DarlehensAenderung(BaseModel):
 
 
 class Financing(BaseModel):
-    sollzins: float = 0.0575
+    sollzins: float = 0.045
     # Tilgung frei wählbar: "prozent" (Anfangstilgung p.a.), "rate" (Wunschrate €/Monat) oder
     # "laufzeit" (Volltilgung in n Jahren bei gleichbleibendem Zins)
     tilgungsmodus: str = "prozent"
@@ -217,7 +217,8 @@ class Financing(BaseModel):
     anschlusszins: float = 0.07
     anschluss_rate_beibehalten: bool = True  # sonst neue Anfangstilgung
     anschluss_tilgung: float = 0.02
-    eigenkapital: float = 0.0  # Erwerbseigenkapital, Standard 0
+    finanzierungsmodus: str = "individuell"  # Altanalysen behalten ihr festes Eigenkapital
+    eigenkapital: float = 0.0  # Erwerbseigenkapital
     liquiditaetsreserve: float = 0.0  # separat, nicht Teil des Darlehens
     sondertilgung_pa: float = 0.0
     # Einmalige Finanzierungskosten, aus Eigenmitteln bezahlt (Schätzgebühr, Kontoführung, Wertgutachten …)
