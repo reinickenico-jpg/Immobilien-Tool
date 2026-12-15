@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.19.0",
+  "model_version": "1.20.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -25,7 +25,7 @@
     "notar_anteil": 0.75
   },
   "finanzierung": {
-    "sollzins": 0.0575,
+    "sollzins": 0.045,
     "_bereitstellung_hinweis": "Bereitstellungszinsen fallen an, wenn das Darlehen später als nach den bereitstellungsfreien Monaten ausgezahlt wird (typisch Neubau/Sanierung); Satz je Monat auf den nicht ausgezahlten Betrag, Faustwert 0,25 %.",
     "bereitstellungszins_monat": 0.0025,
     "bereitstellungsfreie_monate": 3,
@@ -34,7 +34,8 @@
     "volltilgung_jahre": 30,
     "zinsbindung_jahre": 10,
     "anschlusszins": 0.07,
-    "eigenkapital": 0.0
+    "eigenkapital": 0.0,
+    "finanzierungsmodus": "kaufpreis"
   },
   "betrieb": {
     "mietausfall_quote": 0.03,
