@@ -7,10 +7,38 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 ## [Unveröffentlicht]
 
 ### Neu
+- **Finanzierungsmodus (Projektstandard):** Unter *Finanzierung* wählst du, wie viel Eigenkapital in den Kauf geht:
+  *Bank finanziert den Kaufpreis – Nebenkosten aus Eigenkapital* (Standard für neue Analysen), *Vollfinanzierung* oder
+  *Eigenkapital selbst festlegen*. Das Erwerbseigenkapital wird an einer Stelle berechnet; Kennzahlen, Prognose,
+  Exit/IRR, Szenarien, Bericht und Export nutzen denselben Wert. Investmentrechner und Maximalpreis rechnen mit dem
+  dort eingegebenen Eigenkapital (vorbelegt aus dem Modus).
+- **Szenario-Matrix IST/SOLL × Best/Base/Worst** im Investmentrechner: jedes Szenario mit heutiger und mit
+  Zielmiete; fehlende SOLL-Mieten werden gemeldet, nie als 0 gerechnet.
+- **Annahmen-Prüfung:** Annahmen außerhalb üblicher Bereiche (`config/defaults.json → annahmen_plausibel`) erscheinen
+  unter *Plausibilität*; Quoten über 100 % als Fehler (Prozent statt Dezimal). Gesperrt wird nichts.
+- **Eingangswerte je Kennzahl** in der Kennzahlen-Tabelle (aus derselben Erklärung wie das ⓘ).
+- **Schnittstelle für andere Programme und KI:** `python -m realestate.api eingabe.json` – JSON rein, komplettes
+  Ergebnis mit Versionen, Kennzahlen, Szenarien und Befunden als JSON raus; ungültige Eingaben mit Feld und Grund.
+- **Konsistenztests:** Analyse, Kennzahlen, Investmentrechner, Langfristvergleich, Export, Zwischenspeicher und
+  Schnittstelle müssen je Finanzierungsmodus dieselben Zahlen liefern.
 - **DSCR über die Jahre:** Die Tabelle *Investmentrechner → Szenarien → Langfristig* zeigt je Szenario und
   Meilenstein (5/10/15/20/30 Jahre) den DSCR dieses Jahres – nach der Zinsbindung mit Anschlusszins. Unter dem Ziel
   steht es dabei („0,95 (unter 1,20)“), nach Abzahlung „schuldenfrei“. Ebenso in *Kennzahlen → Meilensteine bei
   Verkauf* und im Bericht. Rechenregeln unverändert.
+
+### Geändert
+- **Modell-Version 1.20.0:** Standard-Sollzins 4,5 % (bisher 5,75 %) und Finanzierungsmodus „Kaufpreis“ für neue
+  Analysen (bisher Vollfinanzierung mit Eigenkapital 0 €). **Gespeicherte Analysen** behalten ihr festes Eigenkapital
+  und damit ihre Zahlen; ihr Sollzins ist mit der Analyse gespeichert. Neue Analysen zeigen bei gleichem Objekt
+  dadurch eine niedrigere Rate und einen höheren Eigenkapitalbedarf.
+- Analyse-Seitenleiste: nur noch eine Eigenkapital-Eingabe (vorher Regler und Zahlenfeld doppelt).
+- Abnahme- und Excel-Abgleichstests rechnen ausdrücklich mit der bisherigen Referenzfinanzierung (5,75 %, EK 0 €),
+  damit sie Formeln prüfen und nicht vom Standard abhängen.
+
+### Behoben
+- Ersatzwerte im Code, die `config/defaults.json` widersprachen, entfernt (z. B. Parameteralter 180 statt 90 Tage,
+  Preisindex-Alter 400 statt 200 Tage, Hochwasser-Wiederholungen, GmbH-Kosten 0 €). Ein Test verhindert neue
+  Widersprüche; Modell-Defaults und Konfiguration werden abgeglichen.
 
 ## [0.24.0] – 2026-12-13
 
