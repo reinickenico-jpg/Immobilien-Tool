@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.25.0] – 2026-12-15
+
 ### Neu
 - **Finanzierungsmodus (Projektstandard):** Unter *Finanzierung* wählst du, wie viel Eigenkapital in den Kauf geht:
   *Bank finanziert den Kaufpreis – Nebenkosten aus Eigenkapital* (Standard für neue Analysen), *Vollfinanzierung* oder
