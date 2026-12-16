@@ -61,7 +61,7 @@ def eintraege() -> dict[str, Erklaerung]:
             "Kaufpreis + Erwerbsnebenkosten + Renovierung + Finanzierungsnebenkosten",
             "Grunderwerbsteuer je Bundesland, Notar, Grundbuch, Maklerprovision, weitere Erwerbskosten, Renovierung "
             "sofort, Bereitstellungszinsen und Finanzierungskosten",
-            "Basis für Eigenkapitalbedarf, Darlehen und Nettomietrendite.",
+            "Basis für Eigenkapitalbedarf und Darlehen (die Nettomietrendite rechnet mit Kaufpreis inkl. Nebenkosten).",
             "Spätere Sanierungen und Sonderumlagen sind nicht enthalten (Maßnahmenplan, WEG & Sonderumlagen).",
         ),
         "Eigenkapitalbedarf": Erklaerung(

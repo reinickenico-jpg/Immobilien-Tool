@@ -304,6 +304,14 @@ def _schulden(f: FinanceResult) -> float | None:
     return None if f.darlehen is None else f.darlehen + f.darlehen2
 
 
+def _mit_renovierung(f: FinanceResult) -> str:
+    """Zusatz zur Nettomietrendite: Wert mit Renovierung im Nenner (die Kennzahl selbst folgt der Spezifikation)."""
+    if not f.renovierung or f.operativer_ueberschuss_nach_ruecklagen is None or f.kosten.gesamt is None:
+        return ""
+    mit = f.operativer_ueberschuss_nach_ruecklagen * 12 / (f.kosten.gesamt + f.renovierung)
+    return f"; mit Renovierung ({eur(f.renovierung, 0)}) im Nenner: {pct(mit, 2)}"
+
+
 def laufende_kosten_monat(f: FinanceResult) -> float | None:
     """Laufende Kosten ohne Kreditrate (Jahr 1, €/Monat): Mietausfall + Hausgeld n. u. inkl. WEG-Rücklage + Verwaltung
     + Leerstandskosten + Sonstiges + private Rücklage. Miete − laufende Kosten − Rate = Cashflow vor Steuern."""
@@ -448,7 +456,8 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "pct",
                 "% p. a. · vor Finanzierung und Steuern",
                 BERECHNET,
-                "(Jahresmiete nach Ausfall − Eigentümerkosten inkl. Rücklagen) ÷ Investitionskosten",
+                "(Jahresmiete nach Ausfall − Eigentümerkosten inkl. Rücklagen) ÷ Kaufpreis inkl. Nebenkosten"
+                + _mit_renovierung(f),
                 "Nettomietrendite",
                 wichtig=True,
             ),

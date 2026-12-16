@@ -406,12 +406,15 @@ nichts.
 | Darlehen | Erwerbskosten − Erwerbseigenkapital laut Finanzierungsmodus (+ Renovierung, wenn mitfinanziert) |
 | Eigenkapitalbedarf | Gesamtinvestition − Darlehen |
 | Bruttomietrendite | Ist-Kaltmiete × 12 / Kaufpreis |
-| Nettomietrendite | (Jahresmiete nach Leerstand − Eigentümerkosten inkl. Rücklagen) / Gesamtinvestition |
+| Nettomietrendite | (Jahresmiete nach Leerstand − Eigentümerkosten inkl. Rücklagen) / (Kaufpreis + Erwerbsnebenkosten) – ohne Renovierung; ist eine Renovierung erfasst, zeigt die Übersicht unter *Berechnung* zusätzlich den Wert mit Renovierung im Nenner |
 | Cashflow vor Steuern | Miete × (1 − Leerstand) − nicht umlagefähiges Hausgeld (inkl. WEG-Zuführung) − Verwaltung − sonstige Kosten − eigene Rücklage − Kreditrate |
 
 - **Keine Doppelzählung:** Die Zuführung zur WEG-Rücklage ist *Teil* des nicht umlagefähigen Hausgelds und wird nicht
   noch einmal abgezogen. Die Renovierung zählt einmal.
 - **Zielmiete** ist eine Annahme und erscheint in einer eigenen Spalte – gerechnet wird mit der Ist-Miete.
+- **Mietausfall und Steuer:** Die Mietausfallreserve (3 %) mindert den Cashflow, aber nicht das Steuerergebnis –
+  eine pauschale Reserve ist steuerlich kein Abzug; nur tatsächlich ausgefallene Miete wird nicht versteuert. Das
+  Tool rechnet die Steuer deshalb bewusst mit der vollen IST-Miete (vorsichtig).
 - **Steuern separat:** Cashflow nach Steuern und Steuereffekt (AfA, Zinsen, Werbungskosten, dein Steuerprofil) stehen
   neben dem Cashflow, nie darin. Der Monatswert zeigt die laufende Wirkung; die einmalige Entlastung aus einer sofort
   abziehbaren Renovierung (Jahr 1) steht getrennt darunter.

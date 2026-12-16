@@ -257,3 +257,26 @@ def test_sondertilgung_getrennt_vom_laufenden_cashflow(bockau, ass):
     v_ohne, v_mit = ohne.verkaeufe[9], mit.verkaeufe[9]
     assert v_mit.kum_cf_nach == pytest.approx(sum(r["cf_nach_steuern"] - r["sondertilgung"] for r in rows[:10]))
     assert v_mit.restschuld < v_ohne.restschuld
+
+
+def test_nettomietrendite_nenner_und_renovierungshinweis(bockau, ass):
+    """Nettomietrendite nach Spezifikation: ÷ Kaufpreis inkl. Nebenkosten (K); bei Renovierung zusätzlich der Wert
+    mit Renovierung im Nenner als Hinweis (vorher hieß es fälschlich „÷ Investitionskosten“)."""
+    p = bockau.model_copy(deep=True)
+    p.renovierung_sofort = 10_000
+    A = run(p, ass)
+    f = A.fin
+    assert f.nettorendite_nach_ruecklagen == pytest.approx(
+        f.operativer_ueberschuss_nach_ruecklagen * 12 / f.kosten.gesamt
+    )
+    k = next(
+        k for ks in objekt_dashboard.investoren_kennzahlen(A).values() for k in ks if k.titel == "Nettomietrendite"
+    )
+    assert "Kaufpreis inkl. Nebenkosten" in k.grundlage and "mit Renovierung" in k.grundlage
+    ohne = next(
+        k
+        for ks in objekt_dashboard.investoren_kennzahlen(run(bockau, ass)).values()
+        for k in ks
+        if k.titel == "Nettomietrendite"
+    )
+    assert "mit Renovierung" not in ohne.grundlage
