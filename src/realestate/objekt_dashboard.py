@@ -157,7 +157,7 @@ def einnahmen_ausgaben(f: FinanceResult) -> tuple[list[tuple[str, float | None]]
     b = f.betrieb
     ausfall = f.miete.R - f.effektive_miete if f.miete.R is not None and f.effektive_miete is not None else None
     zins = f.zinsen_jahr1 / 12 if f.zinsen_jahr1 is not None else None
-    tilgung = f.tilgung_jahr1 / 12 if f.tilgung_jahr1 is not None else None
+    tilgung = (f.tilgung_jahr1 - f.sondertilgung_jahr1) / 12 if f.tilgung_jahr1 is not None else None  # planmäßig
     einnahmen: list[tuple[str, float | None]] = [("Kaltmiete (IST)", f.miete.R)]
     ausgaben: list[tuple[str, float | None]] = [
         ("Mietausfall-Reserve", ausfall),
@@ -185,7 +185,7 @@ def zusammenfassung(A: FullAnalysis, vergleich: LageVergleich | None = None) -> 
     fehler = sum(1 for b in A.befunde if b.get("schwere") == "fehler")
     return {
         "Finanzierung": [
-            Zeile("Darlehen", eur((f.darlehen or 0) + f.darlehen2 if f.darlehen is not None else None, 0, FEHLT)),
+            Zeile("Darlehen", eur(_schulden(f), 0, FEHLT)),
             Zeile("Finanzierungsquote", pct(f.finanzierungsquote, 1, FEHLT)),
             Zeile("Rate / Monat", eur(f.rate, 0, FEHLT), "Kreditrate"),
             Zeile(f"Restschuld nach {zinsbindung} Jahren", eur(f.restschuld_zinsbindung, 0, FEHLT)),
@@ -299,6 +299,19 @@ class Kennwert:
         return eur(self.wert, 0, FEHLT)
 
 
+def _schulden(f: FinanceResult) -> float | None:
+    """Hauptdarlehen + zweites Darlehen; ``None``, wenn das Darlehen nicht bestimmbar ist."""
+    return None if f.darlehen is None else f.darlehen + f.darlehen2
+
+
+def _mit_renovierung(f: FinanceResult) -> str:
+    """Zusatz zur Nettomietrendite: Wert mit Renovierung im Nenner (die Kennzahl selbst folgt der Spezifikation)."""
+    if not f.renovierung or f.operativer_ueberschuss_nach_ruecklagen is None or f.kosten.gesamt is None:
+        return ""
+    mit = f.operativer_ueberschuss_nach_ruecklagen * 12 / (f.kosten.gesamt + f.renovierung)
+    return f"; mit Renovierung ({eur(f.renovierung, 0)}) im Nenner: {pct(mit, 2)}"
+
+
 def laufende_kosten_monat(f: FinanceResult) -> float | None:
     """Laufende Kosten ohne Kreditrate (Jahr 1, €/Monat): Mietausfall + Hausgeld n. u. inkl. WEG-Rücklage + Verwaltung
     + Leerstandskosten + Sonstiges + private Rücklage. Miete − laufende Kosten − Rate = Cashflow vor Steuern."""
@@ -343,7 +356,7 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "eur",
                 "€ · einmalig",
                 BERECHNET,
-                f"Investitionskosten − Darlehen {eur(f.darlehen, 0, FEHLT)} (Finanzierungsmodus „{f.finanzierungsmodus}“)",
+                f"Investitionskosten − Darlehen {eur(_schulden(f), 0, FEHLT)} (Finanzierungsmodus „{f.finanzierungsmodus}“)",
                 "Eigenkapitalbedarf",
                 wichtig=True,
             ),
@@ -363,7 +376,7 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "eur",
                 "€ · Ende Zinsbindung",
                 PROGNOSE,
-                f"Darlehen {eur(f.darlehen, 0, FEHLT)} abzüglich Tilgung über {zb} Jahre (Tilgungsplan)",
+                f"Darlehen {eur(_schulden(f), 0, FEHLT)} abzüglich Tilgung über {zb} Jahre (Tilgungsplan)",
             ),
         ],
         "Laufender Cashflow (Jahr 1)": [
@@ -443,7 +456,8 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "pct",
                 "% p. a. · vor Finanzierung und Steuern",
                 BERECHNET,
-                "(Jahresmiete nach Ausfall − Eigentümerkosten inkl. Rücklagen) ÷ Investitionskosten",
+                "(Jahresmiete nach Ausfall − Eigentümerkosten inkl. Rücklagen) ÷ Kaufpreis inkl. Nebenkosten"
+                + _mit_renovierung(f),
                 "Nettomietrendite",
                 wichtig=True,
             ),
@@ -462,7 +476,12 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "eur",
                 "€ / Jahr · Vermögensaufbau Jahr 1",
                 BERECHNET,
-                "Entschuldung aus der Rate – baut Vermögen auf, ist aber kein frei verfügbarer Cashflow",
+                "Entschuldung aus der Rate – baut Vermögen auf, ist aber kein frei verfügbarer Cashflow"
+                + (
+                    f"; enthält Sondertilgung {eur(f.sondertilgung_jahr1, 0)} aus eigenem Geld"
+                    if f.sondertilgung_jahr1
+                    else ""
+                ),
             ),
             Kennwert(
                 "Wertsteigerung",

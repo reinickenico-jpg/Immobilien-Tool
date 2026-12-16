@@ -42,8 +42,8 @@ class Jahreswert:
     mietausfall: float
     laufende_kosten: float  # inkl. Mietausfall, Maßnahmen abzüglich Einsparung; ohne Kreditrate
     zinsen: float
-    tilgung: float
-    kreditrate: float  # Zinsen + Tilgung
+    tilgung: float  # planmäßig + Sondertilgung
+    kreditrate: float  # Zinsen + planmäßige Tilgung (ohne Sondertilgung)
     cf_vor_steuern: float
     steuerwirkung: float  # positiv = Erstattung
     cf_nach_steuern: float
@@ -54,6 +54,7 @@ class Jahreswert:
     wert: float  # Immobilienwert (Annahme Wertsteigerung)
     eigenkapital_aufgebaut: float  # Wert − Restschuld (ohne Verkaufskosten)
     prognose: bool  # False nur für Jahr 1 (heutige IST-Werte)
+    sondertilgung: float = 0.0  # aus eigenem Geld; mindert den kumulierten Cashflow, nicht den laufenden
 
 
 def jahreswerte(rows: list[dict], jahre: int | None = None) -> list[Jahreswert]:
@@ -94,6 +95,7 @@ def jahreswerte(rows: list[dict], jahre: int | None = None) -> list[Jahreswert]:
                 wert=r["wert"],
                 eigenkapital_aufgebaut=r["wert"] - r["restschuld"],
                 prognose=r["jahr"] > 1,
+                sondertilgung=r.get("sondertilgung", 0.0),
             )
         )
     return out
@@ -254,9 +256,10 @@ TABELLE_SPALTEN = {
     "laufende_kosten": "Laufende Kosten € / Jahr",
     "zinsen": "Zinsen € / Jahr",
     "tilgung": "Tilgung € / Jahr",
+    "sondertilgung": "davon Sondertilgung € / Jahr",
     "cf_vor_steuern": "Cashflow vor St. € / Jahr",
     "cf_nach_steuern": "Cashflow nach St. € / Jahr",
-    "kum_cf_nach_steuern": "Kum. Cashflow nach St. €",
+    "kum_cf_nach_steuern": "Kum. Cashflow nach St. (abzgl. Sondertilgung) €",
     "restschuld": "Restschuld €",
     "wert": "Immobilienwert €",
     "eigenkapital_aufgebaut": "Eigenkapital (Wert − Restschuld) €",

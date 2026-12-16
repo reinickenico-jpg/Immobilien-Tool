@@ -312,3 +312,23 @@ def test_repayment_mode_term_zero_interest(bockau, ass):
     ass.financing.volltilgung_jahre = 20
     r = analyze(bockau, ass)
     assert r.rate == pytest.approx(87745.30 / 240)
+
+
+def test_zweites_darlehen_ersetzt_teil_des_hauptdarlehens(bockau, ass):
+    """Regression (Modell 1.20.0): Ein zweites Darlehen erhöhte die Schulden, ohne Hauptdarlehen oder Eigenkapital
+    zu verringern – Schulden + Eigenkapital lagen über dem Kapitalbedarf."""
+    from realestate.finance import analyze
+
+    ohne = analyze(bockau, ass)
+    a = ass.model_copy(deep=True)
+    a.financing.darlehen2_betrag, a.financing.darlehen2_zins, a.financing.darlehen2_tilgung = 20_000, 0.03, 0.02
+    mit = analyze(bockau, a)
+    assert mit.darlehen == pytest.approx(ohne.darlehen - 20_000)
+    assert mit.eigenkapital == pytest.approx(ohne.eigenkapital)
+    assert mit.darlehen + mit.darlehen2 + mit.eigenkapital == pytest.approx(mit.gesamtkapitalbedarf)
+    assert mit.finanzierungsquote == pytest.approx(ohne.finanzierungsquote)
+    # zu hohes zweites Darlehen: Hauptdarlehen 0, Hinweis statt negativer Schuld
+    a.financing.darlehen2_betrag = ohne.darlehen + 5_000
+    zu_hoch = analyze(bockau, a)
+    assert zu_hoch.darlehen == 0
+    assert any("Zweites Darlehen ist höher" in w for w in zu_hoch.warnungen)

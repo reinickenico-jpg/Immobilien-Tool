@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from .config import grest_table, load_defaults
+from .formatting import eur
 from .formatting import pct as fpct
 from .models import (
     Assumptions,
@@ -592,7 +593,7 @@ class FinanceResult:
     miete: RentSummary
     betrieb: OperatingCosts
     renovierung: float
-    darlehen: float | None  # L (Hauptdarlehen)
+    darlehen: float | None  # L (Hauptdarlehen = Finanzierungsbedarf − zweites Darlehen)
     darlehen2: float
     finanzierungsquote: float | None
     eigenkapital: float
@@ -629,6 +630,8 @@ class FinanceResult:
     # Erwerbseigenkapital nach Finanzierungsmodus (ohne Renovierung und einmalige Finanzierungskosten)
     erwerbseigenkapital: float = 0.0
     finanzierungsmodus: str = "individuell"
+    # Sondertilgungen im Jahr 1 (in ``tilgung_jahr1`` enthalten, nicht in Rate und laufendem Cashflow)
+    sondertilgung_jahr1: float = 0.0
 
     @property
     def gesamtkapitalbedarf(self) -> float | None:
@@ -656,10 +659,20 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
     if fin.finanzierungsmodus == "kaufpreis" and (P is None or K is None):
         warn.append("Finanzierungsmodus „Kaufpreis“: Erwerbskosten unbekannt – eingegebenes Eigenkapital verwendet.")
     L: float | None = None
+    d2 = float(fin.darlehen2_betrag or 0.0)
     if K is not None:
-        L = K - erwerbs_ek + (reno if prop.renovierung_finanziert else 0.0)
-        if L < 0:
+        # Ein zweites Darlehen (z. B. KfW) ersetzt einen Teil des Hauptdarlehens – sonst finanzierten Haupt- und
+        # Zweitdarlehen zusammen mehr als den Kapitalbedarf (Fehler bis Modell-Version 1.20.0).
+        bedarf = K - erwerbs_ek + (reno if prop.renovierung_finanziert else 0.0)
+        L = bedarf - d2
+        if bedarf < 0:
             warn.append("Eigenkapital übersteigt den Finanzierungsbedarf – Darlehen auf 0 gesetzt.")
+            L = 0.0
+        elif L < 0:
+            warn.append(
+                "Zweites Darlehen ist höher als der Finanzierungsbedarf – Hauptdarlehen auf 0 gesetzt; der "
+                f"Überschuss von {eur(-L, 0)} ist nicht verplant (Betrag des zweiten Darlehens prüfen)."
+            )
             L = 0.0
     bereitstellung = bereitstellungszinsen(L, fin)
     fin_kosten = float(fin.finanzierungsnebenkosten or 0.0) + bereitstellung
@@ -678,6 +691,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
     A = (rate_d1 + rate_d2) if rate_d1 is not None else None
 
     zinsen1 = tilg1 = rest_zb = None
+    sonder1 = 0.0
     zinsen_zb = zinsen_ges = None
     volltilgung = None
     if L is not None:
@@ -696,6 +710,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         )
         zinsen1 = sum(r.zins for r in sched[:12])
         tilg1 = sum(r.tilgung + r.sondertilgung for r in sched[:12])
+        sonder1 = sum(r.sondertilgung for r in sched[:12])
         rest_zb = sched[months - 1].restschuld_ende
         volltilgung = payoff_month(sched)
         zinsen_zb = sum(r.zins for r in sched[:months])
@@ -709,7 +724,8 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
                 aenderungen=aenderungen_je_jahr(fin, 2),
             )
             zinsen1 += sum(r.zins for r in s2[:12])
-            tilg1 += sum(r.tilgung for r in s2[:12])
+            tilg1 += sum(r.tilgung + r.sondertilgung for r in s2[:12])
+            sonder1 += sum(r.sondertilgung for r in s2[:12])
             rest_zb += s2[-1].restschuld_ende
             zinsen_zb += sum(r.zins for r in s2)
             zinsen_ges += sum(
@@ -750,7 +766,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         renovierung=reno,
         darlehen=L,
         darlehen2=fin.darlehen2_betrag,
-        finanzierungsquote=safe_div(L, P),
+        finanzierungsquote=safe_div(L + fin.darlehen2_betrag, P) if L is not None else None,
         eigenkapital=eigenkapital,
         erwerbseigenkapital=erwerbs_ek,
         finanzierungsmodus=fin.finanzierungsmodus,
@@ -784,6 +800,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         finanzierungskosten_einmalig=fin_kosten,
         zinsen_zinsbindung=zinsen_zb,
         zinsen_gesamt=zinsen_ges,
+        sondertilgung_jahr1=sonder1,
     )
 
 

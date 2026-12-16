@@ -102,3 +102,34 @@ def test_irr_bei_vollfinanzierung_mit_fuehrender_null():
 
     assert irr([0.0, -1000.0, 1100.0]) == pytest.approx(0.10, abs=1e-6)
     assert irr([-1000.0, 1100.0]) == pytest.approx(0.10, abs=1e-6)
+
+
+def test_anschaffungskosten_fuer_veraeusserungsgewinn(bockau, ass):
+    """Regression (Modell 1.20.0): Sofort abgezogene Renovierung zählte zusätzlich zu den Anschaffungskosten
+    (Gewinn zu niedrig), Herstellungskosten aus dem Maßnahmenplan fehlten (Gewinn zu hoch)."""
+    from realestate.finance import analyze
+    from realestate.models import Investitionsmassnahme
+    from realestate.projection import project
+    from realestate.verkauf import berechnen
+
+    p = bockau.model_copy(deep=True)
+    p.renovierung_sofort = 3_000  # unter der 15-%-Grenze → sofort abziehbar
+    fin = analyze(p, ass)
+    rows = project(p, ass, fin)["zeilen"]
+    ex = berechnen(p, ass, fin, zeilen=rows)
+    assert ex is not None
+    v = ex.verkaeufe[4]
+    afa_kum = sum(r["afa"] for r in rows[:5])
+    assert v.buchwert == pytest.approx(fin.kosten.gesamt - afa_kum)  # ohne die sofort abgezogenen 3.000 €
+
+    p2 = bockau.model_copy(deep=True)
+    p2.massnahmen = [Investitionsmassnahme(name="Fenster", kosten=10_000, jahr=3, steuer="herstellung")]
+    fin2 = analyze(p2, ass)
+    rows2 = project(p2, ass, fin2)["zeilen"]
+    ex2 = berechnen(p2, ass, fin2, zeilen=rows2)
+    assert ex2 is not None
+    herstellung = sum(r["aktivierte_kosten"] for r in rows2[:5])
+    assert herstellung > 10_000  # inkl. Kostenpuffer
+    assert ex2.verkaeufe[4].buchwert == pytest.approx(
+        fin2.kosten.gesamt + herstellung - sum(r["afa"] for r in rows2[:5])
+    )

@@ -71,6 +71,11 @@ class ExitErgebnis:
     hinweise: list[str] = field(default_factory=list)
 
 
+def entnahme(r: dict) -> float:
+    """Zahlung an den Anleger im Jahr: Cashflow nach Steuern abzüglich Sondertilgung (eigenes Geld in die Tilgung)."""
+    return float(r.get("entnahme_nach_steuern", r["cf_nach_steuern"]))
+
+
 def vorfaelligkeit(restschuld: float, sollzins: float, jahr: int, zinsbindung: int, cfg: dict) -> float:
     """Vereinfachte Vorfälligkeitsentschädigung (siehe Moduldoku)."""
     frei_ab = min(zinsbindung, int(cfg.get("kuendigungsrecht_nach_jahren", 10)))
@@ -122,7 +127,10 @@ def berechnen(
     etf = c.get("etf", {})
     f = ass.financing
     ek = float(fin.eigenkapital or 0.0)
-    ak = float(fin.kosten.gesamt) + float(fin.renovierung or 0.0)
+    # Anschaffungskosten für § 23 EStG: Erwerbskosten + aktivierte Renovierung + Herstellungskosten aus dem
+    # Maßnahmenplan (laufend je Jahr). Sofort abgezogener Erhaltungsaufwand zählt nicht – sonst würde er doppelt
+    # entlasten (Fehler bis Modell-Version 1.20.0).
+    ak = float(fin.kosten.gesamt)
     hinweise: list[str] = []
     if ek <= 0:
         hinweise.append("Kein Eigenkapital eingesetzt – IRR nur definiert, wenn zwischendurch Geld zugeschossen wird.")
@@ -133,8 +141,9 @@ def berechnen(
     for r in rows:
         t = r["jahr"]
         afa_kum += r["afa"]
-        cf_kum += r["cf_nach_steuern"]
-        zahlungen.append(r["cf_nach_steuern"])
+        ak += float(r.get("aktivierte_kosten", 0.0))
+        cf_kum += entnahme(r)
+        zahlungen.append(entnahme(r))
         preis = r["wert"]
         kosten = preis * vk_quote
         rest = r["restschuld"]
