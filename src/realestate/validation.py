@@ -84,6 +84,22 @@ def validate(prop: Property, fin: FinanceResult | None = None) -> list[dict]:
                 f"Widersprüchliche Flächen: Einzelsumme {s:,.2f} m² vs. Inserat "
                 f"{prop.angegebene_wohnflaeche_gesamt:,.2f} m².",
             )
+    grenzen = load_defaults()["flaeche_plausibel"]
+    for u in prop.wohnungen:
+        if u.wohnflaeche is not None and u.wohnflaeche > grenzen["wohnflaeche_wohnung_max"]:
+            add(
+                "warnung",
+                u.bezeichnung,
+                f"Wohnfläche {fnum(u.wohnflaeche, 0)} m² für eine Wohnung ungewöhnlich groß – Fläche der ganzen "
+                "Wohnanlage übernommen? Bitte prüfen (wirkt auf €/m², Reparaturpuffer und Vergleichsmiete).",
+            )
+    if prop.kaufpreis and prop.wohnflaeche and prop.kaufpreis / prop.wohnflaeche < grenzen["kaufpreis_qm_min"]:
+        add(
+            "warnung",
+            "wohnflaeche",
+            f"Kaufpreis nur {fnum(prop.kaufpreis / prop.wohnflaeche, 0)} €/m² bei {fnum(prop.wohnflaeche, 0)} m² – "
+            "Wohnfläche vermutlich zu groß (z. B. Gesamtfläche des Hauses). Bitte prüfen.",
+        )
     if prop.energieklasse and prop.energiekennwert:
         erwartet = energy_class_from_value(prop.energiekennwert)
         if erwartet and erwartet != prop.energieklasse.upper():

@@ -581,6 +581,7 @@
       ]
     },
     "duplikat_toleranz": 0.03,
+    "szenario_reparatur_warnung_anteil": 0.25,
     "szenarien": {
       "_hinweis": "miete_faktor auf IST-Mieten, mietausfall_quote ersetzt den Leerstand, ruecklage_faktor auf die private Rücklage, Zins-Deltas absolut, reparatur_je_qm einmalig zusätzlich zur Renovierung, mietsteigerung_pa/wertsteigerung_pa ersetzen die Prognose-Annahmen (Langfristvergleich). Fehlt ein Feld, gilt die aktuelle Annahme. In der App unter Investmentrechner → Szenarien änderbar (lokal gespeichert).",
       "optimistisch": {
@@ -1319,6 +1320,11 @@
     "_hinweis": "Entwicklung über die Jahre je Szenario (Investmentrechner): wählbare Zeiträume in Jahren und Vorauswahl.",
     "horizonte": [10, 20, 30],
     "standard_jahre": 20
+  },
+  "flaeche_plausibel": {
+    "_hinweis": "Plausibilität der Wohnfläche: Kaufpreis je m² darunter oder Fläche je Wohnung darüber deutet auf eine falsche Fläche hin (z. B. Fläche der ganzen Wohnanlage). Nur Warnung, keine Sperre.",
+    "kaufpreis_qm_min": 150,
+    "wohnflaeche_wohnung_max": 400
   },
   "annahmen_plausibel": {
     "_hinweis": "Plausible Bereiche je Annahme [min, max] als Dezimal bzw. Jahre. Außerhalb: Warnung im Datencheck (keine Sperre). Quoten über 1 deuten auf Prozent statt Dezimal hin.",

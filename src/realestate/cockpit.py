@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from . import design
 from .config import load_defaults
 from .finance import FinanceResult, analyze, annuity_payment, solve_monotone
-from .formatting import eur, pct
+from .formatting import eur, num, pct
 from .models import Assumptions, MietSchritt, Property, RentType, Unit, UnitType
 from .projection import mietpfad_text
 from .prozess import KAUFPROZESS, phase_normalisieren
@@ -712,10 +712,29 @@ def szenario_anwenden(prop: Property, ass: Assumptions, spec: dict) -> tuple[Pro
     rep = float(spec.get("reparatur_je_qm", 0.0))
     if rep:
         if p.wohnflaeche:
-            p.renovierung_sofort = float(p.renovierung_sofort or 0.0) + rep * p.wohnflaeche
+            betrag = rep * p.wohnflaeche
+            p.renovierung_sofort = float(p.renovierung_sofort or 0.0) + betrag
+            hinweise += reparatur_hinweise(p, rep, betrag)
         else:
             hinweise.append("Reparaturpuffer nicht angesetzt: Wohnfläche fehlt.")
     return p, a, hinweise
+
+
+def reparatur_hinweise(p: Property, je_qm: float, betrag: float) -> list[str]:
+    """Reparaturpuffer eines Szenarios offenlegen; Warnung, wenn er im Verhältnis zum Kaufpreis unplausibel groß ist
+    (meist eine falsche Wohnfläche, z. B. die der ganzen Anlage)."""
+    wie = "mitfinanziert (erhöht das Darlehen)" if p.renovierung_finanziert else "aus Eigenkapital"
+    text = [
+        f"Reparaturpuffer: {eur(je_qm, 0)}/m² × {num(p.wohnflaeche or 0, 0)} m² = {eur(betrag, 0)} einmalig, {wie}."
+    ]
+    grenze = float(_cfg().get("szenario_reparatur_warnung_anteil", 0.25))
+    if p.kaufpreis and betrag > grenze * p.kaufpreis:
+        text.append(
+            f"Achtung: Der Reparaturpuffer ({eur(betrag, 0)}) ist größer als {pct(grenze, 0)} des Kaufpreises "
+            f"({eur(p.kaufpreis, 0)}) – Wohnfläche {num(p.wohnflaeche or 0, 0)} m² prüfen oder den Wert „Reparatur "
+            "einmalig €/m²“ im Szenario anpassen. Dieses Szenario ist sonst stark verzerrt."
+        )
+    return text
 
 
 def szenarien(prop: Property, ass: Assumptions, specs: dict[str, dict] | None = None) -> list[Ergebnis]:
