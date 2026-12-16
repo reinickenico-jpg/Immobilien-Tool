@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from .config import grest_table, load_defaults
+from .formatting import eur
 from .formatting import pct as fpct
 from .models import (
     Assumptions,
@@ -592,7 +593,7 @@ class FinanceResult:
     miete: RentSummary
     betrieb: OperatingCosts
     renovierung: float
-    darlehen: float | None  # L (Hauptdarlehen)
+    darlehen: float | None  # L (Hauptdarlehen = Finanzierungsbedarf − zweites Darlehen)
     darlehen2: float
     finanzierungsquote: float | None
     eigenkapital: float
@@ -656,10 +657,20 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
     if fin.finanzierungsmodus == "kaufpreis" and (P is None or K is None):
         warn.append("Finanzierungsmodus „Kaufpreis“: Erwerbskosten unbekannt – eingegebenes Eigenkapital verwendet.")
     L: float | None = None
+    d2 = float(fin.darlehen2_betrag or 0.0)
     if K is not None:
-        L = K - erwerbs_ek + (reno if prop.renovierung_finanziert else 0.0)
-        if L < 0:
+        # Ein zweites Darlehen (z. B. KfW) ersetzt einen Teil des Hauptdarlehens – sonst finanzierten Haupt- und
+        # Zweitdarlehen zusammen mehr als den Kapitalbedarf (Fehler bis Modell-Version 1.20.0).
+        bedarf = K - erwerbs_ek + (reno if prop.renovierung_finanziert else 0.0)
+        L = bedarf - d2
+        if bedarf < 0:
             warn.append("Eigenkapital übersteigt den Finanzierungsbedarf – Darlehen auf 0 gesetzt.")
+            L = 0.0
+        elif L < 0:
+            warn.append(
+                "Zweites Darlehen ist höher als der Finanzierungsbedarf – Hauptdarlehen auf 0 gesetzt; der "
+                f"Überschuss von {eur(-L, 0)} ist nicht verplant (Betrag des zweiten Darlehens prüfen)."
+            )
             L = 0.0
     bereitstellung = bereitstellungszinsen(L, fin)
     fin_kosten = float(fin.finanzierungsnebenkosten or 0.0) + bereitstellung
@@ -750,7 +761,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         renovierung=reno,
         darlehen=L,
         darlehen2=fin.darlehen2_betrag,
-        finanzierungsquote=safe_div(L, P),
+        finanzierungsquote=safe_div(L + fin.darlehen2_betrag, P) if L is not None else None,
         eigenkapital=eigenkapital,
         erwerbseigenkapital=erwerbs_ek,
         finanzierungsmodus=fin.finanzierungsmodus,

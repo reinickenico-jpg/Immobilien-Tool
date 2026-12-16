@@ -67,9 +67,12 @@ def test_zinskosten_ueber_die_laufzeit(ass):
     zb = ass.financing.zinsbindung_jahre
     assert f.zinsen_zinsbindung == pytest.approx(sum(r["zinsen"] for r in rows[:zb]), rel=1e-6)
     assert f.zinsen_gesamt > f.zinsen_zinsbindung
-    ass.financing.darlehen2_betrag, ass.financing.darlehen2_zins, ass.financing.darlehen2_tilgung = 10_000, 0.03, 0.02
+    # Darlehen 2 ersetzt einen Teil des Hauptdarlehens: teurer als das Hauptdarlehen → mehr Zinsen in der Zinsbindung
+    ass.financing.darlehen2_betrag, ass.financing.darlehen2_zins, ass.financing.darlehen2_tilgung = 10_000, 0.09, 0.02
     f2 = analyze(p, ass)
-    assert f2.zinsen_gesamt > f.zinsen_gesamt
+    assert f2.darlehen == pytest.approx(f.darlehen - 10_000)
+    assert f2.zinsen_zinsbindung > f.zinsen_zinsbindung
+    assert f2.zinsen_gesamt > f2.zinsen_zinsbindung
 
 
 def test_ohne_kaufpreis_kein_kapitalbedarf(ass):

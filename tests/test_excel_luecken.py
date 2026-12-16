@@ -17,6 +17,7 @@ from realestate.finance import (
     operating_costs,
 )
 from realestate.models import DarlehensAenderung, Financing
+from realestate.pipeline import run
 from realestate.projection import project
 
 L, I0, T0 = 100_000.0, 0.03, 0.02
@@ -81,10 +82,16 @@ def test_prognose_nutzt_aenderungen_und_zweites_darlehen(bockau, ass):
         DarlehensAenderung(jahr=2, darlehen=2, sondertilgung=50_000),  # mehr als Restschuld → getilgt
     ]
     rows = project(bockau, a)["zeilen"]
-    assert rows[2]["restschuld"] == pytest.approx(basis[2]["restschuld"] - 10_000, rel=0.02)
-    assert rows[1]["zinsen"] > basis[1]["zinsen"]  # Jahr 2: Zinsen für Darlehen 2
-    assert rows[2]["zinsen"] == pytest.approx(basis[2]["zinsen"])  # Darlehen 2 am Ende von Jahr 2 getilgt
-    assert rows[3]["zinsen"] < basis[3]["zinsen"]  # Sondertilgung Ende Jahr 3 senkt die Zinsen ab Jahr 4
+    nur_d2 = a.model_copy(deep=True)
+    nur_d2.financing.aenderungen = []
+    ohne = project(bockau, nur_d2)["zeilen"]
+    # Darlehen 2 ersetzt 10.000 € des Hauptdarlehens: Gesamtschuld zu Beginn unverändert
+    assert run(bockau, a).fin.darlehen == pytest.approx(run(bockau, ass).fin.darlehen - 10_000)
+    # Ende Jahr 2 wird Darlehen 2 komplett getilgt, Ende Jahr 3 das Hauptdarlehen um 10.000 € sondergetilgt
+    assert rows[2]["restschuld"] < ohne[2]["restschuld"] - 10_000
+    assert rows[2]["zinsen"] < ohne[2]["zinsen"]  # ab Jahr 3 keine Zinsen mehr für Darlehen 2
+    assert rows[3]["zinsen"] < rows[2]["zinsen"]  # Sondertilgung Ende Jahr 3 senkt die Zinsen ab Jahr 4
+    assert rows[0]["restschuld"] < basis[0]["restschuld"]  # Darlehen 2 tilgt schneller (5 % statt Anfangstilgung)
 
 
 def test_vermoegenszuwachs_mit_und_ohne_wertsteigerung(bockau, ass):

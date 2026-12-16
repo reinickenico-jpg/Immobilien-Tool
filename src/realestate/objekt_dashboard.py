@@ -185,7 +185,7 @@ def zusammenfassung(A: FullAnalysis, vergleich: LageVergleich | None = None) -> 
     fehler = sum(1 for b in A.befunde if b.get("schwere") == "fehler")
     return {
         "Finanzierung": [
-            Zeile("Darlehen", eur((f.darlehen or 0) + f.darlehen2 if f.darlehen is not None else None, 0, FEHLT)),
+            Zeile("Darlehen", eur(_schulden(f), 0, FEHLT)),
             Zeile("Finanzierungsquote", pct(f.finanzierungsquote, 1, FEHLT)),
             Zeile("Rate / Monat", eur(f.rate, 0, FEHLT), "Kreditrate"),
             Zeile(f"Restschuld nach {zinsbindung} Jahren", eur(f.restschuld_zinsbindung, 0, FEHLT)),
@@ -299,6 +299,11 @@ class Kennwert:
         return eur(self.wert, 0, FEHLT)
 
 
+def _schulden(f: FinanceResult) -> float | None:
+    """Hauptdarlehen + zweites Darlehen; ``None``, wenn das Darlehen nicht bestimmbar ist."""
+    return None if f.darlehen is None else f.darlehen + f.darlehen2
+
+
 def laufende_kosten_monat(f: FinanceResult) -> float | None:
     """Laufende Kosten ohne Kreditrate (Jahr 1, €/Monat): Mietausfall + Hausgeld n. u. inkl. WEG-Rücklage + Verwaltung
     + Leerstandskosten + Sonstiges + private Rücklage. Miete − laufende Kosten − Rate = Cashflow vor Steuern."""
@@ -343,7 +348,7 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "eur",
                 "€ · einmalig",
                 BERECHNET,
-                f"Investitionskosten − Darlehen {eur(f.darlehen, 0, FEHLT)} (Finanzierungsmodus „{f.finanzierungsmodus}“)",
+                f"Investitionskosten − Darlehen {eur(_schulden(f), 0, FEHLT)} (Finanzierungsmodus „{f.finanzierungsmodus}“)",
                 "Eigenkapitalbedarf",
                 wichtig=True,
             ),
@@ -363,7 +368,7 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "eur",
                 "€ · Ende Zinsbindung",
                 PROGNOSE,
-                f"Darlehen {eur(f.darlehen, 0, FEHLT)} abzüglich Tilgung über {zb} Jahre (Tilgungsplan)",
+                f"Darlehen {eur(_schulden(f), 0, FEHLT)} abzüglich Tilgung über {zb} Jahre (Tilgungsplan)",
             ),
         ],
         "Laufender Cashflow (Jahr 1)": [
