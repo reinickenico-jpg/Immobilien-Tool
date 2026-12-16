@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.27.0] – 2026-12-16
+
 ### Behoben
 - **Zweites Darlehen** (z. B. KfW) kam bisher zusätzlich zum vollen Hauptdarlehen hinzu – Schulden und Rate waren zu
   hoch, ohne dass das Geld etwas finanzierte. Jetzt ersetzt es einen Teil des Hauptdarlehens.
