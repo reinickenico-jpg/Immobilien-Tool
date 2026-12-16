@@ -641,6 +641,8 @@ def _prognose_markieren(fig: go.Figure, n: int) -> go.Figure:
             annotation_text="Prognose (Annahmen)",
             annotation_position="top left",
             annotation_font_size=11,
+            # über der Zeichenfläche, damit die Beschriftung keine Balken verdeckt
+            annotation_yanchor="bottom",
         )
     fig.update_xaxes(title="Jahr", dtick=5 if n > 12 else 1, range=[0.5, n + 0.5])
     return fig
@@ -710,8 +712,110 @@ def verlauf_cashflow(werte: list) -> go.Figure:
             )
         )
     _linie(fig, werte, [w.cf_nach_steuern for w in werte], "Cashflow nach Steuern", SERIES[2], "dash")
+    fig.add_hline(y=0, line_width=2, line_color=SERIES[5])
     fig.update_layout(barmode="overlay", bargap=0.3)
     return _verlauf_layout(fig, "Jährlicher Cashflow (laufend)", "€ / Jahr", len(werte))
+
+
+# --- Entwicklung im Objekt-Dashboard: Ausgangsannahme gegen geänderte Annahme, in € pro Monat ---------------------
+BASIS_NAME, NEU_NAME = "Ausgangsannahme", "Deine Annahme"
+
+
+def _monat(werte: list, feld: str) -> list[float]:
+    return [getattr(w, feld) / 12 for w in werte]
+
+
+def _jahr_markieren(fig: go.Figure, jahr: int | None) -> None:
+    if jahr is not None:
+        fig.add_vline(x=jahr, line_width=1, line_dash="dot", line_color=NEUTRAL)
+
+
+def cashflow_entwicklung(
+    neu: list, basis: list | None = None, jahr: int | None = None, erstes_positiv: int | None = None
+) -> go.Figure:
+    """Monatlicher Cashflow vor Steuern je Jahr: Balken (Überschuss grün, Zuschuss rot – Legende mit Text),
+    kräftige Nulllinie, Markierung des ersten positiven Jahres, Ausgangsannahme als gepunktete Linie.
+
+    Beide Annahmen liegen in einem Diagramm und damit auf derselben Skala."""
+    fig = go.Figure()
+    cf = _monat(neu, "cf_vor_steuern")
+    for name, farbe, pruefe in (
+        ("Überschuss (+)", POSITIV, lambda v: v >= 0),
+        ("Zuschussbedarf (−)", NEGATIV, lambda v: v < 0),
+    ):
+        fig.add_trace(
+            go.Bar(
+                x=_jahre(neu),
+                y=[v if pruefe(v) else None for v in cf],
+                name=name,
+                marker_color=farbe,
+                customdata=_kalender(neu),
+                hovertemplate=f"Jahr %{{x}} (%{{customdata}}) · {name}: %{{y:+,.0f}} €/Monat<extra></extra>",
+            )
+        )
+    if basis:
+        fig.add_trace(
+            go.Scatter(
+                x=_jahre(basis),
+                y=_monat(basis, "cf_vor_steuern"),
+                name=BASIS_NAME,
+                mode="lines+markers",
+                marker=dict(size=4),
+                line=dict(width=2, color=SERIES[1], dash="dot"),
+                hovertemplate=f"Jahr %{{x}} · {BASIS_NAME}: %{{y:+,.0f}} €/Monat<extra></extra>",
+            )
+        )
+    fig.add_hline(y=0, line_width=2, line_color=SERIES[5])  # Nulllinie: darüber Überschuss, darunter Zuschuss
+    if erstes_positiv is not None and erstes_positiv > 1:
+        fig.add_vline(
+            x=erstes_positiv - 0.5,
+            line_width=1.5,
+            line_dash="dash",
+            line_color=POSITIV,
+            annotation_text=f"ab Jahr {erstes_positiv} positiv",
+            annotation_position="top right",
+            annotation_font_size=12,
+        )
+    _jahr_markieren(fig, jahr)
+    fig.update_layout(barmode="overlay", bargap=0.25, clickmode="event+select", dragmode=False)
+    return _verlauf_layout(fig, "Monatlicher Cashflow vor Steuern je Jahr", "€ / Monat", len(neu))
+
+
+def miete_entwicklung(neu: list, basis: list | None = None, jahr: int | None = None) -> go.Figure:
+    """Mieteinnahmen, laufende Kosten und Kreditrate je Monat über die Jahre (Ausgangsannahme gepunktet)."""
+    fig = go.Figure()
+    for name, feld, farbe in (
+        ("Mieteinnahmen", "miete", SERIES[0]),
+        ("Laufende Kosten", "laufende_kosten", SERIES[3]),
+        ("Kreditrate", "kreditrate", SERIES[1]),
+    ):
+        _linie(fig, neu, _monat(neu, feld), name, farbe)
+        fig.data[-1].hovertemplate = f"Jahr %{{x}} · {name}: %{{y:,.0f}} €/Monat<extra></extra>"
+        if basis and feld != "kreditrate":
+            _linie(fig, basis, _monat(basis, feld), f"{name} ({BASIS_NAME})", farbe, "dot")
+            fig.data[-1].hovertemplate = f"Jahr %{{x}} · {name} ({BASIS_NAME}): %{{y:,.0f}} €/Monat<extra></extra>"
+            fig.data[-1].line.width = 1.5
+    _jahr_markieren(fig, jahr)
+    fig.update_layout(clickmode="event+select")
+    return _verlauf_layout(fig, "Mieteinnahmen, Kosten und Kreditrate je Monat", "€ / Monat", len(neu))
+
+
+def gleiche_skala(figuren: list[go.Figure]) -> None:
+    """Mehrere Diagramme auf dieselbe y-Skala bringen (Vergleich zweier Szenarien nebeneinander oder in Reitern)."""
+    werte = [
+        float(y)
+        for fig in figuren
+        for tr in fig.data
+        if getattr(tr, "y", None) is not None
+        for y in tr.y
+        if y is not None
+    ]
+    if not werte:
+        return
+    lo, hi = min(0.0, min(werte)), max(0.0, max(werte))
+    rand = (hi - lo) * 0.06 or 1.0
+    for fig in figuren:
+        fig.update_yaxes(range=[lo - rand, hi + rand])
 
 
 def verlauf_kumuliert(werte: list) -> go.Figure:

@@ -1327,9 +1327,10 @@
     "effort": "medium"
   },
   "verlauf": {
-    "_hinweis": "Entwicklung über die Jahre je Szenario (Investmentrechner): wählbare Zeiträume in Jahren und Vorauswahl.",
+    "_hinweis": "Entwicklung über die Jahre je Szenario (Investmentrechner): wählbare Zeiträume in Jahren und Vorauswahl; detail_jahr = vorgewähltes Jahr für die genauen Beträge.",
     "horizonte": [10, 20, 30],
-    "standard_jahre": 20
+    "standard_jahre": 20,
+    "detail_jahr": 10
   },
   "flaeche_plausibel": {
     "_hinweis": "Plausibilität der Wohnfläche: Kaufpreis je m² darunter oder Fläche je Wohnung darüber deutet auf eine falsche Fläche hin (z. B. Fläche der ganzen Wohnanlage). Nur Warnung, keine Sperre.",
