@@ -17,6 +17,7 @@ from realestate import (
     bank,
     bauzinsen,
     bodenrichtwert,
+    cashflow_fokus,
     charts,
     cockpit,
     design,
@@ -40,6 +41,7 @@ from realestate import (
     steueroptimierung,
     verhandlung,
     verkauf,
+    verlauf,
 )
 from realestate.config import (
     load_defaults,
@@ -81,8 +83,10 @@ from realestate.stress import (
     vacancy_stress,
 )
 from realestate.tax import TaxResult, grenzsteuersatz, tarif_hinweis, zve_schaetzung
+from seiten import cashflow_ansicht
 from seiten.basis import (
     JA_NEIN_REV,
+    RECHNER_OBJEKT_LADEN,
     SEITEN_OBJ,
     ampel_label,
     datenqualitaet_box,
@@ -228,6 +232,31 @@ def mietschritte_aus_tabelle(df: pd.DataFrame) -> list[MietSchritt]:
             continue
         out.append(MietSchritt(jahr=int(z["Ab Jahr"]), erhoehung=float(z["Plus %"]) / 100))
     return sorted(out, key=lambda s: s.jahr)
+
+
+# Miet- und Kostensteigerung stehen direkt am Verlauf (Übersicht). Gemerkt je Objekt für die Sitzung, damit der
+# Wert auch in anderen Bereichen gilt (Streamlit verwirft Eingabefelder, die gerade nicht angezeigt werden).
+VERLAUF_ORT = "ändern direkt beim Verlauf in *Übersicht*"
+
+
+def _verlauf_key() -> str:
+    return f"verlauf_annahmen:{ss.pid or 'neu'}"
+
+
+def verlauf_annahmen() -> dict:
+    """Miet- und Kostensteigerung in % pro Jahr (Ausgangswert: gespeicherte Annahmen)."""
+    pr = ss.ass.projection
+    return ss.setdefault(_verlauf_key(), {"miete": pr.mietsteigerung_pa * 100, "kosten": pr.kostensteigerung_pa * 100})
+
+
+def _verlauf_merken(feld: str, widget: str) -> None:
+    verlauf_annahmen()[feld] = float(ss[widget])
+
+
+def _verlauf_zuruecksetzen() -> None:
+    ss.pop(_verlauf_key(), None)
+    for k in ("vf_miete", "vf_kosten"):
+        ss.pop(k, None)
 
 
 def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Assumptions, float]:
@@ -389,10 +418,10 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
                 format_func=MIETMODI.__getitem__,
                 index=modi.index(pr.mietsteigerung_modus) if pr.mietsteigerung_modus in MIETMODI else 0,
             )
+            va = verlauf_annahmen()
             if pr.mietsteigerung_modus == "jaehrlich":
-                pr.mietsteigerung_pa = (
-                    st.slider("Mietsteigerung p.a. %", -2.0, 5.0, pr.mietsteigerung_pa * 100, 0.1) / 100
-                )
+                pr.mietsteigerung_pa = va["miete"] / 100
+                st.caption(f"Mietsteigerung **{pct(pr.mietsteigerung_pa, 1)} pro Jahr** – {VERLAUF_ORT}.")
             elif pr.mietsteigerung_modus == "stufen":
                 pr.stufen_intervall_jahre = st.slider("alle n Jahre", 1, 10, pr.stufen_intervall_jahre)
                 pr.stufen_erhoehung = st.slider("Erhöhung je Stufe %", 0.0, 20.0, pr.stufen_erhoehung * 100, 0.5) / 100
@@ -401,9 +430,8 @@ def assumption_controls(prop: Property, ass: Assumptions) -> tuple[Property, Ass
                 st.caption("Miete: " + projection.mietpfad_text(a))
             if hinweis := projection.kappung_hinweis(a, marktwert_laden(ss.pid).kappungsgrenze):
                 st.markdown(design.marke(design.WARNUNG, hinweis))
-            pr.kostensteigerung_pa = (
-                st.slider("Kostensteigerung p.a. %", 0.0, 6.0, pr.kostensteigerung_pa * 100, 0.1) / 100
-            )
+            pr.kostensteigerung_pa = va["kosten"] / 100
+            st.caption(f"Kostensteigerung **{pct(pr.kostensteigerung_pa, 1)} pro Jahr** – {VERLAUF_ORT}.")
             pr.wertsteigerung_pa = (
                 st.slider(
                     "Wertsteigerung p.a. %",
@@ -473,16 +501,10 @@ def page_analysis(fest: str | None = None) -> None:
     objekt_kopf(prop, A, titel)
     if not fest:
         import_hinweis()  # nach einem Exposé-Import: Lücken markiert, Sprung in den Erfassungsschritt
-    if (
-        miet_delta
-        or (ss.prop.kaufpreis and prop.kaufpreis != ss.prop.kaufpreis)
-        or ass.financing.eigenkapital != ss.ass.financing.eigenkapital
-        or ass.financing.finanzierungsmodus != ss.ass.financing.finanzierungsmodus
-    ):
-        st.info("Szenario aktiv (Regler): Kaufpreis, Miete oder Eigenkapital weichen von den erfassten Daten ab.")
-    st.markdown(f"#### {A.bewertung.fazit}")
-
-    kopf_kacheln_zeigen(A)
+    ergebnis_oben(A, prop, ass, miet_delta, fest)
+    st.markdown(f"**Einschätzung:** {A.bewertung.fazit}")
+    if not fest and (ss.get("workspace_bereich") or "Übersicht") == "Übersicht":
+        entwicklung_oben(A, prop, ass)  # Handy: Ergebnis → Verlauf → Details (Bereiche)
 
     slot = workspace_slots(fest)
     if (box := slot.get("Übersicht")) is not None:
@@ -546,18 +568,106 @@ def page_analysis(fest: str | None = None) -> None:
         )
 
 
-def kopf_kacheln_zeigen(A: FullAnalysis) -> None:
-    """Sechs Kennzahlen oben (Objekt-Dashboard); am Handy je zwei nebeneinander (CSS in design.py)."""
-    spalten = st.columns(3) + st.columns(3)
-    for col, k in zip(spalten, objekt_dashboard.kopf_kacheln(A), strict=True):
-        col.metric(
-            ampel_label(k.titel, k.rohwert, k.ampel) if k.ampel else k.titel,
-            k.wert,
-            delta=k.zusatz or None,
-            delta_color="off",
-            delta_arrow="off",
-            help=info(k.glossar) if k.glossar else None,
+def ergebnis_oben(A: FullAnalysis, prop: Property, ass: Assumptions, miet_delta: float, fest: str | None) -> None:
+    """Kernfrage 1: Wie viel Geld bleibt monatlich übrig? Szenario, Betrag, Aufschlüsselung, Nebenwerte, Aktionen."""
+    f, t = A.fin, A.tax
+    abw = cashflow_fokus.abweichungen(
+        (ss.prop.kaufpreis, prop.kaufpreis),
+        miet_delta,
+        (ss.ass.projection.mietsteigerung_pa, ass.projection.mietsteigerung_pa),
+        (ss.ass.projection.kostensteigerung_pa, ass.projection.kostensteigerung_pa),
+        (ss.ass.financing.eigenkapital, ass.financing.eigenkapital),
+    )
+    szenario = cashflow_fokus.szenario_titel(abw)
+    if abw:
+        szenario += " · " + "; ".join(f"{a.name}: {a.jetzt} statt {a.erfasst}" for a in abw)
+
+    def aktionen() -> None:
+        c1, c2 = st.columns(2)
+        if not fest:
+            c1.button(
+                "Finanzierung bearbeiten",
+                icon=":material/account_balance:",
+                width="stretch",
+                on_click=ss.__setitem__,
+                args=("workspace_bereich", "Finanzierung"),
+                key="aktion_finanzierung",
+            )
+        if c2.button("Szenario vergleichen", icon=":material/compare_arrows:", width="stretch", key="aktion_szenario"):
+            ss[RECHNER_OBJEKT_LADEN] = True
+            st.switch_page(SEITEN_OBJ["Investmentrechner"])
+
+    cashflow_ansicht.cashflow_kopf(
+        cashflow_fokus.cashflow_kopf(f, t.cf_nach_steuern_monat),
+        cashflow_fokus.nebenwerte(f, t.cf_nach_steuern_monat, ass.financing.zinsbindung_jahre),
+        szenario,
+        aktionen,
+    )
+
+
+def entwicklung_oben(A: FullAnalysis, prop: Property, ass: Assumptions) -> None:
+    """Kernfrage 2: Wie verändert sich das über die Jahre? Annahmen direkt am Diagramm, Vergleich mit der
+    Ausgangsannahme auf derselben Skala."""
+    cfg = verlauf.einstellungen()
+    va = verlauf_annahmen()
+    jahre = int(ss.get("vf_jahre") or cfg["standard_jahre"])
+    neu = verlauf.jahreswerte(A.projection.get("zeilen", []), jahre)
+    basis = None
+    pr_alt = ss.ass.projection
+    if neu and (
+        abs(ass.projection.mietsteigerung_pa - pr_alt.mietsteigerung_pa) > 1e-9
+        or abs(ass.projection.kostensteigerung_pa - pr_alt.kostensteigerung_pa) > 1e-9
+    ):
+        a_basis = ass.model_copy(deep=True)
+        a_basis.projection.mietsteigerung_pa = pr_alt.mietsteigerung_pa
+        a_basis.projection.kostensteigerung_pa = pr_alt.kostensteigerung_pa
+        basis = verlauf.jahreswerte(projection.project(prop, a_basis)["zeilen"], jahre)
+
+    def eingaben() -> None:
+        c = st.columns([1, 1, 1.3], vertical_alignment="bottom")
+        if ass.projection.mietsteigerung_modus == "jaehrlich":
+            c[0].number_input(
+                "Mietsteigerung (% pro Jahr)",
+                -5.0,
+                10.0,
+                value=float(va["miete"]),
+                step=0.5,
+                format="%.1f",
+                key="vf_miete",
+                on_change=_verlauf_merken,
+                args=("miete", "vf_miete"),
+                help="Wie stark die Kaltmiete jedes Jahr steigt (Annahme). Ausgangswert aus den Einstellungen.",
+            )
+        else:
+            c[0].caption("Mietsteigerung: " + projection.mietpfad_text(ass) + " (Seitenleiste → Prognose)")
+        c[1].number_input(
+            "Kostensteigerung (% pro Jahr)",
+            -5.0,
+            10.0,
+            value=float(va["kosten"]),
+            step=0.5,
+            format="%.1f",
+            key="vf_kosten",
+            on_change=_verlauf_merken,
+            args=("kosten", "vf_kosten"),
+            help="Wie stark Hausgeld, Verwaltung und Rücklagen jedes Jahr steigen (Annahme).",
         )
+        c[2].segmented_control(
+            "Zeitraum",
+            cfg["horizonte"],
+            default=cfg["standard_jahre"],
+            format_func=lambda n: f"{n} Jahre",
+            key="vf_jahre",
+        )
+        if basis is not None:
+            st.button(
+                "Auf Ausgangsannahme zurücksetzen",
+                icon=":material/restart_alt:",
+                on_click=_verlauf_zuruecksetzen,
+                key="vf_reset",
+            )
+
+    cashflow_ansicht.entwicklung(neu, basis, eingaben, "ana", A.projection.get("warnungen", []) if not neu else None)
 
 
 KENNWERTE_JE_ZEILE = 3  # am Handy je zwei nebeneinander (CSS in design.py)

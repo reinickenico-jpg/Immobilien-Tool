@@ -8,12 +8,13 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from realestate import charts, cockpit, kennzahlen, langfrist, verlauf
+from realestate import cashflow_fokus, charts, cockpit, kennzahlen, langfrist, verlauf
 from realestate.config import BUNDESLAENDER, grest_table
 from realestate.finance import analyze
 from realestate.formatting import eur, pct
 from realestate.models import Property, UnitType
-from seiten.basis import SEITEN_OBJ, db, info, ss
+from seiten import cashflow_ansicht
+from seiten.basis import RECHNER_OBJEKT_LADEN, SEITEN_OBJ, db, info, ss
 
 R = "rechner_"  # Präfix der Eingabe-Schlüssel
 
@@ -63,62 +64,70 @@ def eingaben() -> cockpit.RechnerEingaben:
     with st.container(border=True):
         st.markdown("**Objekt und Kauf**")
         c = st.columns(4)
-        kp = c[0].number_input("Kaufpreis €", 0.0, step=5_000.0, key=R + "kaufpreis")
-        wfl = c[1].number_input("Wohnfläche m²", 0.0, step=1.0, key=R + "wohnflaeche")
+        kp = c[0].number_input("Kaufpreis (€)", 0.0, step=5_000.0, format="%.0f", key=R + "kaufpreis")
+        wfl = c[1].number_input("Wohnfläche (m²)", 0.0, step=1.0, format="%.1f", key=R + "wohnflaeche")
         ist = c[2].number_input(
-            "Ist-Kaltmiete €/Monat",
+            "Ist-Kaltmiete (€/Monat)",
             0.0,
             step=10.0,
+            format="%.0f",
             key=R + "ist_miete",
             help="vertraglich vereinbart (belegt). 0 = leer stehend",
         )
         ziel = c[3].number_input(
-            "Zielmiete €/Monat (Annahme)",
+            "Zielmiete (€/Monat, Annahme)",
             0.0,
             step=10.0,
+            format="%.0f",
             key=R + "ziel_miete",
             help="erzielbare Marktmiete – nur Szenario, nie als gesichert gerechnet",
         )
         c = st.columns(4)
         bl = c[0].selectbox("Bundesland (Grunderwerbsteuer)", BUNDESLAENDER, key=R + "bundesland")
-        prov = c[1].number_input("Maklerprovision %", 0.0, 10.0, step=0.01, key=R + "provision")
-        notar = c[2].number_input("Notar & Grundbuch %", 0.0, 5.0, step=0.1, key=R + "notar")
+        prov = c[1].number_input("Maklerprovision (% vom Kaufpreis)", 0.0, 10.0, step=0.01, key=R + "provision")
+        notar = c[2].number_input("Notar & Grundbuch (% vom Kaufpreis)", 0.0, 5.0, step=0.1, key=R + "notar")
         c[3].metric("Grunderwerbsteuer", pct(grest_table().get(bl)), help="aus den Einstellungen je Bundesland")
         c = st.columns([1, 1, 2])
-        reno = c[0].number_input("Renovierungsbudget €", 0.0, step=1_000.0, key=R + "renovierung")
+        reno = c[0].number_input("Renovierungsbudget (€)", 0.0, step=1_000.0, format="%.0f", key=R + "renovierung")
         reno_fin = c[1].toggle("Renovierung mitfinanzieren", key=R + "reno_fin")
     with st.container(border=True):
         st.markdown("**Laufende Kosten** (nur, was der Eigentümer trägt)")
         c = st.columns(3)
         hg = c[0].number_input(
-            "Hausgeld nicht umlagefähig €/Monat",
+            "Hausgeld nicht umlagefähig (€/Monat)",
             0.0,
             step=5.0,
+            format="%.0f",
             key=R + "hausgeld_nu",
             help="inklusive Zuführung zur WEG-Rücklage",
         )
-        zuf = c[1].number_input("davon Zuführung WEG-Rücklage €/Monat", 0.0, step=5.0, key=R + "zufuehrung")
-        verw = c[2].number_input("Mietverwaltung €/Monat (zusätzlich)", 0.0, step=5.0, key=R + "verwaltung")
+        zuf = c[1].number_input(
+            "davon Zuführung WEG-Rücklage (€/Monat)", 0.0, step=5.0, format="%.0f", key=R + "zufuehrung"
+        )
+        verw = c[2].number_input(
+            "Mietverwaltung zusätzlich (€/Monat)", 0.0, step=5.0, format="%.0f", key=R + "verwaltung"
+        )
         c = st.columns(3)
         rl = c[0].number_input(
-            "Eigene Instandhaltungsrücklage % vom Kaufpreis p.a.", 0.0, 5.0, step=0.1, key=R + "ruecklage"
+            "Eigene Instandhaltungsrücklage (% vom Kaufpreis pro Jahr)", 0.0, 5.0, step=0.1, key=R + "ruecklage"
         )
-        ls = c[1].number_input("Leerstand/Mietausfall %", 0.0, 50.0, step=0.5, key=R + "leerstand")
+        ls = c[1].number_input("Leerstand/Mietausfall (% der Miete)", 0.0, 50.0, step=0.5, key=R + "leerstand")
         so = c[2].number_input(
-            "Sonstige Kosten €/Monat",
+            "Sonstige Kosten (€/Monat)",
             0.0,
             step=5.0,
+            format="%.0f",
             key=R + "sonstige",
             help="z. B. Versicherung, Rechtsschutz – nicht umlagefähig",
         )
     with st.container(border=True):
         st.markdown("**Finanzierung**")
         c = st.columns(5)
-        ek = c[0].number_input("Eigenkapital €", 0.0, step=5_000.0, key=R + "ek")
-        zins = c[1].number_input("Sollzins %", 0.0, 15.0, step=0.05, key=R + "zins")
-        tilg = c[2].number_input("Anfangstilgung %", 0.0, 15.0, step=0.1, key=R + "tilgung")
-        zb = c[3].number_input("Zinsbindung Jahre", 1, 30, step=1, key=R + "zinsbindung")
-        az = c[4].number_input("Anschlusszins %", 0.0, 15.0, step=0.1, key=R + "anschlusszins")
+        ek = c[0].number_input("Eigenkapital (€)", 0.0, step=5_000.0, format="%.0f", key=R + "ek")
+        zins = c[1].number_input("Sollzins (% pro Jahr)", 0.0, 15.0, step=0.05, key=R + "zins")
+        tilg = c[2].number_input("Anfangstilgung (% pro Jahr)", 0.0, 15.0, step=0.1, key=R + "tilgung")
+        zb = c[3].number_input("Zinsbindung (Jahre)", 1, 30, step=1, key=R + "zinsbindung")
+        az = c[4].number_input("Anschlusszins (% pro Jahr)", 0.0, 15.0, step=0.1, key=R + "anschlusszins")
     if zuf > hg:
         st.warning(
             "Die Zuführung ist Teil des nicht umlagefähigen Hausgelds und kann nicht höher sein – sie wird gekappt."
@@ -150,6 +159,22 @@ def eingaben() -> cockpit.RechnerEingaben:
 
 def _e(x: float | None, d: int = 0) -> str:
     return "–" if x is None else eur(x, d)
+
+
+def ergebnis_kopf(r: cockpit.Ergebnis, quelle: str, e: cockpit.RechnerEingaben) -> None:
+    """Monatlicher Überschuss bzw. Zuschussbedarf vor Steuern mit Aufschlüsselung (wie in der Analyse)."""
+    kosten = None
+    if r.miete_monat is not None and r.cf_monat is not None and r.rate is not None:
+        kosten = r.miete_monat - r.cf_monat - r.rate  # Miete − Kosten − Rate = Cashflow (dieselbe Rechnung)
+    kopf = cashflow_fokus.kopf_aus_werten(r.miete_monat, kosten, r.rate, r.cf_monat, r.cf_nach_steuern_monat)
+    neben = [
+        cashflow_fokus.Nebenwert("Nach Steuern", cashflow_fokus.betrag(r.cf_nach_steuern_monat), "€/Monat, geschätzt"),
+        cashflow_fokus.Nebenwert("Eigenkapitalbedarf", _e(r.eigenkapitalbedarf), "einmalig"),
+        cashflow_fokus.Nebenwert("Darlehen", _e(r.darlehen)),
+        cashflow_fokus.Nebenwert("Nettomietrendite", "–" if r.nettorendite is None else pct(r.nettorendite)),
+    ]
+    zins = f"Sollzins {pct(e.zins, 2)} pro Jahr, Zinsbindung {e.zinsbindung} Jahre"
+    cashflow_ansicht.cashflow_kopf(kopf, neben, f"Investmentrechner – {quelle} · {zins}", schluessel="rechner_kopf")
 
 
 def ergebnis_kacheln(r: cockpit.Ergebnis) -> None:
@@ -259,7 +284,7 @@ def szenario_editor(ass) -> dict[str, dict]:  # noqa: ANN001
             for f, (label, art) in felder.items()
         ]
     )
-    with st.expander("Szenarien anpassen", expanded=False, icon=":material/tune:"):
+    with st.expander("Szenario-Annahmen bearbeiten", expanded=False, icon=":material/tune:"):
         st.caption(
             "Leere Zelle = es gilt deine aktuelle Annahme (Basis). Faktor 1,05 = 5 % mehr Miete; Mietausfall, Miet- "
             "und Wertsteigerung in %. **Zins und Anschlusszins** stehen als tatsächlicher Satz je Szenario da und "
@@ -339,8 +364,14 @@ def mietpfad_tabelle(specs: dict[str, dict], namen: list[str]) -> dict[str, list
 
 
 def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
+    st.caption(
+        "Annahmen je Szenario (u. a. **Mietsteigerung p. a.** und **Kostensteigerung p. a.**) direkt hier ändern – "
+        "der Verlauf darunter rechnet sofort neu, alle Szenarien auf derselben Skala."
+    )
     specs = szenario_editor(ass)
+    entwicklung_abschnitt(prop, ass, specs)
     erg = cockpit.szenarien(prop, ass, specs)
+    st.markdown("**Szenarien im ersten Jahr**")
     st.dataframe(
         pd.DataFrame(
             [
@@ -379,7 +410,6 @@ def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
         for w in x.warnungen:
             st.caption(f"{x.name}: {w}")
     matrix_abschnitt(prop, ass, specs)
-    entwicklung_abschnitt(prop, ass, specs)
     langfrist_abschnitt(prop, ass, specs)
 
 
@@ -487,23 +517,27 @@ def entwicklung_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None: 
         for col, (feld, titel, einheit) in zip(st.columns(2), vergleich_diagramme[i : i + 2], strict=True):
             col.plotly_chart(charts.verlauf_vergleich(reihen, feld, titel, einheit), width="stretch")
 
-    st.markdown("**Je Szenario im Detail**")
+    st.markdown("**Je Szenario im Detail** (alle Szenarien auf derselben Skala)")
+    bauer = [
+        charts.verlauf_einnahmen_kosten,
+        charts.verlauf_cashflow,
+        charts.verlauf_kumuliert,
+        charts.verlauf_finanzierung,
+        charts.verlauf_zins_tilgung,
+        charts.verlauf_restschuld_darlehen,
+        charts.verlauf_zinsaufwand,
+        charts.verlauf_vermoegen,
+    ]
+    figuren = {v.name: [b(v.werte) for b in bauer] for v in verlaeufe if v.werte}
+    for i in range(len(bauer)):  # Wechsel zwischen den Reitern verändert die Skala nicht
+        charts.gleiche_skala([f[i] for f in figuren.values()])
     for tab, v in zip(st.tabs([v.anzeige for v in verlaeufe]), verlaeufe, strict=True):
         with tab:
             if not v.werte:
                 st.info("Nicht berechenbar: " + "; ".join(v.hinweise))
                 continue
             st.caption("Annahmen: " + " · ".join(f"{k} {pct(w, 2)}" for k, w in v.annahmen.items()))
-            diagramme = [
-                charts.verlauf_einnahmen_kosten(v.werte),
-                charts.verlauf_cashflow(v.werte),
-                charts.verlauf_kumuliert(v.werte),
-                charts.verlauf_finanzierung(v.werte),
-                charts.verlauf_zins_tilgung(v.werte),
-                charts.verlauf_restschuld_darlehen(v.werte),
-                charts.verlauf_zinsaufwand(v.werte),
-                charts.verlauf_vermoegen(v.werte),
-            ]
+            diagramme = figuren[v.name]
             for i in range(0, len(diagramme), 2):
                 for j, (col, fig) in enumerate(zip(st.columns(2), diagramme[i : i + 2], strict=True)):
                     col.plotly_chart(fig, width="stretch", key=f"{R}verlauf_{v.name}_{i + j}")
@@ -717,9 +751,15 @@ def page_rechner() -> None:
         "Ergebnisse aktualisieren sich bei jeder Eingabe. Gespeichert wird hier nichts."
     )
     props = {f"{p['name']} (ID {p['id']})": p["id"] for p in db.list_properties()}
+    if ss.pop(RECHNER_OBJEKT_LADEN, False) and ss.get("prop"):
+        # aus der Analyse über „Szenario vergleichen“: aktuelles Objekt übernehmen, ohne erneut auswählen zu müssen
+        _vorbelegen(ss.prop)
+        st.session_state[R + "quelle"] = next(
+            (k for k, v in props.items() if v == ss.get("pid")), "– eigene Eingaben –"
+        )
     c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
     wahl = c1.selectbox("Werte übernehmen aus", ["– eigene Eingaben –", *props], key=R + "quelle")
-    if c2.button("Übernehmen", width="stretch") and wahl in props:
+    if c2.button("Werte übernehmen", width="stretch") and wahl in props:
         _vorbelegen(db.load_property(props[wahl]))
         st.rerun()
     if wahl in props:
@@ -728,12 +768,15 @@ def page_rechner() -> None:
             st.caption(
                 "Paket: Mieten und Kosten aller Wohnungen werden als Summe gerechnet; Details je WE in der Analyse."
             )
+    oben = st.container()  # Ergebnis zuerst (auch am Handy), gefüllt nach den Eingaben
     e = eingaben()
     prop = cockpit.rechner_objekt(e)
     ass = cockpit.rechner_annahmen(e, ss.ass)
     r = cockpit.rechnen(prop, ass)
     z = cockpit.rechnen(cockpit.rechner_objekt(e, e.ziel_miete), ass, "Zielmiete") if e.ziel_miete else None
-    st.subheader("Ergebnis")
+    with oben:
+        ergebnis_kopf(r, wahl if wahl in props else "eigene Eingaben", e)
+    st.subheader("Ergebnis im Detail")
     ergebnis_kacheln(r)
     c1, c2 = st.columns([3, 2])
     with c1:

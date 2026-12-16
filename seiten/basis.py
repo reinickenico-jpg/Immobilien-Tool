@@ -103,6 +103,8 @@ class _AktuelleDatenbank:
 
 db = _AktuelleDatenbank()
 SEITEN_OBJ: dict = {}  # Titel → st.Page; app.py füllt es bei jedem Lauf
+# „Szenario vergleichen“: der Investmentrechner übernimmt beim nächsten Öffnen das aktuelle Objekt
+RECHNER_OBJEKT_LADEN = "rechner_objekt_laden"
 
 
 AMPEL_KEY = "ampel_grenzwerte"
