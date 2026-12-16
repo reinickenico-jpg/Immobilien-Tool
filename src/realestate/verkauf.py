@@ -127,7 +127,10 @@ def berechnen(
     etf = c.get("etf", {})
     f = ass.financing
     ek = float(fin.eigenkapital or 0.0)
-    ak = float(fin.kosten.gesamt) + float(fin.renovierung or 0.0)
+    # Anschaffungskosten für § 23 EStG: Erwerbskosten + aktivierte Renovierung + Herstellungskosten aus dem
+    # Maßnahmenplan (laufend je Jahr). Sofort abgezogener Erhaltungsaufwand zählt nicht – sonst würde er doppelt
+    # entlasten (Fehler bis Modell-Version 1.20.0).
+    ak = float(fin.kosten.gesamt)
     hinweise: list[str] = []
     if ek <= 0:
         hinweise.append("Kein Eigenkapital eingesetzt – IRR nur definiert, wenn zwischendurch Geld zugeschossen wird.")
@@ -138,6 +141,7 @@ def berechnen(
     for r in rows:
         t = r["jahr"]
         afa_kum += r["afa"]
+        ak += float(r.get("aktivierte_kosten", 0.0))
         cf_kum += entnahme(r)
         zahlungen.append(entnahme(r))
         preis = r["wert"]

@@ -157,6 +157,9 @@ def project(
         afa_basis += reno_sofort  # zusammen mit den Maßnahmen über der 15-%-Grenze
         reno_sofort = 0.0
     afa_rest = afa_basis
+    # aktivierte Renovierung (über der 15-%-Grenze oder anschaffungsnah) erhöht die Anschaffungskosten für § 23 EStG;
+    # sofort abgezogener Erhaltungsaufwand nicht
+    reno_aktiviert = reno - reno_sofort
     zve = zve_schaetzung(tp)
     verlustvortrag = 0.0
 
@@ -241,6 +244,8 @@ def project(
                 "cf_vor_steuern": cf_vor,
                 "cf_vor_monat": cf_vor / 12,
                 "afa": afa,
+                # nachträgliche Anschaffungs-/Herstellungskosten dieses Jahres (Basis für den Veräußerungsgewinn)
+                "aktivierte_kosten": mw.herstellung + (reno_aktiviert if y == 1 else 0.0),
                 "steuerergebnis": steuer_ergebnis,
                 "steuerwirkung": wirkung,
                 "cf_nach_steuern": cf_nach,
