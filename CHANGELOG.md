@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.28.0] – 2026-12-16
+
 ### Neu
 - **Wie viel bleibt mir monatlich?** Die Analyse-Übersicht und der Investmentrechner zeigen oben Objekt und Szenario
   und darunter groß „Monatlicher Überschuss vor Steuern“ bzw. „Monatlicher Zuschussbedarf vor Steuern“ mit
