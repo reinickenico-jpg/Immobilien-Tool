@@ -80,7 +80,7 @@ def test_kostensteigerung_je_szenario(bockau, ass):
         ([-1, -1, 2, 3], 3, 3, "ab Jahr 3"),
         ([-1, 1, -1, 2], 2, 4, "ab Jahr 2, dauerhaft ab Jahr 4"),
         ([-1, 1, -1], 2, None, "ab Jahr 2, später wieder negativ"),
-        ([-1, -2], None, None, "im Zeitraum nicht"),
+        ([-1, -2], None, None, "nicht im gewählten Zeitraum"),
     ],
 )
 def test_cashflow_wende(cf, erstes, dauerhaft, text):
@@ -204,3 +204,21 @@ def test_vergleichsdiagramm_je_szenario_eine_linie(bockau, ass):
         assert list(_spur(fig, v.anzeige).y) == pytest.approx([x.cf_vor_steuern / 12 for x in v.werte])
     # Stil: unterscheidbar nicht nur über Farbe (Linienart)
     assert len({t.line.dash for t in fig.data}) == 3
+
+
+def test_tilgungsstopp_wird_gemeldet(bockau, ass):
+    """Regression: Rate beibehalten + hoher Anschlusszins → Rate deckt nur Zinsen, Restschuld bleibt stehen.
+    Das darf nicht still als flache Linie erscheinen, sondern muss als Hinweis kommen."""
+    specs = cockpit.szenario_specs()
+    specs["vorsichtig"] = {**specs["vorsichtig"], "anschlusszins": 0.15}
+    ass.financing.anschluss_rate_beibehalten = True
+    kons = verlauf.szenario_verlaeufe(bockau, ass, specs, jahre=20)[0]
+    zb = ass.financing.zinsbindung_jahre
+    stopp = verlauf.tilgungsstopp(kons.werte)
+    assert stopp == zb + 1
+    assert kons.werte[-1].restschuld == pytest.approx(kons.werte[zb - 1].restschuld)
+    assert any(f"Ab Jahr {stopp}" in h for h in kons.hinweise)
+    # Realistisch tilgt weiter → kein Hinweis
+    real = verlauf.szenario_verlaeufe(bockau, ass, jahre=20)[1]
+    assert verlauf.tilgungsstopp(real.werte) is None
+    assert not any("deckt die Kreditrate" in h for h in real.hinweise)

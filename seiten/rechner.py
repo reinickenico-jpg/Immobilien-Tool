@@ -429,12 +429,23 @@ def entwicklung_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None: 
                 delta_color="green" if cf1 >= 0 else "red",
                 delta_arrow="up" if cf1 >= 0 else "down",
             )
-            st.markdown(f"Cashflow vor Steuern positiv: **{v.wende_vor.text}**")
-            st.markdown(f"nach Steuern: **{v.wende_nach.text}**")
             zuwachs = next(
                 z.werte[v.anzeige] for z in verlauf.vergleich([v]) if z.kennzahl.startswith("Vermögenszuwachs")
             )
-            st.markdown(f"Vermögenszuwachs nach {jahre} Jahren: **{_wert(zuwachs)}**")
+            st.metric(
+                f"Vermögenszuwachs nach {jahre} Jahren",
+                _wert(zuwachs),
+                delta="€ · Tilgung + Wert + Cashflow − EK",
+                delta_color="off" if zuwachs is None else ("green" if zuwachs >= 0 else "red"),
+                delta_arrow="off" if zuwachs is None else ("up" if zuwachs >= 0 else "down"),
+                help="Aufgebautes Eigenkapital + kumulierter Cashflow nach Steuern − eingesetztes Eigenkapital.",
+            )
+            st.caption(
+                f"Cashflow positiv – vor Steuern: **{v.wende_vor.text}** · nach Steuern: **{v.wende_nach.text}**"
+            )
+            stopp = verlauf.tilgungsstopp(v.werte)
+            if stopp is not None:
+                st.caption(f":material/warning: Tilgung stoppt ab Jahr {stopp} (Details im Szenario unten)")
 
     st.markdown(f"**Szenarien im Vergleich ({jahre} Jahre)**")
     st.dataframe(
@@ -485,16 +496,15 @@ def entwicklung_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None: 
                 for j, (col, fig) in enumerate(zip(st.columns(2), diagramme[i : i + 2], strict=True)):
                     col.plotly_chart(fig, width="stretch", key=f"{R}verlauf_{v.name}_{i + j}")
             for h in v.hinweise:
-                st.caption(h)
+                st.warning(h, icon=":material/warning:")
             with st.expander("Zahlen hinter den Diagrammen"):
                 df = pd.DataFrame(verlauf.tabelle(v.werte))
                 betraege = [c for c in df.columns if c not in ("Jahr", "Kalenderjahr", "Art")]
-                df[betraege] = df[betraege].round(0)
+                # deutsches Zahlenformat unabhängig von der Browsersprache, Spalten bleiben numerisch sortierbar
                 st.dataframe(
-                    df,
+                    df.style.format("{:,.0f}", subset=betraege, thousands=".", decimal=","),
                     hide_index=True,
                     width="stretch",
-                    column_config={c: st.column_config.NumberColumn(c, format="localized") for c in betraege},
                 )
 
 

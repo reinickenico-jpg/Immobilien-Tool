@@ -206,10 +206,10 @@ def css(modus: str | None = None) -> str:
     m = modus if modus in KARTE else "light"
     karten = f"""
 <style>
-[data-testid="stMetric"], [data-testid="stExpander"] details, [data-testid="stForm"],
-[data-testid="stPlotlyChart"] {{
+[data-testid="stMetric"], [data-testid="stExpander"] details, [data-testid="stForm"] {{
     background: {KARTE[m]}; border: 1px solid {KARTE_RAND[m]}; box-shadow: {KARTE_SCHATTEN[m]};
 }}
+[data-testid="stPlotlyChart"] {{border: 1px solid {KARTE_RAND[m]};}}
 /* Kernkennzahlen: Akzentkante links (zusätzlich zur Position oben in der Gruppe) */
 [class*="st-key-kern_"] [data-testid="stMetric"] {{box-shadow: inset 4px 0 0 {AKZENT[m]}, {KARTE_SCHATTEN[m]};}}
 </style>

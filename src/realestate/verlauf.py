@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from . import cockpit
 from .config import load_defaults
 from .finance import analyze
+from .formatting import pct
 from .models import Assumptions, Property
 from .projection import project
 
@@ -108,7 +109,7 @@ class Wende:
     @property
     def text(self) -> str:
         if self.erstes_jahr is None:
-            return "im Zeitraum nicht"
+            return "nicht im gewählten Zeitraum"
         if self.erstes_jahr == 1 and self.dauerhaft_ab == 1:
             return "von Anfang an"
         if self.dauerhaft_ab is None:
@@ -116,6 +117,12 @@ class Wende:
         if self.dauerhaft_ab == self.erstes_jahr:
             return f"ab Jahr {self.erstes_jahr}"
         return f"ab Jahr {self.erstes_jahr}, dauerhaft ab Jahr {self.dauerhaft_ab}"
+
+
+def tilgungsstopp(werte: list[Jahreswert]) -> int | None:
+    """Erstes Jahr, in dem trotz Restschuld nichts mehr getilgt wird (z. B. Rate beibehalten, Anschlusszins so hoch,
+    dass die Rate nur noch die Zinsen deckt). ``None``, wenn die Tilgung bis zum Ende läuft."""
+    return next((w.jahr for w in werte if w.restschuld > 0 and w.tilgung <= 0), None)
 
 
 def cashflow_wende(werte: list[Jahreswert], nach_steuern: bool = False) -> Wende:
@@ -162,11 +169,19 @@ def szenario_verlaeufe(
         proj = project(p, a, fin)
         if not proj["zeilen"]:
             hinweise = hinweise + proj["warnungen"]
+        werte = jahreswerte(proj["zeilen"], n)
+        stopp = tilgungsstopp(werte)
+        if stopp is not None:
+            hinweise = hinweise + [
+                f"Ab Jahr {stopp} deckt die Kreditrate nur noch die Zinsen (Anschlusszins "
+                f"{pct(a.financing.anschlusszins, 2)}) – die Restschuld sinkt nicht mehr. Abhilfe: höhere Anschlussrate "
+                "bzw. Anschlusstilgung oder Sondertilgung einplanen."
+            ]
         out.append(
             SzenarioVerlauf(
                 name,
                 anzeige_name(name),
-                jahreswerte(proj["zeilen"], n),
+                werte,
                 {
                     "Mietsteigerung p. a.": a.projection.mietsteigerung_pa,
                     "Kostensteigerung p. a.": a.projection.kostensteigerung_pa,
