@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.26.0] – 2026-12-16
+
 ### Neu
 - **Investoren-Kennzahlen in Analyse → Übersicht:** drei Gruppen – *Investition & Finanzierung* (Investitionskosten,
   Eigenkapital, Kreditrate, Restschuld nach Zinsbindung), *Laufender Cashflow (Jahr 1)* (Mieteinnahmen, laufende
