@@ -273,3 +273,208 @@ def _bewirtschaftung(f: FinanceResult) -> float | None:
     if b.F is None:
         return None
     return b.H + b.M + b.U + b.S + b.F
+
+
+# --- Investoren-Kennzahlen (Dashboard, gruppiert) ------------------------------------------------------------------
+# Herkunft je Wert: belegte Eingabe, daraus berechnet oder Prognose mit Annahmen (Anforderung: Ist und Prognose trennen)
+IST, BERECHNET, PROGNOSE = "IST-Daten", "berechnet", "Prognose"
+
+
+@dataclass(frozen=True)
+class Kennwert:
+    titel: str
+    wert: float | None
+    einheit: str  # "eur" | "pct"
+    zeitraum: str  # z. B. „€ / Monat · vor Steuern“ – steht immer am Wert
+    herkunft: str  # IST / BERECHNET / PROGNOSE
+    grundlage: str  # Rechenweg mit den eingesetzten Zahlen
+    glossar: str | None = None
+    wichtig: bool = False  # Kernkennzahl (hervorgehoben)
+    vorzeichen: bool = False  # positiv/negativ farbig kennzeichnen (Cashflow)
+
+    @property
+    def text(self) -> str:
+        if self.einheit == "pct":
+            return pct(self.wert, 2, FEHLT)
+        return eur(self.wert, 0, FEHLT)
+
+
+def laufende_kosten_monat(f: FinanceResult) -> float | None:
+    """Laufende Kosten ohne Kreditrate (Jahr 1, €/Monat): Mietausfall + Hausgeld n. u. inkl. WEG-Rücklage + Verwaltung
+    + Leerstandskosten + Sonstiges + private Rücklage. Miete − laufende Kosten − Rate = Cashflow vor Steuern."""
+    b = f.betrieb
+    if b.F is None or f.miete.R is None or f.effektive_miete is None:
+        return None
+    return (f.miete.R - f.effektive_miete) + b.H + b.M + b.U + b.S + b.F
+
+
+def _jahr(x: float | None) -> float | None:
+    return None if x is None else x * 12
+
+
+def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
+    """Die wichtigsten Kennzahlen, gruppiert: Investition & Finanzierung, laufender Cashflow (Jahr 1), Rendite &
+    Vermögensaufbau. Jeder Wert trägt Zeitraum, Steuerstand, Herkunft und Rechenweg; fehlende Werte bleiben ``None``."""
+    f, t = A.fin, A.tax
+    kz = A.projection.get("kennzahlen", {})
+    rows = A.projection.get("zeilen", [])
+    miete, kosten, rate = f.miete.R, laufende_kosten_monat(f), f.rate
+    cf_vor, cf_nach = f.cf_vor_steuern_monat, t.cf_nach_steuern_monat
+    zb = A.ass.financing.zinsbindung_jahre
+    r1 = rows[0] if rows else None
+    wertzuwachs = r1["wert"] - r1["wert_beginn"] if r1 else None
+    tilgung = f.tilgung_jahr1
+    return {
+        "Investition & Finanzierung": [
+            Kennwert(
+                "Investitionskosten",
+                f.gesamtkapitalbedarf,
+                "eur",
+                "€ · einmalig",
+                BERECHNET,
+                f"Kaufpreis {eur(f.kosten.kaufpreis, 0, FEHLT)} + Nebenkosten {eur(f.kosten.nebenkosten, 0, FEHLT)}"
+                f" + Renovierung {eur(f.renovierung, 0)} + Finanzierungskosten {eur(f.finanzierungskosten_einmalig, 0)}",
+                "Gesamtinvestition",
+                wichtig=True,
+            ),
+            Kennwert(
+                "Eigenkapital",
+                f.eigenkapital,
+                "eur",
+                "€ · einmalig",
+                BERECHNET,
+                f"Investitionskosten − Darlehen {eur(f.darlehen, 0, FEHLT)} (Finanzierungsmodus „{f.finanzierungsmodus}“)",
+                "Eigenkapitalbedarf",
+                wichtig=True,
+            ),
+            Kennwert(
+                "Kreditrate",
+                rate,
+                "eur",
+                "€ / Monat · Zins + Tilgung",
+                BERECHNET,
+                f"Zinsen {eur(_div12(f.zinsen_jahr1), 0, FEHLT)} + Tilgung {eur(_div12(tilgung), 0, FEHLT)} im "
+                f"Schnitt von Jahr 1; Sollzins {pct(A.ass.financing.sollzins)}",
+                "Kreditrate",
+            ),
+            Kennwert(
+                f"Restschuld nach {zb} Jahren",
+                f.restschuld_zinsbindung,
+                "eur",
+                "€ · Ende Zinsbindung",
+                PROGNOSE,
+                f"Darlehen {eur(f.darlehen, 0, FEHLT)} abzüglich Tilgung über {zb} Jahre (Tilgungsplan)",
+            ),
+        ],
+        "Laufender Cashflow (Jahr 1)": [
+            Kennwert(
+                "Mieteinnahmen",
+                miete,
+                "eur",
+                "€ / Monat · Kaltmiete IST",
+                IST,
+                "Summe der IST-Kaltmieten vermieteter Einheiten; Leerstand nicht als Einnahme",
+                wichtig=True,
+            ),
+            Kennwert(
+                "Laufende Kosten",
+                kosten,
+                "eur",
+                "€ / Monat · ohne Kreditrate",
+                BERECHNET,
+                "Mietausfall + nicht umlagefähiges Hausgeld (inkl. WEG-Rücklage) + Verwaltung + Leerstandskosten + "
+                "Sonstiges + private Rücklage",
+            ),
+            Kennwert(
+                "Cashflow vor Steuern",
+                cf_vor,
+                "eur",
+                "€ / Monat · vor Steuern",
+                BERECHNET,
+                f"Miete {eur(miete, 0, FEHLT)} − laufende Kosten {eur(kosten, 0, FEHLT)} − Rate {eur(rate, 0, FEHLT)}",
+                "Cashflow monatlich (nach Finanzierung)",
+                wichtig=True,
+                vorzeichen=True,
+            ),
+            Kennwert(
+                "Cashflow vor Steuern",
+                _jahr(cf_vor),
+                "eur",
+                "€ / Jahr · vor Steuern",
+                BERECHNET,
+                f"{eur(cf_vor, 0, FEHLT)} × 12",
+                "Cashflow jährlich (nach Finanzierung)",
+                vorzeichen=True,
+            ),
+            Kennwert(
+                "Cashflow nach Steuern",
+                cf_nach,
+                "eur",
+                "€ / Monat · nach Steuern",
+                BERECHNET,
+                "Cashflow vor Steuern + Steuerwirkung (Erstattung positiv); vereinfachte Schätzung, keine Steuerberatung",
+                "Cashflow nach Steuern",
+                wichtig=True,
+                vorzeichen=True,
+            ),
+            Kennwert(
+                "Cashflow nach Steuern",
+                _jahr(cf_nach),
+                "eur",
+                "€ / Jahr · nach Steuern",
+                BERECHNET,
+                f"{eur(cf_nach, 0, FEHLT)} × 12",
+                vorzeichen=True,
+            ),
+        ],
+        "Rendite & Vermögensaufbau": [
+            Kennwert(
+                "Bruttomietrendite",
+                f.bruttorendite,
+                "pct",
+                "% p. a. · vor Kosten",
+                BERECHNET,
+                f"IST-Jahreskaltmiete {eur(_jahr(miete), 0, FEHLT)} ÷ Kaufpreis {eur(f.kosten.kaufpreis, 0, FEHLT)}",
+                "Bruttomietrendite",
+            ),
+            Kennwert(
+                "Nettomietrendite",
+                f.nettorendite_nach_ruecklagen,
+                "pct",
+                "% p. a. · vor Finanzierung und Steuern",
+                BERECHNET,
+                "(Jahresmiete nach Ausfall − Eigentümerkosten inkl. Rücklagen) ÷ Investitionskosten",
+                "Nettomietrendite",
+                wichtig=True,
+            ),
+            Kennwert(
+                "Eigenkapitalrendite (IRR)",
+                kz.get("eigenkapitalrendite_irr"),
+                "pct",
+                f"% p. a. · nach Steuern, über {len(rows)} Jahre",
+                PROGNOSE,
+                "Zinsfuß aus −Eigenkapital, jährlichen Cashflows nach Steuern und Verkaufserlös am Ende",
+                "Interner Zinsfuß (IRR)",
+            ),
+            Kennwert(
+                "Tilgung",
+                tilgung,
+                "eur",
+                "€ / Jahr · Vermögensaufbau Jahr 1",
+                BERECHNET,
+                "Entschuldung aus der Rate – baut Vermögen auf, ist aber kein frei verfügbarer Cashflow",
+            ),
+            Kennwert(
+                "Wertsteigerung",
+                wertzuwachs,
+                "eur",
+                "€ / Jahr · Vermögensaufbau Jahr 1",
+                PROGNOSE,
+                f"(Kaufpreis + Renovierung) × Wertsteigerung {pct(A.ass.projection.wertsteigerung_pa)} (Annahme)",
+            ),
+        ],
+    }
+
+
+def _div12(x: float | None) -> float | None:
+    return None if x is None else x / 12

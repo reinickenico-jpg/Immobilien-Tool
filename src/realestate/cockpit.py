@@ -607,6 +607,7 @@ SZENARIO_FELDER: dict[str, tuple[str, str]] = {
     "anschlusszins": ("Anschlusszins", "quote"),
     "reparatur_je_qm": ("Reparatur einmalig €/m²", "euro_qm"),
     "mietsteigerung_pa": ("Mietsteigerung p. a.", "quote"),
+    "kostensteigerung_pa": ("Kostensteigerung p. a.", "quote"),
     "wertsteigerung_pa": ("Wertsteigerung p. a.", "quote"),
 }
 
@@ -706,6 +707,8 @@ def szenario_anwenden(prop: Property, ass: Assumptions, spec: dict) -> tuple[Pro
         a.projection.mietsteigerung_modus = "jaehrlich"  # eigene Steigerung ersetzt Stufen der Basis
     if "wertsteigerung_pa" in spec:
         a.projection.wertsteigerung_pa = float(spec["wertsteigerung_pa"])
+    if "kostensteigerung_pa" in spec:
+        a.projection.kostensteigerung_pa = float(spec["kostensteigerung_pa"])
     rep = float(spec.get("reparatur_je_qm", 0.0))
     if rep:
         if p.wohnflaeche:
