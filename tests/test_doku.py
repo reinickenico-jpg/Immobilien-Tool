@@ -322,3 +322,10 @@ def test_massnahmenplan_in_hilfe():
 def test_finanzierungsmodi_in_hilfe():
     for text in FINANZIERUNGSMODI.values():
         assert text in HILFE
+
+
+def test_verlauf_zeitraeume_in_hilfe():
+    """Zeiträume der Szenario-Entwicklung kommen aus config/defaults.json → verlauf.horizonte."""
+    h = load_defaults()["verlauf"]["horizonte"]
+    text = ", ".join(str(x) for x in h[:-1]) + f" oder {h[-1]} Jahre"
+    assert text in HILFE, f"HILFE.md nennt die Zeiträume nicht: {text}"

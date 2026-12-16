@@ -442,6 +442,38 @@ nichts.
   „0,95 (unter 1,20)“; ist der Kredit abbezahlt, steht „schuldenfrei“. Die Kurve zeigt das Vermögen bei Verkauf in
   jedem Jahr. Das sind Modellrechnungen mit Annahmen: Ein gutes Szenario ist keine Renditezusage. Der Bericht
   (*Analyse → Export*) enthält die Szenarien mit deinen eigenen Werten, dazu Equity, DSCR und IRR nach 10 Jahren.
+- **Entwicklung über die Jahre** (unter der Szenario-Matrix): Wähle oben den **Zeitraum** – 10, 20 oder 30 Jahre.
+  Die drei Szenarien heißen hier **Konservativ** (= vorsichtig), **Realistisch** (= Basis) und **Optimistisch**.
+  - **Jahr 1 = IST**, ab Jahr 2 **Prognose**: Die Diagramme hinterlegen den Prognosebereich grau und beschriften ihn
+    „Prognose (Annahmen)“; in der Tabelle steht in der Spalte *Art* „IST (Jahr 1)“ oder „Prognose“.
+  - **Karten je Szenario:** Cashflow im Jahr 1 (€ je Monat, vor Steuern – grün mit Pfeil nach oben, wenn positiv,
+    rot mit Pfeil nach unten, wenn negativ), **Vermögenszuwachs** nach dem Zeitraum und **ab wann der Cashflow positiv
+    ist** – vor und nach Steuern, z. B. „ab Jahr 7“, „ab Jahr 4, dauerhaft ab Jahr 9“ oder „nicht im gewählten
+    Zeitraum“.
+  - **Szenarien im Vergleich:** Tabelle mit Cashflow Jahr 1 und im letzten Jahr, kumuliertem Cashflow, Tilgung,
+    Restschuld, Immobilienwert, aufgebautem Eigenkapital und Vermögenszuwachs. Darunter je Kennzahl ein Diagramm mit
+    einer Linie je Szenario (Konservativ gepunktet, Realistisch durchgezogen, Optimistisch gestrichelt).
+  - **Je Szenario im Detail** (Reiter): Mieteinnahmen mit Mieterhöhungen, laufende Kosten mit Kostensteigerung und
+    Kreditrate · jährlicher Cashflow (Balken grün = positiv, rot = negativ) · kumulierter Cashflow · Restschuld und
+    bisher getilgt · Zins- und Tilgungsanteil der Rate · Immobilienwert, Restschuld und aufgebautes Eigenkapital.
+    Fahre über ein Diagramm (am Handy: antippen), dann zeigt es die Werte des Jahres. **Zahlen hinter den
+    Diagrammen** klappt die Tabelle mit genau diesen Werten auf.
+  - **Laufender Cashflow und Vermögensaufbau sind getrennt:** Cashflow ist das Geld, das monatlich übrig bleibt oder
+    zugeschossen werden muss. Vermögensaufbau entsteht durch **Tilgung** (die Restschuld sinkt) und
+    **Wertsteigerung** (eine Annahme). **Vermögenszuwachs** = aufgebautes Eigenkapital (Wert − Restschuld) +
+    kumulierter Cashflow nach Steuern − eingesetztes Eigenkapital – ohne Verkaufskosten und Steuern beim Verkauf
+    (die stehen unter *Langfristig*).
+  - **Laufende Kosten** = Mietausfall + nicht umlagefähiges Hausgeld (inkl. WEG-Rücklage) + Verwaltung +
+    Leerstandskosten + sonstige Kosten + eigene Rücklage + Maßnahmen − Einsparungen. Miete − laufende Kosten −
+    Kreditrate = Cashflow vor Steuern, in jedem Jahr.
+  - **Annahmen ändern:** Unter *Szenarien anpassen* stellst du je Szenario Mietsteigerung, Leerstand,
+    Instandhaltung (eigene Rücklage), Wertsteigerung und – neu – **Kostensteigerung p. a.** ein. Leere Zelle = deine
+    aktuelle Annahme. Änderungen wirken **sofort** auf Karten, Tabelle und Diagramme, auch ohne *Szenarien speichern*;
+    gespeichert wird erst mit dem Knopf.
+  - **Tilgung stoppt:** Bleibt nach der Zinsbindung die bisherige Rate gleich und ist der Anschlusszins so hoch, dass
+    die Rate nur noch die Zinsen deckt, sinkt die Restschuld nicht mehr. Das Tool meldet dann „Ab Jahr … deckt die
+    Kreditrate nur noch die Zinsen“ – kein Darstellungsfehler, sondern ein Finanzierungsrisiko. Abhilfe: höhere
+    Anschlusstilgung, Sondertilgung oder Rate neu berechnen lassen (Häkchen *Rate nach Zinsbindung beibehalten* unter *Finanzierung* entfernen).
 - **Stresstest:** eigene Regler für Mietänderung, Leerstand, einmalige Reparatur und Anschlusszins.
   Der Regler **Anschlusszins %** ist der tatsächliche Zins nach der Zinsbindung und startet bei deinem Wert aus
   den Eingaben oben (z. B. 4,5). Weicht er ab, steht unter dem Ergebnis „Anschlusszins … statt …“.
@@ -1317,6 +1349,23 @@ Was das Tool mit der Antwort macht:
 | Max. Anschlusszins für CF = 0 | Anschlusszins, bei dem der CF vor Steuern nach der Zinsbindung genau 0 ist |
 | Gleiche Rate bis Zins | bis zu diesem Anschlusszins bleibt die bisherige Rate des Hauptdarlehens gleich, wenn du danach mindestens die Anschlusstilgung tilgst |
 | Jeder Prozentpunkt mehr kostet | 1 % der Restschuld nach der Zinsbindung pro Jahr, als Betrag je Monat |
+
+### Kennzahlen-Gruppen in der Übersicht (Investoren-Sicht)
+
+Oben in **Analyse → Übersicht** stehen die wichtigsten Kennzahlen in drei Gruppen:
+
+| Gruppe | Kennzahlen |
+|---|---|
+| Investition & Finanzierung | Investitionskosten (einmalig), Eigenkapital (einmalig), Kreditrate (€ / Monat), Restschuld nach der Zinsbindung (Prognose) |
+| Laufender Cashflow (Jahr 1) | Mieteinnahmen (€ / Monat, IST), laufende Kosten (€ / Monat, ohne Kreditrate), Cashflow vor und nach Steuern je Monat und je Jahr |
+| Rendite & Vermögensaufbau | Bruttomietrendite, Nettomietrendite, Eigenkapitalrendite (IRR, Prognose), Tilgung im Jahr 1, Wertsteigerung im Jahr 1 (Prognose) |
+
+- Unter jedem Wert steht der **Zeitraum** (einmalig, € / Monat, € / Jahr) und, wenn er nicht nur berechnet ist, die
+  **Herkunft**: *IST-Daten* (aus dem Objekt) oder *Prognose* (hängt von Annahmen ab).
+- **Kernkennzahlen** (Investitionskosten, Eigenkapital, Cashflow, Nettomietrendite) haben links einen farbigen Rand.
+- Cashflows sind **grün mit Pfeil nach oben**, wenn positiv, und **rot mit Pfeil nach unten**, wenn negativ.
+- Das Fragezeichen zeigt die **Berechnung**; *Berechnungsgrundlagen* klappt alle Formeln der Gruppe als Tabelle auf.
+- Fehlt eine Angabe (z. B. keine Miete erfasst), steht dort „fehlt“ – es wird nie mit 0 gerechnet.
 
 ### Info-Symbol ⓘ an Kennzahlen
 
