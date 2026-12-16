@@ -6,6 +6,24 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Zweites Darlehen** (z. B. KfW) kam bisher zusätzlich zum vollen Hauptdarlehen hinzu – Schulden und Rate waren zu
+  hoch, ohne dass das Geld etwas finanzierte. Jetzt ersetzt es einen Teil des Hauptdarlehens.
+- **Sondertilgung:** Übersicht und Prognose zeigten für Jahr 1 unterschiedliche Cashflows. Jetzt sind Kreditrate und
+  laufender Cashflow überall ohne Sondertilgung; im kumulierten Cashflow, IRR, Vermögen und ETF-Vergleich zählt sie
+  als Auszahlung. Die Eigenkapitalrendite (Jahr 1) zählt nur die planmäßige Tilgung. Sondertilgungen des zweiten
+  Darlehens erscheinen jetzt auch in der Tilgung.
+- **Steuer beim Verkauf innerhalb von 10 Jahren:** Sofort abgezogene Renovierung zählt nicht mehr zu den
+  Anschaffungskosten; Herstellungskosten aus dem Maßnahmenplan zählen dazu.
+- **Nettomietrendite:** Hilfe und Übersicht nennen jetzt den richtigen Nenner (Kaufpreis inkl. Nebenkosten); bei
+  erfasster Renovierung steht zusätzlich der Wert mit Renovierung im Nenner dabei.
+
+### Geändert
+- **Modell-Version 1.21.0** (Rechenregeln für zweites Darlehen, Sondertilgung und Veräußerungsgewinn). Gespeicherte
+  Analysen nennen weiter die Modell-Version, mit der sie gerechnet wurden.
+- Hilfe erklärt, warum die Steuer mit der vollen IST-Miete rechnet (pauschale Mietausfallreserve ist kein
+  Steuerabzug).
+
 ## [0.26.0] – 2026-12-16
 
 ### Neu
