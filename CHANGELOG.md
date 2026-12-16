@@ -6,6 +6,27 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Investoren-Kennzahlen in Analyse → Übersicht:** drei Gruppen – *Investition & Finanzierung* (Investitionskosten,
+  Eigenkapital, Kreditrate, Restschuld nach Zinsbindung), *Laufender Cashflow (Jahr 1)* (Mieteinnahmen, laufende
+  Kosten, Cashflow vor/nach Steuern je Monat und Jahr) und *Rendite & Vermögensaufbau* (Brutto-/Nettomietrendite,
+  IRR, Tilgung, Wertsteigerung). Jeder Wert nennt Zeitraum, Herkunft (IST-Daten/berechnet/Prognose) und Berechnung;
+  Kernwerte sind hervorgehoben, Cashflows grün mit Pfeil nach oben bzw. rot mit Pfeil nach unten.
+- **Entwicklung über die Jahre** im Investmentrechner → Szenarien: Zeitraum 10, 20 oder 30 Jahre; Szenarien
+  Konservativ/Realistisch/Optimistisch mit Karten (Cashflow Jahr 1, Vermögenszuwachs, ab wann der Cashflow vor und
+  nach Steuern positiv ist), Vergleichstabelle, Vergleichsdiagrammen und je Szenario sechs Diagrammen (Miete,
+  laufende Kosten und Kreditrate; jährlicher und kumulierter Cashflow; Restschuld und Tilgung; Zins-/Tilgungsanteil;
+  Wert, Restschuld und aufgebautes Eigenkapital) samt aufklappbarer Zahlentabelle. Jahr 1 = IST, danach als Prognose
+  gekennzeichnet; laufender Cashflow und Vermögensaufbau getrennt.
+- **Kostensteigerung p. a. je Szenario** einstellbar (leer = deine Annahme, Rechnung unverändert).
+- **Hinweis bei Tilgungsstopp:** Deckt die beibehaltene Rate nach der Zinsbindung nur noch die Zinsen, meldet das
+  Tool ab welchem Jahr die Restschuld nicht mehr sinkt.
+
+### Geändert
+- Szenario-Änderungen unter *Szenarien anpassen* wirken sofort auf alle Szenario-Auswertungen, auch bevor sie mit
+  *Szenarien speichern* gesichert werden.
+- Einheitliche Überschriftengrößen, Diagramme mit Rahmen, Kennzahlen mit lesbarem Zeitraum-Hinweis.
+
 ## [0.25.0] – 2026-12-15
 
 ### Neu
