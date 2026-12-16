@@ -18,7 +18,35 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 - **Nettomietrendite:** Hilfe und Übersicht nennen jetzt den richtigen Nenner (Kaufpreis inkl. Nebenkosten); bei
   erfasster Renovierung steht zusätzlich der Wert mit Renovierung im Nenner dabei.
 
+- **Unterlagen lagen vor, wurden aber nicht genutzt:**
+  - Jahresabrechnungen (auch Einzel-/Hausgeldabrechnung) wurden oft als Wirtschaftsplan erkannt und standen dann als
+    „fehlt“ in den Pflichtunterlagen.
+  - Die Zuführung zur Erhaltungsrücklage der eigenen Wohnung aus Einzelwirtschaftsplan/Einzelabrechnung wurde
+    verworfen; jetzt wird sie (sonst nach MEA) als WEG-Zuführung der Wohnung eingetragen.
+  - Aufzug, Denkmalschutz, Erhaltungssatzung und Sanierungsgebiet aus Protokollen, Abrechnungen und Grundbuch
+    (Sanierungsvermerk) blieben „unbekannt“; jetzt mit Beleg übernommen (nur leere Felder, nie geraten).
+  - Ein gescannter Mietvertrag wurde stillschweigend übergangen; jetzt kommt ein Hinweis. Nennt das Inserat die
+    Warmmiete, erkennt der Mietvertrag das und trägt Mietart und Nebenkosten ein.
+- **Bundesland „kritisch“, obwohl richtig:** aus der PLZ abgeleitete Länder gelten als belegt, wenn der Ort laut
+  amtlicher Gemeindeliste (WoGV-Anlage) dazu passt; zusätzlich Haken „Bundesland geprüft“ im Formular.
+- **Titelbild:** Die Objektkarte zeigte den Grundriss einer anderen Wohnung. Grundrisse werden nur noch automatisch
+  genommen, wenn die Wohnungsnummer passt; das Titelbild ist selbst wählbar.
+- **Nächste Aktionen:** „Mietverträge anfordern“ erschien, obwohl der Mietvertrag hochgeladen war – jetzt „Mietvertrag
+  liegt vor – Kaltmiete und Mietart bestätigen“.
+
+### Neu
+- **Unterlagen-Typ korrigieren** und **Unterlagen neu auswerten** (Objektakte → Unterlagen): alle gespeicherten
+  Dateien mit der aktuellen Erkennung neu lesen, nur Lücken füllen.
+- **Plausibilität Wohnfläche und Reparaturpuffer:** Warnung bei Wohnung über 400 m², Kaufpreis unter 150 €/m² oder
+  Reparaturpuffer eines Szenarios über 25 % des Kaufpreises; der Puffer steht mit Betrag in den Szenario-Karten.
+- Claude-Auswertung von Unterlagen liefert zusätzlich Zuführung der eigenen Einheit, Aufzug, Denkmal,
+  Erhaltungssatzung und Sanierungsgebiet.
+
 ### Geändert
+- **Entwicklung über die Jahre:** Die Karten zeigen den Cashflow im letzten Jahr des gewählten Zeitraums (Jahr 10,
+  20 oder 30), Jahr 1 steht darunter zum Vergleich.
+- Hilfe erklärt Sortierung, Reihenfolge unter *Nächster Schritt* und warum das Szenario *Konservativ* stark abweichen
+  kann.
 - **Modell-Version 1.21.0** (Rechenregeln für zweites Darlehen, Sondertilgung und Veräußerungsgewinn). Gespeicherte
   Analysen nennen weiter die Modell-Version, mit der sie gerechnet wurden.
 - Hilfe erklärt, warum die Steuer mit der vollen IST-Miete rechnet (pauschale Mietausfallreserve ist kein

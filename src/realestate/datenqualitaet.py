@@ -129,6 +129,19 @@ def _zufuehrung(fin: FinanceResult, kz: dict) -> tuple[str, str]:
     return ANGENOMMEN, "illustrativ 50 %"
 
 
+def _bundesland(prop: Property) -> tuple[str, str]:
+    """Aus der PLZ abgeleitet (angenommen) gilt als belegt, wenn der Ort laut amtlicher Gemeindeliste (WoGV-Anlage)
+    nur in diesem Land liegt – zwei unabhängige Angaben passen dann zusammen."""
+    status = _wert(prop, bool(prop.bundesland), "bundesland")
+    if status == ANGENOMMEN and prop.bundesland:
+        from .mietenstufe import laender_der_gemeinde
+
+        if laender_der_gemeinde(prop.ort) == {prop.bundesland}:
+            return BELEGT, f"{prop.bundesland} (PLZ und Ort {prop.ort} passen laut Gemeindeliste zusammen)"
+        return ANGENOMMEN, f"{prop.bundesland} – nur aus der PLZ abgeleitet, bitte im Formular bestätigen"
+    return status, prop.bundesland or "fehlt"
+
+
 def _grundbuch(prop: Property, kz: dict) -> tuple[str, str]:
     if prop.erbbaurecht is not None:
         return BELEGT, "Erbbaurecht" if prop.erbbaurecht else "Volleigentum"
@@ -154,7 +167,7 @@ def bewerten(prop: Property, fin: FinanceResult, kennzahlen: dict | None = None)
             "bundesland",
             "Bundesland (Grunderwerbsteuer)",
             True,
-            lambda: (_wert(prop, bool(prop.bundesland), "bundesland"), prop.bundesland or "fehlt"),
+            lambda: _bundesland(prop),
         ),
         (
             "provision",

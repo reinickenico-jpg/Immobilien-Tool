@@ -421,13 +421,20 @@ def entwicklung_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None: 
             if not v.werte:
                 st.caption("nicht berechenbar")
                 continue
-            cf1 = v.werte[0].cf_vor_steuern / 12
+            ende = v.werte[-1]
+            cf_n = ende.cf_vor_steuern / 12
             st.metric(
-                "Cashflow Jahr 1",
-                _e(cf1),
+                f"Cashflow in Jahr {ende.jahr}",
+                _e(cf_n),
                 delta="€ / Monat · vor Steuern",
-                delta_color="green" if cf1 >= 0 else "red",
-                delta_arrow="up" if cf1 >= 0 else "down",
+                delta_color="green" if cf_n >= 0 else "red",
+                delta_arrow="up" if cf_n >= 0 else "down",
+                help="Laufender Cashflow im letzten Jahr des gewählten Zeitraums (Prognose mit den Annahmen des "
+                "Szenarios). Jahr 1 steht darunter zum Vergleich.",
+            )
+            st.caption(
+                f"Jahr 1 (heute): **{_e(v.werte[0].cf_vor_steuern / 12)} / Monat** · nach Steuern in Jahr "
+                f"{ende.jahr}: {_e(ende.cf_nach_steuern / 12)} / Monat"
             )
             zuwachs = next(
                 z.werte[v.anzeige] for z in verlauf.vergleich([v]) if z.kennzahl.startswith("Vermögenszuwachs")
@@ -446,6 +453,9 @@ def entwicklung_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None: 
             stopp = verlauf.tilgungsstopp(v.werte)
             if stopp is not None:
                 st.caption(f":material/warning: Tilgung stoppt ab Jahr {stopp} (Details im Szenario unten)")
+            for h in v.hinweise:
+                if h.startswith(("Achtung", "Reparaturpuffer")):
+                    st.caption(f":material/{'warning' if h.startswith('Achtung') else 'info'}: {h}")
 
     st.markdown(f"**Szenarien im Vergleich ({jahre} Jahre)**")
     st.dataframe(

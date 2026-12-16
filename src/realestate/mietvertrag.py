@@ -162,6 +162,16 @@ def anwenden(prop: Property, mv: Mietvertrag, dateiname: str) -> tuple[Property,
             if ziel.mietart == RentType.UNKLAR:
                 ziel.mietart = RentType.KALT
                 uebernommen.append("Miete ist laut Vertrag Kaltmiete")
+        elif (
+            ziel.mietart == RentType.UNKLAR
+            and mv.betriebskosten is not None
+            and abs(ziel.ist_miete - (mv.kaltmiete + mv.betriebskosten + (mv.heizkosten or 0.0))) < TOLERANZ_EUR
+        ):
+            # Inserat nannte die Warmmiete: Vertrag belegt Kaltmiete + Vorauszahlungen → Mietart warm mit Nebenkosten
+            ziel.mietart = RentType.WARM
+            if ziel.nebenkosten_vorauszahlung is None:
+                ziel.nebenkosten_vorauszahlung = mv.betriebskosten + (mv.heizkosten or 0.0)
+            uebernommen.append(f"Miete im Objekt ist Warmmiete; Kaltmiete laut Vertrag {_eur(mv.kaltmiete)}")
         else:
             meldungen.append(
                 f"Mietvertrag: Kaltmiete {_eur(mv.kaltmiete)}, im Objekt stehen {_eur(ziel.ist_miete)} für "

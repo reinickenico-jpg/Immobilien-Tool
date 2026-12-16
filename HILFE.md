@@ -368,10 +368,17 @@ Auf einen Blick: Welche Objekte passen, wie wirtschaftlich sind sie, was ist zu 
   Eigentumswohnungen zusätzlich Teilungserklärung, WEG-Protokoll, Wirtschaftsplan, Jahresabrechnung).
 - **Beispieldaten** sind einmal oben mit dem Etikett *Beispieldaten* gekennzeichnet; in Listen und Tabellen steht
   der kurze Name ohne „BEISPIEL –“, auf den Objektkarten das Etikett *Beispiel*.
-- **Objektkarten** mit Titelbild (erstes hochgeladenes Foto), Kaufpreis, Gesamtinvestition, Eigenkapitalbedarf,
+- **Objektkarten** mit Titelbild, Kaufpreis, Gesamtinvestition, Eigenkapitalbedarf,
   Brutto- und Nettorendite, Cashflow vor Steuern und Status. Der Schalter **Favorit** merkt das Objekt vor, die Statusauswahl ändert die
   Phase sofort (Standardaufgaben entstehen automatisch). **Analyse** und **Akte** öffnen das Objekt. Unter der Karte
   steht der **nächste Schritt** – die offene Angabe, die die Rechnung am stärksten verändert (siehe *Objektakte*).
+- **Titelbild:** automatisch ein Foto (Dateiname mit z. B. „Ansicht“, „Fassade“, „Foto“ zuerst). **Grundrisse und
+  Pläne nimmt das Tool nie automatisch**, außer die Wohnungsnummer im Dateinamen passt zu deiner Wohnung („Grundriss
+  WE 12“ bei WE 12) – Exposés enthalten oft Grundrisse anderer Wohnungen. Findet es kein passendes Bild, bleibt die
+  Karte ohne Bild. Selbst wählen: *Objektakte → Unterlagen → Bilder und Grundrisse → Titelbild der Objektkarte*.
+- **Sortieren** (über den Karten): ordnet die Karten, wenn du mehrere Objekte vergleichst – *Favoriten zuerst*,
+  *Rendite* und *Cashflow* (bester Wert zuerst, fehlende Werte zuletzt) oder *Status* (nach Phase). Mit nur einem
+  Objekt ändert die Sortierung nichts.
 - **Filter:** Ort/Bundesland, Budget (Gesamtinvestition), Eigenkapital, Mindestrendite, Mindest-Cashflow, Zustand,
   Status, nur Favoriten. Objekte, bei denen der gefilterte Wert **fehlt**, fallen heraus – wie viele, steht unter den
   Filtern (fehlende Werte gelten nie als 0).
@@ -449,10 +456,20 @@ nichts.
   Die drei Szenarien heißen hier **Konservativ** (= vorsichtig), **Realistisch** (= Basis) und **Optimistisch**.
   - **Jahr 1 = IST**, ab Jahr 2 **Prognose**: Die Diagramme hinterlegen den Prognosebereich grau und beschriften ihn
     „Prognose (Annahmen)“; in der Tabelle steht in der Spalte *Art* „IST (Jahr 1)“ oder „Prognose“.
-  - **Karten je Szenario:** Cashflow im Jahr 1 (€ je Monat, vor Steuern – grün mit Pfeil nach oben, wenn positiv,
-    rot mit Pfeil nach unten, wenn negativ), **Vermögenszuwachs** nach dem Zeitraum und **ab wann der Cashflow positiv
+  - **Karten je Szenario:** **Cashflow im letzten Jahr des Zeitraums** (bei 20 Jahren also Jahr 20; € je Monat, vor
+    Steuern – grün mit Pfeil nach oben, wenn positiv, rot mit Pfeil nach unten, wenn negativ), darunter Jahr 1 (heute)
+    zum Vergleich und der Wert nach Steuern, **Vermögenszuwachs** nach dem Zeitraum und **ab wann der Cashflow positiv
     ist** – vor und nach Steuern, z. B. „ab Jahr 7“, „ab Jahr 4, dauerhaft ab Jahr 9“ oder „nicht im gewählten
-    Zeitraum“.
+    Zeitraum“. Setzt ein Szenario einen **Reparaturpuffer** an, steht der Betrag in der Karte (z. B. „50 €/m² × 62 m²
+    = 3.100 € einmalig, mitfinanziert“).
+  - **Warum ist Konservativ so viel schlechter?** Es rechnet mit weniger Miete, mehr Mietausfall, höherem Zins und
+    **Anschlusszins** (Standard +2 Prozentpunkte, also 9 % statt 7 % nach der Zinsbindung) sowie einem
+    **Reparaturpuffer je m²**, der bei „Renovierung mitfinanzieren“ das Darlehen erhöht. Ist die **Wohnfläche falsch**
+    (z. B. die Fläche der ganzen Wohnanlage statt der Wohnung), wird daraus ein riesiger Kredit – dann kann ein Objekt
+    für 100.000 € einen kumulierten Cashflow von −500.000 € zeigen. Das Tool warnt jetzt, wenn der Reparaturpuffer
+    mehr als 25 % des Kaufpreises ausmacht, wenn eine Wohnung über 400 m² hat oder der Kaufpreis unter 150 €/m²
+    liegt (`config/defaults.json → flaeche_plausibel`). Dann Wohnfläche unter *Einheiten* prüfen oder unter
+    *Szenarien anpassen* „Reparatur einmalig €/m²“ ändern.
   - **Szenarien im Vergleich:** Tabelle mit Cashflow Jahr 1 und im letzten Jahr, kumuliertem Cashflow, Tilgung,
     Restschuld, Immobilienwert, aufgebautem Eigenkapital und Vermögenszuwachs. Darunter je Kennzahl ein Diagramm mit
     einer Linie je Szenario (Konservativ gepunktet, Realistisch durchgezogen, Optimistisch gestrichelt).
@@ -497,7 +514,11 @@ Alles zu einem Objekt an einer Stelle. Der Kaufprozess hat diese Schritte:
 - **Nächster Schritt – was die Rechnung am stärksten verändert:** Das Tool rechnet jede offene Angabe (fehlt,
   angenommen, widersprüchlich) einmal mit dem unteren und einmal mit dem oberen Wert einer üblichen Bandbreite durch
   und zeigt die drei mit der größten Wirkung auf den Cashflow zuerst – z. B. „Hausgeld: … um bis zu 220 € im
-  Monat“. Es gibt dafür keine neuen Formeln, nur den normalen Rechenkern mit anderen Eingaben.
+  Monat“. Es gibt dafür keine neuen Formeln, nur den normalen Rechenkern mit anderen Eingaben. **Reihenfolge:**
+  zuerst, was das Rechnen blockiert, dann die größte Euro-Wirkung – so klärst du zuerst, was die Kaufentscheidung am
+  meisten verschiebt. Der Betrag („bis zu 99 €“) ist **nicht** der Wert der Angabe, sondern wie stark sich der
+  Cashflow im Monat ändern kann. Belege aus hochgeladenen Unterlagen zählen mit; nach einem Update einmal
+  *Unterlagen neu auswerten* drücken.
 
   | Zeichen | Bedeutung |
   |---|---|
@@ -761,6 +782,12 @@ Faktoren: `config/defaults.json → ruecklage`.
 | Sachsen-Anhalt | 5 % |
 | Schleswig-Holstein | 6,5 % |
 | Thüringen | 5 % |
+
+Die Sätze werden mit dem Parameter-Stand gepflegt (Einstellungen → Parameter-Stand; die App warnt, wenn er zu alt ist).
+**„Bundesland (Grunderwerbsteuer) … kritisch“ unter *Nächster Schritt*** heißt nicht, dass der Satz falsch ist,
+sondern dass das **Bundesland nur aus der PLZ abgeleitet** wurde (PLZ-Gebiete folgen nicht genau den Landesgrenzen).
+Es gilt als belegt, wenn der Ort laut amtlicher Gemeindeliste (Anlage zur Wohngeldverordnung) nur in diesem Land
+liegt, wenn du unter *Objekt erfassen → Lage* den Haken **Bundesland geprüft** setzt oder ein anderes Land wählst.
 
 ## Bank-Sicht & Finanzierbarkeit
 
@@ -1571,6 +1598,41 @@ Das Tool liest diese Angaben selbst aus Unterlagen mit Text. Bei Scans liefert s
 - Bewertet wird mit denselben Faustwerten wie bei eigenen Angaben (Rücklage je m², Zuführung je m² und Jahr). Was du
   im Formular selbst einträgst, hat Vorrang.
 - Gesperrt gesetzte Ziffern in Wirtschaftsplänen („1  8  0 . 0 0 0“) werden zusammengeführt.
+- **Zuführung je Wohnung:** Aus einem **Einzelwirtschaftsplan** oder einer **Einzelabrechnung** („Ihr Anteil“) nimmt
+  das Tool den Anteil deiner Wohnung (in einer Zeile „Gesamt | Anteil“ den letzten Betrag) und trägt ihn als
+  *WEG-Zuführung €* pro Monat ein. Steht nur die Summe der WEG da, rechnet es nach Miteigentumsanteil herunter, wenn
+  MEA der Wohnung und Gesamt-MEA bekannt sind – nie grob nach Kopfanteil. Nur bei genau einer Wohnung und nur, wenn
+  das Feld leer ist. Danach verschwindet „Zuführung Erhaltungsrücklage klären“ aus *Nächster Schritt*.
+- **Gebäudemerkmale aus Protokollen, Abrechnungen und Exposé:** Aufzug (z. B. „Aufzugswartung“, „Aufzugsnotruf“ –
+  nicht „Einbau eines Aufzugs“), Denkmalschutz, Erhaltungssatzung, Sanierungsgebiet. „Ja“ nur bei Beleg ohne
+  Verneinung, „nein“ nur bei ausdrücklichem „kein …“/„nicht …“. Widersprechen sich Unterlagen, bleibt das Feld
+  *unbekannt*. Ein Sanierungsvermerk im Grundbuch setzt *Sanierungsgebiet: ja*. Eigene Angaben werden nie
+  überschrieben; Abweichungen kommen als Hinweis.
+
+### Unterlagen liegen vor, werden aber als „fehlt“ gezeigt?
+
+- **Typ falsch erkannt:** Unter *Meine Immobilien → Objektakte → Unterlagen* steht jede Datei mit ihrem **Typ**. Ist
+  z. B. die Jahresabrechnung als *Wirtschaftsplan* oder *WEG-Protokoll* erkannt, in der Spalte **Typ** korrigieren –
+  die Pflichtunterlagen zählen sofort richtig. Eine von Hand gesetzte Art bleibt erhalten.
+- **Unterlagen neu auswerten:** Knopf darunter. Liest alle gespeicherten Dateien mit der aktuellen Erkennung neu
+  (z. B. nach einem Update) und ergänzt nur leere Felder – Miete aus dem Mietvertrag, Zuführung, Erbbaurecht,
+  Aufzug, Denkmal usw. Eigene Werte bleiben.
+- **Gescannte PDFs** (kein Text) erkennt das Tool nur am Dateinamen und kann nichts daraus lesen. Dann über *KI über
+  claude.ai* auswerten lassen – die Antwort füllt dieselben Felder.
+- **Jahresabrechnung** erkennt das Tool an „Jahresabrechnung“, „Hausgeldabrechnung“, „Einzelabrechnung“,
+  „Abrechnungszeitraum“, „Abrechnungsspitze“, „Verteilerschlüssel“ – und an Dateinamen wie „HGA 2024“, „JA 2023“.
+
+### Warum steht die Miete noch auf „angenommen“, obwohl der Mietvertrag da ist?
+
+Die Miete gilt als **belegt**, wenn für jede vermietete Wohnung die Kaltmiete feststeht. Der Mietvertrag füllt sie nur,
+wenn das Feld leer ist, oder bestätigt sie, wenn sie gleich ist. Gründe für „angenommen“:
+- **Scan ohne Text** – das Tool meldet das beim Einlesen; Kaltmiete und Mietart unter *Einheiten* eintragen.
+- **Andere Miete im Objekt** (z. B. aus dem Exposé) – es erscheint „im Objekt stehen … – bitte prüfen“; nichts wird
+  überschrieben. Ist die Miete im Objekt genau Kaltmiete + Vorauszahlungen laut Vertrag, erkennt das Tool jetzt die
+  **Warmmiete** und trägt Mietart *warm* und die Nebenkosten ein.
+- **Mietart „unklar“** – in der Einheiten-Tabelle *kalt* wählen.
+In *Nächste Aktionen* steht dann „Mietvertrag liegt vor – Kaltmiete und Mietart unter Einheiten bestätigen“ statt
+„Mietverträge anfordern“.
 
 ## Energieklasse und Grundbuch
 

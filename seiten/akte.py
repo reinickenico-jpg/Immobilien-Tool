@@ -272,8 +272,10 @@ def naechste_schritte_box(prop: Property) -> None:
                 for s in schritte[3:]:
                     st.markdown(f"{SYMBOL_ART[s.art]} {s.text}")
         st.caption(
-            "Spanne = Cashflow-Unterschied, wenn nur diese Angabe innerhalb einer üblichen Bandbreite liegt "
-            "(config/defaults.json → naechster_schritt). Erst die Angaben mit der größten Spanne klären."
+            "Reihenfolge: zuerst Angaben, ohne die gar nicht gerechnet werden kann, dann die mit dem größten Euro-"
+            "Betrag. Der Betrag sagt, um wie viel sich der Cashflow im Monat ändern kann, wenn der echte Wert am Rand "
+            "einer üblichen Bandbreite liegt – so klärst du zuerst, was die Kaufentscheidung am meisten verschiebt. "
+            "Belege aus hochgeladenen Unterlagen zählen mit (Akte → Unterlagen → „Unterlagen neu auswerten“)."
         )
 
 
