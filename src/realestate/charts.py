@@ -521,6 +521,20 @@ def raster_karte(
 
 def kaufnebenkosten(teile: list[tuple[str, float]]) -> go.Figure:
     """Zusammensetzung der Kaufnebenkosten (Ring). Nur bekannte Teile; fehlende nennt die Oberfläche darunter."""
+    return _ring(teile, "Zusammensetzung der Kaufnebenkosten")
+
+
+def gesamtinvestition(teile: list[tuple[str, float]]) -> go.Figure:
+    """Kaufpreis, Kaufnebenkosten, Renovierung und einmalige Finanzierungskosten (Ring, Summe in der Mitte)."""
+    return _ring(teile, "Gesamtinvestitionskosten")
+
+
+def finanzierungsstruktur(teile: list[tuple[str, float]]) -> go.Figure:
+    """Hauptdarlehen, weiteres Darlehen und Eigenkapital (Ring, Summe = Gesamtinvestition)."""
+    return _ring(teile, "Finanzierungsstruktur")
+
+
+def _ring(teile: list[tuple[str, float]], titel: str) -> go.Figure:
     fig = go.Figure(
         go.Pie(
             labels=[n for n, _ in teile],
@@ -534,11 +548,18 @@ def kaufnebenkosten(teile: list[tuple[str, float]]) -> go.Figure:
     )
     summe = sum(w for _, w in teile)
     fig.add_annotation(text=f"{summe:,.0f} €".replace(",", "."), showarrow=False, font=dict(size=16))
-    return _layout(fig, "Zusammensetzung der Kaufnebenkosten", hovermode="closest", showlegend=False)
+    return _layout(fig, titel, hovermode="closest", showlegend=False)
 
 
-def einnahmen_ausgaben(einnahmen: list[tuple[str, float]], ausgaben: list[tuple[str, float]]) -> go.Figure:
-    """Monatliche Einnahmen gegen Ausgaben als zwei gestapelte Balken (Ausgaben nach Art aufgeteilt)."""
+def einnahmen_ausgaben(
+    einnahmen: list[tuple[str, float]],
+    ausgaben: list[tuple[str, float]],
+    ergebnis: float | None = None,
+    titel: str = "Einnahmen und Ausgaben je Monat (Jahr 1)",
+) -> go.Figure:
+    """Monatliche Einnahmen gegen Ausgaben als zwei gestapelte Balken (Ausgaben nach Art aufgeteilt).
+
+    ``ergebnis``: Cashflow (Einnahmen − Ausgaben), steht mit Vorzeichen über den Balken (Farbe nie allein)."""
     fig = go.Figure()
     for i, (name, wert) in enumerate(einnahmen):
         fig.add_trace(
@@ -561,7 +582,19 @@ def einnahmen_ausgaben(einnahmen: list[tuple[str, float]], ausgaben: list[tuple[
             )
         )
     fig.update_layout(barmode="stack", bargap=0.35)
-    return _layout(fig, "Einnahmen und Ausgaben je Monat (Jahr 1)", "€ / Monat", hovermode="closest")
+    if ergebnis is not None:
+        text = f"Cashflow {ergebnis:+,.0f} € / Monat".replace(",", ".").replace("-", "−")
+        fig.add_annotation(
+            text=f"<b>{text}</b>",
+            x=0.5,
+            xref="paper",
+            y=1.0,
+            yref="paper",
+            yanchor="bottom",
+            showarrow=False,
+            font=dict(color=POSITIV if ergebnis >= 0 else NEGATIV),
+        )
+    return _layout(fig, titel, "€ / Monat", hovermode="closest")
 
 
 def szenarien_cashflow(namen: list[str], cf_vor: list[float | None], cf_nach: list[float | None]) -> go.Figure:
@@ -694,6 +727,42 @@ def verlauf_finanzierung(werte: list) -> go.Figure:
     _linie(fig, werte, [w.restschuld for w in werte], "Restschuld", SERIES[1])
     _linie(fig, werte, [w.kum_tilgung for w in werte], "bisher getilgt", SERIES[0], "dash")
     return _verlauf_layout(fig, "Restschuld und Tilgungsverlauf", "€", len(werte))
+
+
+def verlauf_restschuld_darlehen(werte: list) -> go.Figure:
+    """Restschuld zum Jahresende je Darlehen, gestapelt (Hauptdarlehen und weiteres Darlehen)."""
+    fig = go.Figure()
+    reihen = [("Hauptdarlehen", "restschuld_d1", SERIES[1]), ("Weiteres Darlehen", "restschuld_d2", SERIES[4])]
+    for name, feld, farbe in reihen:
+        y = [getattr(w, feld) for w in werte]
+        if feld == "restschuld_d2" and not any(y):
+            continue  # ohne zweites Darlehen keine leere Reihe in der Legende
+        fig.add_trace(
+            go.Bar(
+                x=_jahre(werte),
+                y=y,
+                name=name,
+                marker_color=farbe,
+                hovertemplate=f"{name}: %{{y:,.0f}} €<extra></extra>",
+            )
+        )
+    fig.update_layout(barmode="stack", bargap=0.3)
+    return _verlauf_layout(fig, "Restschuld je Darlehen (Jahresende)", "€", len(werte))
+
+
+def verlauf_zinsaufwand(werte: list) -> go.Figure:
+    """Bisher gezahlte Zinsen (Summe seit Jahr 1) – was der Kredit insgesamt kostet."""
+    fig = go.Figure(
+        go.Bar(
+            x=_jahre(werte),
+            y=[w.kum_zinsen for w in werte],
+            name="Zinsen kumuliert",
+            marker_color=SERIES[1],
+            hovertemplate="Zinsen bis Jahr %{x}: %{y:,.0f} €<extra></extra>",
+        )
+    )
+    fig.update_layout(bargap=0.3)
+    return _verlauf_layout(fig, "Kumulierter Zinsaufwand", "€", len(werte))
 
 
 def verlauf_zins_tilgung(werte: list) -> go.Figure:

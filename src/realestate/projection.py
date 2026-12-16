@@ -183,7 +183,9 @@ def project(
         sonder = sum(r.sondertilgung for r in sl) + sum(r.sondertilgung for r in sl2)
         tilg = sum(r.tilgung + r.sondertilgung for r in sl) + sum(r.tilgung + r.sondertilgung for r in sl2)
         kapitaldienst = zins + tilg - sonder
-        rest = (sl[-1].restschuld_ende if sl else 0.0) + (sl2[-1].restschuld_ende if sl2 else 0.0)
+        rest_d1 = sl[-1].restschuld_ende if sl else 0.0
+        rest_d2 = sl2[-1].restschuld_ende if sl2 else 0.0
+        rest = rest_d1 + rest_d2
         zinssatz = sl[-1].zinssatz if sl else f.sollzins
 
         rf = rent_factor(y, ass)
@@ -241,6 +243,8 @@ def project(
                 "sondertilgung": sonder,
                 "kapitaldienst": kapitaldienst,  # Kreditrate: Zinsen + planmäßige Tilgung (ohne Sondertilgung)
                 "restschuld": rest,
+                "restschuld_d1": rest_d1,  # Hauptdarlehen
+                "restschuld_d2": rest_d2,  # zweites Darlehen (z. B. KfW)
                 "cf_vor_steuern": cf_vor,
                 "cf_vor_monat": cf_vor / 12,
                 "afa": afa,

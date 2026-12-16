@@ -500,6 +500,8 @@ def entwicklung_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None: 
                 charts.verlauf_kumuliert(v.werte),
                 charts.verlauf_finanzierung(v.werte),
                 charts.verlauf_zins_tilgung(v.werte),
+                charts.verlauf_restschuld_darlehen(v.werte),
+                charts.verlauf_zinsaufwand(v.werte),
                 charts.verlauf_vermoegen(v.werte),
             ]
             for i in range(0, len(diagramme), 2):

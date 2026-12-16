@@ -35,6 +35,14 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
   liegt vor – Kaltmiete und Mietart bestätigen“.
 
 ### Neu
+- **Diagramme wie in gängigen Kalkulations-Excels:** Gesamtinvestitionskosten und Finanzierungsstruktur als Ring,
+  anfänglicher Cashflow nach Steuern (Einnahmen/Ausgaben mit laufender Steuerwirkung und Ergebnis), Restschuld je
+  Darlehen und kumulierter Zinsaufwand je Szenario; die Zahlentabelle zeigt Restschuld je Darlehen und Zinsen
+  kumuliert.
+- **Ampeln für Eigenkapitalrendite (Jahr 1) und operativen Cashflow** (vor Steuern), in den Einstellungen änderbar;
+  Ampel-Symbole jetzt auch an den gruppierten Kennzahlen (Cashflow, Brutto-/Nettomietrendite, EK-Rendite).
+  Standard: EK-Rendite grün ab 10 %, gelb ab 5 %, orange ab 0 %; Cashflow operativ wie nach Steuern (0/−50/−150 €).
+  Modell-Version 1.22.0 (neue Standardparameter, keine Formel geändert).
 - **Unterlagen-Typ korrigieren** und **Unterlagen neu auswerten** (Objektakte → Unterlagen): alle gespeicherten
   Dateien mit der aktuellen Erkennung neu lesen, nur Lücken füllen.
 - **Plausibilität Wohnfläche und Reparaturpuffer:** Warnung bei Wohnung über 400 m², Kaufpreis unter 150 €/m² oder

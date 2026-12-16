@@ -149,7 +149,9 @@ AMPEL_KENNZAHLEN = {
     "bruttorendite": ("Bruttorendite", "%", 100),
     "nettorendite_nach_ruecklagen": ("Nettorendite nach Rücklagen", "%", 100),
     "dscr_vor": ("DSCR vor Rücklagen", "Faktor", 1),
+    "cf_vor_steuern_monat": ("Cashflow operativ (vor Steuern) / Monat", "€", 1),
     "cf_nach_steuern_monat": ("Cashflow nach Steuern / Monat", "€", 1),
+    "eigenkapitalrendite": ("Eigenkapitalrendite (Jahr 1)", "%", 100),
 }
 
 

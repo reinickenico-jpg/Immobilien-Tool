@@ -165,6 +165,14 @@ def meilensteine(rows: list[dict], exit_: ExitErgebnis | None) -> list[Meilenste
     return out
 
 
+def eigenkapitalrendite_jahr1(f, t) -> float | None:  # noqa: ANN001 – FinanceResult, TaxResult
+    """(Cashflow nach Steuern + planmäßige Tilgung) ÷ (Eigenkapital + Reserve) im ersten Jahr; ``None`` ohne
+    Eigenkapital oder bei fehlenden Werten. Sondertilgung ist eigenes Geld, kein Ertrag – sie zählt nicht."""
+    if t.cf_nach_steuern_monat is None or f.tilgung_jahr1 is None:
+        return None
+    return _div(t.cf_nach_steuern_monat * 12 + f.tilgung_jahr1 - f.sondertilgung_jahr1, f.coc_nenner)
+
+
 def uebersicht(a, rows: list[dict], exit_: ExitErgebnis | None) -> list[Kennzahl]:  # noqa: ANN001
     """Alle Kennzahlen mit Formel und Erklärung. ``a`` = ``pipeline.FullAnalysis``."""
     f, t, vr = a.fin, a.tax, a.verhandlung
@@ -175,10 +183,7 @@ def uebersicht(a, rows: list[dict], exit_: ExitErgebnis | None) -> list[Kennzahl
     cf_vor_fin = op_nach * 12 if op_nach is not None else None
     cf_nach_fin = f.cf_vor_steuern_monat * 12 if f.cf_vor_steuern_monat is not None else None
     cf_nach_st = t.cf_nach_steuern_monat * 12 if t.cf_nach_steuern_monat is not None else None
-    ek_rendite = None
-    if cf_nach_st is not None and f.tilgung_jahr1 is not None:
-        # Sondertilgung ist eigenes Geld, kein Ertrag: nur die planmäßige Tilgung zählt als Vermögensaufbau
-        ek_rendite = _div(cf_nach_st + f.tilgung_jahr1 - f.sondertilgung_jahr1, ek)
+    ek_rendite = eigenkapitalrendite_jahr1(f, t)
     v = horizont(exit_)
     h_txt = f"Verkauf nach {v.jahr} Jahren" if v else "keine Prognose"
     mult = multiplikator(zahlungen(exit_.eigenkapital, rows, v.jahr, v.nettoerloes)) if v and exit_ else None

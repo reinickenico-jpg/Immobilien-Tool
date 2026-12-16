@@ -14,9 +14,11 @@ from datetime import datetime
 from . import cockpit
 from .finance import AcquisitionCosts, FinanceResult
 from .formatting import eur, num, pct
+from .kennzahlen import eigenkapitalrendite_jahr1
 from .marktwert import TRANSAKTION, MarktwertEingaben
 from .models import Property, UnitType
 from .pipeline import FullAnalysis
+from .tax import TaxResult
 
 FEHLT = "fehlt"
 
@@ -151,9 +153,38 @@ def nebenkosten_teile(k: AcquisitionCosts) -> tuple[list[tuple[str, float]], lis
     return bekannt, fehlend
 
 
-def einnahmen_ausgaben(f: FinanceResult) -> tuple[list[tuple[str, float | None]], list[tuple[str, float | None]]]:
+def gesamtinvestition_teile(f: FinanceResult) -> tuple[list[tuple[str, float]], list[str]]:
+    """Zusammensetzung der Gesamtinvestition: Kaufpreis, Kaufnebenkosten, Renovierung (anfängliche Investitionen) und
+    einmalige Finanzierungskosten. Teile mit 0 € entfallen; unbekannte Teile kommen in die zweite Liste (nie als 0)."""
+    teile = [
+        ("Kaufpreis", f.kosten.kaufpreis),
+        ("Kaufnebenkosten", f.kosten.nebenkosten),
+        ("Renovierung / anfängliche Investitionen", f.renovierung),
+        ("Finanzierungskosten (einmalig)", f.finanzierungskosten_einmalig),
+    ]
+    bekannt = [(n, float(w)) for n, w in teile if w is not None and w > 0]
+    fehlend = [n for n, w in teile if w is None]
+    return bekannt, fehlend
+
+
+def finanzierungsstruktur(f: FinanceResult) -> tuple[list[tuple[str, float]], str]:
+    """Woher das Geld kommt: Hauptdarlehen, zweites Darlehen, Eigenkapital (Summe = Gesamtinvestition).
+
+    Zweiter Wert: Hinweis, warum das Diagramm fehlt oder unvollständig ist (leer = vollständig)."""
+    if f.darlehen is None:
+        return [], "Darlehen nicht bestimmbar – Kaufpreis oder Erwerbskosten fehlen."
+    teile = [("Hauptdarlehen", f.darlehen), ("Weiteres Darlehen", f.darlehen2), ("Eigenkapital", f.eigenkapital)]
+    hinweis = "" if f.eigenkapital >= 0 else "Eigenkapital rechnerisch negativ – im Diagramm nicht darstellbar."
+    return [(n, float(w)) for n, w in teile if w > 0], hinweis
+
+
+def einnahmen_ausgaben(
+    f: FinanceResult, t: TaxResult | None = None
+) -> tuple[list[tuple[str, float | None]], list[tuple[str, float | None]]]:
     """Monatliche Einnahmen und Ausgaben im ersten Jahr (Ausgaben positiv). Zins und Tilgung getrennt, weil Tilgung
-    Vermögen aufbaut; zusammen ergeben sie die Rate."""
+    Vermögen aufbaut; zusammen ergeben sie die Rate. Mit ``t`` kommt die Steuerwirkung dazu: Mehrsteuer als Ausgabe,
+    Erstattung als Einnahme – Einnahmen − Ausgaben ergeben dann den Cashflow nach Steuern (laufend, ohne die
+    einmalige Wirkung sofort abziehbarer Renovierung)."""
     b = f.betrieb
     ausfall = f.miete.R - f.effektive_miete if f.miete.R is not None and f.effektive_miete is not None else None
     zins = f.zinsen_jahr1 / 12 if f.zinsen_jahr1 is not None else None
@@ -170,6 +201,15 @@ def einnahmen_ausgaben(f: FinanceResult) -> tuple[list[tuple[str, float | None]]
         ("Zinsen", zins),
         ("Tilgung", tilgung),
     ]
+    if t is not None:
+        # laufende Wirkung wie im Cashflow nach Steuern: einmaliger Erhaltungsaufwand des Jahres 1 zählt nicht
+        w = None if t.steuerwirkung_jahr is None else t.steuerwirkung_jahr - t.steuerwirkung_einmalig
+        if w is None:
+            ausgaben.append(("Steuern", None))
+        elif w > 0:
+            einnahmen.append(("Steuererstattung", w / 12))
+        else:
+            ausgaben.append(("Steuern", -w / 12))
     return einnahmen, ausgaben
 
 
@@ -291,6 +331,7 @@ class Kennwert:
     glossar: str | None = None
     wichtig: bool = False  # Kernkennzahl (hervorgehoben)
     vorzeichen: bool = False  # positiv/negativ farbig kennzeichnen (Cashflow)
+    ampel: str | None = None  # Schlüssel in config/defaults.json → ampel (Statuszeichen am Titel)
 
     @property
     def text(self) -> str:
@@ -408,6 +449,7 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "Cashflow monatlich (nach Finanzierung)",
                 wichtig=True,
                 vorzeichen=True,
+                ampel="cf_vor_steuern_monat",
             ),
             Kennwert(
                 "Cashflow vor Steuern",
@@ -429,6 +471,7 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "Cashflow nach Steuern",
                 wichtig=True,
                 vorzeichen=True,
+                ampel="cf_nach_steuern_monat",
             ),
             Kennwert(
                 "Cashflow nach Steuern",
@@ -449,6 +492,7 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 BERECHNET,
                 f"IST-Jahreskaltmiete {eur(_jahr(miete), 0, FEHLT)} ÷ Kaufpreis {eur(f.kosten.kaufpreis, 0, FEHLT)}",
                 "Bruttomietrendite",
+                ampel="bruttorendite",
             ),
             Kennwert(
                 "Nettomietrendite",
@@ -460,6 +504,19 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 + _mit_renovierung(f),
                 "Nettomietrendite",
                 wichtig=True,
+                ampel="nettorendite_nach_ruecklagen",
+            ),
+            Kennwert(
+                "Eigenkapitalrendite (Jahr 1)",
+                eigenkapitalrendite_jahr1(f, t),
+                "pct",
+                "% · Jahr 1, nach Steuern, mit Tilgung",
+                BERECHNET,
+                f"(Cashflow nach Steuern {eur(_jahr(cf_nach), 0, FEHLT)} + planmäßige Tilgung "
+                f"{eur(None if tilgung is None else tilgung - f.sondertilgung_jahr1, 0, FEHLT)}) ÷ (Eigenkapital + "
+                f"Reserve) {eur(f.coc_nenner, 0)}",
+                "Eigenkapitalrendite (Jahr 1)",
+                ampel="eigenkapitalrendite",
             ),
             Kennwert(
                 "Eigenkapitalrendite (IRR)",
