@@ -560,10 +560,63 @@ def kopf_kacheln_zeigen(A: FullAnalysis) -> None:
         )
 
 
+KENNWERTE_JE_ZEILE = 3  # am Handy je zwei nebeneinander (CSS in design.py)
+
+
+def kennwert_zeigen(k: objekt_dashboard.Kennwert, schluessel: str) -> None:
+    """Eine Kennzahl: Wert groß, darunter Zeitraum/Steuerstand (und Herkunft, wenn nicht berechnet).
+
+    Positive und negative Cashflows: grün mit Pfeil nach oben bzw. rot mit Pfeil nach unten (Farbe nie allein)."""
+    zusatz = k.zeitraum + ("" if k.herkunft == objekt_dashboard.BERECHNET else f" · {k.herkunft}")
+    farbe, pfeil = "off", "off"
+    if k.vorzeichen and k.wert is not None:
+        farbe, pfeil = ("green", "up") if k.wert >= 0 else ("red", "down")
+    hilfe = f"**Berechnung:** {k.grundlage}"
+    if k.glossar and (g := info(k.glossar)):
+        hilfe += "\n\n" + g
+    with st.container(key=f"kern_{schluessel}" if k.wichtig else None):
+        st.metric(k.titel, k.text, delta=zusatz, delta_color=farbe, delta_arrow=pfeil, help=hilfe)
+
+
+def investoren_kennzahlen_zeigen(A: FullAnalysis) -> None:
+    """Die wichtigsten Kennzahlen in drei Gruppen; Kernkennzahlen hervorgehoben, Rechenweg je Gruppe aufklappbar."""
+    for g, (gruppe, werte) in enumerate(objekt_dashboard.investoren_kennzahlen(A).items()):
+        with st.container(border=True):
+            st.markdown(f"#### {gruppe}")
+            for i in range(0, len(werte), KENNWERTE_JE_ZEILE):
+                zeile = werte[i : i + KENNWERTE_JE_ZEILE]
+                for j, (col, k) in enumerate(zip(st.columns(KENNWERTE_JE_ZEILE), zeile, strict=False)):
+                    with col:
+                        kennwert_zeigen(k, f"{g}_{i + j}")
+            with st.expander("Berechnungsgrundlagen"):
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Kennzahl": k.titel,
+                                "Wert": k.text,
+                                "Zeitraum": k.zeitraum,
+                                "Herkunft": k.herkunft,
+                                "Berechnung": k.grundlage,
+                            }
+                            for k in werte
+                        ]
+                    ),
+                    hide_index=True,
+                    width="stretch",
+                )
+    st.caption(
+        "Hervorgehoben: Kernkennzahlen. Jahr 1 beruht auf deinen IST-Werten; *Prognose* = mit Annahmen gerechnet. "
+        "Laufender Cashflow (frei verfügbar) und Vermögensaufbau (Tilgung, Wertsteigerung) stehen getrennt. "
+        "„fehlt“ = Eingabe fehlt, nie als 0 gerechnet."
+    )
+
+
 def bereich_uebersicht(A: FullAnalysis, f: FinanceResult, prop: Property, t: TaxResult) -> None:
     """Bereich „Übersicht“: Zusammenfassungen, Diagramme, darunter die Details (Objekt-Dashboard, Teil 2).
 
     Die Datenqualität steht unter den Diagrammen; der Objekt-Kopf zeigt die Lücken bereits oben an."""
+    investoren_kennzahlen_zeigen(A)
     vergleich = objekt_dashboard.lage_vergleich(
         zensus_lage(prop), marktwert_laden(ss.pid), (gespeicherter_abgleich(prop) or {}).get("abgerufen")
     )

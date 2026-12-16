@@ -8,7 +8,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from realestate import charts, cockpit, kennzahlen, langfrist
+from realestate import charts, cockpit, kennzahlen, langfrist, verlauf
 from realestate.config import BUNDESLAENDER, grest_table
 from realestate.finance import analyze
 from realestate.formatting import eur, pct
@@ -299,7 +299,10 @@ def szenario_editor(ass) -> dict[str, dict]:  # noqa: ANN001
             st.rerun()
         if eigene:
             st.caption("Eigene Szenario-Werte aktiv (Standard: `config/defaults.json → cockpit.szenarien`).")
-    return specs
+        if cockpit.szenario_specs(werte) != specs:
+            st.caption("Änderungen sind sofort eingerechnet – **Szenarien speichern**, damit sie erhalten bleiben.")
+    # Änderungen im Editor gelten sofort für Tabelle, Kennzahlen und Diagramme (auch ungespeichert)
+    return cockpit.szenario_specs(werte)
 
 
 def mietpfad_tabelle(specs: dict[str, dict], namen: list[str]) -> dict[str, list[list[float]]]:
@@ -376,7 +379,123 @@ def szenarien_tab(prop: Property, ass) -> None:  # noqa: ANN001
         for w in x.warnungen:
             st.caption(f"{x.name}: {w}")
     matrix_abschnitt(prop, ass, specs)
+    entwicklung_abschnitt(prop, ass, specs)
     langfrist_abschnitt(prop, ass, specs)
+
+
+def _wert(v: float | str | None) -> str:
+    if v is None:
+        return "–"
+    if isinstance(v, str):
+        return v
+    return _e(v)
+
+
+def entwicklung_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None:  # noqa: ANN001
+    """Entwicklung über die Jahre je Szenario: Zeitraum wählbar, Vergleich, mehrere Diagramme, Zahlen zum Aufklappen."""
+    st.subheader("Entwicklung über die Jahre")
+    cfg = verlauf.einstellungen()
+    jahre = st.segmented_control(
+        "Zeitraum",
+        cfg["horizonte"],
+        default=cfg["standard_jahre"],
+        format_func=lambda n: f"{n} Jahre",
+        key=R + "verlauf_jahre",
+    ) or int(cfg["standard_jahre"])
+    verlaeufe = verlauf.szenario_verlaeufe(prop, ass, specs, int(jahre))
+    if not any(v.werte for v in verlaeufe):
+        st.info("Keine Entwicklung berechenbar – Kaufpreis oder Miete fehlen.")
+        for v in verlaeufe:
+            for h in v.hinweise:
+                st.caption(f"{v.anzeige}: {h}")
+        return
+    st.caption(
+        "Jahr 1 = heutige IST-Werte, ab Jahr 2 Prognose mit den Annahmen des Szenarios (oben unter *Szenarien "
+        "anpassen* änderbar – Diagramme und Tabellen rechnen sofort neu). Fahre über ein Diagramm für die Jahreswerte."
+    )
+
+    # Kurzfassung je Szenario: wann wird der Cashflow positiv, was bleibt nach dem Zeitraum
+    for col, v in zip(st.columns(len(verlaeufe)), verlaeufe, strict=True):
+        with col.container(border=True):
+            st.markdown(f"**{v.anzeige}**")
+            if not v.werte:
+                st.caption("nicht berechenbar")
+                continue
+            cf1 = v.werte[0].cf_vor_steuern / 12
+            st.metric(
+                "Cashflow Jahr 1",
+                _e(cf1),
+                delta="€ / Monat · vor Steuern",
+                delta_color="green" if cf1 >= 0 else "red",
+                delta_arrow="up" if cf1 >= 0 else "down",
+            )
+            st.markdown(f"Cashflow vor Steuern positiv: **{v.wende_vor.text}**")
+            st.markdown(f"nach Steuern: **{v.wende_nach.text}**")
+            zuwachs = next(
+                z.werte[v.anzeige] for z in verlauf.vergleich([v]) if z.kennzahl.startswith("Vermögenszuwachs")
+            )
+            st.markdown(f"Vermögenszuwachs nach {jahre} Jahren: **{_wert(zuwachs)}**")
+
+    st.markdown(f"**Szenarien im Vergleich ({jahre} Jahre)**")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {"Kennzahl": z.kennzahl, "Einheit": z.einheit, **{n: _wert(w) for n, w in z.werte.items()}}
+                for z in verlauf.vergleich(verlaeufe)
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "Laufender Cashflow = frei verfügbares Geld. Vermögensaufbau = Tilgung (bisher getilgt) und Wertsteigerung "
+        "(Annahme); Vermögenszuwachs = aufgebautes Eigenkapital + kumulierter Cashflow nach Steuern − eingesetztes "
+        "Eigenkapital, ohne Verkaufskosten und Steuern beim Verkauf (die zeigt *Langfristig* unten)."
+    )
+
+    reihen = {v.anzeige: v.werte for v in verlaeufe if v.werte}
+    vergleich_diagramme = [
+        ("miete", "Mieteinnahmen", "€ / Jahr"),
+        ("laufende_kosten", "Laufende Kosten (ohne Kreditrate)", "€ / Jahr"),
+        ("cf_vor_steuern", "Cashflow vor Steuern", "€ / Jahr"),
+        ("kum_cf_nach_steuern", "Kumulierter Cashflow nach Steuern", "€"),
+        ("restschuld", "Restschuld", "€"),
+        ("eigenkapital_aufgebaut", "Aufgebautes Eigenkapital (Wert − Restschuld)", "€"),
+    ]
+    for i in range(0, len(vergleich_diagramme), 2):
+        for col, (feld, titel, einheit) in zip(st.columns(2), vergleich_diagramme[i : i + 2], strict=True):
+            col.plotly_chart(charts.verlauf_vergleich(reihen, feld, titel, einheit), width="stretch")
+
+    st.markdown("**Je Szenario im Detail**")
+    for tab, v in zip(st.tabs([v.anzeige for v in verlaeufe]), verlaeufe, strict=True):
+        with tab:
+            if not v.werte:
+                st.info("Nicht berechenbar: " + "; ".join(v.hinweise))
+                continue
+            st.caption("Annahmen: " + " · ".join(f"{k} {pct(w, 2)}" for k, w in v.annahmen.items()))
+            diagramme = [
+                charts.verlauf_einnahmen_kosten(v.werte),
+                charts.verlauf_cashflow(v.werte),
+                charts.verlauf_kumuliert(v.werte),
+                charts.verlauf_finanzierung(v.werte),
+                charts.verlauf_zins_tilgung(v.werte),
+                charts.verlauf_vermoegen(v.werte),
+            ]
+            for i in range(0, len(diagramme), 2):
+                for j, (col, fig) in enumerate(zip(st.columns(2), diagramme[i : i + 2], strict=True)):
+                    col.plotly_chart(fig, width="stretch", key=f"{R}verlauf_{v.name}_{i + j}")
+            for h in v.hinweise:
+                st.caption(h)
+            with st.expander("Zahlen hinter den Diagrammen"):
+                df = pd.DataFrame(verlauf.tabelle(v.werte))
+                betraege = [c for c in df.columns if c not in ("Jahr", "Kalenderjahr", "Art")]
+                df[betraege] = df[betraege].round(0)
+                st.dataframe(
+                    df,
+                    hide_index=True,
+                    width="stretch",
+                    column_config={c: st.column_config.NumberColumn(c, format="localized") for c in betraege},
+                )
 
 
 def matrix_abschnitt(prop: Property, ass, specs: dict[str, dict]) -> None:  # noqa: ANN001

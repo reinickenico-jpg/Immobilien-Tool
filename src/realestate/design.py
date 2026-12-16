@@ -197,6 +197,8 @@ def kontrast(a: str, b: str) -> float:
 KARTE = {"light": "#FFFFFF", "dark": "#162036"}
 KARTE_RAND = {"light": "#E3E8EF", "dark": "#2A3850"}
 KARTE_SCHATTEN = {"light": "0 1px 2px rgba(15,23,42,.06)", "dark": "none"}
+# Akzent für Kernkennzahlen (linke Kante): Primärfarbe des Themes je Modus (.streamlit/config.toml)
+AKZENT = {"light": "#1E3A8A", "dark": "#93C5FD"}
 
 
 def css(modus: str | None = None) -> str:
@@ -204,9 +206,12 @@ def css(modus: str | None = None) -> str:
     m = modus if modus in KARTE else "light"
     karten = f"""
 <style>
-[data-testid="stMetric"], [data-testid="stExpander"] details, [data-testid="stForm"] {{
+[data-testid="stMetric"], [data-testid="stExpander"] details, [data-testid="stForm"],
+[data-testid="stPlotlyChart"] {{
     background: {KARTE[m]}; border: 1px solid {KARTE_RAND[m]}; box-shadow: {KARTE_SCHATTEN[m]};
 }}
+/* Kernkennzahlen: Akzentkante links (zusätzlich zur Position oben in der Gruppe) */
+[class*="st-key-kern_"] [data-testid="stMetric"] {{box-shadow: inset 4px 0 0 {AKZENT[m]}, {KARTE_SCHATTEN[m]};}}
 </style>
 """
     return CSS + karten
@@ -248,6 +253,14 @@ CSS = """
 /* Versionszeile unten in der Seitenleiste nicht abschneiden */
 [data-testid="stSidebarUserContent"] {padding-bottom: 3rem;}
 h1, h2, h3 {letter-spacing: -.015em;}
+/* einheitliche Abstufung der Überschriften */
+h2 {font-size: 1.55rem !important;}
+h3 {font-size: 1.3rem !important;}
+h4 {font-size: 1.05rem !important; font-weight: 600 !important; padding-bottom: .25rem !important;}
+/* Diagramme als Karten mit Innenabstand */
+[data-testid="stPlotlyChart"] {border-radius: .75rem; padding: .5rem .5rem .25rem;}
+/* Zeitraum unter der Kennzahl (Delta) gut lesbar, nicht nur als Farbfleck */
+[data-testid="stMetricDelta"] {font-size: .8rem;}
 /* Tastaturbedienung: Fokus immer sichtbar */
 a:focus-visible, button:focus-visible, [role="tab"]:focus-visible, [role="radio"]:focus-visible {
     outline: 2px solid currentColor; outline-offset: 2px;

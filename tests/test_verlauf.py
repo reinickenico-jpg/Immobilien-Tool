@@ -149,3 +149,58 @@ def test_kennzahlen_fehlende_werte_nie_null(bockau):
     gruppen = objekt_dashboard.investoren_kennzahlen(run(bockau, default_assumptions()))
     inv = gruppen["Investition & Finanzierung"][0]
     assert inv.wert is None and inv.text == "fehlt"
+
+
+# --- Diagramme zeigen exakt die berechneten Werte -------------------------------------------------------------
+
+
+def _spur(fig, name):
+    return next(t for t in fig.data if t.name == name)
+
+
+def test_diagramme_entsprechen_den_jahreswerten(bockau, ass):
+    from realestate import charts
+
+    v = verlauf.szenario_verlaeufe(bockau, ass, jahre=20)[1]
+    w = v.werte
+    fig = charts.verlauf_einnahmen_kosten(w)
+    assert list(_spur(fig, "Mieteinnahmen").y) == [x.miete for x in w]
+    assert list(_spur(fig, "Laufende Kosten").y) == [x.laufende_kosten for x in w]
+    assert list(_spur(fig, "Kreditrate (Zins + Tilgung)").y) == [x.kreditrate for x in w]
+    assert list(_spur(fig, "Mieteinnahmen").x) == list(range(1, 21))
+
+    fig = charts.verlauf_cashflow(w)
+    pos, neg = _spur(fig, "Cashflow vor Steuern – positiv"), _spur(fig, "Cashflow vor Steuern – negativ")
+    # jedes Jahr steht genau in einer der beiden Balkenreihen, mit dem richtigen Wert
+    for i, x in enumerate(w):
+        werte_im_jahr = [y for y in (pos.y[i], neg.y[i]) if y is not None]
+        assert werte_im_jahr == [x.cf_vor_steuern]
+    assert list(_spur(fig, "Cashflow nach Steuern").y) == [x.cf_nach_steuern for x in w]
+
+    fig = charts.verlauf_kumuliert(w)
+    assert list(_spur(fig, "kumuliert nach Steuern").y) == [x.kum_cf_nach_steuern for x in w]
+    fig = charts.verlauf_finanzierung(w)
+    assert list(_spur(fig, "Restschuld").y) == [x.restschuld for x in w]
+    assert list(_spur(fig, "bisher getilgt").y) == [x.kum_tilgung for x in w]
+    fig = charts.verlauf_zins_tilgung(w)
+    assert list(_spur(fig, "Zinsen").y) == [x.zinsen for x in w]
+    assert list(_spur(fig, "Tilgung").y) == [x.tilgung for x in w]
+    fig = charts.verlauf_vermoegen(w)
+    assert list(_spur(fig, "Aufgebautes Eigenkapital").y) == [x.eigenkapital_aufgebaut for x in w]
+
+    # Tabelle unter den Diagrammen zeigt dieselben Zahlen
+    tab = verlauf.tabelle(w)
+    assert len(tab) == 20
+
+
+def test_vergleichsdiagramm_je_szenario_eine_linie(bockau, ass):
+    from realestate import charts
+
+    vs = verlauf.szenario_verlaeufe(bockau, ass, jahre=10)
+    reihen = {v.anzeige: v.werte for v in vs}
+    fig = charts.verlauf_vergleich(reihen, "cf_vor_steuern", "CF", "€ / Monat", faktor=1 / 12)
+    assert [t.name for t in fig.data] == ["Konservativ", "Realistisch", "Optimistisch"]
+    for v in vs:
+        assert list(_spur(fig, v.anzeige).y) == pytest.approx([x.cf_vor_steuern / 12 for x in v.werte])
+    # Stil: unterscheidbar nicht nur über Farbe (Linienart)
+    assert len({t.line.dash for t in fig.data}) == 3

@@ -579,3 +579,151 @@ def szenarien_cashflow(namen: list[str], cf_vor: list[float | None], cf_nach: li
         )
     fig.update_layout(barmode="group")
     return _layout(fig, "Cashflow je Szenario", "€ / Monat", hovermode="closest")
+
+
+# --- Entwicklung über die Jahre (Szenarien) ----------------------------------------------------------------------
+# Feste Farbe und Linienart je Szenario (Linienart zusätzlich zur Farbe: unterscheidbar auch ohne Farbsehen)
+SZENARIO_STIL = {
+    "Konservativ": (SERIES[3], "dot"),
+    "Realistisch": (SERIES[0], "solid"),
+    "Optimistisch": (SERIES[2], "dash"),
+}
+VERLAUF_HOEHE = 320
+POSITIV, NEGATIV = STATUS["gut"], STATUS["kritisch"]
+
+
+def _stil(name: str, i: int) -> tuple[str, str]:
+    return SZENARIO_STIL.get(name, (SERIES[(i + 4) % len(SERIES)], "solid"))
+
+
+def _prognose_markieren(fig: go.Figure, n: int) -> go.Figure:
+    """Jahr 1 = heutige IST-Werte, danach Prognose: dezent hinterlegt und beschriftet."""
+    if n > 1:
+        fig.add_vrect(
+            x0=1.5,
+            x1=n + 0.5,
+            fillcolor="rgba(128,128,128,0.07)",
+            line_width=0,
+            layer="below",
+            annotation_text="Prognose (Annahmen)",
+            annotation_position="top left",
+            annotation_font_size=11,
+        )
+    fig.update_xaxes(title="Jahr", dtick=5 if n > 12 else 1, range=[0.5, n + 0.5])
+    return fig
+
+
+def _jahre(werte: list) -> list[int]:
+    return [w.jahr for w in werte]
+
+
+def _kalender(werte: list) -> list[int]:
+    return [w.kalenderjahr for w in werte]
+
+
+def _linie(fig: go.Figure, werte: list, y: list[float], name: str, farbe: str, art: str = "solid", **kw) -> None:
+    fig.add_trace(
+        go.Scatter(
+            x=_jahre(werte),
+            y=y,
+            customdata=_kalender(werte),
+            name=name,
+            mode="lines",
+            line=dict(width=2.5, color=farbe, dash=art),
+            hovertemplate=f"{name}: %{{y:,.0f}} €<extra></extra>",
+            **kw,
+        )
+    )
+
+
+def _verlauf_layout(fig: go.Figure, titel: str, y_title: str, n: int) -> go.Figure:
+    _layout(fig, titel, y_title, height=VERLAUF_HOEHE)
+    # Legende unter der Achsenbeschriftung „Jahr“, volle Namen im Tooltip
+    fig.update_layout(legend=dict(orientation="h", y=-0.25), hoverlabel=dict(namelength=-1))
+    return _prognose_markieren(fig, n)
+
+
+def verlauf_vergleich(reihen: dict[str, list], feld: str, titel: str, y_title: str, faktor: float = 1.0) -> go.Figure:
+    """Eine Kennzahl, eine Linie je Szenario (Konservativ, Realistisch, Optimistisch)."""
+    fig = go.Figure()
+    for i, (name, werte) in enumerate(reihen.items()):
+        farbe, art = _stil(name, i)
+        _linie(fig, werte, [getattr(w, feld) * faktor for w in werte], name, farbe, art)
+    n = max((len(w) for w in reihen.values()), default=1)
+    return _verlauf_layout(fig, titel, y_title, n)
+
+
+def verlauf_einnahmen_kosten(werte: list) -> go.Figure:
+    """Mieteinnahmen (mit Mieterhöhungen), laufende Kosten (mit Kostensteigerung) und Kreditrate je Jahr."""
+    fig = go.Figure()
+    _linie(fig, werte, [w.miete for w in werte], "Mieteinnahmen", SERIES[0])
+    _linie(fig, werte, [w.laufende_kosten for w in werte], "Laufende Kosten", SERIES[3], "dot")
+    _linie(fig, werte, [w.kreditrate for w in werte], "Kreditrate (Zins + Tilgung)", SERIES[1], "dash")
+    return _verlauf_layout(fig, "Mieteinnahmen, laufende Kosten und Kreditrate", "€ / Jahr", len(werte))
+
+
+def verlauf_cashflow(werte: list) -> go.Figure:
+    """Jährlicher Cashflow vor Steuern als Balken (positiv/negativ farbig und benannt), nach Steuern als Linie."""
+    fig = go.Figure()
+    vor = [w.cf_vor_steuern for w in werte]
+    for name, farbe, pruefe in (("positiv", POSITIV, lambda v: v >= 0), ("negativ", NEGATIV, lambda v: v < 0)):
+        fig.add_trace(
+            go.Bar(
+                x=_jahre(werte),
+                y=[v if pruefe(v) else None for v in vor],
+                name=f"Cashflow vor Steuern – {name}",
+                marker_color=farbe,
+                hovertemplate=f"vor Steuern ({name}): %{{y:,.0f}} €<extra></extra>",
+            )
+        )
+    _linie(fig, werte, [w.cf_nach_steuern for w in werte], "Cashflow nach Steuern", SERIES[2], "dash")
+    fig.update_layout(barmode="overlay", bargap=0.3)
+    return _verlauf_layout(fig, "Jährlicher Cashflow (laufend)", "€ / Jahr", len(werte))
+
+
+def verlauf_kumuliert(werte: list) -> go.Figure:
+    fig = go.Figure()
+    _linie(fig, werte, [w.kum_cf_vor_steuern for w in werte], "kumuliert vor Steuern", SERIES[0])
+    _linie(fig, werte, [w.kum_cf_nach_steuern for w in werte], "kumuliert nach Steuern", SERIES[2], "dash")
+    return _verlauf_layout(fig, "Kumulierter Cashflow", "€", len(werte))
+
+
+def verlauf_finanzierung(werte: list) -> go.Figure:
+    """Restschuld zum Jahresende und bisher getilgter Betrag (beides in €, eine Achse)."""
+    fig = go.Figure()
+    _linie(fig, werte, [w.restschuld for w in werte], "Restschuld", SERIES[1])
+    _linie(fig, werte, [w.kum_tilgung for w in werte], "bisher getilgt", SERIES[0], "dash")
+    return _verlauf_layout(fig, "Restschuld und Tilgungsverlauf", "€", len(werte))
+
+
+def verlauf_zins_tilgung(werte: list) -> go.Figure:
+    fig = go.Figure()
+    for name, feld, farbe in (("Zinsen", "zinsen", SERIES[1]), ("Tilgung", "tilgung", SERIES[0])):
+        fig.add_trace(
+            go.Bar(
+                x=_jahre(werte),
+                y=[getattr(w, feld) for w in werte],
+                name=name,
+                marker_color=farbe,
+                hovertemplate=f"{name}: %{{y:,.0f}} €<extra></extra>",
+            )
+        )
+    fig.update_layout(barmode="stack", bargap=0.3)
+    return _verlauf_layout(fig, "Kreditrate je Jahr: Zins- und Tilgungsanteil", "€ / Jahr", len(werte))
+
+
+def verlauf_vermoegen(werte: list) -> go.Figure:
+    """Immobilienwert (Annahme), Restschuld und aufgebautes Eigenkapital (Wert − Restschuld)."""
+    fig = go.Figure()
+    _linie(fig, werte, [w.wert for w in werte], "Immobilienwert (Annahme)", SERIES[2])
+    _linie(fig, werte, [w.restschuld for w in werte], "Restschuld", SERIES[1], "dot")
+    _linie(
+        fig,
+        werte,
+        [w.eigenkapital_aufgebaut for w in werte],
+        "Aufgebautes Eigenkapital",
+        SERIES[0],
+        fill="tozeroy",
+        fillcolor="rgba(37,99,166,0.10)",
+    )
+    return _verlauf_layout(fig, "Vermögensaufbau: Wert, Restschuld, Eigenkapital", "€", len(werte))
