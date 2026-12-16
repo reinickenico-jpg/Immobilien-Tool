@@ -174,8 +174,12 @@ def project(
         sl = s1[(y - 1) * 12 : y * 12]
         sl2 = s2[(y - 1) * 12 : y * 12] if s2 else []
         zins = sum(r.zins for r in sl) + sum(r.zins for r in sl2)
-        tilg = sum(r.tilgung + r.sondertilgung for r in sl) + sum(r.tilgung for r in sl2)
-        kapitaldienst = zins + tilg
+        # Sondertilgung ist freiwilliger Vermögensaufbau aus eigenem Geld: Sie mindert die Restschuld (Tilgung), gehört
+        # aber nicht zur Kreditrate und nicht zum laufenden Cashflow. Als Auszahlung des Anlegers zählt sie in
+        # kumuliertem Cashflow, IRR und Vermögen (``entnahme``) – sonst wäre die Rendite geschönt.
+        sonder = sum(r.sondertilgung for r in sl) + sum(r.sondertilgung for r in sl2)
+        tilg = sum(r.tilgung + r.sondertilgung for r in sl) + sum(r.tilgung + r.sondertilgung for r in sl2)
+        kapitaldienst = zins + tilg - sonder
         rest = (sl[-1].restschuld_ende if sl else 0.0) + (sl2[-1].restschuld_ende if sl2 else 0.0)
         zinssatz = sl[-1].zinssatz if sl else f.sollzins
 
@@ -209,8 +213,8 @@ def project(
 
         wert_beginn = wert
         wert = wert * (1 + pr.wertsteigerung_pa)
-        kum_cf_vor += cf_vor
-        kum_cf_nach += cf_nach
+        kum_cf_vor += cf_vor - sonder
+        kum_cf_nach += cf_nach - sonder
         netto = wert - rest
         rows.append(
             {
@@ -230,8 +234,9 @@ def project(
                 "noi": noi,
                 "zinssatz": zinssatz,
                 "zinsen": zins,
-                "tilgung": tilg,
-                "kapitaldienst": kapitaldienst,
+                "tilgung": tilg,  # inkl. Sondertilgung
+                "sondertilgung": sonder,
+                "kapitaldienst": kapitaldienst,  # Kreditrate: Zinsen + planmäßige Tilgung (ohne Sondertilgung)
                 "restschuld": rest,
                 "cf_vor_steuern": cf_vor,
                 "cf_vor_monat": cf_vor / 12,
@@ -240,19 +245,20 @@ def project(
                 "steuerwirkung": wirkung,
                 "cf_nach_steuern": cf_nach,
                 "cf_nach_monat": cf_nach / 12,
+                "entnahme_nach_steuern": cf_nach - sonder,  # was dem Anleger nach Sondertilgung bleibt
                 "kum_cf_vor": kum_cf_vor,
                 "kum_cf_nach": kum_cf_nach,
                 "wert_beginn": wert_beginn,
                 "wert": wert,
                 "nettovermoegen": netto,
-                "vermoegenszuwachs": (wert - wert_beginn) + tilg + cf_nach,
-                "vermoegenszuwachs_ohne_wert": tilg + cf_nach,
+                "vermoegenszuwachs": (wert - wert_beginn) + tilg + cf_nach - sonder,
+                "vermoegenszuwachs_ohne_wert": tilg + cf_nach - sonder,
                 "ltv": rest / wert if wert else None,
                 "dscr": noi / kapitaldienst if kapitaldienst else None,
             }
         )
         if irr_flows:
-            irr_flows.append(cf_nach)
+            irr_flows.append(cf_nach - sonder)
     if irr_flows and rows:
         irr_flows[-1] += rows[-1]["wert"] * (1 - verkaufskosten_quote) - rows[-1]["restschuld"]
     zb = f.zinsbindung_jahre

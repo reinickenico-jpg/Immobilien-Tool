@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from .config import load_defaults, ziele
 from .formatting import eur, num, pct
 from .glossar import erklaerung
-from .verkauf import ExitErgebnis, Verkauf
+from .verkauf import ExitErgebnis, Verkauf, entnahme
 
 RENDITE, WIRTSCHAFTLICHKEIT = "Rendite", "Wirtschaftlichkeit"
 
@@ -98,7 +98,7 @@ def _div(z: float | None, n: float | None) -> float | None:
 
 def zahlungen(ek: float, rows: list[dict], bis: int, nettoerloes: float) -> list[float]:
     """Zahlungen des Anlegers: −Eigenkapital heute, CF nach Steuern je Jahr, Nettoerlös im Verkaufsjahr."""
-    fl = [-ek] + [r["cf_nach_steuern"] for r in rows[:bis]]
+    fl = [-ek] + [entnahme(r) for r in rows[:bis]]
     fl[-1] += nettoerloes
     return fl
 
@@ -115,7 +115,7 @@ def amortisation(ek: float, rows: list[dict]) -> tuple[int | None, str]:
     stand = -ek
     eingesetzt = ek
     for r in rows:
-        cf = r["cf_nach_steuern"]
+        cf = entnahme(r)
         if cf < 0:
             eingesetzt -= cf
         stand += cf
@@ -177,7 +177,8 @@ def uebersicht(a, rows: list[dict], exit_: ExitErgebnis | None) -> list[Kennzahl
     cf_nach_st = t.cf_nach_steuern_monat * 12 if t.cf_nach_steuern_monat is not None else None
     ek_rendite = None
     if cf_nach_st is not None and f.tilgung_jahr1 is not None:
-        ek_rendite = _div(cf_nach_st + f.tilgung_jahr1, ek)
+        # Sondertilgung ist eigenes Geld, kein Ertrag: nur die planmäßige Tilgung zählt als Vermögensaufbau
+        ek_rendite = _div(cf_nach_st + f.tilgung_jahr1 - f.sondertilgung_jahr1, ek)
     v = horizont(exit_)
     h_txt = f"Verkauf nach {v.jahr} Jahren" if v else "keine Prognose"
     mult = multiplikator(zahlungen(exit_.eigenkapital, rows, v.jahr, v.nettoerloes)) if v and exit_ else None

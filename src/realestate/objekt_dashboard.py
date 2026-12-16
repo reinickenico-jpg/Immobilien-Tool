@@ -157,7 +157,7 @@ def einnahmen_ausgaben(f: FinanceResult) -> tuple[list[tuple[str, float | None]]
     b = f.betrieb
     ausfall = f.miete.R - f.effektive_miete if f.miete.R is not None and f.effektive_miete is not None else None
     zins = f.zinsen_jahr1 / 12 if f.zinsen_jahr1 is not None else None
-    tilgung = f.tilgung_jahr1 / 12 if f.tilgung_jahr1 is not None else None
+    tilgung = (f.tilgung_jahr1 - f.sondertilgung_jahr1) / 12 if f.tilgung_jahr1 is not None else None  # planmäßig
     einnahmen: list[tuple[str, float | None]] = [("Kaltmiete (IST)", f.miete.R)]
     ausgaben: list[tuple[str, float | None]] = [
         ("Mietausfall-Reserve", ausfall),
@@ -467,7 +467,12 @@ def investoren_kennzahlen(A: FullAnalysis) -> dict[str, list[Kennwert]]:
                 "eur",
                 "€ / Jahr · Vermögensaufbau Jahr 1",
                 BERECHNET,
-                "Entschuldung aus der Rate – baut Vermögen auf, ist aber kein frei verfügbarer Cashflow",
+                "Entschuldung aus der Rate – baut Vermögen auf, ist aber kein frei verfügbarer Cashflow"
+                + (
+                    f"; enthält Sondertilgung {eur(f.sondertilgung_jahr1, 0)} aus eigenem Geld"
+                    if f.sondertilgung_jahr1
+                    else ""
+                ),
             ),
             Kennwert(
                 "Wertsteigerung",

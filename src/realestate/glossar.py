@@ -116,7 +116,7 @@ def eintraege() -> dict[str, Erklaerung]:
         ),
         "Eigenkapitalrendite (Jahr 1)": Erklaerung(
             "Vermögenszuwachs im ersten Jahr auf das eigene Geld.",
-            "(Cashflow nach Steuern + Tilgung) ÷ (Eigenkapital + Reserve)",
+            "(Cashflow nach Steuern + planmäßige Tilgung) ÷ (Eigenkapital + Reserve)",
             "alle laufenden Kosten, Kreditrate, geschätzte Steuerwirkung; Tilgung zählt als Vermögen",
             "Zeigt den Hebel des Kredits; Tilgung ist Vermögen, aber erst beim Verkauf realisiert.",
             "Ohne Wertsteigerung; bei sehr wenig Eigenkapital extrem hoch und wenig aussagekräftig.",

@@ -630,6 +630,8 @@ class FinanceResult:
     # Erwerbseigenkapital nach Finanzierungsmodus (ohne Renovierung und einmalige Finanzierungskosten)
     erwerbseigenkapital: float = 0.0
     finanzierungsmodus: str = "individuell"
+    # Sondertilgungen im Jahr 1 (in ``tilgung_jahr1`` enthalten, nicht in Rate und laufendem Cashflow)
+    sondertilgung_jahr1: float = 0.0
 
     @property
     def gesamtkapitalbedarf(self) -> float | None:
@@ -689,6 +691,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
     A = (rate_d1 + rate_d2) if rate_d1 is not None else None
 
     zinsen1 = tilg1 = rest_zb = None
+    sonder1 = 0.0
     zinsen_zb = zinsen_ges = None
     volltilgung = None
     if L is not None:
@@ -707,6 +710,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         )
         zinsen1 = sum(r.zins for r in sched[:12])
         tilg1 = sum(r.tilgung + r.sondertilgung for r in sched[:12])
+        sonder1 = sum(r.sondertilgung for r in sched[:12])
         rest_zb = sched[months - 1].restschuld_ende
         volltilgung = payoff_month(sched)
         zinsen_zb = sum(r.zins for r in sched[:months])
@@ -720,7 +724,8 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
                 aenderungen=aenderungen_je_jahr(fin, 2),
             )
             zinsen1 += sum(r.zins for r in s2[:12])
-            tilg1 += sum(r.tilgung for r in s2[:12])
+            tilg1 += sum(r.tilgung + r.sondertilgung for r in s2[:12])
+            sonder1 += sum(r.sondertilgung for r in s2[:12])
             rest_zb += s2[-1].restschuld_ende
             zinsen_zb += sum(r.zins for r in s2)
             zinsen_ges += sum(
@@ -795,6 +800,7 @@ def analyze(prop: Property, ass: Assumptions, price: float | None = None) -> Fin
         finanzierungskosten_einmalig=fin_kosten,
         zinsen_zinsbindung=zinsen_zb,
         zinsen_gesamt=zinsen_ges,
+        sondertilgung_jahr1=sonder1,
     )
 
 

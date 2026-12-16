@@ -71,6 +71,11 @@ class ExitErgebnis:
     hinweise: list[str] = field(default_factory=list)
 
 
+def entnahme(r: dict) -> float:
+    """Zahlung an den Anleger im Jahr: Cashflow nach Steuern abzüglich Sondertilgung (eigenes Geld in die Tilgung)."""
+    return float(r.get("entnahme_nach_steuern", r["cf_nach_steuern"]))
+
+
 def vorfaelligkeit(restschuld: float, sollzins: float, jahr: int, zinsbindung: int, cfg: dict) -> float:
     """Vereinfachte Vorfälligkeitsentschädigung (siehe Moduldoku)."""
     frei_ab = min(zinsbindung, int(cfg.get("kuendigungsrecht_nach_jahren", 10)))
@@ -133,8 +138,8 @@ def berechnen(
     for r in rows:
         t = r["jahr"]
         afa_kum += r["afa"]
-        cf_kum += r["cf_nach_steuern"]
-        zahlungen.append(r["cf_nach_steuern"])
+        cf_kum += entnahme(r)
+        zahlungen.append(entnahme(r))
         preis = r["wert"]
         kosten = preis * vk_quote
         rest = r["restschuld"]

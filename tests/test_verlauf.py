@@ -222,3 +222,38 @@ def test_tilgungsstopp_wird_gemeldet(bockau, ass):
     real = verlauf.szenario_verlaeufe(bockau, ass, jahre=20)[1]
     assert verlauf.tilgungsstopp(real.werte) is None
     assert not any("deckt die Kreditrate" in h for h in real.hinweise)
+
+
+def test_sondertilgung_getrennt_vom_laufenden_cashflow(bockau, ass):
+    """Regression (Modell 1.20.0): Mit Sondertilgung zeigte die Übersicht −7.922 € Cashflow Jahr 1, die Prognose
+    −12.922 €. Jetzt: laufender Cashflow überall ohne Sondertilgung; als Auszahlung zählt sie im kumulierten
+    Cashflow, im IRR und im Vermögen."""
+    from realestate import objekt_dashboard
+    from realestate.verkauf import berechnen
+
+    a = ass.model_copy(deep=True)
+    a.financing.sondertilgung_pa = 2_000
+    A = run(bockau, a)
+    rows = A.projection["zeilen"]
+    r1 = rows[0]
+    assert r1["sondertilgung"] == pytest.approx(2_000)
+    assert A.fin.sondertilgung_jahr1 == pytest.approx(2_000)
+    assert A.fin.cf_vor_steuern_monat * 12 == pytest.approx(r1["cf_vor_steuern"])
+    assert r1["kapitaldienst"] == pytest.approx(A.fin.rate * 12)
+    assert r1["kapitaldienst"] == pytest.approx(r1["zinsen"] + r1["tilgung"] - r1["sondertilgung"])
+    kum = 0.0
+    for r in rows:
+        kum += r["cf_nach_steuern"] - r["sondertilgung"]
+        assert r["kum_cf_nach"] == pytest.approx(kum)
+    kpis = {k.titel + k.zeitraum: k.wert for ks in objekt_dashboard.investoren_kennzahlen(A).values() for k in ks}
+    assert kpis["Cashflow vor Steuern€ / Jahr · vor Steuern"] == pytest.approx(r1["cf_vor_steuern"])
+    werte = verlauf.jahreswerte(rows)
+    assert werte[0].sondertilgung == pytest.approx(2_000)
+    assert werte[0].miete - werte[0].laufende_kosten - werte[0].kreditrate == pytest.approx(werte[0].cf_vor_steuern)
+    # Sondertilgung ist eigenes Geld: der Anleger zahlt sie, der IRR darf dadurch nicht „gratis“ steigen
+    ohne = berechnen(bockau, ass, run(bockau, ass).fin)
+    mit = berechnen(bockau, a, A.fin, zeilen=rows)
+    assert ohne is not None and mit is not None
+    v_ohne, v_mit = ohne.verkaeufe[9], mit.verkaeufe[9]
+    assert v_mit.kum_cf_nach == pytest.approx(sum(r["cf_nach_steuern"] - r["sondertilgung"] for r in rows[:10]))
+    assert v_mit.restschuld < v_ohne.restschuld
