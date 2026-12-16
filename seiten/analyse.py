@@ -575,7 +575,8 @@ def kennwert_zeigen(k: objekt_dashboard.Kennwert, schluessel: str) -> None:
     if k.glossar and (g := info(k.glossar)):
         hilfe += "\n\n" + g
     with st.container(key=f"kern_{schluessel}" if k.wichtig else None):
-        st.metric(k.titel, k.text, delta=zusatz, delta_color=farbe, delta_arrow=pfeil, help=hilfe)
+        titel = ampel_label(k.titel, k.wert, k.ampel) if k.ampel else k.titel
+        st.metric(titel, k.text, delta=zusatz, delta_color=farbe, delta_arrow=pfeil, help=hilfe)
 
 
 def investoren_kennzahlen_zeigen(A: FullAnalysis) -> None:
@@ -638,7 +639,23 @@ def bereich_uebersicht(A: FullAnalysis, f: FinanceResult, prop: Property, t: Tax
                     st.caption("Volltext: *Risiken → Stärken & Risiken* oder unten „Risiken, Plausibilität …“.")
 
     c1, c2 = st.columns(2)
-    einnahmen, ausgaben = objekt_dashboard.einnahmen_ausgaben(f)
+    with c1:
+        teile, offen = objekt_dashboard.gesamtinvestition_teile(f)
+        if teile:
+            st.plotly_chart(charts.gesamtinvestition(teile), width="stretch")
+        else:
+            st.info("Gesamtinvestition: Kaufpreis fehlt.")
+        if offen:
+            st.caption("Noch offen (nicht als 0 gerechnet): " + ", ".join(offen) + ".")
+    with c2:
+        teile, hinweis = objekt_dashboard.finanzierungsstruktur(f)
+        if teile:
+            st.plotly_chart(charts.finanzierungsstruktur(teile), width="stretch")
+        if hinweis:
+            st.info("Finanzierungsstruktur: " + hinweis)
+
+    c1, c2 = st.columns(2)
+    einnahmen, ausgaben = objekt_dashboard.einnahmen_ausgaben(f, A.tax)
     fehlen = [n for n, w in einnahmen + ausgaben if w is None]
     with c1:
         if f.miete.R is None:
@@ -646,9 +663,17 @@ def bereich_uebersicht(A: FullAnalysis, f: FinanceResult, prop: Property, t: Tax
         else:
             st.plotly_chart(
                 charts.einnahmen_ausgaben(
-                    [(n, w) for n, w in einnahmen if w], [(n, w) for n, w in ausgaben if w is not None and w > 0]
+                    [(n, w) for n, w in einnahmen if w],
+                    [(n, w) for n, w in ausgaben if w is not None and w > 0],
+                    None if fehlen else A.tax.cf_nach_steuern_monat,
+                    "Anfänglicher Cashflow nach Steuern je Monat (Jahr 1)",
                 ),
                 width="stretch",
+            )
+            st.caption(
+                "Steuern: geschätzte Steuerwirkung aus AfA, Zinsen und Werbungskosten (Erstattung steht bei den "
+                "Einnahmen), laufend ohne einmalige Wirkung sofort abziehbarer Renovierung – vereinfachte Schätzung, "
+                "keine Steuerberatung."
             )
             if fehlen:
                 st.caption("Nicht enthalten, weil unbekannt: " + ", ".join(fehlen) + ".")

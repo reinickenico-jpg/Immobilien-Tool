@@ -55,15 +55,19 @@ class Jahreswert:
     eigenkapital_aufgebaut: float  # Wert − Restschuld (ohne Verkaufskosten)
     prognose: bool  # False nur für Jahr 1 (heutige IST-Werte)
     sondertilgung: float = 0.0  # aus eigenem Geld; mindert den kumulierten Cashflow, nicht den laufenden
+    restschuld_d1: float = 0.0  # Hauptdarlehen zum Jahresende
+    restschuld_d2: float = 0.0  # zweites Darlehen zum Jahresende
+    kum_zinsen: float = 0.0  # bisher gezahlte Zinsen (Summe seit Jahr 1)
 
 
 def jahreswerte(rows: list[dict], jahre: int | None = None) -> list[Jahreswert]:
     """Prognosezeilen → Jahreswerte, auf ``jahre`` gekürzt. Laufende Kosten so, dass gilt:
     Miete − laufende Kosten − Kreditrate = Cashflow vor Steuern (wird in den Tests geprüft)."""
     out: list[Jahreswert] = []
-    kum_tilgung = 0.0
+    kum_tilgung = kum_zinsen = 0.0
     for r in rows[: jahre or len(rows)]:
         kum_tilgung += r["tilgung"]
+        kum_zinsen += r["zinsen"]
         kosten = (
             (r["miete_jahr"] - r["effektive_miete"])
             + r["nicht_umlagef_kosten"]
@@ -96,6 +100,10 @@ def jahreswerte(rows: list[dict], jahre: int | None = None) -> list[Jahreswert]:
                 eigenkapital_aufgebaut=r["wert"] - r["restschuld"],
                 prognose=r["jahr"] > 1,
                 sondertilgung=r.get("sondertilgung", 0.0),
+                # ältere gespeicherte Zeilen ohne Aufteilung: alles dem Hauptdarlehen zuordnen
+                restschuld_d1=r.get("restschuld_d1", r["restschuld"]),
+                restschuld_d2=r.get("restschuld_d2", 0.0),
+                kum_zinsen=kum_zinsen,
             )
         )
     return out
@@ -261,6 +269,9 @@ TABELLE_SPALTEN = {
     "cf_nach_steuern": "Cashflow nach St. € / Jahr",
     "kum_cf_nach_steuern": "Kum. Cashflow nach St. (abzgl. Sondertilgung) €",
     "restschuld": "Restschuld €",
+    "restschuld_d1": "davon Hauptdarlehen €",
+    "restschuld_d2": "davon weiteres Darlehen €",
+    "kum_zinsen": "Zinsen kumuliert €",
     "wert": "Immobilienwert €",
     "eigenkapital_aufgebaut": "Eigenkapital (Wert − Restschuld) €",
 }

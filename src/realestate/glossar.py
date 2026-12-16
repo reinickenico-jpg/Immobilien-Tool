@@ -118,7 +118,8 @@ def eintraege() -> dict[str, Erklaerung]:
             "Vermögenszuwachs im ersten Jahr auf das eigene Geld.",
             "(Cashflow nach Steuern + planmäßige Tilgung) ÷ (Eigenkapital + Reserve)",
             "alle laufenden Kosten, Kreditrate, geschätzte Steuerwirkung; Tilgung zählt als Vermögen",
-            "Zeigt den Hebel des Kredits; Tilgung ist Vermögen, aber erst beim Verkauf realisiert.",
+            "Zeigt den Hebel des Kredits; Tilgung ist Vermögen, aber erst beim Verkauf realisiert."
+            + _schwellen_pct("eigenkapitalrendite"),
             "Ohne Wertsteigerung; bei sehr wenig Eigenkapital extrem hoch und wenig aussagekräftig.",
         ),
         "Cash-on-Cash-Return": Erklaerung(
@@ -154,7 +155,8 @@ def eintraege() -> dict[str, Erklaerung]:
             "Was jeden Monat auf dem Konto bleibt oder zugeschossen werden muss – vor Steuern.",
             "Miete nach Ausfall − Eigentümerkosten − Rücklagen − Kreditrate",
             _KOSTEN_EIGENTUEMER + ", Zins und Tilgung",
-            "Positiv = trägt sich selbst. Tilgung ist zwar Ausgabe, baut aber Vermögen auf.",
+            "Positiv = trägt sich selbst. Tilgung ist zwar Ausgabe, baut aber Vermögen auf."
+            + _schwellen_eur("cf_vor_steuern_monat").replace(" rot.", " rot (je Monat)."),
             "Ohne Steuerwirkung und ohne einmalige Kosten (Sonderumlagen, Sanierungen).",
         ),
         "Cashflow jährlich (nach Finanzierung)": Erklaerung(

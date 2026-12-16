@@ -297,7 +297,8 @@ Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
 (Art und Adresse), **Kaufpreis** (mit Faktor), **Gesamtinvestition** (mit Nebenkosten), **Cashflow / Monat** (vor
 Steuern, darunter nach Steuern), **Nettomietrendite** (darunter brutto) und **Eigenkapitalbedarf** (darunter das
 Darlehen). Cashflow und Nettomietrendite tragen ein Ampel-Symbol nach deinen Zielwerten, das ⓘ erklärt jede
-Kennzahl. In der *Übersicht* folgen:
+Kennzahl. In den gruppierten Kennzahlen darunter tragen auch Cashflow vor Steuern (operativ), Cashflow nach
+Steuern, Brutto- und Nettomietrendite und die **Eigenkapitalrendite (Jahr 1)** ein Ampel-Symbol. In der *Übersicht* folgen:
 
 - fünf Zusammenfassungen: **Finanzierung**, **Einnahmen & Ausgaben**, **Rendite**, **Lage**, **Risiko** – die Details
   stehen in den gleichnamigen Bereichen;
@@ -310,10 +311,21 @@ Kennzahl. In der *Übersicht* folgen:
     Grundstücksmarktbericht des Gutachterausschusses kannst du aber als PDF einlesen (*Entscheidung → Marktwert →
     Grundstücksmarktbericht (PDF) einlesen*).
   - **Risiko** listet die erkannten Risiken (erster Satz); den vollen Text zeigt *Risiken → Stärken & Risiken*.
-- Diagramme: **Einnahmen und Ausgaben je Monat** (Ausgaben nach Art gestapelt, Zins und Tilgung getrennt, weil die
-  Tilgung Vermögen aufbaut), **Zusammensetzung der Kaufnebenkosten**, **Cashflow im Jahresverlauf**, **Wert,
-  Restschuld und Nettovermögen**, **Cashflow je Szenario** (wie im Investmentrechner, dort anpassbar) und
-  **Zins- und Tilgungsanteil**. Beim Überfahren zeigt jedes Diagramm die genauen Werte;
+- Diagramme:
+  - **Gesamtinvestitionskosten** (Ring): Kaufpreis, Kaufnebenkosten, Renovierung/anfängliche Investitionen und
+    einmalige Finanzierungskosten, in der Mitte die Summe.
+  - **Finanzierungsstruktur** (Ring): Hauptdarlehen, weiteres Darlehen (z. B. KfW) und Eigenkapital – zusammen
+    ergibt das die Gesamtinvestition.
+  - **Anfänglicher Cashflow nach Steuern je Monat (Jahr 1):** links die Einnahmen (Kaltmiete, ggf.
+    Steuererstattung), rechts die Ausgaben nach Art (Bewirtschaftung, Zinsen, Tilgung, ggf. Steuern). Darüber steht
+    das Ergebnis „Cashflow … € / Monat“ mit Vorzeichen. Zins und Tilgung sind getrennt, weil die Tilgung Vermögen
+    aufbaut. Die Steuer ist die **laufende** Wirkung – eine einmalige Erstattung aus sofort abziehbarer Renovierung
+    zählt hier nicht (wie beim Cashflow nach Steuern). Ist die Steuer unbekannt, fehlt das Ergebnis.
+  - **Zusammensetzung der Kaufnebenkosten**, **Cashflow im Jahresverlauf**, **Wert, Restschuld und
+    Nettovermögen**, **Cashflow je Szenario** (wie im Investmentrechner, dort anpassbar) und **Zins- und
+    Tilgungsanteil**.
+
+  Beim Überfahren zeigt jedes Diagramm die genauen Werte;
 - die **Datenqualität** und aufklappbar Risiken, Plausibilität, Einheiten und Annahmen.
 
 Fehlt ein Wert (z. B. die Maklerprovision), steht er als „fehlt“ bzw. „noch offen“ unter dem Diagramm und wird nie
@@ -475,7 +487,9 @@ nichts.
     einer Linie je Szenario (Konservativ gepunktet, Realistisch durchgezogen, Optimistisch gestrichelt).
   - **Je Szenario im Detail** (Reiter): Mieteinnahmen mit Mieterhöhungen, laufende Kosten mit Kostensteigerung und
     Kreditrate · jährlicher Cashflow (Balken grün = positiv, rot = negativ) · kumulierter Cashflow · Restschuld und
-    bisher getilgt · Zins- und Tilgungsanteil der Rate · Immobilienwert, Restschuld und aufgebautes Eigenkapital.
+    bisher getilgt · Zins- und Tilgungsanteil der Rate · **Restschuld je Darlehen** (Haupt- und weiteres Darlehen
+    gestapelt) · **kumulierter Zinsaufwand** (alle bis dahin gezahlten Zinsen – was der Kredit insgesamt kostet) ·
+    Immobilienwert, Restschuld und aufgebautes Eigenkapital.
     Fahre über ein Diagramm (am Handy: antippen), dann zeigt es die Werte des Jahres. **Zahlen hinter den
     Diagrammen** klappt die Tabelle mit genau diesen Werten auf.
   - **Laufender Cashflow und Vermögensaufbau sind getrennt:** Cashflow ist das Geld, das monatlich übrig bleibt oder
@@ -1480,6 +1494,9 @@ Unter **Einstellungen → Ampel-Grenzwerte** trägst du je Kennzahl ein, ab welc
 |---|---|---|---|
 | Bruttorendite | bevorzugte Rendite | Mindestrendite | untere Prüfgrenze |
 | DSCR vor Rücklagen | DSCR-Ziel | knapp | Prüfbereich |
+| Cashflow operativ (vor Steuern) / Monat | 0 € | −50 € | −150 € |
+| Cashflow nach Steuern / Monat | 0 € | −50 € | −150 € |
+| Eigenkapitalrendite (Jahr 1) | 10 % | 5 % | 0 % |
 
 - Bei **Bruttorendite** und **DSCR** legen die Grenzen zugleich die **Zielkriterien** fest (Urteil, Verhandlung,
   Risiken) – Ampel und Urteil laufen so nie auseinander.

@@ -1,6 +1,6 @@
 {
   "_hinweis": "Modellstand – alle Werte editierbar. Steuer- und Rechtsparameter vor produktiver Nutzung amtlich verifizieren.",
-  "model_version": "1.21.0",
+  "model_version": "1.22.0",
   "grunderwerbsteuer": {
     "Baden-Württemberg": 0.05,
     "Bayern": 0.035,
@@ -99,6 +99,16 @@
       "gruen": 0.0,
       "gelb": -50.0,
       "rot": -150.0
+    },
+    "cf_vor_steuern_monat": {
+      "gruen": 0.0,
+      "gelb": -50.0,
+      "rot": -150.0
+    },
+    "eigenkapitalrendite": {
+      "gruen": 0.1,
+      "gelb": 0.05,
+      "rot": 0.0
     }
   },
   "parameter_stand": {
