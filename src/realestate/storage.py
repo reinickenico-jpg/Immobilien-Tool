@@ -355,6 +355,11 @@ class Storage:
             )
             return _neue_id(cur)
 
+    def set_document_type(self, doc_id: int, typ: str) -> None:
+        """Dokumenttyp von Hand korrigieren (z. B. Jahresabrechnung als Protokoll erkannt)."""
+        with self.tx() as c:
+            c.execute("UPDATE dokumente SET typ=? WHERE id=?", (typ, doc_id))
+
     def documents(self, property_id: int) -> list[dict]:
         rows = self._conn.execute("SELECT * FROM dokumente WHERE property_id=? ORDER BY id DESC", (property_id,))
         return [dict(r) for r in rows.fetchall()]

@@ -244,3 +244,103 @@ def erbbaurecht_anwenden(p: Property, kennzahlen: dict) -> tuple[Property, list[
     if not kennzahlen.get("gb_erbbaurecht") and not lasten and not kennzahlen.get("gb_vermerke"):
         meldungen.append("Grundbuch gelesen: keine Lasten in Abt. II erkannt – Auszug trotzdem selbst prüfen.")
     return p, meldungen
+
+
+MONATE_JE_JAHR = 12
+CENT = 0.01  # Rundungstoleranz beim Vergleich von Monatsbeträgen
+
+MERKMAL_FELDER = {
+    "geb_aufzug": ("aufzug", "Aufzug"),
+    "geb_denkmal": ("denkmal", "Denkmalschutz"),
+    "geb_erhaltungssatzung": ("erhaltungssatzung", "Erhaltungs-/Milieuschutzsatzung"),
+    "geb_sanierungsgebiet": ("sanierungsgebiet", "Sanierungsgebiet"),
+}
+
+
+def merkmale_anwenden(p: Property, kennzahlen: dict, quelle: str = "Unterlagen") -> tuple[Property, list[str]]:
+    """Gebäudemerkmale aus Unterlagen (``geb_*``) und Grundbuch-Sanierungsvermerk: nur Lücken füllen, Abweichungen
+    melden. ``None`` (Unterlagen widersprechen sich) ändert nichts."""
+    werte = {k: v for k, v in kennzahlen.items() if k in MERKMAL_FELDER and v is not None}
+    if any("sanierung" in str(v).lower() for v in kennzahlen.get("gb_vermerke") or []):
+        werte.setdefault("geb_sanierungsgebiet", True)
+    neu, meldungen = p, []
+    for k, wert in werte.items():
+        feld, name = MERKMAL_FELDER[k]
+        alt = getattr(p, feld)
+        if alt is None:
+            if neu is p:
+                neu = p.model_copy(deep=True)
+            setattr(neu, feld, bool(wert))
+            meldungen.append(f"{name}: {'ja' if wert else 'nein'} laut {quelle} übernommen")
+        elif alt != wert:
+            meldungen.append(
+                f"{name}: laut {quelle} {'ja' if wert else 'nein'}, im Objekt {'ja' if alt else 'nein'} – bitte prüfen "
+                "(nicht überschrieben)."
+            )
+    return neu, meldungen
+
+
+def zufuehrung_anwenden(p: Property, kennzahlen: dict) -> tuple[Property, list[str]]:
+    """Zuführung zur Erhaltungsrücklage je Wohnung (€/Monat) füllen – nur bei genau einer Wohnung ohne Wert.
+
+    Quelle: Einzelwirtschaftsplan/Einzelabrechnung (Anteil der Einheit) oder WEG-Gesamtbetrag × MEA der Wohnung /
+    MEA gesamt. Ein Kopfanteil nach Einheiten wäre geraten und wird nicht übernommen."""
+    from .models import UnitType
+
+    wohnungen = [u for u in p.units if u.typ == UnitType.WOHNUNG]
+    if len(wohnungen) != 1 or wohnungen[0].weg_zufuehrung is not None:
+        return p, []
+    u = wohnungen[0]
+    jahr, herkunft = kennzahlen.get("weg_zufuehrung_einheit_jahr"), "Einzelwirtschaftsplan/-abrechnung"
+    if not jahr and kennzahlen.get("weg_zufuehrung_jahr") and kennzahlen.get("weg_mea_gesamt") and u.mea:
+        jahr = kennzahlen["weg_zufuehrung_jahr"] * u.mea / kennzahlen["weg_mea_gesamt"]
+        herkunft = f"WEG gesamt {eur(kennzahlen['weg_zufuehrung_jahr'], 0)} × MEA {num(u.mea)}/{num(kennzahlen['weg_mea_gesamt'])}"
+    if not jahr:
+        return p, []
+    monat = round(jahr / MONATE_JE_JAHR, 2)
+    if u.hausgeld_nicht_umlagefaehig is not None and monat > u.hausgeld_nicht_umlagefaehig + CENT:
+        return p, [
+            f"Zuführung Erhaltungsrücklage {eur(monat)}/Monat ({herkunft}) ist höher als das nicht umlagefähige "
+            f"Hausgeld {eur(u.hausgeld_nicht_umlagefaehig)} – bitte prüfen (nicht übernommen)."
+        ]
+    neu = p.model_copy(deep=True)
+    neu.units[p.units.index(u)].weg_zufuehrung = monat
+    return neu, [f"Zuführung Erhaltungsrücklage {eur(monat)}/Monat für {u.bezeichnung} übernommen ({herkunft})"]
+
+
+TEXT_TYPEN_OHNE_AUSWERTUNG = ("Kalkulation",)
+
+
+def unterlage_anwenden(
+    p: Property, typ: str, text: str, dateiname: str, kennzahlen: dict, min_text: int
+) -> tuple[Property, list[str]]:
+    """Alles, was eine Unterlage belegt, ins Objekt übernehmen (nur Lücken, Abweichungen als Meldung).
+
+    Eine Stelle für Hochladen, Ordner-Import und „Unterlagen neu auswerten“, damit alle Wege dasselbe übernehmen."""
+    from . import dokumente, mietvertrag
+
+    meldungen: list[str] = []
+    if typ in (dokumente.BILD, *TEXT_TYPEN_OHNE_AUSWERTUNG):
+        return p, meldungen
+    lesbar = len(text.strip()) >= min_text
+    if typ == "Mietvertrag":
+        if lesbar:
+            p, m = mietvertrag.anwenden(p, mietvertrag.auslesen(text, dateiname), dateiname)
+            meldungen += m
+        else:
+            meldungen.append(
+                f"Mietvertrag {dateiname} ist ein Scan ohne Text – Kaltmiete und Mietart unter *Einheiten* eintragen "
+                "oder über „KI über claude.ai“ auslesen lassen."
+            )
+    elif typ == "Energieausweis" and lesbar:
+        p, m = energiekennwert_anwenden(p, dokumente.energiekennwert(text))
+        meldungen += m
+        p, m = energieklasse_anwenden(p, dokumente.energieklasse(text))
+        meldungen += m
+    p, m = erbbaurecht_anwenden(p, kennzahlen)
+    meldungen += m
+    p, m = merkmale_anwenden(p, kennzahlen, dateiname)
+    meldungen += m
+    p, m = zufuehrung_anwenden(p, kennzahlen)
+    meldungen += m
+    return p, meldungen

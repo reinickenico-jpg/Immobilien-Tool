@@ -21,7 +21,6 @@ from realestate import (
     importabgleich,
     ki,
     marktdaten,
-    mietvertrag,
     unterlagenpaket,
     wegunterlagen,
 )
@@ -387,28 +386,7 @@ def dateien_einlesen(files: list, zeilen: list[dict]) -> list[str]:  # noqa: ANN
         if not ss.prop:
             set_current(Property(name=Path(herkunft or name).stem[:80], abrufdatum=date.today()), None)
         pid = ss.pid or save_current()
-        aw = dokument_ablegen(pid, name, daten, typ)
-        if typ == "Mietvertrag" and len(text.strip()) >= dokumente.MIN_TEXT:
-            # Ist-Miete belegen: nur Lücken füllen, Abweichungen melden (nie überschreiben)
-            angepasst, mv_meldungen = mietvertrag.anwenden(ss.prop, mietvertrag.auslesen(text, name), name)
-            if angepasst is not ss.prop:
-                set_current(angepasst, pid)
-                save_current()
-            aw.hinweise = mv_meldungen + aw.hinweise
-        elif typ == "Energieausweis":
-            angepasst, ea_meldungen = importabgleich.energiekennwert_anwenden(ss.prop, dokumente.energiekennwert(text))
-            angepasst, kl_meldungen = importabgleich.energieklasse_anwenden(angepasst, dokumente.energieklasse(text))
-            ea_meldungen += kl_meldungen
-            if angepasst is not ss.prop:
-                set_current(angepasst, pid)
-                save_current()
-            aw.hinweise = ea_meldungen + aw.hinweise
-        elif typ == "Grundbuchauszug":
-            angepasst, gb_meldungen = importabgleich.erbbaurecht_anwenden(ss.prop, aw.kennzahlen)
-            if angepasst is not ss.prop:
-                set_current(angepasst, pid)
-                save_current()
-            aw.hinweise = gb_meldungen + aw.hinweise
+        aw = dokument_ablegen(pid, name, daten, typ)  # übernimmt Belegtes (Mietvertrag, Grundbuch …)
         neue_links += [u for u in aw.links if u not in neue_links]
         krit = sum(1 for x in aw.funde if x.schwere >= 3)
         if typ in (dokumente.BILD, "Kalkulation"):
@@ -495,6 +473,10 @@ def ki_dokumente_uebernehmen(antwort: str) -> None:
         db.kv_set(f"dokkennzahlen:{pid}", kz)
     # Objektdaten nur ergänzen, nie überschreiben – Abweichungen melden
     angepasst, meldungen = importabgleich.erbbaurecht_anwenden(ss.prop, kz_neu)
+    angepasst, m = importabgleich.merkmale_anwenden(angepasst, kz_neu, "claude.ai")
+    meldungen += m
+    angepasst, m = importabgleich.zufuehrung_anwenden(angepasst, kz_neu)
+    meldungen += m
     if d.endenergie_kwh_m2a:
         angepasst, m = importabgleich.energiekennwert_anwenden(angepasst, (d.endenergie_kwh_m2a, "claude.ai"))
         meldungen += m
@@ -1092,6 +1074,13 @@ def _schritt_objekt(p: Property, titel: str) -> None:
             index=bl_opts.index(p.bundesland) if p.bundesland in bl_opts else 0,
             help="Bestimmt die Grunderwerbsteuer.",
         )
+        ev_bl = p.evidence.get("bundesland")
+        bl_geprueft = False
+        if ev_bl is not None and ev_bl.status == Status.ANGENOMMEN:
+            bl_geprueft = c1.checkbox(
+                "Bundesland geprüft",
+                help="Wurde nur aus der PLZ abgeleitet. Anhaken, wenn es stimmt – dann gilt es als belegt.",
+            )
         baujahr = c2.number_input(
             "Baujahr",
             min_value=eingabe.BAUJAHR_MIN,
@@ -1110,6 +1099,14 @@ def _schritt_objekt(p: Property, titel: str) -> None:
         new.name, new.url, new.adresse, new.plz, new.ort = name, url or None, adresse or None, plz or None, ort or None
         new.listing_id = new.listing_id or (listing_id_from_url(url) if url else None)
         new.bundesland = None if bl == "unbekannt" else bl
+        if new.bundesland and (bl_geprueft or new.bundesland != p.bundesland):
+            new.evidence["bundesland"] = SourceEvidence(
+                feld="bundesland",
+                wert=new.bundesland,
+                status=Status.BELEGT,
+                quelle="eigene Angabe",
+                abrufdatum=date.today(),
+            )
         new.baujahr = int(baujahr) if baujahr else None
         new.lat, new.lon = lat, lon
         _schritt_speichern(new, titel)

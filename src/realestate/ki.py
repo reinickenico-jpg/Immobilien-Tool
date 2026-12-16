@@ -499,6 +499,12 @@ class KiDokumente(BaseModel):
     grundschulden_summe_eur: float | None = None
     energieeffizienzklasse: str | None = None  # A+ … H, nur wenn genannt
     endenergie_kwh_m2a: float | None = None
+    # ab 0.26.1: Anteil der eigenen Einheit und Gebäudemerkmale (null = nicht in den Unterlagen)
+    ruecklage_zufuehrung_einheit_eur_jahr: float | None = None  # Einzelwirtschaftsplan/Einzelabrechnung
+    aufzug: bool | None = None
+    denkmal: bool | None = None
+    erhaltungssatzung: bool | None = None  # Erhaltungs-/Milieuschutzsatzung (§ 172 BauGB)
+    sanierungsgebiet: bool | None = None  # förmlich festgelegtes Sanierungsgebiet (§ 142 BauGB)
 
 
 def _schema_text(schema: type[BaseModel]) -> str:
@@ -545,6 +551,9 @@ def prompt_dokumente() -> str:
         "Wege-/Leitungsrecht, Dienstbarkeiten, Vormerkungen – gelöschte Eintragungen weglassen), Vermerke "
         "(Zwangsversteigerung, Insolvenz, Sanierung) und die Summe der Grundschulden in Abteilung III. "
         "Energieausweis: Effizienzklasse und Endenergie-Kennwert in kWh/(m²a).\n"
+        "Einzelwirtschaftsplan/Einzelabrechnung: die jährliche Zuführung zur Erhaltungsrücklage für die EIGENE "
+        "Einheit (Anteil, nicht WEG gesamt). Gebäude: Aufzug vorhanden, Denkmalschutz, Erhaltungssatzung, "
+        "Sanierungsgebiet – true/false nur, wenn die Unterlagen es ausdrücklich sagen, sonst null.\n"
         "schwere: 0 = positiv, 1 = Hinweis, 2 = prüfen, 3 = kritisch. Zitiere zu jedem Fund die Textstelle und nenne "
         "Beträge in Euro. Beträge der Kennzahlen gelten für die gesamte WEG; was nicht in den Unterlagen steht, ist "
         "null – nichts schätzen.\nAntworte AUSSCHLIESSLICH mit einem JSON-Objekt nach diesem Schema:\n"
@@ -573,6 +582,16 @@ def dokumente_kennzahlen(d: KiDokumente) -> dict:
     kz.update({k: float(v) for k, v in werte.items() if v})
     if d.zufuehrung_erhoehung_beschlossen:
         kz["weg_zufuehrung_erhoeht"] = True
+    if d.ruecklage_zufuehrung_einheit_eur_jahr:
+        kz["weg_zufuehrung_einheit_jahr"] = float(d.ruecklage_zufuehrung_einheit_eur_jahr)
+    for schluessel, wert in (
+        ("geb_aufzug", d.aufzug),
+        ("geb_denkmal", d.denkmal),
+        ("geb_erhaltungssatzung", d.erhaltungssatzung),
+        ("geb_sanierungsgebiet", d.sanierungsgebiet),
+    ):
+        if wert is not None:
+            kz[schluessel] = wert
     lasten = [x for x in d.grundbuch_lasten_abt2 if x and x.strip()]
     if d.erbbaurecht is not None or lasten or d.grundbuch_vermerke or d.grundschulden_summe_eur:
         kz["gb_gelesen"] = True

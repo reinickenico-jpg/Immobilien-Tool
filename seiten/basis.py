@@ -329,11 +329,21 @@ def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) 
     ziel = daten_ordner() / "dokumente" / str(pid)
     ziel.mkdir(parents=True, exist_ok=True)
     (ziel / sicher).write_bytes(daten)
-    try:
-        aw = dokumente.auswerten(sicher, daten)
-    except dokumente.DokumentFehler as exc:
-        aw = dokumente.DokumentAuswertung(sicher, "Sonstiges", 0, hinweise=[str(exc)])
+    aw = unterlage_auswerten(pid, sicher, daten, typ)
     db.add_document(pid, sicher, str(ziel / sicher), typ or aw.typ, None)
+    return aw
+
+
+def unterlage_auswerten(pid: int, sicher: str, daten: bytes, typ: str | None = None) -> dokumente.DokumentAuswertung:
+    """Eine abgelegte Unterlage auswerten: Funde und Kennzahlen speichern, Belegtes ins Objekt übernehmen
+    (nur Lücken füllen, Abweichungen als Hinweis). Auch für „Unterlagen neu auswerten“."""
+    try:
+        text = dokumente.text_aus_datei(sicher, daten)
+        aw = dokumente.auswerten(sicher, text=text)
+    except dokumente.DokumentFehler as exc:
+        return dokumente.DokumentAuswertung(sicher, "Sonstiges", 0, hinweise=[str(exc)])
+    if typ:
+        aw.typ = typ  # vom Nutzer korrigierter Typ hat Vorrang
     alle = db.kv_get(f"dokfunde:{pid}", []) or []
     alle = [f for f in alle if f.get("datei") != sicher]
     alle += [dict(f.__dict__, datei=sicher, typ=aw.typ) for f in aw.funde]
@@ -341,14 +351,39 @@ def dokument_ablegen(pid: int, name: str, daten: bytes, typ: str | None = None) 
     kz = db.kv_get(f"dokkennzahlen:{pid}", {}) or {}
     kz = wegunterlagen.zusammenfuehren(kz, aw.kennzahlen)  # jüngster Rücklagenstand, größte Angaben
     db.kv_set(f"dokkennzahlen:{pid}", kz)
-    # Grundbuch: Erbbaurecht/Volleigentum mit Beleg ins Objekt (nur Lücke füllen, nie überschreiben)
     if pid == ss.get("pid") and ss.get("prop") is not None:
-        angepasst, meldungen = importabgleich.erbbaurecht_anwenden(ss.prop, aw.kennzahlen)
+        angepasst, meldungen = importabgleich.unterlage_anwenden(
+            ss.prop, aw.typ, text, sicher, aw.kennzahlen, dokumente.MIN_TEXT
+        )
         if angepasst is not ss.prop:
             set_current(angepasst, pid)
             save_current()
-        aw.hinweise.extend(meldungen)
+        aw.hinweise = meldungen + aw.hinweise
     return aw
+
+
+def tabelle_typ(d: dict, typen: list[str]) -> str:
+    return d.get("typ") if d.get("typ") in typen else "Sonstiges"
+
+
+def unterlagen_neu_auswerten(pid: int) -> list[str]:
+    """Alle gespeicherten Unterlagen des Objekts erneut auswerten (z. B. nach einem Update mit besserer Erkennung).
+    Gespeicherte Werte werden nie überschrieben; Rückgabe: Meldungen je Datei."""
+    meldungen: list[str] = []
+    manuell = set(db.kv_get(f"doktyp_manuell:{pid}", []) or [])
+    for d in db.documents(pid):
+        pfad = objekt_datei(pid, d)
+        if pfad is None or dokumente.ist_bild(d["dateiname"]):
+            continue
+        # von Hand korrigierter Typ bleibt; sonst gilt die (ggf. verbesserte) automatische Erkennung
+        aw = unterlage_auswerten(
+            pid, d["dateiname"], pfad.read_bytes(), d.get("typ") if d["dateiname"] in manuell else None
+        )
+        if aw.typ not in (d.get("typ"), "Sonstiges") and d["dateiname"] not in manuell:
+            db.set_document_type(d["id"], aw.typ)
+            meldungen.append(f"{d['dateiname']}: jetzt als {aw.typ} erkannt (vorher {d.get('typ') or 'unbekannt'})")
+        meldungen += [f"{d['dateiname']}: {h}" for h in aw.hinweise]
+    return meldungen
 
 
 def zensus_punkt(prop: Property) -> tuple[float, float, bool] | None:
@@ -502,17 +537,13 @@ def lage_punkte(prop: Property, pid: int | None) -> float | None:
     return sum(teile) / len(teile) if teile else None
 
 
-def titelbild(pid: int) -> Path | None:
-    """Erstes anzeigbares Foto des Objekts (für die Objektkarte)."""
-    for d in db.documents(pid):
-        if (
-            dokumente.ist_bild(d["dateiname"])
-            and d["dateiname"].rsplit(".", 1)[-1].lower() in dokumente.VORSCHAU_ENDUNGEN
-        ):
-            p = objekt_datei(pid, d)
-            if p is not None:
-                return p
-    return None
+def titelbild(pid: int, prop: Property | None = None) -> Path | None:
+    """Titelbild der Objektkarte: eigene Wahl, sonst ein passendes Foto (keine fremden Grundrisse)."""
+    docs = {d["dateiname"]: d for d in db.documents(pid) if objekt_datei(pid, d) is not None}
+    prop = prop or db.load_property(pid)
+    eigene = dokumente.wohnungsnummern([u.bezeichnung for u in prop.units]) if prop else set()
+    name = dokumente.titelbild_waehlen(list(docs), eigene, db.kv_get(f"titelbild:{pid}"))
+    return objekt_datei(pid, docs[name]) if name else None
 
 
 def objekte_mit_karten() -> list[tuple[int, Property, cockpit.Akte, cockpit.Karte]]:
@@ -736,20 +767,47 @@ def dokumente_abschnitt() -> None:
             st.success(f"Gespeichert ({aw.typ}, {len(aw.funde)} Funde – siehe Analyse → Stärken & Risiken).")
         docs = db.documents(ss.pid)
         if docs:
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {
-                            "Datei": d["dateiname"],
-                            "Checkliste": items.get(d["checklisten_id"], "–"),
-                            "hochgeladen": d["hochgeladen"][:16],
-                        }
-                        for d in docs
-                    ]
-                ),
+            typen = dokumente.typ_auswahl()
+            tabelle = pd.DataFrame(
+                [
+                    {
+                        "Datei": d["dateiname"],
+                        "Typ": tabelle_typ(d, typen),
+                        "Checkliste": items.get(d["checklisten_id"], "–"),
+                        "hochgeladen": d["hochgeladen"][:16],
+                    }
+                    for d in docs
+                ]
+            )
+            st.caption(
+                "Typ falsch erkannt (z. B. Jahresabrechnung als Protokoll)? In der Spalte **Typ** korrigieren – "
+                "die Pflichtunterlagen zählen dann richtig."
+            )
+            neu = st.data_editor(
+                tabelle,
                 hide_index=True,
                 width="stretch",
+                disabled=["Datei", "Checkliste", "hochgeladen"],
+                column_config={"Typ": st.column_config.SelectboxColumn("Typ", options=typen, required=True)},
+                key=f"doc_typen_{ss.pid}",
             )
+            geaendert = [(d, t) for d, t in zip(docs, neu["Typ"], strict=True) if t != tabelle_typ(d, typen)]
+            manuell = set(db.kv_get(f"doktyp_manuell:{ss.pid}", []) or [])
+            for d, t in geaendert:
+                db.set_document_type(d["id"], t)
+                manuell.add(d["dateiname"])
+            if geaendert:
+                db.kv_set(f"doktyp_manuell:{ss.pid}", sorted(manuell))
+            if geaendert:
+                st.rerun()
+            if st.button("Unterlagen neu auswerten", icon=":material/refresh:", key="doc_neu"):
+                meldungen = unterlagen_neu_auswerten(ss.pid)
+                st.success(
+                    f"{len(docs)} Unterlagen neu ausgewertet – nur Lücken ergänzt, eigene Werte bleiben.",
+                    icon=":material/check:",
+                )
+                for m in meldungen:
+                    st.info(m, icon=":material/info:")
             bilder_abschnitt(docs)
             kalkulation_abschnitt(docs)
 
@@ -776,6 +834,19 @@ def bilder_abschnitt(docs: list[dict]) -> None:
         if d["dateiname"].rsplit(".", 1)[-1].lower() in dokumente.VORSCHAU_ENDUNGEN
         and (p := objekt_datei(ss.pid, d)) is not None
     ]
+    if zeigbar:
+        optionen = ["automatisch"] + [d["dateiname"] for d, _ in zeigbar]
+        alt = db.kv_get(f"titelbild:{ss.pid}") or "automatisch"
+        wahl = st.selectbox(
+            "Titelbild der Objektkarte",
+            optionen,
+            index=optionen.index(alt) if alt in optionen else 0,
+            key=f"titelbild_{ss.pid}",
+            help="Automatisch nimmt das Tool ein Foto und nie einen Grundriss einer anderen Wohnung. "
+            "Passt es nicht, hier selbst wählen.",
+        )
+        if wahl != alt:
+            db.kv_set(f"titelbild:{ss.pid}", None if wahl == "automatisch" else wahl)
     spalten = st.columns(3)
     for i, (d, p) in enumerate(zeigbar[:MAX_VORSCHAU]):
         spalten[i % 3].image(str(p), caption=d["dateiname"], width="stretch")

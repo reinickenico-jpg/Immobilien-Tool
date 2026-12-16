@@ -180,7 +180,12 @@ def karten_abschnitt(objekte: list) -> None:
         return
     nach_id = {pid: (prop, akte) for pid, prop, akte, _ in objekte}
     sortierung = st.segmented_control(
-        "Sortieren", ["Favoriten zuerst", "Rendite", "Cashflow", "Status"], default="Favoriten zuerst", key="ck_sort"
+        "Sortieren",
+        ["Favoriten zuerst", "Rendite", "Cashflow", "Status"],
+        default="Favoriten zuerst",
+        key="ck_sort",
+        help="Reihenfolge der Objektkarten, wenn du mehrere Objekte vergleichst: Rendite und Cashflow = beste zuerst, "
+        "Status = nach Phase (Interessant → … → Gekauft). Mit nur einem Objekt ändert sich nichts.",
     )
     schluessel = {
         "Rendite": lambda k: -(k.bruttorendite if k.bruttorendite is not None else -9),
@@ -200,7 +205,7 @@ def _wert(x: float | None, fmt) -> str:  # noqa: ANN001
 
 def objektkarte(k: cockpit.Karte, prop: Property, akte: cockpit.Akte) -> None:
     with st.container(border=True):
-        bild = titelbild(k.id)
+        bild = titelbild(k.id, prop)
         if bild is not None:
             st.image(str(bild), width="stretch")
         st.markdown(f"**{cockpit.kurzname(k.name)}**")
@@ -490,6 +495,10 @@ def analysen_abschnitt() -> None:
 
 def aktionen_box(objekte: list[dict]) -> None:
     """Nächste Aktionen (Roadmap #23): fällige Aufgaben, Preis-Meldungen, fehlende Mietbelege – mit Link zur Seite."""
+    objekte = [
+        {**o, "mietvertrag_vorhanden": any(d.get("typ") == "Mietvertrag" for d in db.documents(o["id"]))}
+        for o in objekte
+    ]
     aktionen = trends.naechste_aktionen(db.tasks(offen=True), db.ereignisse(nur_ungelesen=True), objekte)
     with st.container(border=True):
         st.markdown(f"**Nächste Aktionen** ({len(aktionen)})")

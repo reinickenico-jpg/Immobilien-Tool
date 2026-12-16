@@ -98,6 +98,22 @@ def ermitteln(gemeinde: str | None, kreis: str | None, bundesland: str | None) -
     return None
 
 
+def laender_der_gemeinde(ort: str | None) -> set[str]:
+    """Bundesländer, in denen eine Gemeinde dieses Namens in der WoGV-Anlage steht (ab 10 000 Einwohnern).
+
+    Ortsteile („Chemnitz-Kaßberg“, „Leipzig / Gohlis“) werden auf den Gemeindenamen gekürzt. Leer = nicht gefunden."""
+    if not ort:
+        return set()
+    try:
+        t = tabelle()
+    except MietenstufeFehler:
+        return set()
+    kandidaten = {_norm(ort), _norm(re.split(r"\s*[/,(]\s*|\s+-\s+|-(?=[A-ZÄÖÜ])", ort.strip())[0])}
+    return {
+        land for land, daten in t["laender"].items() if any(_norm(g) in kandidaten for g in daten.get("gemeinden", {}))
+    }
+
+
 def tabelle_aus_anlage(seite: str) -> dict[str, dict[str, dict[str, int]]]:
     """Liest die HTML-Seite der Anlage (gesetze-im-internet.de/wogv/anlage.html) in {Land: {gemeinden, kreise}}.
 

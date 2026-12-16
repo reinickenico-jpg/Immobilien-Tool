@@ -124,13 +124,13 @@ def naechste_aktionen(
         aktionen.append(Aktion(MELDUNG, m["text"], None, "Prozess & Aufgaben"))
     for o in objekte:
         if o.get("miete_status") and o["miete_status"] != "belegt":
+            if o.get("mietvertrag_vorhanden"):
+                # Vertrag liegt vor, belegt die Miete aber nicht (Scan ohne Text, andere Miete, Mietart offen)
+                was = "Mietvertrag liegt vor – Kaltmiete und Mietart unter Einheiten bestätigen"
+            else:
+                was = "Mietverträge anfordern"
             aktionen.append(
-                Aktion(
-                    DATEN,
-                    f"{o['name']}: IST-Mieten {o['miete_status']} – Mietverträge anfordern",
-                    o.get("id"),
-                    "Objekt erfassen",
-                )
+                Aktion(DATEN, f"{o['name']}: IST-Mieten {o['miete_status']} – {was}", o.get("id"), "Objekt erfassen")
             )
     aktionen.sort(key=lambda a: DRINGLICHKEIT.index(a.art))
     return aktionen

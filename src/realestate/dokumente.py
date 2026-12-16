@@ -146,7 +146,15 @@ def _eml_text(daten: bytes) -> str:
 DOKUMENTTYPEN: list[tuple[str, list[str]]] = [
     ("WEG-Protokoll", [r"eigentümerversammlung", r"protokoll", r"tagesordnung", r"\bTOP\b", r"beschluss"]),
     ("Wirtschaftsplan", [r"wirtschaftsplan", r"hausgeld", r"erhaltungsrücklage|instandhaltungsrücklage"]),
-    ("Jahresabrechnung", [r"jahresabrechnung|hausgeldabrechnung", r"abrechnungsspitze|nachzahlung|guthaben"]),
+    (
+        "Jahresabrechnung",
+        [
+            r"jahresabrechnung|hausgeld-?abrechnung|wohngeldabrechnung|(?:einzel|gesamt)abrechnung",
+            r"abrechnungsspitze|nachzahlung|guthaben",
+            r"abrechnungszeitraum|abrechnungsjahr|abrechnungsperiode",
+            r"verteil(?:er|ungs)schlüssel|umlageschlüssel",
+        ],
+    ),
     ("Mietvertrag", [r"mietvertrag", r"mieter", r"vermieter", r"kaution"]),
     ("Energieausweis", [r"energieausweis", r"kwh/\(?m", r"endenergie"]),
     ("Teilungserklärung", [r"teilungserklärung", r"miteigentumsanteil", r"sondereigentum"]),
@@ -175,12 +183,22 @@ DATEINAME_TYPEN: list[tuple[str, str]] = [
     ("Mietvertrag", r"(?:^|[^a-z])mv(?:[^a-z]|$)|mietvertrag"),
     ("WEG-Protokoll", r"(?:^|[^a-z])(?:ev|etv|aoetv|wev)(?:[^a-z]|$)|eigentümerversammlung"),
     ("Wirtschaftsplan", r"(?:^|[^a-z])wp(?:[^a-z]|$)|wirtschaftsplan"),
-    ("Jahresabrechnung", r"(?:^|[^a-z])(?:hga|ja|jab)(?:[^a-z]|$)|jahresabrechnung|hausgeldabrechnung"),
+    (
+        "Jahresabrechnung",
+        r"(?:^|[^a-z])(?:hga|ja|jab|hgea)(?:[^a-z]|$)|jahresabrechnung|(?:hausgeld|wohngeld|einzel|gesamt)-?abrechnung",
+    ),
     ("Teilungserklärung", r"(?:^|[^a-z])te(?:[^a-z]|$)|teilungserklärung"),
     ("Energieausweis", r"energieausweis|(?:^|[^a-z])ea(?:[^a-z]|$)"),
     ("Grundbuchauszug", r"grundbuch|(?:^|[^a-z])gb(?:[^a-z]|$)"),
 ]
 DATEINAME_PUNKTE = 2
+
+
+def typ_auswahl() -> list[str]:
+    """Alle Dokumenttypen für die Korrektur von Hand (Reihenfolge wie in der Erkennung)."""
+    return [t for t, _ in DOKUMENTTYPEN] + ["Sonstiges", BILD]
+
+
 MIN_TEXT = 50  # Zeichen; darunter gilt ein PDF als gescannt (kein auswertbarer Text)
 
 
@@ -494,3 +512,40 @@ def funde_zusammenfassen(auswertungen: list[DokumentAuswertung]) -> dict[str, li
         for f in a.funde:
             grp.setdefault(f.kategorie, []).append(f)
     return dict(sorted(grp.items(), key=lambda kv: -max(f.schwere for f in kv[1])))
+
+
+# ---------------------------------------------------------------------------
+# Titelbild der Objektkarte
+# ---------------------------------------------------------------------------
+
+_FOTO = re.compile(r"foto|ansicht|aussen|außen|fassade|titel|haus|gebäude|front|wohnzimmer|cover", re.I)
+_PLAN = re.compile(r"grundriss|gr[-_ ]|plan|schnitt|lageplan|flurkarte|energieausweis|skizze", re.I)
+_WE_IM_NAMEN = re.compile(r"(?:^|[^a-z])(?:we|whg|wohnung|nr)[\s._-]*0*(\d{1,4})(?!\d)", re.I)
+
+
+def wohnungsnummern(bezeichnungen: list[str]) -> set[str]:
+    """Nummern der eigenen Wohnungen („WE 12“, „Wohnung 3“) – zum Abgleich mit Bild-Dateinamen."""
+    return {m.group(1).lstrip("0") for b in bezeichnungen for m in [_WE_IM_NAMEN.search(" " + b)] if m}
+
+
+def titelbild_waehlen(dateinamen: list[str], eigene_we: set[str], gewaehlt: str | None = None) -> str | None:
+    """Titelbild für die Objektkarte. Eigene Wahl gewinnt; sonst Fotos vor neutralen Bildern. Nie automatisch:
+    Grundrisse/Pläne (zeigen oft eine andere Wohnung als die gekaufte – außer die Nummer passt) und Bilder mit der
+    Nummer einer fremden Wohnung. Lieber kein Bild als ein falsches."""
+    if gewaehlt and gewaehlt in dateinamen:
+        return gewaehlt
+    beste, punkte = None, -1
+    for name in dateinamen:
+        if "." not in name or name.rsplit(".", 1)[-1].lower() not in VORSCHAU_ENDUNGEN:
+            continue
+        stamm = name.rsplit(".", 1)[0]
+        we = _WE_IM_NAMEN.search(" " + stamm)
+        fremd = we is not None and we.group(1).lstrip("0") not in eigene_we
+        if fremd:
+            continue
+        # Grundriss der eigenen Wohnung: ja (0), unbekannter Grundriss: nein (−1); Foto 2, sonstiges Bild 1
+        plan = 0 if we is not None else -1
+        p = plan if _PLAN.search(stamm) else (2 if _FOTO.search(stamm) else 1)
+        if p > punkte:
+            beste, punkte = name, p
+    return beste if punkte >= 0 else None
