@@ -201,6 +201,10 @@ KARTE_SCHATTEN = {"light": "0 1px 2px rgba(15,23,42,.06)", "dark": "none"}
 AKZENT = {"light": "#1E3A8A", "dark": "#93C5FD"}
 
 
+# Ergebnis oben (Analyse, Investmentrechner) und Verlauf: eigene Fläche, große Zahl, ruhige Tabellen
+KOPF_SELEKTOR = ".st-key-cashflow_kopf, .st-key-rechner_kopf, .st-key-ana_verlauf"
+
+
 def css(modus: str | None = None) -> str:
     """CSS mit Kartenfarben für den aktiven Modus (``st.context.theme.type``; unbekannt = hell)."""
     m = modus if modus in KARTE else "light"
@@ -210,6 +214,8 @@ def css(modus: str | None = None) -> str:
     background: {KARTE[m]}; border: 1px solid {KARTE_RAND[m]}; box-shadow: {KARTE_SCHATTEN[m]};
 }}
 [data-testid="stPlotlyChart"] {{border: 1px solid {KARTE_RAND[m]};}}
+/* Ergebnis- und Verlaufsfläche: eine gemeinsame Karte, darin keine zweite Kartenebene */
+{KOPF_SELEKTOR} {{background: {KARTE[m]}; box-shadow: {KARTE_SCHATTEN[m]};}}
 /* Kernkennzahlen: Akzentkante links (zusätzlich zur Position oben in der Gruppe) */
 [class*="st-key-kern_"] [data-testid="stMetric"] {{box-shadow: inset 4px 0 0 {AKZENT[m]}, {KARTE_SCHATTEN[m]};}}
 </style>
@@ -265,19 +271,59 @@ h4 {font-size: 1.05rem !important; font-weight: 600 !important; padding-bottom: 
 a:focus-visible, button:focus-visible, [role="tab"]:focus-visible, [role="radio"]:focus-visible {
     outline: 2px solid currentColor; outline-offset: 2px;
 }
+/* Beträge: Ziffern gleicher Breite, damit Unterschiede beim Überfliegen auffallen; dezente Trennlinien */
+[data-testid="stMarkdownContainer"] table {font-variant-numeric: tabular-nums; border-collapse: collapse;}
+[data-testid="stMarkdownContainer"] th, [data-testid="stMarkdownContainer"] td {
+    border-left: none !important; border-right: none !important; border-top: none !important;
+    border-bottom: 1px solid rgba(128,128,128,.22) !important; padding: .4rem .6rem !important;
+}
+[data-testid="stMarkdownContainer"] tr:last-child td {border-bottom: none !important;}
+[data-testid="stMarkdownContainer"] td em {opacity: .7; font-size: .85em;}
+/* Ergebnis oben: Betrag groß, Kennzahl ohne eigene Karte (liegt schon in der Ergebnisfläche) */
+.st-key-cashflow_kopf [data-testid="stMetric"], .st-key-rechner_kopf [data-testid="stMetric"] {
+    background: transparent !important; border: none !important; box-shadow: none !important;
+    padding: 0 0 .5rem !important;
+}
+.st-key-cashflow_kopf [data-testid="stMetricValue"], .st-key-rechner_kopf [data-testid="stMetricValue"] {
+    font-size: clamp(2.1rem, 4vw, 3.1rem); font-weight: 700;
+}
+.st-key-cashflow_kopf [data-testid="stMetricLabel"], .st-key-rechner_kopf [data-testid="stMetricLabel"] {
+    opacity: 1; font-weight: 600;
+}
+.st-key-cashflow_kopf [data-testid="stMetricLabel"] p, .st-key-rechner_kopf [data-testid="stMetricLabel"] p {
+    font-size: 1.05rem;
+}
+.st-key-cashflow_kopf [data-testid="stMetricDelta"], .st-key-rechner_kopf [data-testid="stMetricDelta"] {
+    font-size: .95rem;
+}
+/* Erklärsatz („Verlust: Du zahlst …“) vollständig zeigen, am Handy umbrechen statt abschneiden */
+.st-key-cashflow_kopf [data-testid="stMetricDelta"] *, .st-key-rechner_kopf [data-testid="stMetricDelta"] * {
+    white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+}
+/* Nebenwerte treten zurück: kleiner und gedämpft */
+.st-key-cashflow_kopf_neben table, .st-key-rechner_kopf_neben table {font-size: .9rem;}
+.st-key-cashflow_kopf_neben td:last-child, .st-key-rechner_kopf_neben td:last-child {font-weight: 600;}
 @media (max-width: 640px) {
     .block-container {padding: 3.5rem 1rem 3rem;}
     /* lange deutsche Seitentitel („Investmentrechner“) nicht mitten im Wort umbrechen */
     h1 {font-size: 2rem !important; overflow-wrap: normal; word-break: normal;}
     /* Kennzahlen zwei nebeneinander statt vier untereinander (spart den ganzen ersten Bildschirm);
        Spalten mit Formular (Erfassung + Live-Ergebnis) bleiben untereinander */
-    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]):not(:has([data-testid="stForm"])) {
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]):not(:has([data-testid="stForm"])):not(:has(.st-key-cashflow_kopf_neben, .st-key-rechner_kopf_neben)) {
         flex-direction: row !important; flex-wrap: wrap !important; gap: .5rem !important;
     }
-    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]):not(:has([data-testid="stForm"])) > [data-testid="stColumn"] {
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]):not(:has([data-testid="stForm"])):not(:has(.st-key-cashflow_kopf_neben, .st-key-rechner_kopf_neben)) > [data-testid="stColumn"] {
         flex: 1 1 calc(50% - .5rem) !important; min-width: calc(50% - .5rem) !important; width: auto !important;
     }
     [data-testid="stMetric"] {padding: .6rem .75rem;}
+    /* Ergebnis oben am Handy untereinander: erst Betrag und Aufschlüsselung, dann Nebenwerte */
+    .st-key-cashflow_kopf [data-testid="stHorizontalBlock"], .st-key-rechner_kopf [data-testid="stHorizontalBlock"] {
+        flex-direction: column !important;
+    }
+    .st-key-cashflow_kopf [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+    .st-key-rechner_kopf [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        width: 100% !important; min-width: 100% !important; flex: 1 1 100% !important;
+    }
 }
 </style>
 """

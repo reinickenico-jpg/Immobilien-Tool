@@ -293,12 +293,43 @@ Stresstests“ in dieser Hilfe meinen den gleichnamigen Reiter.
 | Risiken | Stärken & Risiken, Stresstests |
 | Entscheidung | Marktwert, Zielpreise & Verhandlung, Bewertung & Fazit, Export – plus Link zur Kauf-Freigabe |
 
-**Objekt-Dashboard (Analyse → Übersicht):** Über jedem Bereich stehen sechs Kennzahlen als Karten: **Objekt**
-(Art und Adresse), **Kaufpreis** (mit Faktor), **Gesamtinvestition** (mit Nebenkosten), **Cashflow / Monat** (vor
-Steuern, darunter nach Steuern), **Nettomietrendite** (darunter brutto) und **Eigenkapitalbedarf** (darunter das
-Darlehen). Cashflow und Nettomietrendite tragen ein Ampel-Symbol nach deinen Zielwerten, das ⓘ erklärt jede
-Kennzahl. In den gruppierten Kennzahlen darunter tragen auch Cashflow vor Steuern (operativ), Cashflow nach
-Steuern, Brutto- und Nettomietrendite und die **Eigenkapitalrendite (Jahr 1)** ein Ampel-Symbol. In der *Übersicht* folgen:
+**Objekt-Dashboard (Analyse → Übersicht):** Ganz oben stehen Objekt (Name, Ort, Kaufpreis) und das **Szenario**
+(„Erfasste Daten und Standardannahmen“ oder „Eigene Annahmen (Mietsteigerung …)“ mit dem, was du geändert hast).
+Darunter steht groß die Antwort auf *„Wie viel Geld bleibt mir monatlich übrig?“*:
+
+- **Monatlicher Überschuss vor Steuern** (Plus, grün, „Gewinn: Dir bleiben jeden Monat … übrig“) oder
+  **Monatlicher Zuschussbedarf vor Steuern** (Minus, rot, „Verlust: Du zahlst jeden Monat … dazu“). Vorzeichen und
+  Text stehen immer dabei, die Farbe allein entscheidet nie.
+- Direkt darunter **So entsteht der Betrag:** Mieteinnahmen (+) − laufende Kosten − Kreditrate = Überschuss bzw.
+  Zuschussbedarf, alles in €/Monat, rechtsbündig. Du musst nichts selbst nachrechnen.
+- Fehlt eine Angabe (z. B. keine Ist-Miete), steht dort „fehlt“ und ein Hinweis, wo du sie einträgst – nie 0 €.
+- Rechts daneben, kleiner: **Weitere Kennzahlen** (nach Steuern, Eigenkapital, Darlehen, Restschuld am Ende der
+  Zinsbindung, Nettomietrendite).
+- Zwei Knöpfe: **Finanzierung bearbeiten** springt zum Bereich *Finanzierung*, **Szenario vergleichen** öffnet den
+  Investmentrechner mit diesem Objekt (optimistisch, Basis, vorsichtig auf derselben Skala).
+
+**Wie verändert sich das über die Jahre?** Gleich darunter (nur in der *Übersicht*):
+
+- **Mietsteigerung (% pro Jahr)** und **Kostensteigerung (% pro Jahr)** stehen direkt am Diagramm. Änderst du z. B.
+  1 % auf 2 %, ändern sich Diagramme und Zahlen sofort; die Seitenleiste zeigt den Wert nur noch an. Der
+  **Zeitraum** (10/20/30 Jahre) steht daneben, **Auf Ausgangsannahme zurücksetzen** holt die gespeicherten Werte.
+- Ein Satz nennt das Ergebnis im gewählten Jahr, z. B. „Jahr 10: Zuschussbedarf −542 € pro Monat vor Steuern (mit
+  Ausgangsannahme −634 €, Unterschied +92 €)“.
+- **Monatlicher Cashflow vor Steuern je Jahr:** Balken über der kräftigen Nulllinie = Überschuss, darunter =
+  Zuschussbedarf. Die gepunktete Linie ist die Ausgangsannahme – beide auf derselben Skala. Eine gestrichelte Linie
+  markiert „ab Jahr N positiv“; der Satz darunter sagt es in Worten (oder dass der Cashflow im Zeitraum nicht positiv
+  wird).
+- **Mieteinnahmen, Kosten und Kreditrate je Monat** zeigt, woher die Veränderung kommt.
+- **Jahr ansehen:** Mit dem Regler (oder am Computer per Klick auf einen Balken) wählst du ein Jahr. Die Tabelle
+  darunter zeigt die genauen Beträge: Ausgangsannahme, deine Annahme und den Unterschied. Auf dem Handy nimm den
+  Regler – Antippen im Diagramm zeigt dort nur die Werte an. Welches Jahr zuerst gewählt ist, steht in
+  `config/defaults.json → verlauf.detail_jahr` (Standard: Jahr 10).
+- Bei Mietsteigerung *in Stufen* oder *selbst festlegen* steht statt des Eingabefelds der Pfad in Worten; ändern
+  kannst du ihn dann in der Seitenleiste.
+
+Die bisherigen Kennzahl-Karten (Kaufpreis, Gesamtinvestition, Nettomietrendite …) findest du in den gruppierten
+Kennzahlen. Cashflow, Nettomietrendite, Cashflow nach Steuern, Brutto- und Nettomietrendite und die
+**Eigenkapitalrendite (Jahr 1)** tragen dort ein Ampel-Symbol nach deinen Zielwerten, das ⓘ erklärt jede Kennzahl. In der *Übersicht* folgen:
 
 - fünf Zusammenfassungen: **Finanzierung**, **Einnahmen & Ausgaben**, **Rendite**, **Lage**, **Risiko** – die Details
   stehen in den gleichnamigen Bereichen;
@@ -416,8 +447,16 @@ Auf dem Handy ist die Navigation eingeklappt: oben links auf **»** tippen.
 ## Investmentrechner
 
 Schnell rechnen, ohne ein Objekt anzulegen – oder ein gespeichertes Objekt mit anderen Annahmen prüfen
-(**Werte übernehmen aus** → **Übernehmen**). Jede Eingabe aktualisiert das Ergebnis sofort; gespeichert wird hier
-nichts.
+(**Werte übernehmen aus** → **Werte übernehmen**, oder in der Analyse **Szenario vergleichen**). Jede Eingabe aktualisiert
+das Ergebnis sofort; gespeichert wird hier nichts.
+
+- **Oben das Ergebnis:** wie in der Analyse „Monatlicher Überschuss/Zuschussbedarf vor Steuern“ mit Aufschlüsselung
+  (Mieteinnahmen − laufende Kosten − Kreditrate) und darüber, welche Werte gerade gelten (eigene Eingaben oder
+  übernommenes Objekt). Darunter folgen die Eingaben – jedes Feld nennt seine Einheit, z. B. „Ist-Kaltmiete
+  (€/Monat)“, „Sollzins (% pro Jahr)“, „Maklerprovision (% vom Kaufpreis)“.
+- **Reiter Szenarien:** zuerst die **Entwicklung** je Szenario, dann die Tabelle *Szenarien im ersten Jahr*, Matrix
+  und Langfristvergleich. Die Diagramme *Je Szenario im Detail* haben alle dieselbe Skala, damit du sie direkt
+  vergleichen kannst.
 
 | Ergebnis | Formel |
 |---|---|
@@ -441,7 +480,7 @@ nichts.
   Mietsteigerung 2 %, Wertsteigerung 1,5 % p. a.), Basis (deine Eingaben) und vorsichtig (Miete −5 %, Leerstand 8 %,
   Rücklage ×1,5, Zins +0,5 Pp., Anschlusszins +2 Pp., Reparatur 50 €/m², Mietsteigerung 1 %, Wertsteigerung 0 %
   p. a.). Jeweils mit Rate und Cashflow **nach der Zinsbindung** (Restschuld mit Anschlusszins).
-- **Szenarien anpassen:** Unter *Szenarien anpassen* änderst du jede Stellschraube je Szenario. Eine leere Zelle
+- **Szenario-Annahmen bearbeiten:** Unter *Szenario-Annahmen bearbeiten* änderst du jede Stellschraube je Szenario. Eine leere Zelle
   heißt: Es gilt deine aktuelle Annahme. **Zins** und **Anschlusszins** stehen dort für alle drei Szenarien als
   tatsächlicher Satz (z. B. 4,50) und lassen sich direkt je Szenario eintragen. Solange du sie nicht änderst, folgen
   sie deinen Eingaben oben (optimistisch und vorsichtig mit den Abweichungen aus der Konfiguration). Mit **Szenarien speichern** bleiben die Werte lokal erhalten, **Auf Standard
@@ -481,7 +520,7 @@ nichts.
     für 100.000 € einen kumulierten Cashflow von −500.000 € zeigen. Das Tool warnt jetzt, wenn der Reparaturpuffer
     mehr als 25 % des Kaufpreises ausmacht, wenn eine Wohnung über 400 m² hat oder der Kaufpreis unter 150 €/m²
     liegt (`config/defaults.json → flaeche_plausibel`). Dann Wohnfläche unter *Einheiten* prüfen oder unter
-    *Szenarien anpassen* „Reparatur einmalig €/m²“ ändern.
+    *Szenario-Annahmen bearbeiten* „Reparatur einmalig €/m²“ ändern.
   - **Szenarien im Vergleich:** Tabelle mit Cashflow Jahr 1 und im letzten Jahr, kumuliertem Cashflow, Tilgung,
     Restschuld, Immobilienwert, aufgebautem Eigenkapital und Vermögenszuwachs. Darunter je Kennzahl ein Diagramm mit
     einer Linie je Szenario (Konservativ gepunktet, Realistisch durchgezogen, Optimistisch gestrichelt).
@@ -500,7 +539,7 @@ nichts.
   - **Laufende Kosten** = Mietausfall + nicht umlagefähiges Hausgeld (inkl. WEG-Rücklage) + Verwaltung +
     Leerstandskosten + sonstige Kosten + eigene Rücklage + Maßnahmen − Einsparungen. Miete − laufende Kosten −
     Kreditrate = Cashflow vor Steuern, in jedem Jahr.
-  - **Annahmen ändern:** Unter *Szenarien anpassen* stellst du je Szenario Mietsteigerung, Leerstand,
+  - **Annahmen ändern:** Unter *Szenario-Annahmen bearbeiten* stellst du je Szenario Mietsteigerung, Leerstand,
     Instandhaltung (eigene Rücklage), Wertsteigerung und – neu – **Kostensteigerung p. a.** ein. Leere Zelle = deine
     aktuelle Annahme. Änderungen wirken **sofort** auf Karten, Tabelle und Diagramme, auch ohne *Szenarien speichern*;
     gespeichert wird erst mit dem Knopf.
@@ -628,14 +667,16 @@ Die Tabelle steht auch unter *Einstellungen → Externe Anbindungen*.
 
 ## Standardannahmen (alle änderbar)
 
-**Mietsteigerung und Wertsteigerung** stellst du links unter *Annahmen (live) → Prognose* ein:
+**Mietsteigerung und Kostensteigerung (jährlich)** änderst du direkt am Verlauf in *Analyse → Übersicht* („Wie
+verändert sich das über die Jahre?“); die Seitenleiste zeigt sie dann nur an. **Wertsteigerung** und die Art der
+Mietsteigerung stellst du links unter *Annahmen (live) → Prognose* ein:
 
 - *jährlich*: fester Satz pro Jahr (Standard 1,5 %);
 - *in Stufen*: z. B. „alle 3 Jahre“ und „Erhöhung je Stufe 10 %“ – die Miete steigt dann in Jahr 4, 7, 10 … um 10 %.
 - *selbst festlegen*: In einer kleinen Tabelle trägst du jede Erhöhung einzeln ein (**Ab Jahr**, **Plus %**), z. B.
   Ab Jahr 4 / 5 und Ab Jahr 10 / 10. Jahr 1 ist die heutige Miete, dazwischen bleibt sie gleich; halb ausgefüllte
-  Zeilen zählen nicht. Darunter steht der Pfad in Worten. Je Szenario geht das unter *Investmentrechner → Szenarien
-  anpassen → Mietentwicklung je Szenario*.
+  Zeilen zählen nicht. Darunter steht der Pfad in Worten. Je Szenario geht das unter *Investmentrechner → Szenario-Annahmen
+  bearbeiten → Mietentwicklung je Szenario*.
 - Steigt die angenommene Miete in drei Jahren um mehr als die **Kappungsgrenze** (20 %, in Gebieten mit
   Kappungsgrenzenverordnung 15 % – einstellbar unter *Marktwert*), erscheint ein Hinweis: Bei bestehenden Verträgen
   ist das nur mit Staffel- oder Indexmiete oder bei Neuvermietung erreichbar, und höchstens bis zur ortsüblichen

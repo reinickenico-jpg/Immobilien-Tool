@@ -6,6 +6,28 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Wie viel bleibt mir monatlich?** Die Analyse-Übersicht und der Investmentrechner zeigen oben Objekt und Szenario
+  und darunter groß „Monatlicher Überschuss vor Steuern“ bzw. „Monatlicher Zuschussbedarf vor Steuern“ mit
+  Vorzeichen, Satz in Alltagssprache und Aufschlüsselung Mieteinnahmen − laufende Kosten − Kreditrate. Fehlende
+  Angaben stehen als „fehlt“ mit Hinweis da, nie als 0 €. Eigenkapital, Darlehen und Restschuld treten daneben
+  zurück.
+- **Wie verändert sich das?** Direkt darunter: Miet- und Kostensteigerung (% pro Jahr) und Zeitraum am Diagramm,
+  monatlicher Cashflow je Jahr mit Nulllinie, Markierung „ab Jahr N positiv“ und Ausgangsannahme auf derselben Skala;
+  Mieteinnahmen, Kosten und Kreditrate je Monat; Jahr wählen (Regler oder Klick auf einen Balken) zeigt die genauen
+  Beträge vorher/nachher mit Unterschied. Startjahr in `config/defaults.json → verlauf.detail_jahr` (10).
+- Knöpfe **Finanzierung bearbeiten** und **Szenario vergleichen** (öffnet den Investmentrechner mit dem Objekt).
+
+### Geändert
+- Mietsteigerung (jährlich) und Kostensteigerung werden in der Analyse am Verlauf geändert; die Seitenleiste zeigt
+  sie nur noch an. Die sechs Kennzahl-Karten oben und der Hinweis „Szenario aktiv“ entfallen (Szenario steht im
+  Ergebnis-Kopf).
+- Investmentrechner: Ergebnis steht über den Eingaben; jedes Eingabefeld nennt seine Einheit (€/Monat, % pro Jahr,
+  % vom Kaufpreis); Knopf „Werte übernehmen“; im Reiter *Szenarien* kommt die Entwicklung zuerst; „Szenarien
+  anpassen“ heißt jetzt „Szenario-Annahmen bearbeiten“; die Diagramme je Szenario haben dieselbe Skala.
+- Tabellen mit Beträgen: Ziffern gleich breit und rechtsbündig, nur feine Trennlinien; Diagramme ohne
+  Werkzeugleiste; Cashflow-Diagramme mit Nulllinie. Am Handy: erst Ergebnis, dann Verlauf, dann Details.
+
 ## [0.27.0] – 2026-12-16
 
 ### Behoben
