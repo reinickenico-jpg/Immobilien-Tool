@@ -6,6 +6,8 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+## [0.29.0] – 2026-12-17
+
 ### Neu
 - **Mieterlisten als Tabelle:** Fläche, Zimmer und Kaltmiete je Wohnung werden aus Tabellen gelesen – in PDFs über
   die Spaltenposition (pypdf-Layout-Modus), in Word, Excel und eingefügtem Text über Tabulatoren, Semikolon oder
