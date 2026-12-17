@@ -265,7 +265,7 @@ def gleichnamig(name: str) -> int | None:
 
 def naechste_schritte(zeilen: list[dict]) -> None:
     """Nach dem Einlesen klar sagen, was noch zu tun ist (gescannte PDFs, Formular, Analyse)."""
-    gescannt = [z["Quelle"].lstrip("↳ ") for z in zeilen if "gescanntes PDF" in str(z.get("Ergebnis", ""))]
+    gescannt = [z["Quelle"].lstrip("↳ ") for z in zeilen if dokumente.SCAN_MARKE in str(z.get("Ergebnis", ""))]
     unterlagen = [z for z in zeilen if z.get("Typ") not in ("Link", "Archiv", "–", "Exposé")]
     schritte = []
     if not ss.prop:
@@ -273,7 +273,8 @@ def naechste_schritte(zeilen: list[dict]) -> None:
     schritte.append(f"Objekt **{ss.prop.name}** ist gespeichert (ID {ss.pid}) – die markierten Lücken ergänzen.")
     if gescannt:
         schritte.append(
-            f"{len(gescannt)} gescannte PDF(s) ohne Text ({', '.join(gescannt)[:160]}): im Reiter **KI über claude.ai** "
+            f"{len(gescannt)} Datei(en) ganz oder teilweise eingescannt ({', '.join(gescannt)[:160]}): im Reiter "
+            "**KI über claude.ai** "
             "→ *Unterlagen → Stärken & Risiken* das Unterlagen-Paket auswerten lassen (kostenlos)."
         )
     if unterlagen:
@@ -429,7 +430,7 @@ def unterlagen_paket_bereich() -> None:
         return
     if paket.teile:
         st.success(
-            f"{len(paket.enthalten)} PDF(s) mit {paket.seiten} Seiten in {len(paket.teile)} Datei(en) "
+            f"{len(paket.enthalten)} Datei(en) (PDFs, Scans, Fotos) mit {paket.seiten} Seiten in {len(paket.teile)} Datei(en) "
             "zusammengefasst – auf claude.ai alle anhängen."
         )
         for dateiname, daten in paket.teile:
@@ -443,7 +444,8 @@ def unterlagen_paket_bereich() -> None:
             )
     if paket.zusaetzlich:
         st.info(
-            "Zusätzlich selbst anhängen (keine PDFs): " + ", ".join(paket.zusaetzlich), icon=":material/attach_file:"
+            "Zusätzlich selbst anhängen (Word, Excel, HEIC-Fotos): " + ", ".join(paket.zusaetzlich),
+            icon=":material/attach_file:",
         )
     for f in paket.fehler:
         st.warning(f, icon=":material/warning:")
@@ -511,8 +513,8 @@ def ki_kostenlos_tab() -> None:
     st.markdown(
         "**Kostenlos über dein Claude-Abo – ohne API-Kosten.** Das Tool schickt selbst nichts an eine KI. So geht’s:\n"
         + (
-            "1. **Unterlagen-Paket erstellen** und herunterladen – alle PDFs des Objekts (auch eingescannte) in einer "
-            "Datei.\n"
+            "1. **Unterlagen-Paket erstellen** und herunterladen – alle PDFs (auch eingescannte) und Fotos des "
+            "Objekts in einer Datei.\n"
             if unterlagen
             else ""
         )

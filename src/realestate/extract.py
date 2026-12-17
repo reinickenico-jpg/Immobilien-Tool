@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from urllib.parse import urlparse
 
+from . import begriffe
 from .config import BUNDESLAENDER
 from .models import Property, RentType, SourceEvidence, Status, Unit, UnitType
 from .plz import bundesland_aus_plz
@@ -92,6 +93,7 @@ NUM = r"(\d{1,3}(?:[.\s]\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)"
 # Zwischen Bezeichnung und Wert: Text ohne Ziffern, höchstens ein Zeilenumbruch. Aus Portalen kopierte Daten
 # stehen oft als „Kaufpreis⏎89.000 €“ untereinander.
 SEP = r"[^\d\n]{0,30}(?:\n[^\d\n]{0,15})?"
+_B = begriffe.muster  # Suchbegriff mit allen Synonymen und Schreibweisen (siehe begriffe.py)
 
 
 @dataclass
@@ -104,21 +106,21 @@ class Extracted:
 
 
 FIELD_PATTERNS: list[tuple[str, str]] = [
-    ("kaufpreis", rf"(?:Ver)?Kaufs?preis(?![\w-]*faktor){SEP}{NUM}\s*(?:€|EUR|Euro)?"),
-    ("wohnflaeche", rf"Wohnfl(?:ä|ae)che{SEP}{NUM}\s*(?:m²|m2|qm)"),
+    ("kaufpreis", rf"(?:{_B('kaufpreis')}|Kaufspreis)(?![\w-]*faktor){SEP}{NUM}\s*(?:€|EUR|Euro)?"),
+    ("wohnflaeche", rf"(?<![\w-]){_B('wohnflaeche')}{SEP}{NUM}\s*(?:m²|m2|qm)"),
     ("nutzflaeche", rf"Nutzfl(?:ä|ae)che{SEP}{NUM}\s*(?:m²|m2|qm)"),
     # Zimmer: Wert direkt hinter der Bezeichnung (sonst greift „2-Zimmer-Wohnung … Straße 12“) oder „2-Zimmer“
     ("zimmer", rf"\bZimmer(?:anzahl)?[ \t:]*\n?[ \t]*{NUM}"),
     ("zimmer_vorn", r"\b(\d{1,2}(?:[.,]5)?)[ \t-]*Zimmer"),
-    ("baujahr", rf"Baujahr{SEP}(\d{{4}})"),
+    ("baujahr", rf"(?<![\w-]){_B('baujahr')}{SEP}(\d{{4}})"),
     (
         "provision",
-        r"(?:Käuferprovision|Provision|Courtage|Maklerprovision)[^\d\n]{0,40}(?:\n[^\d\n]{0,15})?"
+        rf"{_B('provision')}[^\d\n]{{0,40}}(?:\n[^\d\n]{{0,15}})?"
         r"(\d{1,2}(?:[.,]\d{1,2})?)\s*%",
     ),
     ("provisionsfrei", r"\b(provisionsfrei|keine Käuferprovision|ohne Makler(?:provision)?)\b"),
     ("mindestprovision", rf"(?:mindestens|Mindestprovision|min\.){SEP}{NUM}\s*(?:€|EUR|Euro)"),
-    ("hausgeld", rf"(?:Hausgeld|Wohngeld){SEP}{NUM}\s*(?:€|EUR|Euro)?"),  # Wohngeld = Hausgeld (WEG-Sprache)
+    ("hausgeld", rf"{_B('hausgeld')}{SEP}{NUM}\s*(?:€|EUR|Euro)?"),  # Wohngeld = Hausgeld (WEG-Sprache)
     ("hausgeld_nu", rf"nicht[\s-]umlagef(?:ä|ae)hig{SEP}{NUM}\s*(?:€|EUR|Euro)"),
     # „davon ca. 171,00 € nicht umlagefähig“ – Zahl vor der Angabe; PDFs trennen Wörter oft („nich t“)
     ("hausgeld_nu_vorn", rf"davon\s*(?:ca\.?\s*)?{NUM}\s*(?:€|EUR|Euro)\s*nich\s?t[\s-]*umlage\s?f(?:ä|ae)hig"),
@@ -127,11 +129,12 @@ FIELD_PATTERNS: list[tuple[str, str]] = [
     ("miete_stellplatz", rf"(?m)^\s*(?:SP|Stellplatz|TG-?Stellplatz|Garage)\b[ \t:]*{NUM}\s*(?:€|EUR|Euro)"),
     (
         "mieteinnahmen",
-        rf"\b(?:Mieteinnahmen|Ist-?Miete|Kaltmiete|Nettokaltmiete|Miete(?=\s+(?:monatlich|mtl)))(?:\s*\(?(?:Ist|IST|p\.?\s?M\.?|monatlich|mtl\.?)\)?)?{SEP}{NUM}\s*(?:€|EUR|Euro)",
+        rf"\b(?:Mieteinnahmen|Ist-?Miete|{_B('kaltmiete')}|Miete(?=\s+(?:monatlich|mtl)))(?:\s*\(?(?:Ist|IST|p\.?\s?M\.?|monatlich|mtl\.?)\)?)?{SEP}{NUM}\s*(?:€|EUR|Euro)",
     ),
     (
         "mieteinnahmen_jahr",
-        rf"(?:Mieteinnahmen|Jahresnettokaltmiete|Kaltmiete|Miete)\s*(?:p\.?\s?a\.?|pro Jahr|jährlich){SEP}{NUM}\s*(?:€|EUR|Euro)",
+        rf"(?:{_B('jahreskaltmiete')}|(?:Mieteinnahmen|{_B('kaltmiete')}|Miete)\s*(?:p\.?\s?a\.?|pro Jahr|jährlich))"
+        rf"{SEP}{NUM}\s*(?:€|EUR|Euro)",
     ),
     ("soll_miete", rf"(?:Soll-?Miete|Mieteinnahmen\s*\(?Soll\)?){SEP}{NUM}\s*(?:€|EUR|Euro)"),
     (
@@ -140,7 +143,8 @@ FIELD_PATTERNS: list[tuple[str, str]] = [
     ),
     ("energiekennwert", rf"(?:Endenergie(?:bedarf|verbrauch)|Energiekennwert){SEP}{NUM}\s*kWh"),
     ("heizung", r"(?:Heizungsart|Heizung|Befeuerung|Energieträger)[:\s]{1,5}([A-Za-zÄÖÜäöüß\-/ ]{3,40})"),
-    ("einheiten", r"(\d{1,3})\s*(?:Wohneinheiten|Wohnungen|WE\b)"),
+    # Zahl und Wort in derselben Zeile; sonst wird „… 95,00⏎WE 2“ (Tabelle) zu „0 Einheiten“
+    ("einheiten", r"(?<![\d.,])([1-9]\d{0,2})[ \t]*(?:Wohneinheiten|Wohnungen|WE\b)"),
     # Ort nur innerhalb der Zeile (früher rutschte die nächste Zeile mit hinein: „Hohenstein-Ernstthal Kaufpreis“)
     (
         "plz_ort",
@@ -188,7 +192,7 @@ def _snippet(text: str, m: re.Match, width: int = 60) -> str:
 
 def _explicit_cold_rents(text: str) -> list[tuple[float, str]]:
     """Nur ausdrücklich bezeichnete Kaltmieten; Jahreswerte normalisieren."""
-    label = r"(?:Jahresnettokaltmiete|Jahreskaltmiete|Nettokaltmiete|Netto-Kaltmiete|Kaltmiete|NKM)"
+    label = rf"(?:{_B('jahreskaltmiete')}|{_B('kaltmiete')})"
     period = r"(?:p\.?\s*a\.?|jährlich|pro Jahr|im Jahr|/Jahr|monatlich|mtl\.?|p\.?\s*m\.?|pro Monat|/Monat)"
     pattern = rf"\b(?P<label>{label})\s*(?P<period>{period})?\s*[:=]?\s*{NUM}\s*(?:€|EUR|Euro)\s*(?P<suffix>{period})?"
     result = []
@@ -200,7 +204,7 @@ def _explicit_cold_rents(text: str) -> list[tuple[float, str]]:
         if amount is None:
             continue
         unit = (m.group("period") or m.group("suffix") or "").lower()
-        if m.group("label").lower().startswith("jahres") or re.search(r"jahr|jähr|p\.?\s*a", unit):
+        if re.fullmatch(_B("jahreskaltmiete"), m.group("label"), re.I) or re.search(r"jahr|jähr|p\.?\s*a", unit):
             amount /= 12
         result.append((amount, m.group(0)))
     return result
@@ -320,6 +324,9 @@ def _stellplatz_trennen(prop, units, n, num, found, ev, hinweise, quelle, abruf)
 
 def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date | None = None) -> Extracted:
     """Regelbasierte Extraktion. Liefert Werte nur mit Beleg (Textauszug)."""
+    from .textaufbereitung import mit_tabellen, tabellen_einheiten
+
+    text = mit_tabellen(text)  # PDF-Artefakte glätten, Mieterlisten als eindeutige Sätze anhängen
     abruf = abruf or date.today()
     prop = Property(name="Importiertes Objekt", abrufdatum=abruf)
     ev: list[SourceEvidence] = []
@@ -464,6 +471,10 @@ def extract_from_text(text: str, quelle: str = "eingefügter Text", abruf: date 
         hinweise.append(f"Bundesland {bl_plz} aus PLZ {prop.plz} abgeleitet – bitte prüfen (Grunderwerbsteuer).")
 
     n = int(found["einheiten"][0]) if "einheiten" in found else 1
+    tabelle_we = tabellen_einheiten(text)
+    if "einheiten" not in found and len(tabelle_we) > 1:
+        n = len(tabelle_we)
+        hinweise.append(f"{n} Einheiten aus der Mieterliste (Tabelle) erkannt – bitte prüfen.")
     if n > 50:
         hinweise.append(f"{n} Einheiten erkannt – unplausibel, auf 1 gesetzt.")
         n = 1
@@ -691,14 +702,6 @@ def fetch_url(url: str, timeout: float = 15.0) -> Extracted:
 
 def pdf_text(daten: bytes, max_seiten: int = 60) -> str:
     """Text aus einem Exposé-PDF (ohne KI). Gescannte PDFs liefern ggf. keinen Text – dann KI-Auslese nutzen."""
-    import io
+    from .textaufbereitung import pdf_lesen
 
-    from pypdf import PdfReader
-
-    reader = PdfReader(io.BytesIO(daten))
-    teile = []
-    for i, seite in enumerate(reader.pages):
-        if i >= max_seiten:
-            break
-        teile.append(seite.extract_text() or "")
-    return "\n".join(teile)
+    return pdf_lesen(daten, max_seiten=max_seiten).text
