@@ -6,6 +6,29 @@ Neben der App-Version (`VERSION`) gibt es die Modell-Version der Rechenregeln (`
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Mieterlisten als Tabelle:** Fläche, Zimmer und Kaltmiete je Wohnung werden aus Tabellen gelesen – in PDFs über
+  die Spaltenposition (pypdf-Layout-Modus), in Word, Excel und eingefügtem Text über Tabulatoren, Semikolon oder
+  Strich. Spalten erkennt das Tool an der Überschrift; „leer“/„Leerstand“ = 0 € Miete, leere Zelle bleibt leer,
+  Jahresmiete wird durch 12 geteilt, Nebenkosten und Warmmiete zählen nie als Kaltmiete. Die Zahl der Wohnungen
+  ergibt sich aus der Liste, wenn das Exposé sie nicht nennt.
+- **Synonyme beim Einlesen:** ein zentrales Begriffsverzeichnis (`begriffe.py`) für Kaufpreis, Kalt- und Jahresmiete,
+  Hausgeld, Nebenkosten, Rücklage, Provision, Wohnfläche, Baujahr, Kaution und Sonderumlage – mit Umlaut-,
+  Bindestrich- und Leerzeichen-Varianten. Genutzt in Exposé-Import, Mietvertrag, WEG-Unterlagen und Risikosuche.
+- **Eingescannte Seiten** werden einzeln erkannt und genannt („Seite 4–9 von 12 ist eingescannt“), auch wenn der Rest
+  der PDF Text hat.
+- **Fotos im Unterlagen-Paket:** JPG, PNG, WEBP, GIF, BMP und TIFF kommen als eigene Seite (A4, hoch/quer) mit
+  Lesezeichen ins Paket für claude.ai und werden dort mit ausgewertet; nur HEIC, Word und Excel sind noch selbst
+  anzuhängen.
+
+### Geändert
+- PDF-Text wird vor der Auswertung geglättet: getrennte Wörter am Zeilenende, gesperrt gesetzte Wörter, Ligaturen,
+  weiche Trennstriche und geschützte Leerzeichen.
+
+### Behoben
+- Eine Zahl am Zeilenende vor „WE 2“ in der nächsten Zeile (typisch in Tabellen) wurde als „0 Einheiten“ gelesen –
+  das Objekt hatte dann keine Wohnungen. Zahl und „Wohnungen/WE“ müssen jetzt in derselben Zeile stehen.
+
 ## [0.28.0] – 2026-12-16
 
 ### Neu

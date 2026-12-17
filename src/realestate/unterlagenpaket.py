@@ -2,8 +2,9 @@
 
 Der kostenlose KI-Weg läuft über das eigene Claude-Abo: Der Nutzer lädt die Unterlagen bei claude.ai hoch und fügt
 die Antwort wieder ein. Damit dabei keine Datei vergessen wird, fasst das Tool alle abgelegten PDFs (auch
-eingescannte) zu einer oder wenigen PDFs zusammen – mit Lesezeichen je Originaldatei. Bilder, Word- und
-Excel-Dateien werden als Liste genannt, damit der Nutzer sie zusätzlich anhängt.
+eingescannte) zu einer oder wenigen PDFs zusammen – mit Lesezeichen je Originaldatei. Fotos und Bilder (JPG, PNG …)
+kommen als eigene Seite hinein, damit claude.ai auch sie liest. Word-, Excel- und HEIC-Dateien werden als Liste
+genannt, damit der Nutzer sie zusätzlich anhängt.
 
 Es wird nichts hochgeladen oder verschickt; das Tool erzeugt nur die Dateien zum Herunterladen.
 """
@@ -33,6 +34,38 @@ def _grenzen() -> tuple[int, int]:
     return int(cfg.get("max_seiten_je_pdf", STANDARD_MAX_SEITEN)), int(cfg.get("max_mb_je_pdf", STANDARD_MAX_MB))
 
 
+# Bilder, die als PDF-Seite ins Paket kommen (Fotos vom Handy, eingescannte Seiten als JPG/PNG). HEIC liest Pillow
+# ohne Zusatzpaket nicht – solche Dateien stehen unter „zusätzlich anhängen“.
+BILD_FUER_PAKET = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff")
+SEITE_MM = (210.0, 297.0)  # A4
+RAND_MM = 10.0
+
+
+def bild_als_pdf(daten: bytes) -> bytes | None:
+    """Ein Bild als einseitige PDF (A4, hoch oder quer nach Bildformat, seitenfüllend). None, wenn nicht lesbar."""
+    from fpdf import FPDF
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        with Image.open(io.BytesIO(daten)) as bild:
+            bild.load()
+            if getattr(bild, "n_frames", 1) > 1:
+                bild.seek(0)  # mehrseitiges TIFF/GIF: erste Seite
+            rgb = bild.convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError):
+        return None
+    breite, hoehe = rgb.size
+    quer = breite > hoehe
+    seite_b, seite_h = (SEITE_MM[1], SEITE_MM[0]) if quer else SEITE_MM
+    faktor = min((seite_b - 2 * RAND_MM) / breite, (seite_h - 2 * RAND_MM) / hoehe)
+    pdf = FPDF(orientation="L" if quer else "P", unit="mm", format="A4")
+    pdf.add_page()
+    puffer = io.BytesIO()
+    rgb.save(puffer, format="JPEG", quality=85)
+    pdf.image(puffer, x=RAND_MM, y=RAND_MM, w=breite * faktor, h=hoehe * faktor)
+    return bytes(pdf.output())
+
+
 def erstellen(dateien: list[tuple[str, bytes]], name: str = "Unterlagen") -> Paket:
     """Fasst die PDFs zusammen; je Teil höchstens ``max_seiten_je_pdf`` Seiten und ``max_mb_je_pdf`` MB.
 
@@ -46,7 +79,13 @@ def erstellen(dateien: list[tuple[str, bytes]], name: str = "Unterlagen") -> Pak
     gruppen: list[list[tuple[str, PdfReader, range, int]]] = [[]]
     seiten_gruppe = bytes_gruppe = 0
     for dateiname, daten in dateien:
-        if not dateiname.lower().endswith(".pdf"):
+        if dateiname.lower().endswith(BILD_FUER_PAKET):
+            als_pdf = bild_als_pdf(daten)
+            if als_pdf is None:
+                paket.zusaetzlich.append(dateiname)
+                continue
+            daten = als_pdf
+        elif not dateiname.lower().endswith(".pdf"):
             paket.zusaetzlich.append(dateiname)
             continue
         if len(daten) > max_bytes:

@@ -10,9 +10,11 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from . import begriffe
 from .extract import parse_de_number
 
 BETRAG = r"(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)\s*(?:€|EUR|Euro)?"
+_RL = begriffe.muster("ruecklage")  # Erhaltungs-/Instandhaltungsrücklage, -rückstellung, -reserve
 DATUM = r"(\d{1,2})\.(\d{1,2})\.(\d{2,4})"
 BESCHLUSS_FENSTER = 600  # Zeichen nach einem Antrag, in denen „angenommen“ stehen muss
 
@@ -21,15 +23,14 @@ _RUECKLAGE = [
     re.compile(r"gesamtr(?:ü|ue)cklage[^\d\n]{0,20}" + BETRAG + r"[^\d\n]{0,15}(?:per|zum|stand)?\s*" + DATUM, re.I),
     # „Höhe der Erhaltungsrücklage per 18.07.2024: 938.454,57 €“
     re.compile(
-        r"(?:höhe|stand|bestand)\s+der\s+(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage\s*(?:per|zum|am)?\s*"
-        + DATUM
-        + r"[^\d\n]{0,5}"
-        + BETRAG,
+        r"(?:höhe|stand|bestand)\s+der\s+" + _RL + r"\s*(?:per|zum|am)?\s*" + DATUM + r"[^\d\n]{0,5}" + BETRAG,
         re.I,
     ),
     # „Erhaltungsrücklage per 31.12.2023: 45.230,10 €“ – nicht „Zuführung zur …rücklage“
     re.compile(
-        r"(?<!zur\s)(?<!die\s)\b(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage\s*(?:per|zum|am|stand\s+(?:per|zum|am))\s*"
+        r"(?<!zur\s)(?<!die\s)\b"
+        + _RL
+        + r"\s*(?:per|zum|am|stand\s+(?:per|zum|am))\s*"
         + DATUM
         + r"[^\d\n]{0,5}"
         + BETRAG,
@@ -37,8 +38,11 @@ _RUECKLAGE = [
     ),
 ]
 _ZUFUEHRUNG_WP = re.compile(
-    r"(?:vorschuss|zuf(?:ü|ue)hrung)\s+(?:zur\s+|an\s+die\s+)?(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage"
-    r"([^\d\n]{0,20})" + BETRAG + r"([^\d\n]{0,15})",
+    r"(?:vorschuss|zuf(?:ü|ue)hrung)\s+(?:zur\s+|an\s+die\s+)?"
+    + _RL
+    + r"([^\d\n]{0,20})"
+    + BETRAG
+    + r"([^\d\n]{0,15})",
     re.I,
 )
 _MONATLICH = re.compile(r"monatlich|mtl\.?|pro\s+monat|/\s*monat", re.I)
@@ -60,7 +64,7 @@ _EINZEL = re.compile(
     re.I,
 )
 _ZUFUEHRUNG_ZEILE = re.compile(
-    r"^[^\n]*(?:vorschuss|zuf(?:ü|ue)hrung)\s+(?:zur\s+|an\s+die\s+)?(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage[^\n]*$",
+    r"^[^\n]*(?:vorschuss|zuf(?:ü|ue)hrung)\s+(?:zur\s+|an\s+die\s+)?" + _RL + r"[^\n]*$",
     re.I | re.M,
 )
 _BETRAG_ZEILE = re.compile(r"(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{2})(?![\d.,])")

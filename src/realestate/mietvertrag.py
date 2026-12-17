@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
+from . import begriffe
 from .extract import parse_de_number
 from .models import LeaseType, Property, RentType, UnitType
 
@@ -25,11 +26,11 @@ _BETRAEGE: list[tuple[str, str]] = [
     (
         "kaltmiete",
         # Wortanfang: „drei Monatskaltmieten (1.500 €)“ bei der Kaution ist keine Kaltmiete
-        r"\b(?:netto\s*kaltmiete|kaltmiete|grundmiete|nettomiete|miete\s+für\s+die\s+wohnung)(?!n\b)(?!\s*(?:je|pro)\s*m)",
+        r"\b(?:" + begriffe.muster("kaltmiete") + r"|miete\s+für\s+die\s+wohnung)(?!n\b)(?!\s*(?:je|pro)\s*m)",
     ),
-    ("betriebskosten", r"(?:betriebskosten|nebenkosten)(?:\s*-?\s*voraus(?:zahlung)?)?(?!\s*abrechnung)"),
+    ("betriebskosten", r"\b" + begriffe.muster("betriebskosten") + r"(?![a-zäöüß])(?!\s*-?\s*abrechnung)"),
     ("heizkosten", r"heiz(?:ungs)?(?:-\s*und\s*warmwasser)?kosten(?:\s*-?\s*voraus(?:zahlung)?)?"),
-    ("kaution", r"(?:kaution|mietsicherheit)"),
+    ("kaution", begriffe.muster("kaution")),
 ]
 _MIETBEGINN = re.compile(
     r"(?:mietverhältnis\s+beginnt\s+am|mietbeginn|beginn\s+des\s+mietverhältnisses)\D{0,20}(\d{1,2})\.(\d{1,2})\.(\d{2,4})",

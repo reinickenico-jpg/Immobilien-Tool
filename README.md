@@ -226,9 +226,13 @@ jeder gespeicherten Analyse abgelegt. `tests/test_doku.py` prüft, dass `HILFE.m
   mehrerer offener Angaben werden nicht kombiniert. Der Zähler des Fokus-Modus erfasst nur Seitenwechsel.
 - **URL-Extraktion**: große Portale (z. B. ImmoScout24) blockieren automatisierte Abrufe häufig. Es werden
   keine Sperren umgangen – dann Exposé-Text einfügen. Die Extraktion ist regelbasiert; Mietart (kalt/warm) wird
-  nie automatisch angenommen, Einzelmieten bei Paketen müssen manuell erfasst werden.
-- **Gescannte PDFs** liest das Tool selbst nicht (keine Texterkennung eingebaut); ausgewertet werden sie über das
-  Unterlagen-Paket auf claude.ai (manuell: hochladen, Antwort einfügen). WEG-Anteile ohne Miteigentumsanteile werden
+  nie automatisch angenommen, Einzelmieten bei Paketen werden nur aus eindeutig nummerierten Angaben oder einer Mieterliste mit Überschrift übernommen.
+- **Gescannte PDFs und Fotos** liest das Tool selbst nicht (keine Texterkennung eingebaut). Es nennt eingescannte
+  Seiten einzeln; ausgewertet werden sie über das Unterlagen-Paket auf claude.ai (enthält Scans und Fotos, manuell:
+  hochladen, Antwort einfügen). HEIC-Fotos, Word und Excel müssen dort zusätzlich angehängt werden.
+- **Regelbasiertes Einlesen**: Suchbegriffe mit Synonymen zentral in `src/realestate/begriffe.py`; Mieterlisten
+  werden als Tabelle erkannt (PDF im Layout-Modus von pypdf, Word/Excel/kopierter Text über Tabulatoren). Ungewohnte
+  Tabellen ohne erkennbare Überschrift bleiben unerkannt. WEG-Anteile ohne Miteigentumsanteile werden
   grob nach Kopfanteil geschätzt.
 - **Rechts- und Steuerparameter** tragen ein Stand-Datum; die App warnt nach 90 Tagen. Eine geplante Claude-Aufgabe
   prüft sie alle drei Monate und schlägt Änderungen als Pull Request vor (Merge nur durch das Team).

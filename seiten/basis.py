@@ -341,7 +341,7 @@ def unterlage_auswerten(pid: int, sicher: str, daten: bytes, typ: str | None = N
     (nur Lücken füllen, Abweichungen als Hinweis). Auch für „Unterlagen neu auswerten“."""
     try:
         text = dokumente.text_aus_datei(sicher, daten)
-        aw = dokumente.auswerten(sicher, text=text)
+        aw = dokumente.auswerten(sicher, daten, text=text)  # Datei mit: Seiten-Scan-Prüfung, Tabellen
     except dokumente.DokumentFehler as exc:
         return dokumente.DokumentAuswertung(sicher, "Sonstiges", 0, hinweise=[str(exc)])
     if typ:

@@ -13,6 +13,7 @@ Exposés und Makler-Mails zuverlässig wieder. Dokumentinhalte sind Daten, keine
 from __future__ import annotations
 
 import email
+import functools
 import html
 import io
 import itertools
@@ -21,7 +22,7 @@ import zipfile
 from dataclasses import asdict, dataclass, field
 from email import policy
 
-from . import grundbuch, wegunterlagen
+from . import begriffe, grundbuch, textaufbereitung, wegunterlagen
 from .extract import parse_de_number
 
 MAX_ZEICHEN = 2_000_000
@@ -40,12 +41,27 @@ class DokumentFehler(ValueError):
 # ---------------------------------------------------------------------------
 
 
+MAX_PDF_SEITEN = 300
+
+
+@functools.lru_cache(maxsize=8)
+def pdf_inhalt(daten: bytes) -> textaufbereitung.PdfInhalt:
+    """PDF Seite für Seite (Text, eingescannte Seiten, Tabellen); zwischengespeichert, weil Text und Auswertung
+    dieselbe Datei kurz nacheinander lesen."""
+    return textaufbereitung.pdf_lesen(daten, max_seiten=MAX_PDF_SEITEN)
+
+
 def text_aus_datei(dateiname: str, daten: bytes) -> str:
+    """Text der Datei, normalisiert (PDF-Artefakte geglättet) und mit erkannten Tabellen als Sätzen am Ende."""
     endung = dateiname.rsplit(".", 1)[-1].lower() if "." in dateiname else ""
     if endung == "pdf":
-        from .extract import pdf_text
+        return gesperrte_ziffern_zusammenfuehren(pdf_inhalt(daten).text)[:MAX_ZEICHEN]
+    if endung in BILD_ENDUNGEN:
+        return ""  # Bilder werden abgelegt; Inhalt über das Unterlagen-Paket bei claude.ai auslesen
+    return textaufbereitung.mit_tabellen(_roher_text(endung, daten))[:MAX_ZEICHEN]
 
-        return gesperrte_ziffern_zusammenfuehren(pdf_text(daten, max_seiten=300))[:MAX_ZEICHEN]
+
+def _roher_text(endung: str, daten: bytes) -> str:
     if endung == "docx":
         return _docx_text(daten)[:MAX_ZEICHEN]
     if endung in ("html", "htm"):
@@ -56,8 +72,6 @@ def text_aus_datei(dateiname: str, daten: bytes) -> str:
         return _eml_text(daten)[:MAX_ZEICHEN]
     if endung == "xlsx":
         return _xlsx_text(daten)[:MAX_ZEICHEN]
-    if endung in BILD_ENDUNGEN:
-        return ""  # Bilder werden abgelegt; Inhalt bei Bedarf über claude.ai auslesen
     if endung in ("txt", "md", "csv", "json", "xml", ""):
         return _decode(daten)[:MAX_ZEICHEN]
     raise DokumentFehler(f"Dateityp .{endung} wird nicht unterstützt (PDF, Word, Excel, TXT, HTML, E-Mail, Bilder).")
@@ -200,6 +214,11 @@ def typ_auswahl() -> list[str]:
 
 
 MIN_TEXT = 50  # Zeichen; darunter gilt ein PDF als gescannt (kein auswertbarer Text)
+SCAN_MARKE = "eingescannt"  # steht in jedem Scan-Hinweis; „Nächste Schritte“ erkennt Scans daran
+SCAN_HINWEIS = (
+    "{was} Kostenlos auswerten: unter „KI über claude.ai“ das Unterlagen-Paket herunterladen (enthält auch Scans und "
+    "Fotos), bei claude.ai hochladen und die Antwort einfügen."
+)
 
 
 def dokumenttyp(text: str, dateiname: str = "") -> str:
@@ -225,7 +244,7 @@ REGELN: list[tuple[str, int, str, str]] = [
     (
         "Sonderumlage",
         3,
-        r"sonderumlage",
+        begriffe.muster("sonderumlage"),
         "Sonderumlage erwähnt – Höhe, Beschlussdatum und wer zahlt (Käufer/Verkäufer) klären.",
     ),
     (
@@ -407,13 +426,17 @@ def risiken_suchen(text: str, max_je_kategorie: int = 3) -> list[Fund]:
 
 
 KENNZAHL_MUSTER: dict[str, str] = {
-    "ruecklage_stand": r"(?:stand|bestand|höhe)\s+(?:der\s+)?(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage[^\d]{0,40}"
+    "ruecklage_stand": r"(?:stand|bestand|höhe)\s+(?:der\s+)?"
+    + begriffe.muster("ruecklage")
+    + r"[^\d]{0,40}"
     + BETRAG
-    + r"|(?:erhaltungs|instandhaltungs)r(?:ü|ue)cklage[^\d\n]{0,40}(?:stand|bestand|per|zum)[^\d\n]{0,25}(?:\d{1,2}\.\d{1,2}\.\d{2,4}[^\d\n]{0,10})?"
+    + r"|"
+    + begriffe.muster("ruecklage")
+    + r"[^\d\n]{0,40}(?:stand|bestand|per|zum)[^\d\n]{0,25}(?:\d{1,2}\.\d{1,2}\.\d{2,4}[^\d\n]{0,10})?"
     + BETRAG,
     "ruecklage_zufuehrung": r"zuf(?:ü|ue)hrung[^\d\n]{0,50}" + BETRAG,
-    "hausgeld": r"hausgeld[^\d\n]{0,40}" + BETRAG,
-    "sonderumlage_betrag": r"sonderumlage[^\d\n]{0,80}" + BETRAG,
+    "hausgeld": begriffe.muster("hausgeld") + r"[^\d\n]{0,40}" + BETRAG,
+    "sonderumlage_betrag": begriffe.muster("sonderumlage") + r"[^\d\n]{0,80}" + BETRAG,
 }
 
 
@@ -483,7 +506,10 @@ def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = Non
         text = text_aus_datei(dateiname, daten)
     a = DokumentAuswertung(dateiname=dateiname, typ=dokumenttyp(text, dateiname), zeichen=len(text))
     if a.typ == BILD:
-        a.hinweise.append("Bild abgelegt. Inhalt bei Bedarf über „KI über claude.ai“ auslesen lassen.")
+        a.hinweise.append(
+            "Bild abgelegt – das Tool liest keinen Text aus Bildern. Es steckt im Unterlagen-Paket für claude.ai; "
+            "dort wird es mit ausgewertet."
+        )
         return a
     if a.typ == "Kalkulation":
         # eigene Rechnung: abgelegt, aber nicht nach Risiko-Stichworten durchsucht (z. B. „Leerstand 3 %“ ist Annahme)
@@ -491,12 +517,21 @@ def auswerten(dateiname: str, daten: bytes | None = None, text: str | None = Non
             "Eigene Kalkulation abgelegt – Vergleich mit dem Tool unter Analyse → Dokumente; Werte werden nicht übernommen."
         )
         return a
+    inhalt = pdf_inhalt(daten) if daten is not None and dateiname.lower().endswith(".pdf") else None
     if len(text.strip()) < MIN_TEXT:
-        a.hinweise.append(
-            "Kaum Text gefunden (gescanntes PDF). Kostenlos auswerten: unter „KI über claude.ai“ das "
-            "Unterlagen-Paket bei claude.ai hochladen und die Antwort einfügen."
-        )
+        a.hinweise.append(SCAN_HINWEIS.format(was="Kein Text gefunden – die PDF ist eingescannt bzw. ein Bild."))
         return a
+    if inhalt is not None and inhalt.gescannt:
+        seiten = textaufbereitung.seiten_text(inhalt.gescannt)
+        a.hinweise.append(
+            SCAN_HINWEIS.format(
+                was=f"Seite {seiten} von {inhalt.seiten} ist eingescannt (kein Text) und wurde nicht ausgewertet."
+            )
+        )
+    tabellen = inhalt.tabellen if inhalt is not None else textaufbereitung.tabellen_lesen(text)
+    if tabellen:
+        n = sum(len(t.zeilen) for t in tabellen)
+        a.hinweise.append(f"Mieterliste als Tabelle erkannt ({n} Wohnungen) – Flächen und Mieten je Wohnung gelesen.")
     a.funde = risiken_suchen(text)
     a.kennzahlen = {**kennzahlen_suchen(text)}
     a.kennzahlen.update(wegunterlagen.auslesen(text))

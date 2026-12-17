@@ -94,6 +94,32 @@ Einheitentabelle zeigen*. Zustand und Objektart pflegst du in der **Objektakte**
   „1. April 2019“ wird erkannt. Die **Rücklage** wird auch als „Erhaltungsrücklage per 31.12.2023: …“ erkannt.
 - **Word** (.docx): Sonderzeichen wie „&“ und Zeilenumbrüche bleiben erhalten. **E-Mails** mit Text- und HTML-Fassung
   werden nur einmal gelesen (sonst zählten Funde doppelt).
+- **Andere Wörter für dasselbe** (Synonyme) werden erkannt, z. B.:
+
+  | gesucht | wird auch erkannt als |
+  |---|---|
+  | Kaufpreis | Verkaufspreis, Angebotspreis, Kaufpreisforderung, Preisvorstellung, Festpreis |
+  | Kaltmiete | Nettokaltmiete, Netto-Kaltmiete, Nettomiete, Grundmiete, NKM, Ist-Kaltmiete |
+  | Jahresmiete | Jahresnettokaltmiete, Jahreskaltmiete, Jahresmieteinnahmen, JNKM |
+  | Hausgeld | Wohngeld, Hausgeldvorauszahlung, Hausgeld-/Wohngeldvorschuss |
+  | Nebenkosten | Betriebskosten, BK-/NK-Vorauszahlung |
+  | Rücklage | Erhaltungs-/Instandhaltungsrücklage, Instandhaltungsrückstellung, Instandhaltungsreserve |
+  | Provision | Käufer-/Maklerprovision, (Makler-)Courtage, Vermittlungsprovision, Außenprovision |
+  | Wohnfläche, Baujahr | Wfl., Wohnfl., Bj., Errichtungsjahr |
+  | Kaution | Mietsicherheit, Sicherheitsleistung |
+  | Sonderumlage | außerordentliche Umlage |
+
+  Dabei ist egal, ob mit Umlaut oder ae/oe/ue, mit Bindestrich, Leerzeichen oder zusammengeschrieben, groß oder
+  klein. Warmmiete, Gesamt- oder Bruttomiete zählen nie als Kaltmiete. Die Liste steht an einer Stelle
+  (`src/realestate/begriffe.py`); fehlt dir ein Wort, sag Bescheid.
+- **PDF-Eigenheiten** werden geglättet: am Zeilenende getrennte Wörter („Instand-⏎haltung“), gesperrt gesetzte
+  Wörter („K a u f p r e i s“), Ligaturen und unsichtbare Trennzeichen.
+- **Mieterlisten als Tabelle** (in PDF, Word, Excel oder aus Excel kopiert): Das Tool erkennt die Spalten an der
+  Überschrift (z. B. „Whg.“, „Wfl.“, „Zimmer“, „Nettokaltmiete“, „NK-Voraus“) und liest je Wohnung Fläche, Zimmer und
+  Kaltmiete – auch wenn eine Zelle „1. OG“ oder die Zimmerzahl enthält. Steht in der Mietspalte „leer“ oder
+  „Leerstand“, gilt 0 € Miete; eine **leere Zelle bleibt leer** (nie 0). Ist die Spalte eine Jahresmiete
+  („NKM p. a.“), wird durch 12 geteilt. Nebenkosten und Warmmiete werden nie als Kaltmiete genommen. Die Anzahl der
+  Wohnungen ergibt sich aus der Liste, wenn das Exposé sie nicht nennt.
 
 **Dateinamen mit Kürzeln** werden erkannt, auch wenn ein PDF gescannt ist und keinen Text hat:
 
@@ -107,9 +133,18 @@ Einheitentabelle zeigen*. Zustand und Objektart pflegst du in der **Objektakte**
 | `EA` | Energieausweis |
 | `GB`, „Grundbuch“ | Grundbuchauszug |
 
-Gescannte PDFs (z. B. eingescannte Protokolle) haben keinen Text; in der Tabelle steht dann „abgelegt, nicht
-ausgewertet (kein Text)“. Ausgewertet werden sie kostenlos von Claude über dein Abo – siehe „Unterlagen von Claude
-auswerten lassen“ unten.
+**Eingescannte PDFs und Fotos – werden die gelesen?** Das Tool selbst liest keinen Text aus Bildern (keine
+Texterkennung eingebaut, bewusst so entschieden). Es erkennt sie aber und sagt es dir:
+
+- Ganz eingescannte PDF: „Kein Text gefunden – die PDF ist eingescannt“; in der Tabelle steht „abgelegt, nicht
+  ausgewertet (kein Text)“.
+- PDF, in der nur einzelne Seiten eingescannt sind (z. B. Exposé mit angehängtem Protokoll): „Seite 4–9 von 12 ist
+  eingescannt und wurde nicht ausgewertet“ – der Rest wird normal gelesen.
+- Fotos und Bilder (JPG, PNG, WEBP, GIF, BMP, TIFF): werden abgelegt und angezeigt.
+
+Gelesen werden all diese Dateien kostenlos von Claude über dein Abo: Das **Unterlagen-Paket** enthält eingescannte
+PDFs **und** Fotos (jedes Foto als eigene Seite) – siehe „Unterlagen von Claude auswerten lassen“ unten. Nur
+HEIC-Fotos vom iPhone sowie Word- und Excel-Dateien musst du dort zusätzlich anhängen.
 
 **Mietvertrag:** Gelesen werden Nettokaltmiete (bzw. Grundmiete), Mietbeginn, Vertragsart (unbefristet, befristet,
 Staffel-, Indexmiete) und Wohnfläche. Das Tool **füllt nur Lücken** der passenden Wohnung: bei einer Wohnung immer
@@ -1623,8 +1658,9 @@ Sanierungen, Rechtsstreit, Leerstand, aber auch erledigte Sanierungen oder eine 
 1. Unterlagen zuerst unter **Link & Dateien** hochladen (z. B. das ganze Archiv).
 2. **Unterlagen-Paket erstellen** und herunterladen: alle PDFs des Objekts in einer Datei, mit einem Lesezeichen je
    Originaldatei. Mehr als 100 Seiten oder 30 MB werden auf mehrere Teile verteilt (einstellbar unter
-   `config/defaults.json → ki_paket`) – claude.ai liest PDFs bis etwa 100 Seiten vollständig, auch Scans. Bilder,
-   Word- und Excel-Dateien nennt das Tool; hänge sie zusätzlich an.
+   `config/defaults.json → ki_paket`) – claude.ai liest PDFs bis etwa 100 Seiten vollständig, auch Scans. **Fotos
+   und Bilder** (JPG, PNG …) stecken als eigene Seite mit drin. Word-, Excel- und HEIC-Dateien nennt das Tool; hänge
+   sie zusätzlich an.
 3. Den Auftragstext kopieren, auf **claude.ai** in einen neuen Chat einfügen und das Paket anhängen.
 4. Claudes Antwort komplett kopieren, einfügen → **Übernehmen**.
 
@@ -1675,8 +1711,8 @@ Das Tool liest diese Angaben selbst aus Unterlagen mit Text. Bei Scans liefert s
 - **Unterlagen neu auswerten:** Knopf darunter. Liest alle gespeicherten Dateien mit der aktuellen Erkennung neu
   (z. B. nach einem Update) und ergänzt nur leere Felder – Miete aus dem Mietvertrag, Zuführung, Erbbaurecht,
   Aufzug, Denkmal usw. Eigene Werte bleiben.
-- **Gescannte PDFs** (kein Text) erkennt das Tool nur am Dateinamen und kann nichts daraus lesen. Dann über *KI über
-  claude.ai* auswerten lassen – die Antwort füllt dieselben Felder.
+- **Gescannte PDFs** (kein Text) erkennt das Tool am Dateinamen und nennt eingescannte Seiten, kann aber nichts
+  daraus lesen. Dann über *KI über claude.ai* auswerten lassen – die Antwort füllt dieselben Felder.
 - **Jahresabrechnung** erkennt das Tool an „Jahresabrechnung“, „Hausgeldabrechnung“, „Einzelabrechnung“,
   „Abrechnungszeitraum“, „Abrechnungsspitze“, „Verteilerschlüssel“ – und an Dateinamen wie „HGA 2024“, „JA 2023“.
 

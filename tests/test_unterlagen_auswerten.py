@@ -211,7 +211,7 @@ def test_ki_tab_paket_und_antwort_fliessen_in_risiken(tmp_path, monkeypatch):
     assert at.radio[0].value.startswith("Unterlagen")  # Standard: Unterlagen auswerten
     [b for b in at.button if b.label == "Unterlagen-Paket erstellen"][0].click().run()
     assert not at.exception
-    assert any("1 PDF(s) mit 3 Seiten" in s.value for s in at.success)
+    assert any("1 Datei(en) (PDFs, Scans, Fotos) mit 3 Seiten" in s.value for s in at.success)
     at.text_area(key="ki_antwort").set_value(ANTWORT)
     [b for b in at.button if b.label == "Übernehmen"][0].click().run()
     assert not at.exception
