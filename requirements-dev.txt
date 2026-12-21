@@ -3,4 +3,4 @@ PyYAML>=6.0.4  # Agentendefinitionen, Skills und Workflow-Konfiguration in Tests
 pytest>=9.2.0
 pytest-cov>=7.1.0  # Testabdeckung im GitHub-Check „Tests“ (Untergrenze in pyproject.toml)
 ruff>=0.17.7
-mypy>=2.4.1      # Typprüfung von src/realestate im GitHub-Check „Tests“ (Einstellungen in pyproject.toml)
+mypy>=2.5.0      # Typprüfung von src/realestate im GitHub-Check „Tests“ (Einstellungen in pyproject.toml)
