@@ -104,11 +104,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: agent-review-plan
           path: .agent-review
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: agent-review-checks
@@ -180,17 +180,17 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: agent-review-plan
           path: .agent-review
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: needs.prepare.outputs.can_run == 'true'
         continue-on-error: true
         with:
           name: agent-review-checks
           path: .agent-review/checks
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: needs.prepare.outputs.can_run == 'true'
         continue-on-error: true
         with:
